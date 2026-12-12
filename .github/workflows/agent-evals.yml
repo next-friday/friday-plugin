@@ -51,7 +51,7 @@ jobs:
       - name: Install Claude Code
         if: steps.scope.outputs.run == 'true'
         run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION:-stable}"
+          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.346
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Run behavioral eval suite
         if: steps.scope.outputs.run == 'true'
@@ -62,4 +62,5 @@ jobs:
             echo "ANTHROPIC_API_KEY secret is not configured; skipping model-backed eval run."
             exit 0
           fi
-          sh plugins/sdlc/evals/run-behavioral.sh
+          claude plugin eval ./plugins/sdlc --trust-plugin --no-publish --ablation none \
+            --model claude-sonnet-5-5 --judge-model claude-haiku-5-5 --runs 3 --threshold 0.8 -j 4 --max-cost-usd 5

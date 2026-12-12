@@ -201,7 +201,7 @@ sh evals/check.sh
 ```
 
 Confirm the editor by running `/sdlc:intent` in the chat.
-The script checks eval JSON shape and hook gates in this checkout.
+The script checks the eval case folders and hook gates in this checkout.
 A passing run prints the eval file count and the gates that blocked bad files.
 
 ## First session

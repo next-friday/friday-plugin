@@ -43,7 +43,7 @@ claude --plugin-dir ./plugins/sdlc
 Export `ANTHROPIC_API_KEY`, then run the live behavioral eval suite against Claude:
 
 ```sh
-sh plugins/sdlc/evals/run-behavioral.sh
+claude plugin eval ./plugins/sdlc --ablation none --max-cost-usd 5
 ```
 
 ## Writing rules

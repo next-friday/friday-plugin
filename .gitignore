@@ -14,3 +14,4 @@ node_modules/
 dist/
 .claude/settings.local.json
 *.log
+plugins/sdlc/evals/results/

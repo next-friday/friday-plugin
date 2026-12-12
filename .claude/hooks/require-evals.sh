@@ -104,13 +104,11 @@ esac
 while IFS= read -r cmd; do
   [ -n "$cmd" ] || continue
   found=0
-  for file in "$root"/plugins/sdlc/evals/cases/*.json; do
-    [ -f "$file" ] || continue
-    jq -e --arg s "$cmd" 'any(.skills[]?; . == $s)' "$file" > /dev/null 2>&1 || continue
-    found=1
+  for file in "$root"/plugins/sdlc/evals/"$cmd"-*/prompt.md; do
+    [ -f "$file" ] && found=1
   done
   if [ "$found" -eq 0 ]; then
-    printf '%s\n' "an eval whose skills field includes $cmd" >> "$stale"
+    printf '%s\n' "an eval case plugins/sdlc/evals/$cmd-*/prompt.md" >> "$stale"
   fi
 done < "$cmds"
 

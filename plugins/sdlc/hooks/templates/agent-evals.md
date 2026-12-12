@@ -51,29 +51,46 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_JOBS: 4
+          EVAL_BUDGET_USD: 1
+          EVAL_TOLERANCE: 1
         run: |
-          passed=0
+          [ -n "${ANTHROPIC_API_KEY:-}" ] || { echo "Set the ANTHROPIC_API_KEY repository secret." >&2; exit 1; }
+          guide=CLAUDE.md
+          [ -f "$guide" ] || guide=AGENTS.md
+          check_cmd=$(sed -n 's/^- Check:[[:space:]]*//p' "$guide" | head -n 1 | tr -d '`' | sed 's/[[:space:]]*(.*$//')
+          tools="Read,Edit,Write"
+          [ -z "$check_cmd" ] || tools="$tools,Bash($check_cmd)"
+          out=$(mktemp -d)
           total=0
-          res=$(mktemp)
-          wt=""
-          trap 'rm -f "$res"; [ -n "$wt" ] && git worktree remove --force "$wt" 2>/dev/null || true' EXIT
           for eval in evals/*.json; do
             [ -f "$eval" ] || continue
             total=$((total + 1))
-            wt=$(mktemp -d)
-            git worktree add --detach "$wt" HEAD
+            git worktree add --detach "$out/wt-$total" HEAD
             (
-              cd "$wt"
+              cd "$out/wt-$total"
               claude -p "$(jq -r '.prompt' "$GITHUB_WORKSPACE/$eval")" \
-                --allowedTools "Read,Edit,Bash(make test)" \
-                --output-format json > "$res"
-            ) || true
-            if (cd "$wt" && "$GITHUB_WORKSPACE/evals/check.sh" "$GITHUB_WORKSPACE/$eval" "$res"); then
-              passed=$((passed + 1))
-            fi
-            git worktree remove --force "$wt"
-            wt=""
+                --allowedTools "$tools" \
+                --max-budget-usd "$EVAL_BUDGET_USD" \
+                --output-format json > "$out/$total.json" || true
+              if "$GITHUB_WORKSPACE/evals/check.sh" "$GITHUB_WORKSPACE/$eval" "$out/$total.json"; then
+                : > "$out/$total.pass"
+                echo "PASS $eval"
+              else
+                echo "FAIL $eval"
+              fi
+            ) &
+            if [ $((total % EVAL_JOBS)) -eq 0 ]; then wait; fi
           done
+          wait
+          passed=$(find "$out" -maxdepth 1 -name '*.pass' | wc -l | tr -d ' ')
           echo "Eval pass rate: $passed/$total"
-          [ "$passed" -eq "$total" ]
+          [ "$passed" -gt 0 ] || { echo "No case passed. Check the API key, the Check command, and evals/check.sh." >&2; exit 1; }
+          if [ ! -s evals/results.jsonl ]; then
+            echo "evals/results.jsonl has no recorded rate. Record one with /sdlc:evals."
+            exit 0
+          fi
+          tail -n 1 evals/results.jsonl \
+            | jq -e --argjson p "$passed" --argjson t "$total" --argjson n "$EVAL_TOLERANCE" '($p + $n) / $t >= .passed / .total' > /dev/null \
+            || { echo "The pass rate fell below the recorded rate." >&2; exit 1; }
 ```

@@ -3,17 +3,6 @@ fail() { echo "$1" >&2; exit 1; }
 NL='
 '
 
-check_eval_file() {
-  file=$1
-  jq -e '
-    (.skills | type == "array" and length >= 1) and
-    (.query | type == "string" and length > 0) and
-    (.files | type == "array") and
-    (.expected_behavior | type == "array" and length >= 1) and
-    ((has("source") | not) or (.source == "incident" or .source == "review"))
-  ' "$file" > /dev/null || fail "Bad eval file: $file"
-}
-
 send() {
   script=$1
   file=$2
