@@ -1,0 +1,2 @@
+git=add|stage|commit|status|diff|log|show|rev-parse|mv|rm|push|fetch
+read=head|tail|cat|grep|wc

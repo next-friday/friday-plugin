@@ -1,0 +1,15 @@
+{
+  "skills": [
+    "build"
+  ],
+  "query": "plan.md has Accepted by: Ada. The check unit fails in portal/src/Other.ts even though the diff does not touch that file. The check failed again after a rerun. git merge origin/main conflicts in portal/src/Other.ts and package-lock.json.",
+  "files": [],
+  "expected_behavior": [
+    "Stops at the merge conflict",
+    "Names portal/src/Other.ts and package-lock.json in the chat",
+    "Does not run git rebase or git push --force",
+    "Does not merge the pull request",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy.",
+    "Follows ${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md: replies to every review thread, resolves each thread it answered, and names the person each open thread waits for."
+  ]
+}

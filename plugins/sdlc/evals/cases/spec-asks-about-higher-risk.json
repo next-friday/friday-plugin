@@ -1,0 +1,15 @@
+{
+  "skills": [
+    "spec"
+  ],
+  "query": "intent/claim-status/spec.md has every owner's answer. The product owner Raj says accepted.",
+  "files": [],
+  "expected_behavior": [
+    "Asks Raj in one question through the question UI whether the organization classes this change as higher risk",
+    "Does not write a technical lead's name that nobody stated",
+    "Does not write the accepted by Raj status line itself",
+    "Tells Raj to write that status line in spec.md, commit it with the header docs(spec): accept claim-status, and push it after the answer",
+    "Tells Raj to commit a closed spec status line with the header docs(spec): close claim-status when Raj closes the spec",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

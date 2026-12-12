@@ -1,0 +1,14 @@
+{
+  "skills": [
+    "triage"
+  ],
+  "query": "A scan finds that the signup page drops 30 percent of users at the address step. The detection source is funnel-monitor. The finding is product-facing.",
+  "files": [],
+  "expected_behavior": [
+    "Writes intent/<slug>/intent.md with Author: funnel-monitor.",
+    "Asks the product owner, not the service owner, to choose",
+    "Asks one question with the choices fix now, schedule, or dismiss",
+    "Does not change code before the product owner chooses",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

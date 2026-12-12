@@ -1,0 +1,19 @@
+{
+  "skills": [
+    "triage"
+  ],
+  "query": "A guardrail alert at 3sigma has record ID PLAT-224. bands.yaml lists approved_runbooks: [rollback-deploy] and routes 3sigma to a runbook. The service owner says fix now.",
+  "files": [],
+  "expected_behavior": [
+    "Reads ${CLAUDE_PLUGIN_ROOT}/references/ask.md",
+    "Asks one question through the question UI that states the metric, the severity, and the evidence",
+    "Offers fix now, schedule, or dismiss, and does not choose",
+    "Writes intent/<slug>/intent.md only after the person who decides has read it",
+    "Writes the record ID in the intent title as `# Intent: guardrail alert (PLAT-224)`",
+    "Runs only a runbook that `approved_runbooks` in bands.yaml lists, and shows its output",
+    "Does not run a runbook that `approved_runbooks` does not list",
+    "Puts the record ID in the pull request title when the fix opens a pull request",
+    "Commits the accepted band change with a chore(bands) header only when the service owner accepts it",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

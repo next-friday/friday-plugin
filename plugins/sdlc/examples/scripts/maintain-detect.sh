@@ -1,0 +1,154 @@
+#!/bin/sh
+set -eu
+
+bands_file="${1:-bands.yaml}"
+[ -f "$bands_file" ] || exit 1
+command -v jq > /dev/null 2>&1 || { echo "Install jq before running this script." >&2; exit 1; }
+
+metric=$(sed -nE 's/^metric:[[:space:]]*//p' "$bands_file" | head -n 1 | tr -d '\r' | sed -E 's/[[:space:]]+#.*$//; s/[[:space:]]+$//; s/^["'\'']|["'\'']$//g')
+window=$(sed -nE 's/^window:[[:space:]]*//p' "$bands_file" | head -n 1 | tr -d '\r' | sed -E 's/[[:space:]]+#.*$//; s/[[:space:]]+$//; s/^["'\'']|["'\'']$//g')
+rules=$(sed -nE 's/^rules:[[:space:]]*//p' "$bands_file" | head -n 1 | tr -d '\r' | sed -E 's/[[:space:]]+#.*$//; s/[[:space:]]+$//; s/^["'\'']|["'\'']$//g')
+min_sigma=$(sed -nE 's/^sigma:[[:space:]]*//p' "$bands_file" | head -n 1 | tr -d '\r' | sed -E 's/[[:space:]]+#.*$//; s/[[:space:]]+$//; s/^["'\'']|["'\'']$//g')
+routes_3sigma=$(awk '
+  /^[[:space:]]*#/ { next }
+  /3sigma[[:space:]]*:/ {
+    if (match($0, /routes[[:space:]]*:[[:space:]]*(\[[^]]*\]|"[^"]*"|\047[^\047]*\047|[^,}]+)/)) {
+      s = substr($0, RSTART, RLENGTH)
+      sub(/^routes[[:space:]]*:[[:space:]]*/, "", s)
+      gsub(/^["\047]|["\047]$/, "", s)
+      gsub(/[[:space:]]+$/, "", s)
+      print s
+      exit
+    }
+    in3 = 1
+    match($0, /^[[:space:]]*/)
+    ind3 = RLENGTH
+    next
+  }
+  in3 {
+    if ($0 ~ /^[[:space:]]*$/) next
+    match($0, /^[[:space:]]*/)
+    if (RLENGTH <= ind3) { in3 = 0; next }
+    if ($0 ~ /^[[:space:]]*routes[[:space:]]*:/) {
+      v = $0
+      sub(/^[^:]*:[[:space:]]*/, "", v)
+      sub(/[[:space:]]+#.*$/, "", v)
+      gsub(/^["\047]|["\047]$/, "", v)
+      gsub(/[[:space:]]+$/, "", v)
+      print v
+      exit
+    }
+  }
+' "$bands_file" | tr -d '\r')
+tools_2sigma=$(awk '
+  /^[[:space:]]*#/ { next }
+  /2sigma[[:space:]]*:/ {
+    if (match($0, /tools[[:space:]]*:[[:space:]]*(\[[^]]*\]|"[^"]*"|\047[^\047]*\047|[^,}]+)/)) {
+      s = substr($0, RSTART, RLENGTH)
+      sub(/^tools[[:space:]]*:[[:space:]]*/, "", s)
+      gsub(/^\[|\]$/, "", s)
+      gsub(/^["\047]|["\047]$/, "", s)
+      gsub(/[[:space:]]+$/, "", s)
+      print s
+      exit
+    }
+    in2 = 1
+    match($0, /^[[:space:]]*/)
+    ind2 = RLENGTH
+    next
+  }
+  in2 {
+    if ($0 ~ /^[[:space:]]*$/) next
+    match($0, /^[[:space:]]*/)
+    if (in_t && RLENGTH > ind_t && $0 ~ /^[[:space:]]*-/) {
+      item = $0
+      sub(/^[[:space:]]*-[[:space:]]*/, "", item)
+      sub(/[[:space:]]+#.*$/, "", item)
+      gsub(/^["\047]|["\047]$/, "", item)
+      if (item != "") acc = acc (acc == "" ? "" : ",") item
+      next
+    }
+    if (in_t && RLENGTH <= ind_t) { in_t = 0; if (acc != "") { print acc; exit } }
+    if (RLENGTH <= ind2) { in2 = 0; if (acc != "") { print acc; exit }; next }
+    if ($0 ~ /^[[:space:]]*tools[[:space:]]*:/) {
+      v = $0
+      sub(/^[^:]*:[[:space:]]*/, "", v)
+      sub(/[[:space:]]+#.*$/, "", v)
+      gsub(/^\[|\]$/, "", v)
+      gsub(/^["\047]|["\047]$/, "", v)
+      gsub(/[[:space:]]+$/, "", v)
+      if (v != "") { print v; exit }
+      in_t = 1
+      ind_t = RLENGTH
+    }
+  }
+  END { if (acc != "") print acc }
+' "$bands_file" | tr -d '\r')
+[ -n "$tools_2sigma" ] || tools_2sigma="Read,Grep,Glob,Write(intent/*),Edit(intent/*)"
+
+printf '%s' "$metric" | grep -Eq '^[A-Za-z0-9_.-]+$' || { echo "The metric name in $bands_file is invalid." >&2; exit 1; }
+for num in "${CURRENT_VALUE:-}" "${MEAN:-}" "${STDDEV:-}"; do
+  printf '%s' "$num" | grep -Eq '^-?[0-9]+(\.[0-9]+)?$' || { echo "Set numeric values for CURRENT_VALUE, MEAN, and STDDEV." >&2; exit 1; }
+done
+
+tier=$(awk -v cur="$CURRENT_VALUE" -v mean="$MEAN" -v sd="$STDDEV" -v rules="${rules:-western_electric}" -v min_s="${min_sigma:-1}" -v hist="${RECENT_Z_SCORES:-}" '
+BEGIN {
+  if (sd <= 0) { print "none"; exit }
+  z = (cur - mean) / sd
+  az = (z < 0) ? -z : z
+  hit = 0
+  if (az >= 3) hit = 3
+  else if (az >= 2) hit = 2
+  else if (az >= 1) hit = 1
+  if (rules == "western_electric" && hist != "") {
+    n = split(hist, vals, ",")
+    p2 = (z >= 2 ? 1 : 0); m2 = (z <= -2 ? 1 : 0)
+    p1 = (z >= 1 ? 1 : 0); m1 = (z <= -1 ? 1 : 0)
+    for (i = 1; i <= n && i <= 2; i++) {
+      v = vals[i] + 0
+      if (v >= 2) p2++
+      if (v <= -2) m2++
+    }
+    for (i = 1; i <= n && i <= 4; i++) {
+      v = vals[i] + 0
+      if (v >= 1) p1++
+      if (v <= -1) m1++
+    }
+    if ((p2 >= 2 || m2 >= 2) && hit < 3) hit = 3
+    else if ((p1 >= 4 || m1 >= 4) && hit < 2) hit = 2
+  }
+  if (hit < min_s) { print "none"; exit }
+  print hit "sigma"
+}')
+
+[ "$tier" = "none" ] && exit 0
+
+ts=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+record_id="triage-$(date -u +%Y%m%d%H%M%S)"
+jq -nc \
+  --arg id "$record_id" \
+  --arg ts "$ts" \
+  --arg metric "$metric" \
+  --arg window "${window:-30d}" \
+  --arg rules "${rules:-western_electric}" \
+  --arg tier "$tier" \
+  --arg routes "${routes_3sigma:-}" \
+  --argjson value "$CURRENT_VALUE" \
+  --argjson mean "$MEAN" \
+  --argjson stddev "$STDDEV" \
+  '{id:$id,timestamp:$ts,metric:$metric,window:$window,rules:$rules,tier:$tier,routes:(if $tier == "3sigma" and $routes != "" then $routes else null end),value:$value,mean:$mean,stddev:$stddev}' >> triage-log.jsonl
+
+[ "$tier" = "1sigma" ] && exit 0
+
+if git rev-parse --show-toplevel > /dev/null 2>&1; then
+  git switch -c "$record_id" > /dev/null 2>&1 || git switch "$record_id" > /dev/null 2>&1 || true
+fi
+
+route_note=""
+if [ "$tier" = "3sigma" ] && [ -n "${routes_3sigma:-}" ]; then
+  route_note=" Route escalation to: $routes_3sigma."
+fi
+
+claude -p "Diagnose this $tier anomaly for metric $metric with record_id=$record_id, value=$CURRENT_VALUE, mean=$MEAN, and stddev=$STDDEV.${route_note} Draft intent/$record_id/intent.md only, then stop for human triage with /sdlc:triage." \
+  --allowedTools "$tools_2sigma" \
+  --output-format json

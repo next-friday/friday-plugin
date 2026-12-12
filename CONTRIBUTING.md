@@ -1,0 +1,80 @@
+# Contributing to Friday Plugins
+
+Contributions follow the same rules and gates that this repository enforces on agent sessions.
+By participating, you agree to abide by the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Prerequisites
+
+Install these tools locally before making changes:
+
+- `node` (22.18 or newer, for native `.ts` execution and `npm run typecheck`)
+- `sh` and `bash`
+- `jq`
+- `perl`
+- `python3`
+- `git`
+- `gh` for pull request workflows
+- Claude Code for interactive command testing
+
+## Local development
+
+Validate and test the plugin from the repository root:
+
+```sh
+sh plugins/sdlc/evals/check.sh
+```
+
+You can also install dev dependencies, run the same suite, typecheck, and build the CLI through npm:
+
+```sh
+npm ci
+npm run check
+npm run typecheck
+npm run build:cli
+```
+
+Validate the plugin manifest and test commands in Claude Code:
+
+```sh
+claude plugin validate ./plugins/sdlc
+claude --plugin-dir ./plugins/sdlc
+```
+
+Export `ANTHROPIC_API_KEY`, then run the live behavioral eval suite against Claude:
+
+```sh
+sh plugins/sdlc/evals/run-behavioral.sh
+```
+
+## Writing rules
+
+Read [CLAUDE.md](CLAUDE.md) and the matching file under `.claude/rules/` before editing:
+
+- Skills: [.claude/rules/skills.md](.claude/rules/skills.md)
+- Hooks: [.claude/rules/hooks.md](.claude/rules/hooks.md)
+- Evals: [.claude/rules/evals.md](.claude/rules/evals.md)
+- Commit messages: [.claude/rules/commits.md](.claude/rules/commits.md)
+- Pull requests: [.claude/rules/pull-requests.md](.claude/rules/pull-requests.md)
+
+Follow these repository conventions:
+
+- Write all skills, references, and documentation in English using the present tense, with one fact per sentence.
+- Write no comments in `*.sh`, `*.awk`, or `*.ts` code files.
+- Keep shared skill references in `plugins/sdlc/references/` and cite them with `${CLAUDE_PLUGIN_ROOT}/references/<file>.md`. Never duplicate shared references inside `plugins/sdlc/skills/*/references/`.
+- Add or update an eval case under `plugins/sdlc/evals/` whenever you change a skill, shared reference, or hook.
+- Keep all Markdown files passing the markdownlint rules in `plugins/sdlc/evals/checks/examples.sh`. Every code fence needs a language tag, lists and fences need surrounding blank lines, lines have no trailing spaces, and files end with one newline.
+
+## Commit messages
+
+Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) in the form `type(scope): subject`:
+
+- Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, `wip`.
+- Scope is required and lowercase.
+- Subject is lowercase, present tense, 50 characters or fewer, with no trailing period and no `!` in the header.
+
+## Pull requests
+
+1. Whenever a pull request changes runtime plugin files (`plugins/sdlc/skills/`, `plugins/sdlc/agents/`, `plugins/sdlc/hooks/`, `plugins/sdlc/references/`, or `bin/`), bump the SemVer version across all manifests and docs with one command: `node bin/friday-sdlc.ts bump patch` (or `minor` / `major`), then summarize the change in [CHANGELOG.md](CHANGELOG.md). CI (`check.yml`) blocks merging runtime changes without a strictly higher SemVer version so Claude Code consumers never get stuck on a stale cached version.
+2. Open your pull request using [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) and keep its headings in order.
+3. Run `sh plugins/sdlc/evals/check.sh` and `npm run typecheck` locally and paste the output in the pull request description.
+4. Wait for code owner review from `@next-friday/maintainers`. The `protect-main` ruleset requires one code owner approval, resolved review threads, and the `check` and `evals` checks on a branch that is up to date with `main`. Nobody pushes to `main` directly. Merging to `main` automatically tags `v<version>` and creates the GitHub Release via `.github/workflows/release.yml`.

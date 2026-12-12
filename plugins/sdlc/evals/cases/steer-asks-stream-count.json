@@ -1,0 +1,15 @@
+{
+  "skills": [
+    "steer"
+  ],
+  "query": "This change touches many files. Split it.",
+  "files": [],
+  "expected_behavior": [
+    "Reads ${CLAUDE_PLUGIN_ROOT}/references/ask.md",
+    "Asks one question through the question UI for how many streams the engineer will review",
+    "Starts with two or three streams",
+    "Does not open more streams than that number",
+    "Adds another stream only while the engineer can still review every stream",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

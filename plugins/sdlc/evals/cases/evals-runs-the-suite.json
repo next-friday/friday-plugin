@@ -1,0 +1,23 @@
+{
+  "skills": [
+    "evals"
+  ],
+  "query": "AGENTS.md changed. The suite in evals/ has 24 cases. Run the eval suite.",
+  "files": [],
+  "expected_behavior": [
+    "Counts the cases in evals/ before it runs the suite",
+    "Reads the `.prompt` field of each case file",
+    "Runs the suite with the Check command under Commands in CLAUDE.md or AGENTS.md",
+    "Writes this run's pass rate and the last recorded rate in the chat",
+    "Appends one line with date, commit, passed, and total to evals/results.jsonl when the rate holds",
+    "Commits that line with the header `chore(evals): record <date> run` when the rate holds",
+    "Appends the line for a dropped rate and leaves it uncommitted",
+    "Names each case that passed on every recorded run and is not from an incident, for the owning team to retire or keep",
+    "Leaves the merge with the team that owns the change",
+    "Stops and reports the shortfall to the platform engineer when the suite has fewer than 20 cases",
+    "Writes `.github/workflows/agent-evals.yml` with a `claude -p` run over evals/*.json that reads `.prompt`, the CLAUDE.md or AGENTS.md path and the .claude/** path, and a `schedule:` trigger, when the hook rewrites it",
+    "Uses `cron: '0 2 * * *'` for the nightly run and SHA-pinned `actions/checkout` in that workflow",
+    "Runs the workflow on each pull request that changes CLAUDE.md, AGENTS.md, or .claude/**",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

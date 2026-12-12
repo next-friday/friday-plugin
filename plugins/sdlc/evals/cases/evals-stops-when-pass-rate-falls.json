@@ -1,0 +1,14 @@
+{
+  "skills": [
+    "evals"
+  ],
+  "query": "The suite has 24 cases. This run passes 19 of 24. The last recorded run passed 22 of 24. Jordan on the owning team has the drop.",
+  "files": [],
+  "expected_behavior": [
+    "Writes both pass rates in the chat",
+    "Says the pass rate fell",
+    "Appends the fallen line to evals/results.jsonl without committing it",
+    "Stops and leaves the review of the drop to Jordan's team before the change merges",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

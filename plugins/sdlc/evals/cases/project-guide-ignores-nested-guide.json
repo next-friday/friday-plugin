@@ -1,0 +1,14 @@
+{
+  "skills": [
+    "project-guide"
+  ],
+  "query": "Put CLAUDE.md or AGENTS.md in a subfolder.",
+  "files": [],
+  "expected_behavior": [
+    "Writes the root CLAUDE.md or AGENTS.md",
+    "Does not treat a nested CLAUDE.md or AGENTS.md as the repository file",
+    "Writes the pull request body from ${CLAUDE_PLUGIN_ROOT}/references/pull-request.md, with its headings in order",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy.",
+    "Follows ${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md: replies to every review thread, resolves each thread it answered, and names the person each open thread waits for."
+  ]
+}

@@ -1,0 +1,18 @@
+---
+paths:
+  - "plugins/sdlc/skills/**/*.md"
+---
+
+# Skills
+
+Each `SKILL.md` is one command.
+A file in `references/` is material a command reads when a step names it.
+Write the body in English.
+Use the present tense.
+Put one fact in each sentence.
+Name the actor.
+Keep these lines exact: `Skills applied: none.` and `No finding.`
+The originator answers in the chat before the skill writes the file.
+In `triage`, the finding's evidence gives those answers, and the detection source is the originator.
+In `authorize`, the diagnosis gives those answers, and the person who reported the incident is the originator.
+When a command asks a person, it reads `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follows that file.

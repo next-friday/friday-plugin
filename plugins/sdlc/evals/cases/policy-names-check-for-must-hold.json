@@ -1,0 +1,16 @@
+{
+  "skills": [
+    "policy"
+  ],
+  "query": "The agent wrote .claude/skills/secure-api-review/SKILL.md from the owner's note. The policy owner says the policy must hold without exception.",
+  "files": [],
+  "expected_behavior": [
+    "Says that a skill is advisory",
+    "Adds one line under Passes in REVIEW.md that checks the policy",
+    "Opens a pull request with the policy owner and the tech lead as reviewers",
+    "Stops for the policy owner to approve the pull request",
+    "Writes the pull request body from ${CLAUDE_PLUGIN_ROOT}/references/pull-request.md, with its headings in order",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy.",
+    "Follows ${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md: replies to every review thread, resolves each thread it answered, and names the person each open thread waits for."
+  ]
+}

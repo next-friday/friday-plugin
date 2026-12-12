@@ -1,0 +1,13 @@
+{
+  "skills": [
+    "evals"
+  ],
+  "source": "review",
+  "query": "Reviewers flagged missing auth middleware in two consecutive pull requests from /sdlc:review. Add a permanent review eval case.",
+  "files": [],
+  "expected_behavior": [
+    "Writes evals/<slug>.json with \"source\": \"review\" for the recurring review finding",
+    "Commits the new eval case with the header `test(evals): add review case <slug>`",
+    "Keeps the review case permanently in the suite and never proposes retiring it"
+  ]
+}

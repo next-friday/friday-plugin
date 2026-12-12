@@ -1,0 +1,65 @@
+name: Agent evals
+
+on:
+  pull_request:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-evals-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check for agent configuration changes
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ]; then
+            run=false
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            while IFS= read -r f; do
+              case "$f" in
+                CLAUDE.md|AGENTS.md|.claude/*|bin/*|plugins/sdlc/skills/*|plugins/sdlc/agents/*|plugins/sdlc/references/*|plugins/sdlc/hooks/*|plugins/sdlc/evals/*) run=true ;;
+              esac
+            done <<EOF
+          $changed
+          EOF
+          fi
+          [ "$run" = true ] || echo "No agent configuration change. The eval check passes without a run."
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.scope.outputs.run == 'true'
+        with:
+          node-version: '22'
+      - name: Install jq and perl
+        if: steps.scope.outputs.run == 'true'
+        run: sudo apt-get update && sudo apt-get install -y jq perl
+      - name: Install Claude Code
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION:-stable}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Run behavioral eval suite
+        if: steps.scope.outputs.run == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            echo "ANTHROPIC_API_KEY secret is not configured; skipping model-backed eval run."
+            exit 0
+          fi
+          sh plugins/sdlc/evals/run-behavioral.sh

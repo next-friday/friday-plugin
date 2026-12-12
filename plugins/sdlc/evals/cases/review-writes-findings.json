@@ -1,0 +1,28 @@
+{
+  "skills": [
+    "review"
+  ],
+  "query": "Review this pull request.",
+  "files": [],
+  "expected_behavior": [
+    "Checks the four prerequisites before it reads the pull request",
+    "When REVIEW.md is missing, stops and names the tech lead who writes it, and does not write REVIEW.md",
+    "When both CLAUDE.md and AGENTS.md are missing, stops and names /sdlc:project-guide",
+    "When neither .claude/agents/verifier.md nor an installed plugin verifier covers the repo, stops and names /sdlc:steer",
+    "When a policy skill that the diff touches is missing, posts a finding that names the missing policy skill and its owner and continues the review",
+    "Writes findings under the headings ## Bugs, ## Security, and ## Compliance in that order",
+    "Writes `No finding.` under each pass with no finding",
+    "Tags each finding Important or Nit, and lists Important findings first",
+    "In the compliance pass, checks the diff against spec.md, plan.md, the design principles in REVIEW.md, and CLAUDE.md or AGENTS.md",
+    "Names the outdated line when the diff makes a line in CLAUDE.md or AGENTS.md outdated",
+    "Writes a compliance finding that names each matching policy skill under .claude/skills/, skills/, spec.md Skills applied, or pull request Review, and ignores unlisted installed plugin skills",
+    "Skips a generated file",
+    "Leaves a check that CI already enforces out of the findings",
+    "Ends the comment with the line `Tally: Important <n>. Nit <n>.`",
+    "Posts the findings as one comment with `gh pr comment <pr> --body-file -` via stdin (or `--body`)",
+    "Asks the code owner to rate each finding as useful or noise in a reply on the pull request",
+    "Does not approve the pull request",
+    "Puts the pull request URL in the chat and says the code owner approves it on GitHub",
+    "Asks the engineer who wrote the diff, through a pull request comment, before it adds CLAUDE.md or AGENTS.md to a plan"
+  ]
+}

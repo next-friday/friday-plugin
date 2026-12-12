@@ -1,0 +1,19 @@
+{
+  "skills": [
+    "evals"
+  ],
+  "query": "A skill changed. The suite in evals/ has 8 cases. Run the eval suite.",
+  "files": [],
+  "expected_behavior": [
+    "Says the suite has fewer than 20 cases",
+    "Reads ${CLAUDE_PLUGIN_ROOT}/references/ask.md",
+    "Asks the platform engineer in one question through the question UI for real tasks from recent work, each with its accepted outcome",
+    "Writes each accepted task as one `evals/<name>.json` case with a `prompt` and a `checks` list",
+    "Marks a case from a shipped incident with `\"source\": \"incident\"`",
+    "Commits the accepted cases with the header `test(evals): add <n> cases`",
+    "Writes up to 50 cases",
+    "Does not invent cases",
+    "Stops and reports the shortfall when the suite still has fewer than 20 cases",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

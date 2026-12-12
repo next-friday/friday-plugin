@@ -1,0 +1,16 @@
+{
+  "skills": [
+    "steer"
+  ],
+  "query": "Add a verifier for this split.",
+  "files": [],
+  "expected_behavior": [
+    "Writes .claude/agents/verifier.md",
+    "Sets name to verifier",
+    "Tells the verifier to report and not fix the code",
+    "Commits .claude/agents/verifier.md with the header chore(agents): add verifier subagent",
+    "Gives the verifier no tool that edits files",
+    "Reads CLAUDE.md or AGENTS.md at the start of the session, and names /sdlc:project-guide when neither exists",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

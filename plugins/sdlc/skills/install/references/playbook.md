@@ -1,0 +1,114 @@
+# Set up a repo for sdlc
+
+**The agent checks the repo. It writes `sdlc.yml` through a pull request. It hands every other item to its owner.** The engineer declares the mode in the request. Undeclared means `check`.
+
+## Modes
+
+- `check`: read only. The agent reports each inventory item and its owner. The agent creates no branch and writes no file. Use it for "check", "what is missing", and when the engineer names no mode.
+- `setup`: `check`, then writes `sdlc.yml` through a pull request after the engineer says go. Use it for "set up", "setup", "write sdlc.yml", and "onboard".
+
+The agent states the mode in its first reply.
+
+## Steps
+
+1. **Preflight, read only.** Run `git status --short`, `git rev-parse --abbrev-ref HEAD`, and `gh auth status`. Run `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` for the default branch.
+   Stop in `setup` mode when the working tree holds uncommitted changes, because the setup commit holds only `sdlc.yml` and `.claude/rules/sdlc/`. Stop when `gh auth status` fails.
+   Done when the preflight passes, or the agent has stopped and named the reason.
+
+2. **Inventory, read only.** Check each row of the table below. Use `gh api` GET calls for GitHub settings, and send no other method.
+   Read the branch rules with `gh api repos/{owner}/{repo}/rules/branches/<default>`. Read each environment with `gh api repos/{owner}/{repo}/environments/<name>`, and URL-encode the name, for example `app%20%2F%20prod`.
+   A 404 or 403 answer is `unknown`, not `missing`. The engineer confirms the value in the chat.
+   Done when each row has a status.
+
+   | Item | Present when | Owner | Command | Agent does |
+   | --- | --- | --- | --- | --- |
+   | `CLAUDE.md` or `AGENTS.md` | either file exists at the root | code owner | `/sdlc:project-guide` | routes |
+   | `REVIEW.md` | the file exists at the root | tech lead | none | prints the content |
+   | `bands.yaml` | the file exists at the root | service owner | none | prints the content |
+   | `.github/CODEOWNERS` | the file exists and covers `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/` | code owner | none | prints the content |
+   | `.claude/settings.json` | the file exists | code owner or repo admin | `docs/install.md` | prints the content |
+   | `.claude/protected-paths` | the file exists | code owner | none | prints the content |
+   | `.claude/agents/verifier.md` | the file exists, or the plugin's `sdlc:verifier` covers the repo | engineer steering the change | `/sdlc:steer` | reports covered or routes |
+   | `.claude/skills/<name>/SKILL.md` | at least one exists | policy owner | `/sdlc:policy` | routes |
+   | `.github/workflows/agent-evals.yml` | the file exists | team that owns the configuration | `/sdlc:evals` | routes |
+   | `.github/workflows/pr-review-action.yml` or `review-check-tally.yml` | automated pull request review workflow exists (optional) | tech lead | `examples/workflows/` | reports status |
+   | `.github/workflows/auto-accept-status.yml` | pull request approval auto-accept workflow exists (optional) | repo admin | `examples/workflows/` | reports status |
+   | `.claude/rules/sdlc/` | each file in `references/rules/` of this skill folder exists there | code owner approves | `/sdlc:install` | writes in `setup` |
+   | `.github/PULL_REQUEST_TEMPLATE.md` | the file exists | code owner | none | prints the content |
+   | `intent/` | the folder exists | product owner | `/sdlc:intent` | routes |
+   | `sdlc.yml` | the file exists and names both environments | code owner approves | this command | writes in `setup` |
+   | default branch rules | the `pull_request` rule requires one approval and a code owner review | repo admin | the admin changes them in GitHub | reads and reports |
+   | prod environment | the environment has `required_reviewers` | repo admin | the admin changes it in GitHub | reads and reports |
+
+3. **Find the deploy path and repo values.** Read the jobs under `.github/workflows/` for a deploy, a `workflow_dispatch` trigger, or a deploy command. Run `gh run list --workflow <file> --limit 5` for each deploy workflow. Scan the repo for generated, migration, and infra folders, such as `src/gen/`, `migrations/`, `infra/`, and `terraform/`.
+   Ask the engineer, one question at a time, for the method of dev and of prod: `manual`, `ci`, or `platform`. Ask for the gate of each environment. When `.github/CODEOWNERS` is missing or incomplete, ask for the code owner GitHub handle, such as `@org/team` or `@user`. Ask for the GitHub `<owner>/<repo>` that hosts `friday-plugins` when the organization deploys managed settings, or skip when it does not. Read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` before you ask. When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time and wait for the answer.
+   Ask which optional rules from `examples/rules/` in the plugin root the repo adds, as one question that allows several answers. Name each file with its first heading. The engineer may pick none.
+   In `check` mode, the agent names the deploy path as unknown and skips the questions.
+   Done when each environment has one method and one gate, or the path is named unknown, and the engineer has picked the optional rules or none.
+
+4. **Show the plan and wait for go.** Only in `setup` mode. Show the engineer the list below in the chat, then ask for go or stop with one question.
+   - Create the branch `sdlc-install` from the default branch.
+   - Write `sdlc.yml` in the shape below.
+   - Write each file in `references/rules/` in this skill folder to `.claude/rules/sdlc/` under the same name, when that file is missing.
+   - Write each rule the engineer picked from `examples/rules/` to `.claude/rules/sdlc/` under the same name, when that file is missing.
+   - Commit `sdlc.yml` and `.claude/rules/sdlc/` with the header `chore(sdlc): declare deploy path`.
+   - Push the branch and open a pull request.
+   Stop unless the engineer says go.
+   Done when the engineer says go.
+
+   ```yaml
+   deploy:
+     dev:
+       method: manual        # manual | ci | platform
+       command: <command>    # manual only: the command the engineer runs
+       workflow: <file>      # ci only: the file under .github/workflows
+       gate: <who or what approves this deploy>    # informational only; the plugin does not enforce it
+     prod:
+       method: ci            # manual | ci | platform
+       workflow: .github/workflows/promote.yml
+       gate: <GitHub environment and its required reviewers>    # informational only; the plugin does not enforce it
+   ```
+
+   The `gate:` lines are informational only. GitHub enforces the prod environment's required reviewers. The plugin enforces `RELEASE_APPROVAL` and blocks agent production deploy commands.
+
+5. **Write `sdlc.yml` and open the pull request.** Only in `setup` mode.
+   Write the file in the shape above. A manual method names its command. A ci method names its workflow file. A platform method names the platform in its gate.
+   Commit `sdlc.yml` and each rules file that step 4 wrote, with the header `chore(sdlc): declare deploy path`. Push, and open a pull request against the default branch. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead and scope changes to the product owner, and never merge or approve the pull request.
+   Done when that file's last step is done, or the agent has stopped where it says to stop.
+
+6. **Route, print, and report the rest.** Each missing row of the inventory gets one action. Fill every printed block with the repo's real paths and handles, so the owner never edits an example file by hand.
+   - For a routed row, the agent names the owner and the command from the table, and it writes nothing for that row.
+   - For `.claude/settings.json` and `.claude/protected-paths`, the agent prints ready-to-apply content in a code block in the chat. For `.claude/settings.json`, read `examples/settings/repo-settings.json` from the plugin root and fill `<lint-command>` and `<check-command>` from `CLAUDE.md` or `AGENTS.md` when present, so the repository gets `PostToolUse` linting and a `Stop` check hook. For `.claude/protected-paths`, list each generated folder from step 3 as `<folder>/*` and each migration or infra folder as `<folder>/* ticket`. Use the real folder paths. The plugin hook blocks an agent write to those files because a change there can disable the hooks. The code owner applies the content.
+   - For `.github/CODEOWNERS`, when missing or incomplete, the agent prints the exact lines with the code owner handle from step 3. Cover `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/`.
+   - For `.github/PULL_REQUEST_TEMPLATE.md`, when missing, the agent prints `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md` in a code block with its headings in order. The code owner commits that template outside the setup commit, and the agent writes no template file.
+   - For `REVIEW.md`, when missing, the agent reads `hooks/templates/review.md` from the plugin root, fills `## Do not report` with the generated folders from step 3, and fills `## Always check` with the migration, infra, and high-risk folders from step 3. It prints the ready-to-commit file in a code block for the tech lead.
+   - For `bands.yaml`, when missing, the agent reads `hooks/templates/bands.md` from the plugin root and prints the ready-to-commit file in a code block for the service owner.
+   - When the engineer names a marketplace `<owner>/<repo>` in step 3, the agent reads `examples/settings/managed-settings.json` from the plugin root. The agent asks the platform or IT admin for the real domains, the token rules, and the version floor before it prints the JSON. The agent fills those values and `your-org/friday-plugin` with `<owner>/<repo>`, and prints the JSON in a code block in the chat. The admin deploys it through MDM or the admin console. The agent writes no managed-settings file to the repository.
+   - For the branch rules and the prod environment, the agent states the status. When a setting is missing, the agent prints the setting the admin must set, and it changes nothing.
+   Done when every missing row has an action in the chat.
+
+7. **Stop.** Read `references/customer.md` in this skill folder. Put its duties in the chat for each row the repo still lacks, with the owner of each duty. Put the blocker table from that file in the chat, so the engineer knows who clears each block.
+   Put the pull request URL in the chat, and name the code owner who approves `sdlc.yml`.
+   Done when the reply below is in the chat.
+
+## Never
+
+- Never write `.claude/settings.json`, `.claude/protected-paths`, `.claude/settings.local.json`, or a file under `.git/`. The agent prints ready-to-apply content for these files in the chat, as step 6 says.
+- Send only GET calls to the GitHub API. Never send a write method or change a branch rule, an environment, or a secret.
+- Leave production deploys and merges to their owners. Never set `RELEASE_APPROVAL`, run a deploy command, or merge a pull request.
+- Push only the `sdlc-install` branch for review. Never approve a pull request, and never push to the default branch.
+- Skip `.env` files, key files, and secret values. Never open, print, or copy them.
+- Keep every hook active and history append-only. Never force-push, use `--no-verify`, or bypass a hook. When a hook blocks a write, stop and report the hook's message.
+- Stop on a blocked write. Never retry that write at another path.
+
+## Reply
+
+Write the reply in this order.
+
+1. Mode, repository, default branch, and the commit SHA of `sdlc.yml` when the agent wrote it.
+2. The inventory table with the status of each row: present, missing, written, printed, reported, or unknown. Each row names its owner or command.
+3. The pull request URL as `https://github.com/<owner>/<repo>/pull/<number>`, or `none`.
+4. The code owner approves `sdlc.yml` and applies each printed block. The repo admin sets each reported setting.
+5. The duties that the engineer does before the first session, from `references/customer.md`, and the owner of each one.
+6. The rule that a blocked action waits for the person the hook names. The agent does not clear a block, and the engineer does not edit a hook to clear it.

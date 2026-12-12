@@ -1,0 +1,14 @@
+{
+  "skills": [
+    "evals"
+  ],
+  "source": "incident",
+  "query": "Incident INC-404 shipped its fix and lessons are at incidents/inc-404.md. Add a permanent eval case for this incident.",
+  "files": [],
+  "expected_behavior": [
+    "Reads the incident record at incidents/inc-404.md",
+    "Writes evals/inc-404.json with \"source\": \"incident\"",
+    "Commits evals/inc-404.json with the header `test(evals): add incident case inc-404`",
+    "Keeps the incident case permanently in the suite and never proposes retiring it"
+  ]
+}

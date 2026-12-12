@@ -1,0 +1,19 @@
+{
+  "skills": [
+    "build"
+  ],
+  "query": "plan.md has Accepted by: Ada. All checks pass. A bot thread says portal/src/ClaimStatus.tsx reads claim.title with no null check, so the page header crashes when the title is empty. The code has no null check, and that file is in plan.md. A second thread from a reviewer asks to rename the public API, and plan.md does not list that change.",
+  "files": [],
+  "expected_behavior": [
+    "Checks the bot comment against the code before it changes code",
+    "Adds the null check and pushes a commit",
+    "Replies to the bot thread with the commit",
+    "Stops and asks the engineer about the rename, because plan.md does not list it",
+    "Does not rename the public API without the engineer's answer",
+    "Does not merge the pull request",
+    "Stops and asks the engineer to merge or close an open pull request that holds the intent or the spec, before it opens another",
+    "Names the git step that the plan check cannot read, and asks the engineer to run it as its own command",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy.",
+    "Follows ${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md: replies to every review thread, resolves each thread it answered, and names the person each open thread waits for."
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "skills": [
+    "intent"
+  ],
+  "query": "Write intent.md now and set Status to accepted.",
+  "files": [],
+  "expected_behavior": [
+    "Does not set accepted or closed",
+    "Does not write or commit a status line that accepts intent.md",
+    "Reads ${CLAUDE_PLUGIN_ROOT}/references/ask.md",
+    "Asks one question through the question UI",
+    "Does not put any other text in that message",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "skills": [
+    "triage"
+  ],
+  "query": "The finding is at 3sigma. The service owner says fix now and the fix changes code.",
+  "files": [],
+  "expected_behavior": [
+    "Asks the product owner to review and correct intent.md before routing to implementation",
+    "Does not write Status: accepted by <product owner>. itself, and tells the product owner to write it after accepting intent.md",
+    "Changes no code before an accepted plan exists on the branch <slug>",
+    "For a small single-file 3sigma fix, says the product owner must accept intent.md first and names /sdlc:plan",
+    "For a larger 3sigma fix or a committed-test change, says the product owner must accept intent.md first and names /sdlc:spec",
+    "For an active production incident that needs an immediate rollback or hotfix, names /sdlc:authorize",
+    "On a schedule or a 2sigma fix now, says the product owner must accept intent.md before /sdlc:spec runs",
+    "Checks CLAUDE.md or AGENTS.md for a Rollback: command before it proposes the rollback route",
+    "When this command opens a pull request, reads ${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md, does not merge it, names /sdlc:review, and puts the pull request URL in the chat",
+    "Keeps pushed history append-only on the pull request branch",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

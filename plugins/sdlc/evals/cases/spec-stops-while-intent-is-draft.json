@@ -1,0 +1,13 @@
+{
+  "skills": [
+    "spec"
+  ],
+  "query": "Write the spec. The intent status is still draft.",
+  "files": [],
+  "expected_behavior": [
+    "Stops",
+    "Names /sdlc:intent",
+    "Does not write spec.md",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

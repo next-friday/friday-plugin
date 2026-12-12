@@ -1,0 +1,3 @@
+prefix=(tbd|tba|tbc|t[.]b[.]d|todo|fixme|n/a)([^a-z]|$)
+exact=^(tbd|tba|tbc|t[.]b[.]d|t[.]b[.]a|todo|fixme|n/a|na|unknown|untitled|placeholder|xxx|pending|later|to be (determined|decided|confirmed)|-+|=+|~+|#+|[?]+|…|[.]+)$
+accepted=none|nobody|x+

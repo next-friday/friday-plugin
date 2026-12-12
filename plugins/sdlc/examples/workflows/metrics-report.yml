@@ -1,0 +1,57 @@
+name: SDLC process metrics
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      window_days:
+        description: 'Rolling window in days'
+        required: false
+        default: '30'
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute SDLC process metrics
+        env:
+          GH_TOKEN: ${{ github.token }}
+          METRICS_OUT: metrics-report.json
+          METRICS_MD: metrics-report.md
+          MAX_REWORK_RATE: '0.35'
+          MIN_EVAL_PASS_RATE: '0.90'
+          MAX_PR_CYCLE_HOURS: '72'
+          MAX_TRIAGE_3SIGMA: '3'
+          WINDOW_DAYS: ${{ inputs.window_days || '30' }}
+        run: |
+          printf '%s' "$WINDOW_DAYS" | grep -Eq '^[1-9][0-9]*$' || { echo "window_days must be a positive integer." >&2; exit 1; }
+          sh .github/scripts/metrics-report.sh "$WINDOW_DAYS"
+          cat metrics-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload metrics report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sdlc-metrics-report
+          path: |
+            metrics-report.json
+            metrics-report.md
+
+      - name: Open drift alert issue for leadership
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          alerts=$(jq '.drift_alerts | length' metrics-report.json)
+          [ "$alerts" -gt 0 ] || exit 0
+          gh issue create \
+            --title "chore(metrics): SDLC process drift detected ($(date -u +%Y-%m-%d))" \
+            --body-file metrics-report.md

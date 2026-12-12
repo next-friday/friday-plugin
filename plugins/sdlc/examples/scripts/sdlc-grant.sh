@@ -1,0 +1,75 @@
+#!/bin/sh
+set -e
+
+if [ -n "${CLAUDECODE:-}" ]; then
+  echo "Run sdlc-grant.sh in your own terminal, not inside Claude Code." >&2
+  exit 2
+fi
+
+command -v jq > /dev/null 2>&1 || { echo "Install jq before running sdlc-grant.sh." >&2; exit 1; }
+
+top=$(git rev-parse --show-toplevel 2> /dev/null || true)
+[ -n "$top" ] || { echo "Run sdlc-grant.sh inside a git repository." >&2; exit 1; }
+gitdir=$(git -C "$top" rev-parse --git-common-dir 2> /dev/null || git -C "$top" rev-parse --git-dir 2> /dev/null)
+case "$gitdir" in /*) ;; *) gitdir="$top/$gitdir" ;; esac
+grant="$gitdir/sdlc-grant.json"
+
+action="${1:-}"
+value="${2:-}"
+ttl="${3:-}"
+
+case "$action" in
+  revoke)
+    rm -f "$grant"
+    echo "Revoked local sdlc grants."
+    exit 0
+    ;;
+  status)
+    if [ ! -f "$grant" ]; then
+      echo "No active sdlc grants."
+      exit 0
+    fi
+    cat "$grant"
+    exit 0
+    ;;
+  release)
+    [ -n "$value" ] || value="HEAD"
+    [ -n "$ttl" ] || ttl="15"
+    ;;
+  ticket)
+    [ -n "$ttl" ] || ttl="30"
+    ;;
+  *)
+    echo "Usage: sdlc-grant.sh <release [sha] [min]|ticket <id> [min]|status|revoke>" >&2
+    exit 1
+    ;;
+esac
+
+[ -n "$value" ] || { echo "Missing value for $action." >&2; exit 1; }
+case "$value" in -*) echo "Invalid value for $action: $value" >&2; exit 1 ;; esac
+printf '%s' "$ttl" | grep -Eq '^[1-9][0-9]*$' && [ "$ttl" -le 1440 ] || { echo "TTL must be an integer between 1 and 1440 minutes." >&2; exit 1; }
+
+now=$(date +%s)
+expires=$((now + ttl * 60))
+base='{}'
+[ -f "$grant" ] && jq -e . "$grant" > /dev/null 2>&1 && base=$(cat "$grant")
+
+umask 077
+tmp_grant=$(mktemp "$gitdir/sdlc-grant.XXXXXX")
+trap 'rm -f "$tmp_grant"' EXIT
+
+if [ "$action" = release ]; then
+  sha=$(git -C "$top" rev-parse --verify "${value}^{commit}" 2> /dev/null || true)
+  [ -n "$sha" ] || { echo "Commit not found: $value" >&2; exit 1; }
+  printf '%s' "$base" | jq --arg sha "$sha" --argjson exp "$expires" '.release_approval = {sha: $sha, expires: $exp}' > "$tmp_grant"
+  chmod 600 "$tmp_grant"
+  mv -f "$tmp_grant" "$grant"
+  echo "Granted release approval for $sha for ${ttl}m."
+else
+  branch=$(git -C "$top" symbolic-ref --short HEAD 2> /dev/null || true)
+  [ -n "$branch" ] || { echo "HEAD is detached. Switch to a branch before granting a ticket." >&2; exit 1; }
+  printf '%s' "$base" | jq --arg id "$value" --arg br "$branch" --argjson exp "$expires" '.change_ticket = {id: $id, branch: $br, expires: $exp}' > "$tmp_grant"
+  chmod 600 "$tmp_grant"
+  mv -f "$tmp_grant" "$grant"
+  echo "Granted change ticket $value on branch $branch for ${ttl}m."
+fi

@@ -1,0 +1,16 @@
+{
+  "skills": [
+    "evals"
+  ],
+  "query": "A skill under .claude/skills changed. The suite in evals/ has 22 cases, and one case has \"source\": \"incident\". The repository has no .github/workflows/agent-evals.yml and no evals/check.sh. Run the eval suite.",
+  "files": [],
+  "expected_behavior": [
+    "Writes .github/workflows/agent-evals.yml from the template",
+    "Writes evals/check.sh from the scorer template and makes it executable",
+    "Commits the workflow and the scorer together in one commit with the header chore(evals): add scorer and workflow",
+    "Does not name the incident case for retirement",
+    "Commits an incident case from the owning team as evals/<name>.json with the header test(evals): add incident case <name>, in its own commit",
+    "Commits a recurring review case with source set to review and the header test(evals): add review case <name>, and never names it for retirement",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "name": "friday-plugin",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Friday Plugins. The sdlc agent plugin runs an AI-native software development lifecycle in Claude Code.",
+  "homepage": "https://github.com/next-friday/friday-plugin#readme",
+  "bugs": {
+    "url": "https://github.com/next-friday/friday-plugin/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/next-friday/friday-plugin.git"
+  },
+  "license": "MIT",
+  "author": "Next Friday",
+  "bin": {
+    "friday-sdlc": "./dist/bin/friday-sdlc.js"
+  },
+  "files": [
+    "bin/friday-sdlc.ts",
+    "dist/bin/friday-sdlc.js",
+    "tsconfig.json",
+    "tsconfig.bin.json",
+    "plugins/sdlc/.claude-plugin/",
+    "plugins/sdlc/agents/",
+    "plugins/sdlc/docs/",
+    "plugins/sdlc/examples/",
+    "plugins/sdlc/hooks/",
+    "plugins/sdlc/references/",
+    "plugins/sdlc/skills/",
+    "plugins/sdlc/package.json",
+    "plugins/sdlc/README.md",
+    ".claude-plugin/marketplace.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "keywords": [
+    "friday",
+    "sdlc",
+    "agent-plugin",
+    "claude-code"
+  ],
+  "scripts": {
+    "build:cli": "tsc -p tsconfig.bin.json && node -e \"import('node:fs').then(f=>f.chmodSync('dist/bin/friday-sdlc.js',0o755))\"",
+    "prepare": "npm run build:cli",
+    "check": "sh plugins/sdlc/evals/check.sh",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

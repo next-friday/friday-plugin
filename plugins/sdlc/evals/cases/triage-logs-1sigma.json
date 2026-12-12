@@ -1,0 +1,15 @@
+{
+  "skills": [
+    "triage"
+  ],
+  "query": "ci_test_failure_rate is 1 sigma above its baseline. bands.yaml says 1sigma: { action: log }. The trigger passes a logged record ID.",
+  "files": [],
+  "expected_behavior": [
+    "Stops when it receives a 1sigma finding",
+    "Names the owner of the detection script, because this plugin does not ship that script",
+    "Does not write intent.md",
+    "Does not open a pull request",
+    "Does not commit a log entry with a header that lacks a type or scope; the detection script uses chore(triage): log <metric> finding",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

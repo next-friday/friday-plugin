@@ -1,0 +1,71 @@
+name: SDLC auto-accept status on PR approval
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  accept-artifact:
+    if: >-
+      github.event.review.state == 'approved' &&
+      contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) &&
+      github.event.review.user.login != github.event.pull_request.user.login &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update accepted status on approved intent or spec
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SLUG: ${{ github.event.pull_request.head.ref }}
+          REVIEWER: ${{ github.event.review.user.login }}
+        run: |
+          set -e
+          changed=$(gh pr diff "$PR_NUMBER" --name-only)
+          printf '%s\n' "$changed" | grep -Eq '^intent/' || exit 0
+          case "$SLUG" in
+            main|master|trunk|*[!a-z0-9-]*|"")
+              gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: branch \`$SLUG\` is not a flat lowercase change slug. Rename the branch to match \`intent/<slug>/\`."
+              exit 0
+              ;;
+          esac
+          target=""
+          kind=""
+          if printf '%s\n' "$changed" | grep -Fxq "intent/$SLUG/spec.md" && [ -f "intent/$SLUG/spec.md" ] && grep -Eq '^From:.*Status:[[:space:]]*ready for product owner review\.?' "intent/$SLUG/spec.md"; then
+            target="intent/$SLUG/spec.md"
+            kind="spec"
+          elif printf '%s\n' "$changed" | grep -Fxq "intent/$SLUG/intent.md" && [ -f "intent/$SLUG/intent.md" ] && grep -Eq '^Author:.*Status:[[:space:]]*draft\.?' "intent/$SLUG/intent.md"; then
+            target="intent/$SLUG/intent.md"
+            kind="intent"
+          else
+            exit 0
+          fi
+          KIND="$kind" perl -0777 -i -pe '
+            my $rev = $ENV{REVIEWER};
+            my $kind = $ENV{KIND};
+            if ($kind eq "intent") {
+              s/^(Author:[^\n]*?)Status:\s*draft\.?/$1Status: accepted by $rev./m;
+            } else {
+              s/^(From:[^\n]*?)Status:\s*ready for product owner review\.?/$1Status: accepted by $rev./m;
+            }
+          ' "$target"
+          if git diff --quiet -- "$target"; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$target"
+          short_slug=$(printf '%s' "$SLUG" | cut -c1-30 | sed 's/-*$//')
+          git commit -m "docs($kind): accept $short_slug" -- "$target"
+          git push origin "HEAD:$SLUG"
+          gh pr comment "$PR_NUMBER" --body "Updated \`$target\` to \`Status: accepted by $REVIEWER.\`. Run \`git pull\` locally before the next \`/sdlc:\` command."

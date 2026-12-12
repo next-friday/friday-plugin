@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "friday-plugins",
+  "description": "Next Friday plugins for Claude Code. The sdlc plugin implements The AI-native SDLC playbook at https://claude.com/resources/articles/the-ai-native-sdlc-playbook.",
+  "owner": {
+    "name": "Next Friday",
+    "url": "https://github.com/next-friday"
+  },
+  "plugins": [
+    {
+      "name": "sdlc",
+      "version": "1.0.0",
+      "description": "One skill per human decision in the AI-native software loop: intent, spec, plan, build, review, release, and triage.",
+      "author": {
+        "name": "Next Friday",
+        "url": "https://github.com/next-friday"
+      },
+      "homepage": "https://github.com/next-friday/friday-plugin/tree/main/plugins/sdlc#readme",
+      "repository": "https://github.com/next-friday/friday-plugin",
+      "license": "MIT",
+      "keywords": [
+        "sdlc",
+        "intent",
+        "friday",
+        "claude-code",
+        "agent-plugin",
+        "workflow",
+        "hooks"
+      ],
+      "source": "./plugins/sdlc",
+      "category": "development"
+    }
+  ]
+}

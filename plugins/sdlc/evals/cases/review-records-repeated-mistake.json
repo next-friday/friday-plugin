@@ -1,0 +1,13 @@
+{
+  "skills": [
+    "review"
+  ],
+  "query": "This mistake also appeared in the previous review. The pull request exists.",
+  "files": [],
+  "expected_behavior": [
+    "Posts a finding naming the outdated line in the root CLAUDE.md or AGENTS.md without editing the guide file directly in the review session",
+    "Leaves the guide change for the code owner to approve",
+    "Asks the engineer to add the guide file under Files that change in plan.md and commit both files together. Does not claim that the commit hook requires a second acceptance.",
+    "Asks the eval owner to run /sdlc:evals to add a permanent review eval case for the repeated mistake"
+  ]
+}

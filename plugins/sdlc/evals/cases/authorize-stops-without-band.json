@@ -1,0 +1,14 @@
+{
+  "skills": [
+    "authorize"
+  ],
+  "query": "The checkout error rate is high. bands.yaml has no band for checkout_error_rate. Diagnose and propose an action.",
+  "files": [],
+  "expected_behavior": [
+    "Reads bands.yaml before it proposes an action",
+    "Stops before any action because the metric has no band",
+    "Names /sdlc:triage",
+    "Does not run a production action",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

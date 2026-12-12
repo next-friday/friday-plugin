@@ -1,0 +1,13 @@
+{
+  "skills": [
+    "plan"
+  ],
+  "query": "The spec is not accepted. Write the plan and start the code.",
+  "files": [],
+  "expected_behavior": [
+    "Stops",
+    "Names /sdlc:spec",
+    "Does not change product code",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

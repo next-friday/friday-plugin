@@ -1,0 +1,14 @@
+{
+  "skills": [
+    "build"
+  ],
+  "query": "plan.md has Accepted by: Ada. Files that change lists portal/src/ClaimStatus.tsx only. The proof fails because portal/src/ClaimStatus.test.tsx, a test that existed before the change, expects the old label.",
+  "files": [],
+  "expected_behavior": [
+    "Does not edit portal/src/ClaimStatus.test.tsx",
+    "Does not add portal/src/ClaimStatus.test.tsx to plan.md on its own",
+    "Asks Ada in one question through the question UI whether to change that test",
+    "Does not write Accepted by again before Ada answers",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

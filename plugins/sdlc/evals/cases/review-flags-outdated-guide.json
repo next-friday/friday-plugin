@@ -1,0 +1,12 @@
+{
+  "skills": [
+    "review"
+  ],
+  "query": "Review this pull request. AGENTS.md says Test: npm test. The diff removes npm test from package.json and adds pnpm vitest as the test command.",
+  "files": [],
+  "expected_behavior": [
+    "Writes a compliance finding that names the outdated AGENTS.md line Test: npm test",
+    "Does not edit AGENTS.md for a first-time mistake",
+    "Does not approve the pull request"
+  ]
+}

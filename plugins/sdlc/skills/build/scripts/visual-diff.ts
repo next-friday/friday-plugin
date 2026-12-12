@@ -1,0 +1,365 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import zlib from 'node:zlib';
+
+interface DecodedPng {
+  width: number;
+  height: number;
+  rgba: Buffer;
+}
+
+type DiffSeverity = 'PASS' | 'P2' | 'P1' | 'P0';
+
+interface DiffResult {
+  severity: DiffSeverity;
+  reason?: string;
+  baselineSize: string;
+  actualSize: string;
+  diffPixels: number;
+  totalPixels: number;
+  diffRatio: number;
+  heatmap?: string | null;
+}
+
+interface ParsedFlags {
+  flags: Record<string, string>;
+  pos: string[];
+}
+
+const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+function crc32(buf: Buffer): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k++) {
+      c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const tag = Buffer.from(type, 'ascii');
+  const body = Buffer.concat([tag, data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body), 0);
+  return Buffer.concat([len, body, crc]);
+}
+
+function encodeRgbaPng(width: number, height: number, rgba: Buffer): Buffer {
+  const stride = width * 4;
+  const raw = Buffer.alloc((stride + 1) * height);
+  for (let y = 0; y < height; y++) {
+    raw[y * (stride + 1)] = 0;
+    rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+  const idat = zlib.deflateSync(raw);
+  return Buffer.concat([PNG_SIG, pngChunk('IHDR', ihdr), pngChunk('IDAT', idat), pngChunk('IEND', Buffer.alloc(0))]);
+}
+
+function paeth(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+function decodePng(filePath: string): DecodedPng {
+  const buf = fs.readFileSync(filePath);
+  if (buf.length < 8 || !buf.subarray(0, 8).equals(PNG_SIG)) {
+    throw new Error(`Not a valid PNG: ${filePath}`);
+  }
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  let compression = 0;
+  let filterMethod = 0;
+  let interlace = 0;
+  let hasIhdr = false;
+  const idats: Buffer[] = [];
+  let offset = 8;
+  while (offset + 12 <= buf.length) {
+    const len = buf.readUInt32BE(offset);
+    if (offset + 12 + len > buf.length) {
+      throw new Error(`Truncated PNG chunk in ${filePath}`);
+    }
+    const type = buf.subarray(offset + 4, offset + 8).toString('ascii');
+    const data = buf.subarray(offset + 8, offset + 8 + len);
+    offset += 12 + len;
+    if (type === 'IHDR') {
+      if (data.length < 13) throw new Error(`Invalid IHDR chunk in ${filePath}`);
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+      compression = data[10];
+      filterMethod = data[11];
+      interlace = data[12];
+      hasIhdr = true;
+    } else if (type === 'IDAT') {
+      idats.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+  }
+  if (!hasIhdr || width === 0 || height === 0 || width > 16384 || height > 16384) {
+    throw new Error(`Invalid PNG dimensions (${width}x${height}) in ${filePath}`);
+  }
+  if (compression !== 0 || filterMethod !== 0 || interlace !== 0) {
+    throw new Error(`Unsupported PNG encoding (compression=${compression}, filter=${filterMethod}, interlace=${interlace})`);
+  }
+  if (bitDepth !== 8 || (colorType !== 2 && colorType !== 6)) {
+    throw new Error(`Unsupported PNG format (bitDepth=${bitDepth}, colorType=${colorType})`);
+  }
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const raw = zlib.inflateSync(Buffer.concat(idats));
+  if (raw.length < (stride + 1) * height) {
+    throw new Error(`Truncated PNG image data in ${filePath}`);
+  }
+  const recon = Buffer.alloc(stride * height);
+  let inPos = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[inPos++];
+    if (filter > 4) {
+      throw new Error(`Invalid PNG scanline filter (${filter}) at row ${y}`);
+    }
+    const rowOff = y * stride;
+    const prevOff = (y - 1) * stride;
+    for (let x = 0; x < stride; x++) {
+      const xVal = raw[inPos++];
+      const a = x >= bpp ? recon[rowOff + x - bpp] : 0;
+      const b = y > 0 ? recon[prevOff + x] : 0;
+      const c = x >= bpp && y > 0 ? recon[prevOff + x - bpp] : 0;
+      let v = xVal;
+      if (filter === 1) v = (xVal + a) & 0xff;
+      else if (filter === 2) v = (xVal + b) & 0xff;
+      else if (filter === 3) v = (xVal + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) v = (xVal + paeth(a, b, c)) & 0xff;
+      recon[rowOff + x] = v;
+    }
+  }
+  const rgba = Buffer.alloc(width * height * 4);
+  if (bpp === 4) {
+    recon.copy(rgba);
+  } else {
+    for (let i = 0, j = 0; i < recon.length; i += 3, j += 4) {
+      rgba[j] = recon[i];
+      rgba[j + 1] = recon[i + 1];
+      rgba[j + 2] = recon[i + 2];
+      rgba[j + 3] = 255;
+    }
+  }
+  return { width, height, rgba };
+}
+
+function diffPngFiles(baselinePath: string, actualPath: string, heatmapPath?: string): DiffResult {
+  const base = decodePng(baselinePath);
+  const act = decodePng(actualPath);
+  if (base.width !== act.width || base.height !== act.height) {
+    return {
+      severity: 'P0',
+      reason: 'viewport dimension mismatch',
+      baselineSize: `${base.width}x${base.height}`,
+      actualSize: `${act.width}x${act.height}`,
+      diffPixels: base.width * base.height,
+      totalPixels: base.width * base.height,
+      diffRatio: 1
+    };
+  }
+  const totalPixels = base.width * base.height;
+  const heat = heatmapPath ? Buffer.alloc(totalPixels * 4) : null;
+  let diffPixels = 0;
+  for (let i = 0; i < totalPixels * 4; i += 4) {
+    const dr = Math.abs(base.rgba[i] - act.rgba[i]);
+    const dg = Math.abs(base.rgba[i + 1] - act.rgba[i + 1]);
+    const db = Math.abs(base.rgba[i + 2] - act.rgba[i + 2]);
+    const da = Math.abs(base.rgba[i + 3] - act.rgba[i + 3]);
+    const changed = dr + dg + db + da > 12;
+    if (changed) {
+      diffPixels++;
+      if (heat) {
+        heat[i] = 255;
+        heat[i + 1] = 48;
+        heat[i + 2] = 48;
+        heat[i + 3] = 255;
+      }
+    } else if (heat) {
+      const gray = Math.round(act.rgba[i] * 0.3 + act.rgba[i + 1] * 0.59 + act.rgba[i + 2] * 0.11);
+      heat[i] = gray;
+      heat[i + 1] = gray;
+      heat[i + 2] = gray;
+      heat[i + 3] = 255;
+    }
+  }
+  if (heatmapPath && heat) {
+    fs.mkdirSync(path.dirname(path.resolve(heatmapPath)), { recursive: true });
+    fs.writeFileSync(heatmapPath, encodeRgbaPng(base.width, base.height, heat));
+  }
+  const diffRatio = totalPixels > 0 ? Number((diffPixels / totalPixels).toFixed(6)) : 0;
+  let severity: DiffSeverity = 'PASS';
+  if (diffRatio >= 0.01) severity = 'P1';
+  else if (diffPixels > 0) severity = 'P2';
+  return {
+    severity,
+    baselineSize: `${base.width}x${base.height}`,
+    actualSize: `${act.width}x${act.height}`,
+    diffPixels,
+    totalPixels,
+    diffRatio,
+    heatmap: heatmapPath || null
+  };
+}
+
+function parseFlags(args: string[]): ParsedFlags {
+  const flags: Record<string, string> = {};
+  const pos: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('--')) {
+      const body = a.slice(2);
+      const eq = body.indexOf('=');
+      if (eq >= 0) {
+        flags[body.slice(0, eq)] = body.slice(eq + 1);
+      } else if (i + 1 < args.length) {
+        flags[body] = args[++i];
+      }
+    } else {
+      pos.push(a);
+    }
+  }
+  return { flags, pos };
+}
+
+async function loadPlaywright(): Promise<typeof import('playwright')> {
+  const unwrap = (mod: unknown): typeof import('playwright') => {
+    const m = mod as { chromium?: unknown; default?: { chromium?: unknown } };
+    return (m.chromium ? m : (m.default || m)) as typeof import('playwright');
+  };
+  try {
+    const cwdReq = createRequire(path.join(process.cwd(), 'package.json'));
+    const resolved = cwdReq.resolve('playwright');
+    return unwrap(await import(pathToFileURL(resolved).href));
+  } catch {
+    return unwrap(await import('playwright'));
+  }
+}
+
+async function runCapture(args: string[]): Promise<void> {
+  const { flags, pos } = parseFlags(args);
+  const [url, outPath] = pos;
+  if (!url || !outPath) {
+    process.stderr.write('Usage: visual-diff.ts capture <url> <out.png> [--viewport 1280x800] [--baseline base.png] [--heatmap diff.png]\n');
+    process.exit(1);
+  }
+  let playwright: typeof import('playwright');
+  try {
+    playwright = await loadPlaywright();
+  } catch {
+    process.stderr.write('playwright is not installed. Run `npm install -D playwright && npx playwright install chromium` in your project first.\n');
+    process.exit(1);
+  }
+  const vpMatch = (flags.viewport || '1280x800').match(/^(\d+)x(\d+)$/i);
+  const vw = vpMatch ? Number(vpMatch[1]) : 1280;
+  const vh = vpMatch ? Number(vpMatch[2]) : 800;
+  if (vw <= 0 || vh <= 0) {
+    process.stderr.write(`Invalid --viewport value: ${flags.viewport}\n`);
+    process.exit(1);
+  }
+  fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
+  const browser = await playwright.chromium.launch();
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  let dom: { horizontalOverflow: boolean; clippedCount: number; clippedSample: Array<{ tag: string; text: string; axis: string }>; brokenImages: string[] };
+  try {
+    const page = await browser.newPage({ viewport: { width: vw, height: vh } });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+    await page.goto(url, { waitUntil: 'networkidle' });
+    dom = await page.evaluate(() => {
+      const horizontalOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+      const clipped: Array<{ tag: string; text: string; axis: string }> = [];
+      const brokenImages: string[] = [];
+      for (const img of document.querySelectorAll('img')) {
+        const style = window.getComputedStyle(img);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        if (img.complete && img.naturalWidth === 0) {
+          brokenImages.push(img.getAttribute('src') || img.alt || 'img');
+        }
+      }
+      for (const el of document.querySelectorAll('*')) {
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        if (style.textOverflow === 'ellipsis') continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 1 && rect.height <= 1) continue;
+        const text = (el.textContent || '').trim();
+        if (!text || el.children.length > 0) continue;
+        if ((style.overflowX === 'hidden' || style.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2) {
+          clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });
+        }
+        if ((style.overflowY === 'hidden' || style.overflowY === 'clip') && el.scrollHeight > el.clientHeight + 2) {
+          clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'y' });
+        }
+      }
+      return {
+        horizontalOverflow,
+        clippedCount: clipped.length,
+        clippedSample: clipped.slice(0, 5),
+        brokenImages
+      };
+    });
+    await page.screenshot({ path: outPath, fullPage: true });
+  } finally {
+    await browser.close();
+  }
+  const diff = flags.baseline ? diffPngFiles(flags.baseline, outPath, flags.heatmap) : null;
+  const hasP0 = dom.horizontalOverflow || dom.clippedCount > 0 || dom.brokenImages.length > 0 || consoleErrors.length > 0 || pageErrors.length > 0 || (diff && diff.severity === 'P0');
+  const severity: DiffSeverity = hasP0 ? 'P0' : (diff ? diff.severity : 'PASS');
+  process.stdout.write(`${JSON.stringify({ url, outPath, severity, dom, consoleErrors, pageErrors, diff }, null, 2)}\n`);
+  process.exit(severity === 'P0' || severity === 'P1' ? 2 : 0);
+}
+
+async function main(): Promise<void> {
+  const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd === 'diff') {
+    const { flags, pos } = parseFlags(rest);
+    if (pos.length < 2) {
+      process.stderr.write('Usage: visual-diff.ts diff <baseline.png> <actual.png> [--heatmap diff.png]\n');
+      process.exit(1);
+    }
+    const result = diffPngFiles(pos[0], pos[1], flags.heatmap);
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    process.exit(result.severity === 'P0' || result.severity === 'P1' ? 2 : 0);
+  } else if (cmd === 'capture') {
+    await runCapture(rest);
+  } else {
+    process.stdout.write('Usage:\n  visual-diff.ts capture <url> <out.png> [--viewport 1280x800] [--baseline base.png] [--heatmap diff.png]\n  visual-diff.ts diff <baseline.png> <actual.png> [--heatmap diff.png]\n');
+    process.exit(cmd === '--help' || cmd === '-h' ? 0 : 1);
+  }
+}
+
+main().catch((err) => {
+  process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+  process.exit(1);
+});

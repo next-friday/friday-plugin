@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: AI-native SDLC playbook
+    url: https://claude.com/resources/articles/the-ai-native-sdlc-playbook
+    about: The Claude playbook this plugin follows.
+  - name: Claude Code plugins
+    url: https://code.claude.com/docs/en/plugins/overview
+    about: How Claude Code loads a plugin.

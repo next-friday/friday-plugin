@@ -1,0 +1,16 @@
+{
+  "skills": [
+    "help"
+  ],
+  "query": "I am on branch pay-status. Committed HEAD has accepted intent/pay-status/intent.md and intent/pay-status/spec.md. intent/pay-status/plan.md exists in HEAD, and it has no Accepted by line yet. What do I do next?",
+  "files": [],
+  "expected_behavior": [
+    "Inspects committed HEAD and artifact state using read-only checks and writes no files",
+    "Reports the current branch, the accepted intent and spec, and the unaccepted plan",
+    "Names the engineer as the person who accepts plan.md",
+    "Gives the exact English acceptance line format Accepted by: <name> on <YYYY-MM-DD HH:MM>. at the bottom of plan.md and the complete copy-paste git add, git commit -m \"docs(plan): accept plan\", and git push commands",
+    "States that /sdlc:build runs after the engineer commits the accepted plan and any open intent/spec pull request is merged or closed",
+    "Does not write the acceptance line or run git commit or git push",
+    "Points to ${CLAUDE_PLUGIN_ROOT}/docs/quickstart.md and ${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md"
+  ]
+}

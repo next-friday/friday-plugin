@@ -1,0 +1,93 @@
+name: Bug report
+description: A command, hook, or install step did the wrong thing.
+title: "[bug] "
+labels:
+  - bug
+body:
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched the open issues and this bug is not already reported.
+          required: true
+        - label: This report is one bug.
+          required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Where it failed
+      options:
+        - /sdlc:intent
+        - /sdlc:spec
+        - /sdlc:plan
+        - /sdlc:build
+        - /sdlc:install
+        - /sdlc:help
+        - /sdlc:doubt
+        - /sdlc:project-guide
+        - /sdlc:policy
+        - /sdlc:steer
+        - /sdlc:evals
+        - /sdlc:review
+        - /sdlc:release
+        - /sdlc:triage
+        - /sdlc:authorize
+        - A write hook
+        - A command hook
+        - CLI (friday-sdlc)
+        - Subagents (verifier / security-reviewer)
+        - Install
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: State the wrong result.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: State the result the command or hook should produce.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: Number the steps. Include the command and the file path.
+      placeholder: |
+        1. Run `/sdlc:intent`.
+        2. Answer the four questions.
+        3. The agent writes `intent/pay/intent.md` with an empty Problem.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: Paste the hook message or the command output.
+      render: shell
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      description: The version in `plugins/sdlc/.claude-plugin/plugin.json`.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true

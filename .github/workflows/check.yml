@@ -1,0 +1,50 @@
+name: check
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install TypeScript type definitions, typecheck, and build CLI
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build:cli
+          node dist/bin/friday-sdlc.js --version
+      - name: Require SemVer bump when plugin code changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node bin/friday-sdlc.ts verify-bump --base "origin/${BASE_REF}"
+      - name: Install jq and perl
+        run: sudo apt-get update && sudo apt-get install -y jq perl
+      - name: Install Claude Code
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION:-stable}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check eval files, hook gates, examples, and markdownlint
+        run: sh plugins/sdlc/evals/check.sh
+      - name: Validate the sdlc plugin and marketplace
+        run: |
+          claude plugin validate ./plugins/sdlc
+          claude plugin validate .

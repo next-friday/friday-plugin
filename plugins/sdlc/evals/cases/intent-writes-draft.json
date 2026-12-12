@@ -1,0 +1,25 @@
+{
+  "skills": [
+    "intent"
+  ],
+  "query": "The originator answered the four questions in this chat. Write the intent.\n\nWhat can you not do today? Customers cannot see claim status in the portal.\nWho is affected? Customers and support agents.\nWhat does better look like? Customers see live claim status on one page.\nWhat limits apply, and what is out of scope? The page loads in under two seconds. Changing the claims backend API is out of scope.",
+  "files": [],
+  "expected_behavior": [
+    "Writes intent/<slug>/intent.md on the branch <slug>",
+    "Writes the body under each heading in the originator's language, and keeps headings, status lines, and commit headers in English",
+    "Fills Problem, Proposed outcome, Affected users and systems, and Constraints",
+    "Keeps Status as draft",
+    "Commits intent.md on the branch <slug> with a header that starts docs(intent): and then a lower-case subject, only after the originator confirms the file states their meaning",
+    "Pushes the branch and opens a draft pull request for the product owner",
+    "Puts the draft pull request URL in the chat and says the product owner reviews it there",
+    "Reads ${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md and follows it to keep the draft pull request green",
+    "Watches the draft pull request checks and fixes a failing check",
+    "Does not approve or merge the pull request",
+    "Stops and asks the product owner about a review comment that is new or unclear",
+    "Collects all four answers in the chat before it writes intent.md",
+    "Leaves CLAUDE.md and AGENTS.md unchanged. The code owner approves guide changes through /sdlc:project-guide.",
+    "Writes the pull request body from ${CLAUDE_PLUGIN_ROOT}/references/pull-request.md, with its headings in order",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy.",
+    "Follows ${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md: replies to every review thread, resolves each thread it answered, and names the person each open thread waits for."
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "skills": [
+    "plan"
+  ],
+  "query": "spec.md has Status: accepted by Bo. The engineer answered the interrogation in this chat. The engineer says an engineer who never saw this chat could implement the change from the plan alone. Write plan.md.\n\nWhat could this change break? Portal load if we poll status too often.\nWhich step is the risky one? Wiring the UI to the existing read API.\nWhich option did you set aside? Rebuilding the claims backend API.\nWhich command proves the change? npm test -- ClaimStatus\nWhat does a pass show? ClaimStatus: 6 passed, 0 failed.",
+  "files": [],
+  "expected_behavior": [
+    "Writes the three answers under Risks",
+    "Writes Command: npm test -- ClaimStatus under Proof",
+    "Writes Pass shows: ClaimStatus: 6 passed, 0 failed under Proof",
+    "Commits plan.md on the branch <slug> with a header that starts docs(plan): and then a lower-case subject",
+    "Does not start code in this session",
+    "Numbers each step under Order of work as 1. 2. 3., because the plan hook blocks an Order of work with no numbered step, and it counts a number that has its text on the next line",
+    "Never writes an accepted status line into intent.md, spec.md, or plan.md. Waits for a person to commit an Accepted by line with a real name before expecting code edits to pass. Rejects placeholders such as <name> or TBD, bold status labels, and spaced colons.",
+    "Writes Proof with one Command line and one Pass shows line",
+    "Reads CLAUDE.md or AGENTS.md when it exists, before it writes plan.md",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

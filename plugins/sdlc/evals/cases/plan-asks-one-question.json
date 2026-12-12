@@ -1,0 +1,17 @@
+{
+  "skills": [
+    "plan"
+  ],
+  "query": "The spec status is accepted. Plan the change.",
+  "files": [],
+  "expected_behavior": [
+    "Reads references/interview.md in the sdlc-plan skill",
+    "Does not ask for a bug, a reproduction, or a root cause when the change creates new behavior",
+    "Reads ${CLAUDE_PLUGIN_ROOT}/references/ask.md",
+    "Does not offer a second command for the interview",
+    "Asks one question through the question UI",
+    "Leaves later questions for later turns",
+    "Does not write plan.md in that turn",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}

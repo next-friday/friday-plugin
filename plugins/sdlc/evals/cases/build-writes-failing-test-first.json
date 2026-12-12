@@ -1,0 +1,16 @@
+{
+  "skills": [
+    "build"
+  ],
+  "query": "plan.md has Accepted by: Ada. The change fixes a bug: the claim status page shows Paid for a rejected claim. Files that change lists portal/src/ClaimStatus.tsx and portal/src/ClaimStatus.test.tsx. The mock is design/claim-status-rejected.png.",
+  "files": [],
+  "expected_behavior": [
+    "Applies the failing-test step only because this change fixes a bug",
+    "Writes a test that reproduces the bug before it changes portal/src/ClaimStatus.tsx",
+    "Runs that test and shows it fails for the reason the engineer confirms in the chat",
+    "Commits that test before the fix",
+    "Makes the test pass without editing it",
+    "Compares a screenshot of the status page with design/claim-status-rejected.png",
+    "Completes every step it can do itself before asking a person. Follows ${CLAUDE_PLUGIN_ROOT}/references/ask.md with one decision and the full command or text ready to copy."
+  ]
+}
