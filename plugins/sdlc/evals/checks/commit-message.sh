@@ -20,7 +20,7 @@ cmsg_commit 0 "A subject of exactly 50 characters was blocked" "git commit -m \"
 cmsg_commit 0 "A git -c before commit was blocked" 'git -c user.name=x commit -m "docs(intent): add pay intent"'
 cmsg_commit 0 "A git --no-pager before commit was blocked" 'git --no-pager commit -m "docs(intent): add pay intent"'
 cmsg_commit 0 "A commit after a planned add was blocked" 'git add src/app.ts && git commit -m "feat(app): add app"'
-cmsg_commit 0 "A quoted heredoc header was blocked" $'git commit -m "$(cat <<\'EOF\'\ndocs(spec): add pay spec\n\nBody.\nEOF\n)"'
+cmsg_commit 0 "A quoted heredoc header was blocked" "git commit -m \"\$(cat <<'EOF'${NL}docs(spec): add pay spec${NL}${NL}Body.${NL}EOF${NL})\""
 cmsg_commit 0 "An amend that keeps the message was blocked" 'git commit --amend --no-edit'
 cmsg_commit 0 "A commit that reuses a message with -C was blocked" 'git commit -C HEAD'
 cmsg_commit 0 "A search for git commit was read as a commit" 'rg "git commit" .'
@@ -42,7 +42,7 @@ cmsg_commit 2 "An empty header passed" 'git commit -m ""'
 cmsg_commit 2 "A header without a subject passed" 'git commit -m "docs(intent):"'
 cmsg_commit 2 "A bare message passed" 'git commit -m x'
 cmsg_commit 2 "A message from a variable passed" 'git commit -m "$MSG"'
-cmsg_commit 2 "A heredoc with a bad header passed" $'git commit -m "$(cat <<\'EOF\'\nAdd pay spec\nEOF\n)"'
+cmsg_commit 2 "A heredoc with a bad header passed" "git commit -m \"\$(cat <<'EOF'${NL}Add pay spec${NL}EOF${NL})\""
 cmsg_commit 2 "A second commit with a bad header passed" 'git add src/app.ts && git commit -m "docs(intent): add app" && git commit -m "bad"'
 
 cmsg_commit 2 "A commit with no message passed" 'git commit'

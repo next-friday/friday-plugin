@@ -260,13 +260,11 @@ printf 't\n' > "$R6/tests/a.test.js"
 git -C "$R6" add -A && git -C "$R6" commit -q -m init
 git -C "$R6" checkout -q -b side && printf 's\n' > "$R6/src/b.js" && git -C "$R6" commit -q -am side && git -C "$R6" checkout -q pay
 printf 'v2\n' > "$R6/src/b.js"
-NL='
-'
 for cmd in "git commit \\${NL} -am \"feat(app): x\"" 'echo z > src/c.js && git add src/c.js && git commit -m "feat(app): x"' "printf 'k=AKIA' > src/a.js && git add src/a.js && git commit -m \"feat(app): x\"" 'git checkout side -- src/b.js && git commit -m "feat(app): x"' 'git restore --source=side --staged --worktree src/b.js && git commit -m "feat(app): x"' 'git apply --index p.diff && git commit -m "feat(app): x"' 'git ls-files -m | xargs git add && git commit -m "feat(app): x"' 'git add $(git ls-files -m) && git commit -m "feat(app): x"' 'git reset --hard side' 'git branch -f pay side' 'git checkout -B pay side' 'git switch -C pay side'; do
   expect 2 "The commit hook let this through: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$R6"
 done
 expect 0 "A plain planned commit was blocked" run_bash_hook check-plan-sync.sh 'git add src/a.js && git commit -m "feat(app): x"' "$R6"
-expect 0 "A commit with a quoted heredoc message was blocked" run_bash_hook check-plan-sync.sh $'git add src/a.js && git commit -m "$(cat <<\'EOF\'\nfix(gate): fix the gate\nEOF\n)"' "$R6"
+expect 0 "A commit with a quoted heredoc message was blocked" run_bash_hook check-plan-sync.sh "git add src/a.js && git commit -m \"\$(cat <<'EOF'${NL}fix(gate): fix the gate${NL}EOF${NL})\"" "$R6"
 expect 0 "A reset to HEAD was blocked" run_bash_hook check-plan-sync.sh 'git reset --soft HEAD' "$R6"
 for cmd in 'git --git-dir=.git/ commit -am "feat(app): x"' 'git --work-tree=/tmp commit -m "feat(app): x"' 'git fetch . +side:pay' 'git fetch . side:feat' 'git branch -m pay pay-old' 'git merge main' 'git merge evil/main'; do
   expect 2 "The commit hook let this through: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$R6"

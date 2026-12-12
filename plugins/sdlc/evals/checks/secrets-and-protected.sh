@@ -36,8 +36,6 @@ for line in 'secret_arn = "arn:aws:secretsmanager:us-east-1:123:secret:db"' 'pas
   expect 0 "This value that holds no secret was blocked: $line" send "$HOOKS/write/check-secrets.sh" "$SP/app/creds.ts" "$line"
 done
 printf 'k = "AKIAQ3EGRT7K\nXP4MZB2W"\n' > "$SP/app/split.ts"
-NL='
-'
 expect 2 "An edit that joins a split key was not blocked" run_edit_hook check-secrets.sh "$SP/app/split.ts" "$NL" ''
 expect 2 "A typed password literal passed" send "$HOOKS/write/check-secrets.sh" "$SP/app/a.ts" 'const password: string = "hunter2hunter2"'
 expect 0 "A typed password read from the environment was blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/a.ts" 'const password: string = process.env.DB_PASSWORD'

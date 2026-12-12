@@ -1,5 +1,7 @@
 
 fail() { echo "$1" >&2; exit 1; }
+NL='
+'
 
 check_eval_file() {
   file=$1

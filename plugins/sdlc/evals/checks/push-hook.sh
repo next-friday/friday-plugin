@@ -80,8 +80,6 @@ for cmd in 'git commit -m "never git push origin main" && git push -u origin fea
 done
 expect 2 "Input that is not JSON passed the push hook" sh -c "printf '{bad json: git push origin main' | bash '$HOOKS/bash/block-main-push.sh'"
 
-NL='
-'
 expect 2 "A push to main behind a line continuation passed" run_bash_hook block-main-push.sh "git push origin \\${NL}HEAD:main" "$PS/pay"
 for cmd in 'git push origin side:pay' 'gh api -X PUT repos/o/r/contents/src/a.js -f branch=main -f content=eA==' \
   '$(git --exec-path)/git-push origin HEAD:main' 'git --exec-path=/tmp push origin HEAD:main' 'git config remote.r2.mirror true && git push r2' 'git remote add --mirror=push origin2 /tmp/x && git push origin2' 'gh pr $(printf merge) 1 --squash' 'gh pr ${X:-merge} 1 --squash' 'gh api graphql -f query="$(cat q.txt)"' 'gh api repos/o/r/pulls/1/reviews -Fevent=@ev.txt' \

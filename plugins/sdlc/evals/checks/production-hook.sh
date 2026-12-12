@@ -61,10 +61,10 @@ for cmd in './scripts/Deploy.sh PRODUCTION' 'helm upgrade pay ./chart -f values-
   expect 2 "This production deploy was not blocked: $cmd" run_bash_hook block-production.sh "$cmd" "$PRD/app"
 done
 
-for cmd in $'cat <<EOF && ./deploy.sh production\nhi\nEOF' $'cat <<EOF > /tmp/x && sh /tmp/x\n./deploy.sh production\nEOF' $'cat <<EOF > notes.md\n$(./deploy.sh production)\nEOF' $'git commit -m "$(cat <<EOF\n$(./deploy.sh production)\nEOF\n)"'; do
+for cmd in "cat <<EOF && ./deploy.sh production${NL}hi${NL}EOF" "cat <<EOF > /tmp/x && sh /tmp/x${NL}./deploy.sh production${NL}EOF" "cat <<EOF > notes.md${NL}\$(./deploy.sh production)${NL}EOF" "git commit -m \"\$(cat <<EOF${NL}\$(./deploy.sh production)${NL}EOF${NL})\""; do
   expect 2 "The production hook let this heredoc through: $cmd" run_bash_hook block-production.sh "$cmd" "$PRD/app"
 done
-for cmd in $'cat <<\'EOF\' > notes.md\nwe deploy production on fridays\nEOF' $'git commit -m "$(cat <<\'EOF\'\nfix deploy production gate\nEOF\n)"'; do
+for cmd in "cat <<'EOF' > notes.md${NL}we deploy production on fridays${NL}EOF" "git commit -m \"\$(cat <<'EOF'${NL}fix deploy production gate${NL}EOF${NL})\""; do
   expect 0 "The production hook blocked this quoted heredoc: $cmd" run_bash_hook block-production.sh "$cmd" "$PRD/app"
 done
 for cmd in 'git -c user.name="Ada Lovelace" commit -m x && make deploy-prod' 'cd /tmp 2>/dev/null && make deploy-prod'; do
