@@ -9,19 +9,16 @@ command -v jq > /dev/null 2>&1 || { echo "Install jq before running this script.
 command -v claude > /dev/null 2>&1 || { echo "Install the claude CLI before running this script." >&2; exit 1; }
 [ -n "${ANTHROPIC_API_KEY:-}" ] || { echo "Set ANTHROPIC_API_KEY before running this script." >&2; exit 1; }
 
-passed=0
-total=0
 tmp_root=$(mktemp -d)
 trap 'rm -rf "$tmp_root"' EXIT
 tmp_res="$tmp_root/res.json"
 
-for eval_file in "$EVALS"/cases/*.json; do
-  [ -f "$eval_file" ] || continue
-  total=$((total + 1))
+if [ "${1:-}" = --case ]; then
+  eval_file=$2
   query=$(jq -r '.query' "$eval_file")
   skill=$(jq -r '.skills[0] // empty' "$eval_file")
   expected=$(jq -c '.expected_behavior' "$eval_file")
-  case_dir="$tmp_root/case-$total"
+  case_dir="$tmp_root/case"
   mkdir -p "$case_dir"
   git init -q -b main "$case_dir"
   jq -r '
@@ -64,11 +61,33 @@ for eval_file in "$EVALS"/cases/*.json; do
   judgement=$(claude -p "$judge_prompt" --tools "" < /dev/null)
   verdict=$(printf '%s\n' "$judgement" | grep -m1 -E '[A-Za-z]' | awk '{print $1}' | tr -d '*`.,:\r' | tr 'a-z' 'A-Z')
   if [ "$verdict" = "PASS" ]; then
-    passed=$((passed + 1))
     printf 'PASS %s\n' "$(basename "$eval_file")"
   else
     printf 'FAIL %s (%s)\n' "$(basename "$eval_file")" "$verdict"
     printf '%s\n' "$judgement" | sed 's/^/    /'
+  fi
+  exit 0
+fi
+
+out_dir="$tmp_root/out"
+mkdir -p "$out_dir"
+for eval_file in "$EVALS"/cases/*.json; do
+  [ -f "$eval_file" ] && printf '%s\n' "$eval_file"
+done | xargs -P "${EVAL_JOBS:-6}" -n 1 sh -c 'sh "$0" --case "$2" > "$1/$(basename "$2").txt" 2>&1' "$EVALS/run-behavioral.sh" "$out_dir" || true
+passed=0
+total=0
+for eval_file in "$EVALS"/cases/*.json; do
+  [ -f "$eval_file" ] || continue
+  total=$((total + 1))
+  out="$out_dir/$(basename "$eval_file").txt"
+  if grep -q '^PASS ' "$out" 2> /dev/null; then
+    passed=$((passed + 1))
+    cat "$out"
+  elif grep -q '^FAIL ' "$out" 2> /dev/null; then
+    cat "$out"
+  else
+    printf 'FAIL %s (error)\n' "$(basename "$eval_file")"
+    sed 's/^/    /' "$out" 2> /dev/null || true
   fi
 done
 
