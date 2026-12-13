@@ -8,6 +8,7 @@ When `SDLC_HOOK_ENGINE=ts` is set, those dispatchers delegate to `dispatch/run.t
 On native Windows without Git Bash or WSL, configure hooks to invoke `node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/run.ts"` directly.
 Set `SDLC_HOOK_SCOPE=repo` in user settings to limit workflow hooks to repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths` while keeping secret scanning and `.git`/`.claude` write guards active everywhere.
 A fourth `PreToolUse` entry point (`process/gate.sh`) runs the template gate and the Check gate on `Bash` and `mcp__.*` tool calls.
+A fifth `PreToolUse` entry point (`process/suppression.pl`) runs the suppression gate on `Write|Edit|MultiEdit|NotebookEdit`.
 This page lists what each hook blocks and what it cannot check.
 Read [README.md](../README.md) first for the commands.
 
@@ -328,3 +329,13 @@ A branch that changes only `intent/` or `incidents/` passes without a run.
 A repository with no `- Check:` line has no Check gate.
 The gate cannot see an agent that sends commits through its own script, so keep a required CI check on the default branch.
 The gate also blocks `merge_pull_request` and `enable_pr_auto_merge`.
+
+## The suppression gate
+
+The suppression gate blocks a write that adds a lint or type suppression, or that skips or focuses a test.
+It covers JavaScript, TypeScript, Python, Go, Rust, Java, Kotlin, Ruby, and shell files.
+A suppression that the file already holds does not block the write.
+The gate also reads the diff of a branch at `git push` and `gh pr create`, so a suppression written by a shell command does not pass.
+Generated and vendored files are exempt.
+A person who accepts a finding adds the suppression and sends the branch.
+The gate does not read lint, compiler, or CI configuration, so a change that turns a rule off needs review.

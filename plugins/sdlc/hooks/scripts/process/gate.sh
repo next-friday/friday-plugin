@@ -32,13 +32,22 @@ other_repo() {
   return 0
 }
 
+default_base() {
+  git -C "$1" symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null || printf 'origin/main'
+}
+
+gate_suppression() {
+  gp_found=$(perl "$root/process/suppression.pl" --diff "$(default_base "$1")" "$1" 2> /dev/null)
+  [ $? -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "When the finding is wrong, stop and ask the person to send this branch."
+}
+
 gate_check() {
   gc_check=$(check_command "$1")
   [ -n "$gc_check" ] || return 0
   gc_git=$(git -C "$1" rev-parse --absolute-git-dir)
   gc_tree=$(git -C "$1" rev-parse 'HEAD^{tree}' 2> /dev/null) || return 0
   grep -qx "$gc_tree" "$gc_git/sdlc-verified" 2> /dev/null && return 0
-  gc_base=$(git -C "$1" symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null) || gc_base=origin/main
+  gc_base=$(default_base "$1")
   gc_files=$(git -C "$1" diff --name-only "$gc_base...HEAD" 2> /dev/null)
   if [ -n "$gc_files" ] && ! printf '%s\n' "$gc_files" | grep -qvE '^(intent|incidents)/'; then
     return 0
@@ -114,6 +123,7 @@ META
       ;;
     create_pull_request)
       gate_template "$mg_top" pr "$mg_body" "tool call"
+      gate_suppression "$mg_top" "tool call"
       gate_check "$mg_top" "tool call"
       ;;
     update_pull_request) [ "$mg_has_body" != 1 ] || gate_template "$mg_top" pr "$mg_body" "tool call" ;;
@@ -148,6 +158,7 @@ gate_send() {
   if [ "$chained" = yes ] && [ -n "$(check_command "$gs_top")" ]; then
     block "command" "The command changes commits and sends them in one call, so the hook cannot tell what gets sent." "Run the git commands first, then run the push or the pull request command on its own."
   fi
+  gate_suppression "$gs_top" "command"
   gate_check "$gs_top" "command"
 }
 

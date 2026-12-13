@@ -95,3 +95,34 @@ send_bash() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_in
 send_bash 'echo abc >> .git/sdlc-verified' || rc=$?
 [ "$rc" -eq 2 ] || fail "An agent can write the Check record through Bash"
 send_bash "bash \"$HOOKS/process/verify.sh\"" || fail "The Bash hooks block verify.sh"
+
+pg_repo sup
+U="$PG/sup"
+printf '// eslint-disable-next-line\nconst old = 1\n' > "$U/legacy.ts"
+pg_commit "$U"
+git -C "$U" update-ref refs/remotes/origin/main HEAD
+pg_write() {
+  jq -nc --arg t "$1" --arg d "$U" --argjson i "$2" '{cwd:$d,tool_name:$t,tool_input:$i}' | perl "$HOOKS/process/suppression.pl" > /dev/null 2> "$PG/err"
+}
+pg_new() { pg_write Write "$(jq -nc --arg p "$U/$1" --arg c "$2" '{file_path:$p,content:$c}')"; }
+
+pg_expect 2 "A new eslint-disable passed" pg_new a.ts '// eslint-disable-next-line'
+pg_expect 2 "A new @ts-ignore passed" pg_new a.tsx '  // @ts-ignore'
+pg_expect 2 "A new skipped test passed" pg_new a.test.ts "it.skip('x', () => {})"
+pg_expect 2 "A new focused test passed" pg_new tests/a.ts "describe.only('x', () => {})"
+pg_expect 2 "A new noqa passed" pg_new a.py 'import os  # noqa'
+pg_expect 2 "A new skipped Go test passed" pg_new a_test.go 't.Skip("later")'
+pg_expect 2 "A new shellcheck disable passed" pg_new a.sh '# shellcheck disable=SC2086'
+pg_expect 2 "An edit that adds a suppression passed" pg_write Edit "$(jq -nc --arg p "$U/legacy.ts" '{file_path:$p,old_string:"const old = 1",new_string:"// @ts-nocheck\nconst old = 1"}')"
+pg_expect 0 "An edit that keeps an old suppression was blocked" pg_write Edit "$(jq -nc --arg p "$U/legacy.ts" '{file_path:$p,old_string:"// eslint-disable-next-line\nconst old = 1",new_string:"// eslint-disable-next-line\nconst old = 2"}')"
+pg_expect 0 "A rewrite that keeps an old suppression was blocked" pg_new legacy.ts "$(printf '// eslint-disable-next-line\nconst old = 3')"
+pg_expect 0 "A document that names eslint-disable was blocked" pg_new notes.md '// eslint-disable'
+pg_expect 0 "A string that names eslint-disable was blocked" pg_new a.ts "const name = 'eslint-disable'"
+pg_expect 0 "A generated file was blocked" pg_new src/routeTree.gen.ts '// eslint-disable'
+pg_expect 0 "A method named skip was blocked" pg_new a.ts 'query.skip(10)'
+
+pg_expect 0 "A clean push was blocked" pg_bash "$U" 'git push origin feature'
+printf '// eslint-disable\nconst a = 1\n' > "$U/a.ts"
+pg_commit "$U" "fix(eval): hide"
+pg_expect 2 "A push that sends a suppression written outside the editor passed" pg_bash "$U" 'git push origin feature'
+pg_expect 2 "An MCP pull request that sends a suppression passed" pg_mcp "$U" mcp__github__create_pull_request '{"owner":"acme","repo":"sup","body":"x"}'

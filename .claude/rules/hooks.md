@@ -9,6 +9,7 @@ paths:
 When `SDLC_HOOK_ENGINE=ts` is set (or when invoked via `dispatch/run.ts` on native Windows without Git Bash), the dispatcher delegates to `dispatch/hook-engine.ts`.
 The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
 `process/gate.sh` is the template gate and the Check gate, and it runs under both engines.
+`process/suppression.pl` is the suppression gate, for writes and for the diff that a push sends.
 `process/verify.sh` records a passing Check command in `.git/sdlc-verified`.
 `lib/release-approval.sh` reads `RELEASE_APPROVAL` or the release grant for both production gates.
 `lib/approved-runbooks.awk` reads `approved_runbooks` for both runbook gates.

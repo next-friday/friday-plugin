@@ -34,7 +34,7 @@ Fifteen commands cover six stages: Plan, Design, Build, Test, Deploy, and Mainta
 Two built-in subagents (`verifier`, edit-tool-restricted to report and save evidence only, and read-only `security-reviewer`) live under `plugins/sdlc/agents/`.
 Scripts are split by role between TypeScript (`.ts` for cross-platform CLI `bin/friday-sdlc.ts`, visual diff `skills/build/scripts/visual-diff.ts`, and hook launcher/engine `dispatch/run.ts` + `dispatch/hook-engine.ts`), POSIX `sh` (`dispatch/write.sh`, `dispatch/mcp.sh`, `dispatch/session-start.sh`, the fourteen write gates, evals, and CI examples), and Bash (`dispatch/bash.sh` and the four bash command gates).
 Each command drafts one artifact or runs one step, then stops for a human decision.
-Pre-tool hooks enforce the stage gates, commit conventions, protected paths, early scope-drift notices, repository templates, a passing Check command before a push, and production approvals.
+Pre-tool hooks enforce the stage gates, commit conventions, protected paths, early scope-drift notices, repository templates, a passing Check command before a push, no new lint or test suppressions, and production approvals.
 
 ## Things Claude gets wrong
 

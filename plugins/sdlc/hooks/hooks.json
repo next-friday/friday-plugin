@@ -56,6 +56,17 @@
             "onFailure": "block"
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 15,
+            "command": "perl \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/suppression.pl\"",
+            "onFailure": "block"
+          }
+        ]
       }
     ]
   }
