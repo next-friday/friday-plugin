@@ -86,7 +86,9 @@ When the intent title has a record ID, copy it into the plan title.
    Done when the engineer has accepted, or you have stopped with product code unchanged.
 6. After the engineer says they accept, ask the engineer through the question UI whether the organization classes this change as higher risk before telling the engineer to commit the acceptance line.
    When the answer is yes, or the engineer says a tech lead or an architect must also accept, ask for that person's name and wait until that person accepts.
-   Show the engineer the single `Accepted by:` line to add to `plan.md`, with the date filled in: `Accepted by: <engineer> on <YYYY-MM-DD HH:MM>.`, or `Accepted by: <engineer> and <tech lead or architect> on <YYYY-MM-DD HH:MM>.` for a higher-risk change.
+   Give the person the one command that writes, commits, and pushes the acceptance: `npx github:next-friday/friday-plugin accept plan`, run in their own terminal on branch `<slug>`.
+   Add the tech lead or architect's name as the last argument for a higher-risk change.
+   For an engineer without that command, show the engineer the single `Accepted by:` line to add to `plan.md`, with the date filled in: `Accepted by: <engineer> on <YYYY-MM-DD HH:MM>.`, or `Accepted by: <engineer> and <tech lead or architect> on <YYYY-MM-DD HH:MM>.` for a higher-risk change.
    The engineer adds that line and commits once outside this command with the header `docs(plan): accept plan`.
    The date makes each acceptance a new line, so the hooks see a re-acceptance.
    Every name on that line is an approver. When the line names a tech lead or an architect, `/sdlc:build` asks that person to confirm acceptance in the chat before it implements.

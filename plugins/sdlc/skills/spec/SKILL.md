@@ -92,7 +92,9 @@ Skills applied: none.
    For `accepted`, ask the product owner through the question UI whether the organization classes this change as higher risk before telling the product owner to commit the status line.
    State the trigger in that question. The change touches auth, billing, PII, or a migration, or a written policy in `REVIEW.md` or `CLAUDE.md` names the change as higher risk.
    When the answer is yes, or the product owner says a technical lead must also agree, ask for that lead's name and wait until that technical lead states acceptance in the chat.
-   Then tell the product owner which single status line to write on branch `<slug>` in the GitHub web editor or their own terminal: `From: intent.md (<author>). Status: accepted by <product owner>.`, or `From: intent.md (<author>). Status: accepted by <product owner> and <technical lead>.` for a higher-risk change. The product owner commits once with the header `docs(spec): accept <slug>`.
+   Give the person the one command that writes, commits, and pushes the acceptance: `npx github:next-friday/friday-plugin accept spec`, run in their own terminal on branch `<slug>`.
+   Add the technical lead's name as the last argument for a higher-risk change.
+   For a product owner without a terminal, tell the product owner which single status line to write on branch `<slug>` in the GitHub web editor or their own terminal: `From: intent.md (<author>). Status: accepted by <product owner>.`, or `From: intent.md (<author>). Status: accepted by <product owner> and <technical lead>.` for a higher-risk change. The product owner commits once with the header `docs(spec): accept <slug>`.
    For a closed spec, the product owner edits `closed by <product owner>` in its place in the GitHub web editor or their own terminal and commits with the header `docs(spec): close <slug>`.
    This command never writes or commits that line, and the plugin hook blocks an agent that tries.
    Done when the product owner confirms in the chat that the status commit is pushed, naming the technical lead on a higher-risk change after that lead accepts.

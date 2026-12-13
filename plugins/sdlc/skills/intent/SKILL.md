@@ -97,7 +97,9 @@ When a draft exists and the product owner decides, use these steps.
    For a closed intent, the product owner edits `closed by <product owner>` in its place in the GitHub web editor and commits through the web UI with the header `docs(intent): close <slug>`.
    A product owner with their own terminal writes and commits the same line in that terminal.
    This command never writes or commits that line, and the plugin hook blocks an agent that tries.
-   Tell the product owner which status line to write, which file and branch it goes on, and how to commit it in the GitHub web editor.
+   Give the person the one command that writes, commits, and pushes the acceptance: `npx github:next-friday/friday-plugin accept intent`, run in their own terminal on branch `<slug>`.
+   Add the technical lead's name as the last argument for a higher-risk change.
+   For a product owner without a terminal, name the status line, the file, and the branch for the GitHub web editor.
    Done when the product owner confirms in the chat that the status commit is pushed.
 3. Stop.
    Some teams review and merge each intent pull request separately. In those teams, the originator marks the draft pull request ready for review in GitHub. The product owner approves it for `accepted` or closes it for `closed`. When the originator and product owner are the same person, name a second approver because GitHub forbids self-approval. The engineer then runs the next command on branch `<slug>` after that merge.

@@ -82,7 +82,7 @@ Skip only the paths listed under `## Do not report` in `REVIEW.md` and the check
 When the diff touches authentication, authorization, privacy, billing, data migrations, secrets, or any path under `## Always check` in `REVIEW.md`, run the read-only `security-reviewer` subagent (the repository's `.claude/agents/security-reviewer.md` takes precedence over `sdlc:security-reviewer`) and include each `Blocking` finding under `## Security` as `Important`.
 
 1. Check the prerequisites.
-   When `REVIEW.md` is missing, stop and ask the tech lead to write it.
+   When `REVIEW.md` is missing, stop and name `/sdlc:install setup`, which writes it in a pull request for the tech lead to approve.
    When both `CLAUDE.md` and `AGENTS.md` are missing, stop and name `/sdlc:project-guide`.
    When neither `.claude/agents/verifier.md` nor an installed plugin verifier covers the repo, stop and name `/sdlc:steer`.
    When a policy skill that the diff touches is missing, post a finding that names the missing policy skill and its owner. Continue the review, because `/sdlc:policy` needs a separate pull request.

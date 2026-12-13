@@ -41,7 +41,7 @@ The pull request carries that same output.
    When the file contains `Accepted by:` with a name and a date, continue.
    On any other plan, stop and name `/sdlc:plan`.
    Check `gh pr list --head <slug> --state open` before changing any file.
-   When an open pull request from the branch `<slug>` holds the intent or the spec, stop and ask the engineer to merge or close that pull request first.
+   When an open pull request from the branch `<slug>` holds the intent or the spec, ask the engineer one decision before the first edit: merge or close that pull request. When the engineer chooses close, run `gh pr close <number>` yourself. When the engineer chooses merge, the engineer merges. Then continue.
    Read each name on that acceptance line as an approver.
    When the line names a tech lead or an architect, stop and ask that person to confirm acceptance in the chat.
    Wait until every named approver confirms before changing any file.

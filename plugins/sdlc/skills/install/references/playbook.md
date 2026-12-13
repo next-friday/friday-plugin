@@ -1,6 +1,6 @@
 # Set up a repo for sdlc
 
-**The agent checks the repo. It writes `sdlc.yml` through a pull request. It hands every other item to its owner.** The engineer declares the mode in the request. Undeclared means `check`.
+**The agent checks the repo. It writes `sdlc.yml` through a pull request. In `setup` mode it writes each missing repository file into that pull request, and the owners approve it.** The engineer declares the mode in the request. Undeclared means `check`.
 
 ## Modes
 
@@ -23,9 +23,9 @@ The agent states the mode in its first reply.
    | Item | Present when | Owner | Command | Agent does |
    | --- | --- | --- | --- | --- |
    | `CLAUDE.md` or `AGENTS.md` | either file exists at the root | code owner | `/sdlc:project-guide` | routes |
-   | `REVIEW.md` | the file exists at the root | tech lead | none | prints the content |
-   | `bands.yaml` | the file exists at the root | service owner | none | prints the content |
-   | `.github/CODEOWNERS` | the file exists and covers `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/` | code owner | none | prints the content |
+   | `REVIEW.md` | the file exists at the root | tech lead | none | writes it into the setup pull request |
+   | `bands.yaml` | the file exists at the root | service owner | none | writes it into the setup pull request |
+   | `.github/CODEOWNERS` | the file exists and covers `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/` | code owner | none | writes it into the setup pull request |
    | `.claude/settings.json` | the file exists | code owner or repo admin | `docs/install.md` | prints the content |
    | `.claude/protected-paths` | the file exists | code owner | none | prints the content |
    | `.claude/agents/verifier.md` | the file exists, or the plugin's `sdlc:verifier` covers the repo | engineer steering the change | `/sdlc:steer` | reports covered or routes |
@@ -34,7 +34,7 @@ The agent states the mode in its first reply.
    | `.github/workflows/pr-review-action.yml` or `review-check-tally.yml` | automated pull request review workflow exists (optional) | tech lead | `examples/workflows/` | reports status |
    | `.github/workflows/auto-accept-status.yml` | pull request approval auto-accept workflow exists (optional) | repo admin | `examples/workflows/` | reports status |
    | `.claude/rules/sdlc/` | each file in `references/rules/` of this skill folder exists there | code owner approves | `/sdlc:install` | writes in `setup` |
-   | `.github/PULL_REQUEST_TEMPLATE.md` | the file exists | code owner | none | prints the content |
+   | `.github/PULL_REQUEST_TEMPLATE.md` | the file exists | code owner | none | writes it into the setup pull request |
    | `intent/` | the folder exists | product owner | `/sdlc:intent` | routes |
    | `sdlc.yml` | the file exists and names both environments | code owner approves | this command | writes in `setup` |
    | default branch rules | the `pull_request` rule requires one approval and a code owner review | repo admin | the admin changes them in GitHub | reads and reports |
@@ -79,11 +79,12 @@ The agent states the mode in its first reply.
 
 6. **Route, print, and report the rest.** Each missing row of the inventory gets one action. Fill every printed block with the repo's real paths and handles, so the owner never edits an example file by hand.
    - For a routed row, the agent names the owner and the command from the table, and it writes nothing for that row.
+   - In `setup` mode, the agent commits `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` to the `sdlc-install` branch with the header `chore(sdlc): declare deploy path`, pushes it, and opens the pull request when none is open. The pull request body names the owner who approves each file, and names each `bands.yaml` threshold as a decision for the service owner. In `check` mode, the agent writes nothing and names `/sdlc:install setup`.
    - For `.claude/settings.json` and `.claude/protected-paths`, the agent prints ready-to-apply content in a code block in the chat. For `.claude/settings.json`, read `examples/settings/repo-settings.json` from the plugin root and fill `<lint-command>` and `<check-command>` from `CLAUDE.md` or `AGENTS.md` when present, so the repository gets `PostToolUse` linting and a `Stop` check hook. For `.claude/protected-paths`, list each generated folder from step 3 as `<folder>/*` and each migration or infra folder as `<folder>/* ticket`. Use the real folder paths. The plugin hook blocks an agent write to those files because a change there can disable the hooks. The code owner applies the content.
-   - For `.github/CODEOWNERS`, when missing or incomplete, the agent prints the exact lines with the code owner handle from step 3. Cover `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/`.
-   - For `.github/PULL_REQUEST_TEMPLATE.md`, when missing, the agent prints `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md` in a code block with its headings in order. The code owner commits that template outside the setup commit, and the agent writes no template file.
-   - For `REVIEW.md`, when missing, the agent reads `hooks/templates/review.md` from the plugin root, fills `## Do not report` with the generated folders from step 3, and fills `## Always check` with the migration, infra, and high-risk folders from step 3. It prints the ready-to-commit file in a code block for the tech lead.
-   - For `bands.yaml`, when missing, the agent reads `hooks/templates/bands.md` from the plugin root and prints the ready-to-commit file in a code block for the service owner.
+   - For `.github/CODEOWNERS`, when missing or incomplete, the agent writes the lines with the code owner handle from step 3. Cover `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/`.
+   - For `.github/PULL_REQUEST_TEMPLATE.md`, when missing, the agent writes it from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md` with its headings in order.
+   - For `REVIEW.md`, when missing, the agent reads `hooks/templates/review.md` from the plugin root, fills `## Do not report` with the generated folders from step 3, and fills `## Always check` with the migration, infra, and high-risk folders from step 3. It writes the file for the tech lead to approve.
+   - For `bands.yaml`, when missing, the agent reads `hooks/templates/bands.md` from the plugin root and writes the file for the service owner to approve.
    - When the engineer names a marketplace `<owner>/<repo>` in step 3, the agent reads `examples/settings/managed-settings.json` from the plugin root. The agent asks the platform or IT admin for the real domains, the token rules, and the version floor before it prints the JSON. The agent fills those values and `your-org/friday-plugin` with `<owner>/<repo>`, and prints the JSON in a code block in the chat. The admin deploys it through MDM or the admin console. The agent writes no managed-settings file to the repository.
    - For the branch rules and the prod environment, the agent states the status. When a setting is missing, the agent prints the setting the admin must set, and it changes nothing.
    Done when every missing row has an action in the chat.
@@ -109,6 +110,6 @@ Write the reply in this order.
 1. Mode, repository, default branch, and the commit SHA of `sdlc.yml` when the agent wrote it.
 2. The inventory table with the status of each row: present, missing, written, printed, reported, or unknown. Each row names its owner or command.
 3. The pull request URL as `https://github.com/<owner>/<repo>/pull/<number>`, or `none`.
-4. The code owner approves `sdlc.yml` and applies each printed block. The repo admin sets each reported setting.
+4. The code owner approves the pull request and applies each printed block. The repo admin sets each reported setting.
 5. The duties that the engineer does before the first session, from `references/customer.md`, and the owner of each one.
 6. The rule that a blocked action waits for the person the hook names. The agent does not clear a block, and the engineer does not edit a hook to clear it.
