@@ -149,3 +149,63 @@ for script in "$PG/ship.sh" ./ship.sh; do
 done
 rm "$C/ship.sh"
 pg_expect 2 "a script after a comment passed" pg_file "gh pr comment 1 --body-file $PG/comment.md && sh $PG/ship.sh"
+
+for engine in sh ts; do
+  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
+  pg_retry() {
+    jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"
+    grep -q "^Retry: $2" "$PG/err"
+  }
+  for own in 'git $verb origin' 'git push origin main' 'eval "$x"'; do
+    pg_expect 0 "$engine handed a self-fix to a person: $own" pg_retry "$own" 'Make the fix'
+  done
+  for held in 'gh pr merge 1' 'git remote add x ../x'; do
+    pg_expect 0 "$engine let the agent retry a person's decision: $held" pg_retry "$held" 'Stop'
+  done
+  pg_expect 0 "$engine let the agent retry an unapproved deploy" pg_retry 'vercel deploy --prod' 'Stop'
+done
+
+pg_merge() {
+  M="$PG/merge-$1"
+  git init -q --bare -b main "$M.git" && git init -q -b main "$M"
+  git -C "$M" remote add origin "$M.git"
+  mkdir -p "$M/intent/topic" "$M/src"
+  printf '# Intent\nAuthor: a. Status: accepted by p.\n' > "$M/intent/topic/intent.md"
+  echo 'export const a = 1' > "$M/src/a.js"
+  git -C "$M" add -A && git -C "$M" commit -qm 'chore(x): init' && git -C "$M" push -q origin main
+  git -C "$M" switch -qc topic
+  printf '# Plan: topic\n\nAccepted by: p on 2026-01-01 10:00.\n\n## Files that change\n\n- `src/a.js`: change it.\n\n## Order of work\n\n1. x\n\n## Proof\n\nx\n\n## Risks\n\nnone\n' > "$M/intent/topic/plan.md"
+  echo 'export const a = 2' > "$M/src/a.js"
+  git -C "$M" add -A && git -C "$M" commit -qm 'docs(plan): accept plan'
+  git -C "$M" switch -q main
+  echo 'export const a = 3' > "$M/src/a.js"
+  echo 'export const z = 1' > "$M/src/z.js"
+  git -C "$M" add -A && git -C "$M" commit -qm 'feat(src): z'
+  [ "$1" = local ] || git -C "$M" push -q origin main
+  git -C "$M" switch -q topic
+  git -C "$M" merge -q main > /dev/null 2>&1 || true
+  echo 'export const a = 4' > "$M/src/a.js"
+  [ "$1" != extra ] || echo 'export const y = 1' > "$M/src/y.js"
+  git -C "$M" add -A
+  jq -nc --arg d "$M" '{cwd:$d,tool_name:"Bash",tool_input:{command:"git commit -m \"chore(git): merge main\""}}' | SDLC_HOOK_ENGINE=$2 bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"
+}
+for engine in sh ts; do
+  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
+  pg_expect 0 "$engine blocked a resolved merge of the base branch" pg_merge base-$engine "$engine"
+  rm -rf "$PG"/merge-*
+  pg_expect 2 "$engine passed a merge of an unpushed branch" pg_merge local "$engine"
+  pg_expect 2 "$engine passed an unplanned file inside a merge" pg_merge extra "$engine"
+  rm -rf "$PG"/merge-*
+done
+
+git init -q --bare -b main "$PG/pushed.git" && git init -q -b main "$PG/pushed"
+git -C "$PG/pushed" remote add origin "$PG/pushed.git"
+git -C "$PG/pushed" commit -q --allow-empty -m 'chore(x): init' && git -C "$PG/pushed" push -q origin main
+git -C "$PG/pushed" switch -qc topic
+printf '// eslint-disable-next-line\nexport const c = 3\n' > "$PG/pushed/c.js"
+git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): c'
+pg_push() { jq -nc --arg d "$PG/pushed" '{cwd:$d,tool_name:"Bash",tool_input:{command:"git push -u origin topic"}}' | bash "$HOOKS/process/gate.sh" > /dev/null 2> "$PG/err"; }
+pg_expect 2 "a new suppression was pushed" pg_push
+git -C "$PG/pushed" push -q origin topic
+git -C "$PG/pushed" commit -q --allow-empty -m 'chore(x): more'
+pg_expect 0 "a suppression the person pushed still blocks" pg_push
