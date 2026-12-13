@@ -1,0 +1,29 @@
+#!/bin/bash
+. "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/check-command.sh"
+
+top=$(git rev-parse --show-toplevel) || exit 1
+check=$(check_command "$top")
+if [ -z "$check" ]; then
+  echo "No committed CLAUDE.md or AGENTS.md has a '- Check:' line, so no push waits for a check."
+  exit 0
+fi
+dirty=$(git -C "$top" status --porcelain)
+if [ -n "$dirty" ]; then
+  {
+    echo "Commit or remove these files first, so the Check command runs on what you send:"
+    echo "$dirty"
+  } >&2
+  exit 1
+fi
+head=$(git -C "$top" rev-parse HEAD) || exit 1
+echo "Running the Check command: $check"
+if ! (cd "$top" && bash -c "$check"); then
+  echo "The Check command failed, so no pass is recorded. Fix the code, commit, and run this again." >&2
+  exit 1
+fi
+if [ "$(git -C "$top" rev-parse HEAD)" != "$head" ] || ! git -C "$top" diff --quiet HEAD --; then
+  echo "The Check command changed tracked files. Commit them and run this again." >&2
+  exit 1
+fi
+git -C "$top" rev-parse 'HEAD^{tree}' >> "$(git -C "$top" rev-parse --absolute-git-dir)/sdlc-verified" || exit 1
+echo "Recorded a pass for this commit. Push now."

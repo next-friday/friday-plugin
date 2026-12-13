@@ -7,6 +7,7 @@ A third `PreToolUse` entry point (`dispatch/mcp.sh`) runs the production gate on
 When `SDLC_HOOK_ENGINE=ts` is set, those dispatchers delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts` (requiring Node.js >= 22.18, with no `jq` or `perl` required).
 On native Windows without Git Bash or WSL, configure hooks to invoke `node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/run.ts"` directly.
 Set `SDLC_HOOK_SCOPE=repo` in user settings to limit workflow hooks to repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths` while keeping secret scanning and `.git`/`.claude` write guards active everywhere.
+A fourth `PreToolUse` entry point (`process/gate.sh`) runs the template gate and the Check gate on `Bash` and `mcp__.*` tool calls.
 This page lists what each hook blocks and what it cannot check.
 Read [README.md](../README.md) first for the commands.
 
@@ -305,3 +306,25 @@ The hooks match commands and file writes by pattern.
   Then a person still approves the call at the prompt, and a `dontAsk` run denies it, even when the hook fails.
 - Branch protection and code owner review on the base branch are the gates that hold.
   The organization sets those gates up. [organization.md](organization.md) lists them.
+
+## The template gate
+
+The template gate runs when an agent opens or edits a pull request or an issue with `gh` or a GitHub MCP tool.
+It reads the templates from the last commit.
+A pull request body keeps each heading of one pull request template and writes text under it.
+An issue body answers each required field of one issue form, or each heading of one Markdown issue template.
+A section that is empty or still holds the template text blocks the call.
+With `gh`, the body comes from `--body-file`.
+A repository with no template has no template gate.
+The gate does not judge whether the text is true or useful.
+
+## The Check gate
+
+The Check gate runs on `git push`, `gh pr create`, and the MCP tools that write commits on GitHub.
+The committed `CLAUDE.md` or `AGENTS.md` names one command on its `- Check:` line.
+The gate blocks the send until that command passes on the commit being sent.
+The agent runs `process/verify.sh`, which runs the command on a clean working tree and records the pass inside `.git`.
+A branch that changes only `intent/` or `incidents/` passes without a run.
+A repository with no `- Check:` line has no Check gate.
+The gate cannot see an agent that sends commits through its own script, so keep a required CI check on the default branch.
+The gate also blocks `merge_pull_request` and `enable_pr_auto_merge`.

@@ -1,6 +1,8 @@
 # Pull request body
 
-The command that opens the pull request writes the body in this shape.
+The command that opens the pull request writes the body.
+A repository template wins: when the repository has a pull request template, keep that template's headings and order, and put the facts below under the closest heading.
+Use the shape below only when the repository has no pull request template.
 Use these headings in this order, and keep every heading even when its text is `none`.
 The title is `type(scope): subject`. The type is one of the types in the commit header list in `docs/hooks.md`.
 Write one fact in each sentence. Name the actor.

@@ -1,0 +1,190 @@
+#!/bin/bash
+root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+input=$(cat)
+case "$input" in
+  *push* | *gh* | *mcp__*) ;;
+  *) exit 0 ;;
+esac
+. "$root/lib/shell-command.sh"
+. "$root/lib/check-command.sh"
+
+block() {
+  {
+    echo "The sdlc plugin hook blocked this $1."
+    echo "Problem: $2"
+    echo "Fix: $3"
+    echo "Retry: ${5:-Do the fix yourself, then run it again.}"
+  } >&2
+  exit 2
+}
+
+repo_top() {
+  rt_top=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 1
+  [ "${SDLC_HOOK_SCOPE:-all}" != repo ] || shell_is_sdlc_repo_dir "$rt_top" || return 1
+  printf '%s' "$rt_top"
+}
+
+other_repo() {
+  or_url=$(git -C "$1" remote get-url origin 2> /dev/null) || return 1
+  or_url=$(printf '%s' "${or_url%.git}" | tr 'A-Z' 'a-z')
+  or_want=$(printf '%s' "${2%.git}" | tr 'A-Z' 'a-z')
+  case "$or_url" in *[/:]"$or_want") return 1 ;; esac
+  return 0
+}
+
+gate_check() {
+  gc_check=$(check_command "$1")
+  [ -n "$gc_check" ] || return 0
+  gc_git=$(git -C "$1" rev-parse --absolute-git-dir)
+  gc_tree=$(git -C "$1" rev-parse 'HEAD^{tree}' 2> /dev/null) || return 0
+  grep -qx "$gc_tree" "$gc_git/sdlc-verified" 2> /dev/null && return 0
+  gc_base=$(git -C "$1" symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null) || gc_base=origin/main
+  gc_files=$(git -C "$1" diff --name-only "$gc_base...HEAD" 2> /dev/null)
+  if [ -n "$gc_files" ] && ! printf '%s\n' "$gc_files" | grep -qvE '^(intent|incidents)/'; then
+    return 0
+  fi
+  block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Commit your work, then run \`bash \"$root/process/verify.sh\"\` in this repository. It runs the Check command and records the pass."
+}
+
+templates() {
+  case "$2" in
+    pr) tp_re='^(\.github/|docs/)?pull_request_template(\.md|\.txt)?$|^(\.github/|docs/)?pull_request_template/[^/]+\.md$' ;;
+    issue) tp_re='^(\.github/|docs/)?issue_template\.md$|^\.github/issue_template/[^/]+\.(md|yml|yaml)$' ;;
+  esac
+  git -C "$1" ls-tree -r --name-only HEAD 2> /dev/null | grep -iE "$tp_re" | grep -viE '/config\.ya?ml$'
+}
+
+gate_template() {
+  gt_list=$(templates "$1" "$2")
+  [ -n "$gt_list" ] || return 0
+  gt_names=$(printf '%s' "$gt_list" | tr '\n' ' ')
+  if [ -z "$3" ] || [ ! -f "$3" ]; then
+    block "$4" "This repository has a template, and the hook found no body file to check against it: $gt_names" "Read the template, write the body to a new file with the Write tool, fill each section, and pass it as \`--body-file <path>\`. Write \`none\` under a section that does not apply."
+  fi
+  gt_tmp=$(mktemp)
+  gt_report=
+  while IFS= read -r gt_path; do
+    git -C "$1" show "HEAD:$gt_path" > "$gt_tmp.${gt_path##*.}"
+    gt_gaps=$(perl "$root/process/template-gaps.pl" "$gt_tmp.${gt_path##*.}" "$3")
+    gt_rc=$?
+    rm -f "$gt_tmp.${gt_path##*.}"
+    case "$gt_rc" in
+      0)
+        rm -f "$gt_tmp"
+        return 0
+        ;;
+      1) gt_report="$gt_report $gt_path: $gt_gaps." ;;
+    esac
+  done << LIST
+$gt_list
+LIST
+  rm -f "$gt_tmp"
+  [ -n "$gt_report" ] || return 0
+  block "$4" "The body does not follow the repository template.$gt_report" "Keep the headings of one template, fill each one, and write \`none\` under a section that does not apply. An issue form field becomes a \`### <label>\` heading."
+}
+
+mcp_gate() {
+  mg_meta=$(printf '%s' "$input" | perl -MJSON::PP -0777 -ne '
+    my $d = eval { decode_json($_) };
+    exit 0 unless ref($d) eq "HASH";
+    my $i = ref($d->{tool_input}) eq "HASH" ? $d->{tool_input} : {};
+    binmode STDOUT, ":utf8";
+    print join("\x1f", map { defined $_ ? $_ : "" } $d->{tool_name}, $d->{cwd}, $i->{owner}, $i->{repo}, $i->{method}, (defined $i->{body} ? 1 : 0));
+  ')
+  IFS=$(printf '\037') read -r mg_tool mg_cwd mg_owner mg_repo mg_method mg_has_body << META
+$mg_meta
+META
+  case "$mg_tool" in mcp__*__*) ;; *) exit 0 ;; esac
+  mg_action=${mg_tool##*__}
+  case "$mg_action" in
+    create_pull_request | update_pull_request | issue_write | create_issue | update_issue | push_files | create_or_update_file | delete_file | merge_pull_request | enable_pr_auto_merge) ;;
+    *) exit 0 ;;
+  esac
+  mg_top=$(repo_top "${mg_cwd:-$PWD}") || exit 0
+  if [ -n "$mg_owner" ] && [ -n "$mg_repo" ] && other_repo "$mg_top" "$mg_owner/$mg_repo"; then
+    exit 0
+  fi
+  mg_body=$(mktemp)
+  printf '%s' "$input" | perl -MJSON::PP -0777 -ne 'binmode STDOUT, ":utf8"; my $d = decode_json($_); print $d->{tool_input}{body} // ""' > "$mg_body"
+  trap 'rm -f "$mg_body"' EXIT
+  case "$mg_action" in
+    merge_pull_request | enable_pr_auto_merge) block "tool call" "$mg_tool merges a pull request. The code owner merges." "Leave the merge to the code owner and say that the pull request is ready." "Stop and show this message to the person." ;;
+    push_files | create_or_update_file | delete_file)
+      [ -z "$(check_command "$mg_top")" ] || block "tool call" "$mg_tool commits on GitHub, so the Check command never runs on that commit." "Commit in the local repository, run \`bash \"$root/process/verify.sh\"\`, and use \`git push\`."
+      ;;
+    create_pull_request)
+      gate_template "$mg_top" pr "$mg_body" "tool call"
+      gate_check "$mg_top" "tool call"
+      ;;
+    update_pull_request) [ "$mg_has_body" != 1 ] || gate_template "$mg_top" pr "$mg_body" "tool call" ;;
+    *)
+      if [ "$mg_has_body" = 1 ] || [ "$mg_method" = create ] || [ "$mg_action" = create_issue ]; then
+        gate_template "$mg_top" issue "$mg_body" "tool call"
+      fi
+      ;;
+  esac
+  exit 0
+}
+
+case "$input" in
+  *'"tool_name"'*mcp__*)
+    if printf '%s' "$input" | perl -MJSON::PP -0777 -ne 'my $d = eval { decode_json($_) }; exit(ref($d) eq "HASH" && ($d->{tool_name} // "") =~ /^mcp__/ ? 0 : 1)'; then
+      mcp_gate
+    fi
+    ;;
+esac
+
+shell_command_read "$input"
+[ -n "$cmd" ] || exit 0
+shell_prime_cache
+segments=$SDLC_BASH_SEGMENTS
+gh_re='^ *([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*((env|command|exec|time|nohup|sudo) +)*([^ ]*/)?gh( +[^ ]+)* +(pr|issue) +(create|edit)( |$)'
+moves='(^|[^A-Za-z0-9_.-])git( +[^ ]+)* +(commit|merge|rebase|cherry-pick|pull|am|revert|reset|checkout|switch)( |$)'
+chained=no
+printf '%s\n' "$segments" | grep -Eq "$moves" && chained=yes
+
+gate_send() {
+  gs_top=$(repo_top "$1") || return 0
+  if [ "$chained" = yes ] && [ -n "$(check_command "$gs_top")" ]; then
+    block "command" "The command changes commits and sends them in one call, so the hook cannot tell what gets sent." "Run the git commands first, then run the push or the pull request command on its own."
+  fi
+  gate_check "$gs_top" "command"
+}
+
+shell_invocations push "$SDLC_BASH_SCAN"
+for i in "${!inv_dir[@]}"; do
+  case " ${inv_args[$i]} " in
+    *' --dry-run '* | *' --delete '* | *' -d '* | *' :'*) continue ;;
+  esac
+  gate_send "${inv_dir[$i]}"
+done
+
+dir=$cwd
+cd_re='^ *(cd|pushd)( +-[A-Za-z]+)* +([^ ]+) *$'
+repo_re='(^| )(-R|--repo)[= ]+([^ ]+)'
+while IFS= read -r seg; do
+  if [[ $seg =~ $cd_re ]]; then
+    dir=$(shell_resolve_dir "${BASH_REMATCH[3]}" "$dir")
+    continue
+  fi
+  [[ $seg =~ $gh_re ]] || continue
+  kind=${BASH_REMATCH[6]}
+  action=${BASH_REMATCH[7]}
+  top=$(repo_top "$dir") || continue
+  if [[ $seg =~ $repo_re ]] && other_repo "$top" "${BASH_REMATCH[3]}"; then
+    continue
+  fi
+  body=$(printf '%s' "$cmd" | perl -0777 -ne 'print $1 // $2 // $3 if /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/')
+  [ -z "$body" ] || body=$(shell_resolve_dir "$body" "$dir")
+  has_body=no
+  [[ " $seg " =~ \ (--body|--body-file|-b|-F)[=\ ] ]] && has_body=yes
+  if [ "$action" = create ] || [ "$has_body" = yes ]; then
+    gate_template "$top" "$kind" "$body" "command"
+  fi
+  if [ "$kind" = pr ] && [ "$action" = create ]; then
+    gate_send "$dir"
+  fi
+done << SEGMENTS
+$segments
+SEGMENTS
+exit 0

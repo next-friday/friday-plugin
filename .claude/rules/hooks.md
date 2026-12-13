@@ -8,6 +8,8 @@ paths:
 `hooks.json` registers Claude Code `SessionStart` (`dispatch/session-start.sh`) and `PreToolUse` entry points (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) on `Write|Edit|MultiEdit|NotebookEdit`, on `Bash`, and on `mcp__.*`.
 When `SDLC_HOOK_ENGINE=ts` is set (or when invoked via `dispatch/run.ts` on native Windows without Git Bash), the dispatcher delegates to `dispatch/hook-engine.ts`.
 The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
+`process/gate.sh` is the template gate and the Check gate, and it runs under both engines.
+`process/verify.sh` records a passing Check command in `.git/sdlc-verified`.
 `lib/release-approval.sh` reads `RELEASE_APPROVAL` or the release grant for both production gates.
 `lib/approved-runbooks.awk` reads `approved_runbooks` for both runbook gates.
 `dispatch/mcp.sh` and `runMcp` in `dispatch/hook-engine.ts` implement the MCP production gate, so a change to one goes into the other.
