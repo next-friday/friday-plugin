@@ -1422,9 +1422,10 @@ export function runBash(raw: string): number {
   const unquotedLow = unquoteToken(low);
 
   const unquotedScan = unquoteToken(scan);
+  const dropNullRedirects = (text: string) => text.replace(/\d*>&[0-9-](?=[\s;&|)'"]|$)/g, '').replace(/(?:&|\d*)>{1,2}\s*\/dev\/null(?=[\s;&|)'"]|$)/g, '');
   const guardTargetRe = /\.claude[\\/](settings(\.local)?\.json|hooks([\\/]|$)|protected-paths)|\.git([\\/]|[\s;&|)'"]|$)|\.githooks|hooks[\\/]hooks\.json/i;
   const writeOpRe = />|(^|[ ;&|(])(?:[^\s;&|(]*\/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex|set-content|out-file|add-content|copy-item|move-item|remove-item|python3?|node|ruby|perl|awk)( |$)|(?:[^\s;&|(]*\/)?sed\s+-[a-z]*i|(?:[^\s;&|(]*\/)?perl\s+-[a-z]*i|\bgit\s+config\b.*?\s+\S+\s+\S+/i;
-  if ((guardTargetRe.test(scan) || guardTargetRe.test(unquotedScan)) && (writeOpRe.test(scan) || writeOpRe.test(unquotedScan))) {
+  if ((guardTargetRe.test(scan) || guardTargetRe.test(unquotedScan)) && (writeOpRe.test(dropNullRedirects(scan)) || writeOpRe.test(dropNullRedirects(unquotedScan)))) {
     return blockBash(cmd, 'The command writes a file the plugin guards, such as .claude/settings.json or .git/*.', 'Ask the engineer to change that file. Read it with a read command instead.', 'Stop now. Show this message to the engineer.');
   }
 
@@ -1460,12 +1461,15 @@ export function runBash(raw: string): number {
     return blockBash(cmd, 'The command sets a GIT_ environment variable that moves the repository or git config.', 'Run git from inside the repository without GIT_DIR, GIT_WORK_TREE, or GIT_CONFIG variables.');
   }
 
+  const maskDirArguments = (text: string) => text
+    .replace(/(\s-C\s+)(?:"[^"@`(|]*"|\$\{?[A-Za-z_]\w*\}?(?:\/[\w./-]*)?)(?=\s+(?:status|log|diff|show|rev-parse|ls-files|ls-tree|describe|blame|grep|cat-file|rev-list|merge-base|for-each-ref|shortlog)(?:\s|$))/g, '$1DIR');
+
   for (const seg of scanSegs) {
     const cleanSeg = unquoteToken(seg);
-    if (/^\s*([A-Za-z_][A-Za-z0-9_]*=\S*\s+)*[^\s=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()/.test(seg)) {
+    if (/^\s*([A-Za-z_][A-Za-z0-9_]*=\S*\s+)*[^\s=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()/.test(seg.replace(/^(?:\s*\d*[<>]{1,2}\|?\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))+\s*/, ''))) {
       return blockBash(cmd, 'The command runs a program from a variable or a substitution, so the hook cannot check what it runs.', 'Write the command out by its own name.');
     }
-    if (/(^|[^a-z0-9_.-])(git|gh)(?:\s+(?:-[Cc]\s+\S+|--\S+|-[^ -]\S*))*\s+(?:[^\s;&|()-][^\s;&|()]*[\$`]|["']?[\$`])/i.test(seg)) {
+    if (/(^|[^a-z0-9_.-])(git|gh)(?:\s+(?:-[Cc]\s+\S+|--\S+|-[^ -]\S*))*\s+(?:[^\s;&|()-][^\s;&|()]*[\$`]|["']?[\$`])/i.test(maskDirArguments(seg))) {
       return blockBash(cmd, 'The command runs git or gh with a subcommand from a variable or a substitution.', 'Run the subcommand by its own name.');
     }
     if (/(^|[^a-z0-9_.-])gh\b[^;&|\n]*(review|merge|api)[^;&|\n]*[\$`]/i.test(seg)) {

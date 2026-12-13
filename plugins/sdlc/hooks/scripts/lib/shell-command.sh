@@ -360,11 +360,14 @@ EOF
 
 shell_var_subcommand() {
   svs_q="\"'"
-  printf '%s' "$1" | grep -Eq "(^|[^a-z0-9_.-])(git|gh)( +(-[Cc] +[^ ]+|--[^ ]+|-[^ -][^ ]*))* +([^ ;&|()-][^ ;&|()]*[\$\`]|[${svs_q}]?[\$\`])"
+  printf '%s' "$1" |
+    sed -E 's/([[:space:]]-C[[:space:]]+)("[^"@`(|]*"|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?(\/[A-Za-z0-9_.\/-]*)?)([[:space:]]+(status|log|diff|show|rev-parse|ls-files|ls-tree|describe|blame|grep|cat-file|rev-list|merge-base|for-each-ref|shortlog)([[:space:]]|$))/\1DIR\4/g' |
+    grep -Eq "(^|[^a-z0-9_.-])(git|gh)( +(-[Cc] +[^ ]+|--[^ ]+|-[^ -][^ ]*))* +([^ ;&|()-][^ ;&|()]*[\$\`]|[${svs_q}]?[\$\`])"
 }
 
 shell_var_command() {
-  shell_segments "$1" | grep -Eq '^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*[^[:space:]=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()'
+  svc_cmd=$(printf '%s' "$1" | sed -E 's/[<>]{1,2}\|?[[:space:]]*"?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[A-Za-z0-9_.\/-]*"?([[:space:];&|)]|$)/ \1/g')
+  shell_segments "$svc_cmd" | grep -Eq '^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*[^[:space:]=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()'
 }
 
 shell_runner_text() {
@@ -422,6 +425,10 @@ EOF
   for srt_word in $srt_cmd; do
     srt_w=$(printf '%s' "$srt_word" | tr -d "\"'")
     srt_is_script=no
+    if [ "$srt_prev" = --body-file ]; then
+      srt_prev=$srt_w
+      continue
+    fi
     case "$srt_prev" in sh|bash|zsh|source|.|node|python|python3|ruby|perl|-f|--file|--makefile) srt_is_script=yes ;; esac
     case "$srt_w" in --file=*|--makefile=*) srt_w=${srt_w#*=}; srt_is_script=yes ;; esac
     case "$srt_w" in ./*|../*|/*) srt_is_script=yes ;; esac
@@ -462,7 +469,9 @@ shell_makefile_text() {
 shell_guard_write() {
   sgw_clean=$(printf '%s' "$1" | tr -d "'\"\\\\")
   printf '%s' "$sgw_clean" | grep -Eiq '\.claude/(settings(\.local)?\.json|hooks(/|$)|protected-paths)|\.git(/|[[:space:];&|)]|$)|\.githooks|hooks/hooks\.json' || return 1
-  printf '%s' "$sgw_clean" | grep -Eq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +-[a-zA-Z]*i|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python3?|node|ruby|perl|awk) |([^[:space:];&|(]*/)?(curl|wget) .* (-[oO]|--output|--output-document)([ =]|$)|git +config( +-[a-z-]+)* +[^ ]+ +[^ ]'
+  printf '%s' "$sgw_clean" |
+    sed -E -e 's/[0-9]*>&[0-9-]([[:space:];&|)]|$)/\1/g' -e 's/(&|[0-9]*)>{1,2}[[:space:]]*\/dev\/null([[:space:];&|)]|$)/\2/g' |
+    grep -Eq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +-[a-zA-Z]*i|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python3?|node|ruby|perl|awk) |([^[:space:];&|(]*/)?(curl|wget) .* (-[oO]|--output|--output-document)([ =]|$)|git +config( +-[a-z-]+)* +[^ ]+ +[^ ]'
 }
 
 shell_accept_write() {

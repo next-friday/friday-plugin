@@ -200,6 +200,7 @@ The hooks match commands and file writes by pattern.
   The hooks block a command when an alias name is still a git subcommand after those passes.
   An alias name that reaches git through `xargs` or another program's input is not expanded.
 - The push and commit hooks block a git subcommand that a shell variable supplies, as in `SUB=push; git $SUB`.
+- A directory variable after `git -C` passes before a read command, as in `git -C "$dir" status`. It blocks before a command that writes, as in `git -C "$dir" push`.
   The push, commit, and production hooks also block a program that a shell variable or a substitution supplies in command position, as in `C='git push origin main'; $C`.
   The production hook blocks that form only when the command also names production.
   The engineer writes the deploy as its own command, with the words written out.

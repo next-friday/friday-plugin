@@ -95,7 +95,9 @@ When the diff touches authentication, authorization, privacy, billing, data migr
    Each pass has findings, or the sentence `No finding.`
    Tag each finding `Important` or `Nit`, and list Important findings first.
    End the comment with the line `Tally: Important <n>. Nit <n>.`
-   Post the findings as one comment with `gh pr comment <pr> --body-file -` via stdin (or `gh pr comment <pr> --body '<findings>'`).
+   Write the findings to a new file with the Write tool.
+   Post that file as one comment with `gh pr comment <pr> --body-file <path>`.
+   The hooks read a heredoc body as commands.
    Ask the code owner to rate each finding as useful or noise in a reply on the pull request.
    Done when each pass has its findings or `No finding.`, the comment is on the pull request, and the code owner has the rating request.
 4. When the same mistake appears in a second review, post a finding that names the outdated line in the root `CLAUDE.md` or `AGENTS.md`.
