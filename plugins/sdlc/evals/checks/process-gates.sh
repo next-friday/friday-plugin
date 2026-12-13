@@ -231,3 +231,38 @@ printf '// eslint-disable-next-line\nexport const e = 5\n' > "$PG/pushed/e.js"
 git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): e'
 git -C "$PG/pushed" update-ref refs/remotes/origin/main HEAD
 pg_expect 2 "a forged ref passed a suppression after the remote moved" pg_push
+
+V="$HOOKS/process/verify.sh"
+git init -q --bare -b main "$PG/vp.git" && git init -q -b main "$PG/vp"
+git -C "$PG/vp" remote add origin "$PG/vp.git"
+mkdir -p "$PG/vp/intent"
+printf -- '- Check: `test ! -f broken`\n' > "$PG/vp/CLAUDE.md"
+git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'chore(x): init' && git -C "$PG/vp" push -q origin main
+git -C "$PG/vp" switch -qc topic
+echo x > "$PG/vp/x" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'feat(x): x'
+pg_chain() {
+  jq -nc --arg d "$PG/vp" --arg c "$1" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' > "$PG/in"
+  SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" < "$PG/in" > /dev/null 2> "$PG/err" || return $?
+  bash "$HOOKS/process/gate.sh" < "$PG/in" > /dev/null 2> "$PG/err"
+}
+for engine in sh ts; do
+  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
+  pg_expect 2 "$engine passed a push with no recorded check" pg_chain 'git push -u origin topic'
+  for tail in ' -u origin topic' ' -u origin topic 2>&1' ''; do
+    pg_expect 0 "$engine blocked verify then push$tail" pg_chain "bash \"$V\" && git push$tail"
+  done
+  pg_expect 0 "$engine blocked verify then push without quotes" pg_chain "bash $V && git push origin topic"
+  for bad in "bash \"$V\"; git push" "bash \"$V\" || git push" "bash -n \"$V\" && git push" "bash \"$V\" | tail -1 && git push" \
+    "bash ./verify.sh && git push" "true || bash \"$V\" && git push" "bash \"$V\" && echo ok && git push" \
+    "bash \"$V\" && git commit -am x && git push" "bash \"$V\" && git push; git push origin other" \
+    "bash \"$V\" && git push
+git commit -am x && git push"; do
+    pg_expect 2 "$engine passed: $bad" pg_chain "$bad"
+  done
+  pg_ss=$(jq -nc --arg d "$PG/vp" '{cwd:$d,source:"startup"}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/session-start.sh")
+  printf '%s' "$pg_ss" | jq -e --arg v "$V" '.hookSpecificOutput.additionalContext | contains("verify.sh\" && git push")' > /dev/null || fail "$engine session start names no push command"
+done
+touch "$PG/vp/broken" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'feat(x): broken'
+(cd "$PG/vp" && bash -c "bash \"$V\" && git push -u origin topic") > /dev/null 2>&1 && fail "a failing check still pushed"
+git -C "$PG/vp.git" rev-parse -q --verify refs/heads/topic > /dev/null && fail "a failing check reached the remote"
+true
