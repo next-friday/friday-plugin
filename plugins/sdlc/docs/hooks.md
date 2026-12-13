@@ -328,6 +328,15 @@ With `gh`, the body comes from `--body-file`.
 A repository with no template has no template gate.
 The gate does not judge whether the text is true or useful.
 
+## The stop gate
+
+One `Stop` hook (`process/stop.sh`) keeps the agent from ending a turn with work it can finish.
+It runs only in a repository with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
+It blocks a stop when the reply leaves work for later, such as `I'll run the tests`.
+It blocks a stop when the branch has an accepted plan and files outside `intent/` and `incidents/` are uncommitted.
+It blocks one time in each turn, so it cannot hold a session.
+It reads the reply for English and Thai phrases only.
+
 ## The Check gate
 
 The Check gate runs on `git push`, `gh pr create`, and the MCP tools that write commits on GitHub.
