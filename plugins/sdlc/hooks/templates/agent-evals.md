@@ -1,7 +1,7 @@
 # agent-evals.yml
 
 Path: `.github/workflows/agent-evals.yml`.
-The workflow runs the suite when `CLAUDE.md`, `AGENTS.md`, or `.claude/**` changes, and at 02:00 UTC.
+The workflow runs the suite when `CLAUDE.md`, `AGENTS.md`, or `.claude/**` changes, and every Monday at 02:00 UTC.
 The `pull_request` trigger fires on every pull request, so the required check always reports.
 The scope step decides whether the suite runs.
 Each case is `evals/*.json`.
@@ -13,7 +13,7 @@ name: Agent evals
 on:
   pull_request:
   schedule:
-    - cron: '0 2 * * *'
+    - cron: '0 2 * * 1'
 permissions:
   contents: read
 jobs:

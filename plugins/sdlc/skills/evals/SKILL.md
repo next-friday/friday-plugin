@@ -43,7 +43,7 @@ When `CLAUDE.md`, `AGENTS.md`, a skill, a hook, a prompt, or the model changes, 
 In a product repo, skills, hooks, and settings live under `.claude/`.
 The `pull_request` trigger fires on every pull request, so the required check always reports.
 The scope step runs the suite only when the pull request changes `CLAUDE.md`, `AGENTS.md`, or `.claude/**`.
-The workflow also runs the suite every night at 02:00 UTC, and that run catches a model change.
+The workflow also runs the suite every Monday at 02:00 UTC, and that run catches a model change.
 After a shipped incident or a recurring review finding, the eval owner adds a case from that record.
 A case from an incident or a recurring review finding stays in the suite.
 A case stops discriminating when it has passed on every recorded run.
@@ -60,7 +60,7 @@ name: Agent evals
 on:
   pull_request:
   schedule:
-    - cron: '0 2 * * *'
+    - cron: '0 2 * * 1'
 permissions:
   contents: read
 jobs:
