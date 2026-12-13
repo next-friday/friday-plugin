@@ -186,6 +186,7 @@ pg_merge() {
   git -C "$M" switch -q topic
   git -C "$M" merge -q main > /dev/null 2>&1 || true
   echo 'export const a = 4' > "$M/src/a.js"
+  [ "$1" != moved ] || { git clone -q "$M.git" "$M.two" && git -C "$M.two" commit -q --allow-empty -m 'chore(x): more' && git -C "$M.two" push -q origin main; }
   [ "$1" != extra ] || echo 'export const y = 1' > "$M/src/y.js"
   git -C "$M" add -A
   jq -nc --arg d "$M" '{cwd:$d,tool_name:"Bash",tool_input:{command:"git commit -m \"chore(git): merge main\""}}' | SDLC_HOOK_ENGINE=$2 bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"
@@ -193,6 +194,8 @@ pg_merge() {
 for engine in sh ts; do
   [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
   pg_expect 0 "$engine blocked a resolved merge of the base branch" pg_merge base-$engine "$engine"
+  rm -rf "$PG"/merge-*
+  pg_expect 0 "$engine blocked a merge after the remote base moved" pg_merge moved "$engine"
   rm -rf "$PG"/merge-*
   pg_expect 2 "$engine passed a merge of an unpushed branch" pg_merge local "$engine"
   pg_expect 2 "$engine passed an unplanned file inside a merge" pg_merge extra "$engine"
@@ -219,3 +222,12 @@ git -C "$PG/pushed" update-ref refs/remotes/origin/topic HEAD
 pg_expect 2 "a forged remote branch ref passed a suppression" pg_push
 git -C "$PG/pushed" update-ref refs/remotes/origin/main HEAD
 pg_expect 2 "a forged default branch ref passed a suppression" pg_push
+
+git clone -q "$PG/pushed.git" "$PG/other"
+git -C "$PG/other" commit -q --allow-empty -m 'chore(x): moved'
+git -C "$PG/other" push -q origin main
+git -C "$PG/pushed" switch -qc topic2 main
+printf '// eslint-disable-next-line\nexport const e = 5\n' > "$PG/pushed/e.js"
+git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): e'
+git -C "$PG/pushed" update-ref refs/remotes/origin/main HEAD
+pg_expect 2 "a forged ref passed a suppression after the remote moved" pg_push
