@@ -38,7 +38,13 @@ default_base() {
 
 gate_suppression() {
   gp_found=$(perl "$root/process/suppression.pl" --diff "$(default_base "$1")" "$1" 2> /dev/null)
-  [ $? -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "When the finding is wrong, stop and ask the person to send this branch."
+  gp_status=$?
+  gp_branch=$(git -C "$1" symbolic-ref -q --short HEAD 2> /dev/null)
+  if [ $gp_status -eq 1 ] && git -C "$1" rev-parse -q --verify "refs/remotes/origin/$gp_branch" > /dev/null 2>&1; then
+    gp_found=$(perl "$root/process/suppression.pl" --diff "origin/$gp_branch" "$1" 2> /dev/null)
+    gp_status=$?
+  fi
+  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "When the suppression is right, stop and tell the person why. Give the person one command, \`git push -u origin $gp_branch\`. After that push, this gate passes."
 }
 
 gate_check() {
@@ -52,7 +58,7 @@ gate_check() {
   if [ -n "$gc_files" ] && ! printf '%s\n' "$gc_files" | grep -qvE '^(intent|incidents)/'; then
     return 0
   fi
-  block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Commit your work, then run \`bash \"$root/process/verify.sh\"\` in this repository. It runs the Check command and records the pass."
+  block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Commit your work, then run \`bash \"$root/process/verify.sh\"\` in this repository. It runs the Check command and records the pass. When the check also fails without your change, stop and tell the person. That person decides to fix it first or to push from their own terminal."
 }
 
 templates() {
@@ -89,7 +95,7 @@ $gt_list
 LIST
   rm -f "$gt_tmp"
   [ -n "$gt_report" ] || return 0
-  block "$4" "The body does not follow the repository template.$gt_report" "Keep the headings of one template, fill each one, and write \`none\` under a section that does not apply. An issue form field becomes a \`### <label>\` heading."
+  block "$4" "The body does not follow the repository template.$gt_report" "Keep the headings of one template, fill each one, and write \`none\` under a section that does not apply. An issue form field becomes a \`### <label>\` heading. Tick only the boxes that are true, and add one line of your own under a section that holds only boxes."
 }
 
 mcp_gate() {

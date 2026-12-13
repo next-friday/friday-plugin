@@ -14,7 +14,7 @@ if shell_self_auth "$text"; then
   exit 2
 fi
 if shell_opaque_exec "$text"; then
-  { echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"; echo "Problem: The command pipes text into a shell, or runs a shell or eval on a variable or a substitution. The hook cannot tell whether it deploys to production."; echo "Fix: Write the deploy out as its own command."; echo "Retry: Stop and show this message to the release manager or the incident commander. Wait for their confirmation before you run this command again."; } >&2
+  { echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"; echo "Problem: The command pipes text into a shell, or runs a shell or eval on a variable or a substitution. The hook cannot tell whether it deploys to production."; echo "Fix: Write each command out as its own command, so the hook can read it."; echo "Retry: Make the fix yourself, then run the command again one time. The rewritten command passes the same production gate. When the same block repeats, stop and show this message to the release manager or the incident commander."; } >&2
   exit 2
 fi
 lower=$(printf '%s' "$text" | tr -d "'\"\\\\" | tr 'A-Z' 'a-z')
@@ -167,11 +167,11 @@ EOF
 [ "$sdlc_hit" = yes ] && lower="$lower production deploy"
 printf '%s\n%s' "$lower" "$ref_lower" | grep -Eq '(^|[^a-z0-9])(production|prod)([^a-z0-9]|$)' || exit 0
 if shell_var_subcommand "$text"; then
-  { echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"; echo "Problem: The command runs git or gh with a subcommand from a variable or a substitution. It names production. The hook cannot tell what it deploys."; echo "Fix: Run the deploy as a command on its own, with its subcommand written out."; echo "Retry: Stop and show this message to the release manager or the incident commander. Wait for their confirmation before you run this command again."; } >&2
+  { echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"; echo "Problem: The command runs git or gh with a subcommand from a variable or a substitution. It names production. The hook cannot tell what it deploys."; echo "Fix: Run the deploy as a command on its own, with its subcommand written out."; echo "Retry: Make the fix yourself, then run the command again one time. The rewritten command passes the same production gate. When the same block repeats, stop and show this message to the release manager or the incident commander."; } >&2
   exit 2
 fi
 if shell_var_command "$text"; then
-  { echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"; echo "Problem: The command runs a program from a variable or a substitution. It names production. The hook cannot tell what it deploys."; echo "Fix: Write the deploy command out as its own command. The release manager or the incident commander confirms the target."; echo "Retry: Stop and show this message to the release manager or the incident commander. Wait for their confirmation before you run this command again."; } >&2
+  { echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"; echo "Problem: The command runs a program from a variable or a substitution. It names production. The hook cannot tell what it deploys."; echo "Fix: Write the deploy command out as its own command. The release manager or the incident commander confirms the target."; echo "Retry: Make the fix yourself, then run the command again one time. The rewritten command passes the same production gate. When the same block repeats, stop and show this message to the release manager or the incident commander."; } >&2
   exit 2
 fi
 printf '%s\n%s' "$lower" "$ref_lower" | grep -Eq 'deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|git( +[^ ]+)* +push( |$)' || exit 0
@@ -311,21 +311,25 @@ $(shell_segments "$text")
 EOF
 head=$(git -C "$dir" rev-parse HEAD 2> /dev/null)
 approval=$(release_approval "$dir")
+retry="Stop and show this message to the release manager or the incident commander. Wait for their confirmation before you run this command again."
 fix="Wait for the release manager or the incident commander. That person restarts the editor from a shell that exports RELEASE_APPROVAL=<commit being released>, or runs the action in their own terminal. One approval covers one commit."
 if [ "$bad_form" = yes ] || [ "$writes" -gt 1 ]; then
   problem="The command changes another folder or runs more than one step that writes, so RELEASE_APPROVAL cannot name what ships."
   fix="Run the deploy as a command on its own, from the repo of the release, after the other steps finish in their own commands."
+  retry="Make the fix yourself, then run the command again one time. The rewritten command passes the same production gate. When the same block repeats, stop and show this message to the release manager or the incident commander."
 elif [ -z "$approval" ]; then
   problem="Production deploys need a release authorization, and RELEASE_APPROVAL is not set in the editor's environment."
 elif [ -z "$head" ]; then
   problem="The deploy does not run in a git repo, so the hook cannot match RELEASE_APPROVAL to a commit."
   fix="Run the deploy from the repo of the release, as a command on its own."
+  retry="Make the fix yourself, then run the command again one time. The rewritten command passes the same production gate. When the same block repeats, stop and show this message to the release manager or the incident commander."
 elif [ -n "$(git -C "$dir" status --porcelain 2> /dev/null)" ]; then
   problem="The working tree has changes that commit $head does not hold, so the deploy can ship content the release manager did not approve."
   fix="Commit or stash the changes, then ask the release manager or the incident commander to approve the commit that ships."
 elif [ "$moves_head" -gt 0 ]; then
   problem="The command moves HEAD before the deploy, so RELEASE_APPROVAL no longer names the commit that ships."
   fix="Run the deploy as a command on its own, on the commit the release manager or the incident commander approved."
+  retry="Make the fix yourself, then run the command again one time. The rewritten command passes the same production gate. When the same block repeats, stop and show this message to the release manager or the incident commander."
 else
   case "$approval" in
     *[!0-9a-f]*) ;;
@@ -337,6 +341,6 @@ fi
   echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"
   echo "Problem: $problem"
   echo "Fix: $fix"
-  echo "Retry: Stop and show this message to the release manager or the incident commander. Wait for their confirmation before you run this command again."
+  echo "Retry: $retry"
 } >&2
 exit 2

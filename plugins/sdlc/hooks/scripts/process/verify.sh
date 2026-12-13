@@ -10,7 +10,7 @@ fi
 dirty=$(git -C "$top" status --porcelain)
 if [ -n "$dirty" ]; then
   {
-    echo "Commit or remove these files first, so the Check command runs on what you send:"
+    echo "Commit the files of this change. Stash the rest with git stash push -u -- <path>, run this again, then run git stash pop. These files are in the way:"
     echo "$dirty"
   } >&2
   exit 1
@@ -18,7 +18,7 @@ fi
 head=$(git -C "$top" rev-parse HEAD) || exit 1
 echo "Running the Check command: $check"
 if ! (cd "$top" && bash -c "$check"); then
-  echo "The Check command failed, so no pass is recorded. Fix the code, commit, and run this again." >&2
+  echo "The Check command failed, so no pass is recorded. Fix the code, commit, and run this again. When the check also fails without your change, stop and tell the person. That person decides to fix it first or to push from their own terminal." >&2
   exit 1
 fi
 if [ "$(git -C "$top" rev-parse HEAD)" != "$head" ] || ! git -C "$top" diff --quiet HEAD --; then

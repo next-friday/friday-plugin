@@ -52,7 +52,7 @@ for sub in cherry-pick am commit-tree update-ref revert rebase; do
     d=${inv_dir[$i]}
     case "${inv_prefix[$i]}" in rg\ *|grep\ *|echo\ *|printf\ *) continue ;; esac
     if change_context "$d" || incident_context "$d" || { d_top=$(git -C "$d" rev-parse --show-toplevel 2> /dev/null) && { [ -d "$d_top/intent" ] || [ -d "$d_top/incidents" ]; } && ! git -C "$d" symbolic-ref -q HEAD > /dev/null; }; then
-      block "git $sub makes a commit without the plan check on an sdlc branch." "Make the change in the working tree and commit it with git commit. When you need git $sub, ask the engineer." "Stop now. Show this message to the engineer."
+      block "git $sub makes a commit without the plan check on an sdlc branch." "To take in the base branch, run \`git fetch\` and then \`git merge origin/<base>\`. Otherwise make the change in the working tree and commit it with git commit."
     fi
   done
 done
@@ -73,7 +73,7 @@ for sub in reset branch checkout switch fetch; do
         done
         set +f
         ;;
-      branch) [[ $args =~ \ (--force|--move|-[A-Za-z]*[fMCm][A-Za-z]*)\  ]] && block "git branch ${BASH_REMATCH[1]} can move a branch to commits that skip the plan check." "Ask the engineer to move the branch." "Stop now. Show this message to the engineer." ;;
+      branch) [[ $args =~ \ (--force|--move|-[A-Za-z]*[fMCm][A-Za-z]*)\  ]] && block "git branch ${BASH_REMATCH[1]} can move a branch to commits that skip the plan check." "Leave this branch as it is and create a new one with \`git switch -c <slug>\`." ;;
       fetch)
         set -f
         for word in ${inv_args[$i]}; do
@@ -140,7 +140,7 @@ for sub in merge pull; do
   done
 done
 
-shell_var_command "$scan" && block "The command runs a program from a variable or a substitution, so the hook cannot tell whether it commits." "Write the command out as its own command. Leave this command to the engineer."
+shell_var_command "$scan" && block "The command runs a program from a variable or a substitution, so the hook cannot tell whether it commits." "Write the command out as its own command."
 
 shell_invocations commit "$scan"
 [ "${#inv_args[@]}" -gt 0 ] || exit 0
@@ -279,10 +279,21 @@ commit_only() {
 
 commits=("${inv_args[@]}")
 commit_dirs=("${inv_dir[@]}")
+drop_base_merge() {
+  dbm_head=$(git -C "$1" rev-parse -q --verify MERGE_HEAD 2> /dev/null) || return 0
+  dbm_base=$(git -C "$1" rev-parse -q --verify refs/remotes/origin/HEAD 2> /dev/null || git -C "$1" rev-parse -q --verify refs/remotes/origin/main 2> /dev/null || git -C "$1" rev-parse -q --verify refs/remotes/origin/master 2> /dev/null) || return 0
+  git -C "$1" merge-base --is-ancestor "$dbm_head" "$dbm_base" 2> /dev/null || return 0
+  dbm_own=$({ git -C "$1" -c core.quotePath=false diff --cached --no-renames --name-only "$dbm_head"; git -C "$1" -c core.quotePath=false diff --no-renames --name-only; } 2> /dev/null)
+  dbm_theirs=$(git -C "$1" -c core.quotePath=false diff --cached --no-renames --name-only 2> /dev/null | grep -vxF -e "${dbm_own:-/}")
+  [ -n "$dbm_theirs" ] || return 0
+  dbm_kept=$(grep -vxF -e "$dbm_theirs" "$paths")
+  printf '%s\n' "$dbm_kept" | sed '/^$/d' > "$paths"
+}
+
 for i in "${!commits[@]}"; do
   dir=${commit_dirs[$i]}
   printf ' %s ' "${commits[$i]}" | grep -Eq '(^| )(--no-verify|-[a-zA-Z]*n)( |$)' && block "git commit --no-verify skips repository commit hooks." "Commit without --no-verify or -n so repository hooks run." "Stop now. Show this message to the engineer."
-  top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || block "The commit runs in $dir, and the hook cannot find the repository root." "Run git commit from inside the repository. Leave this command to the engineer."
+  top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || block "The commit runs in $dir, and the hook cannot find the repository root." "Run git commit from inside the repository."
   only=no
   commit_only "${commits[$i]}" && only=yes
   commit_paths "$dir" "${commits[$i]}" > "$named"
@@ -308,6 +319,7 @@ for i in "${!commits[@]}"; do
       set +f
     done
   } | sort -u | sed '/^$/d' > "$paths"
+  drop_base_merge "$dir"
 
   git -C "$dir" diff --cached --quiet > /dev/null 2>&1
   sdlc_diff_status=$?
@@ -418,7 +430,7 @@ EOF
       if [ -n "$nf_outside" ] && [ -n "${branch:-}" ] && [ -f "$top/incidents/$branch.md" ]; then
         block "incidents/$branch.md exists on disk but is not committed in HEAD yet, so these paths wait: $nf_outside." "Commit incidents/$branch.md first with \`git add incidents/$branch.md && git commit -m \"docs(incident): add lessons\"\`." "Stop now. Tell the engineer to commit the incident file."
       fi
-      [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch folder, so these paths wait for an intent: $nf_outside." "Unstage those paths. Run /sdlc:intent on this branch. An incident fix has incidents/$branch.md instead." "Stop now. Tell the person that the change needs an intent."
+      [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch folder, so these paths wait for an intent: $nf_outside." "Unstage those paths. A branch name holds no slash, so run \`git switch -c <slug>\` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/$branch.md instead." "Stop and ask the person the intent questions. Do not ask the person to run a command."
     fi
     continue
   fi

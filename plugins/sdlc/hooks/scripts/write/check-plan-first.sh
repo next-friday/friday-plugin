@@ -7,7 +7,7 @@ trap 'rm -f "${accepted:-}"' EXIT
 if ! git -C "$top" symbolic-ref -q HEAD > /dev/null && [ -d "$top/intent" ]; then
   rel=$(repo_relative "$path") || exit 0
   case "$rel" in intent/*.md) exit 0 ;; esac
-  read_write_block "HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted." "Switch to the branch <slug>, then write the file." "Stop now. Show this message to the engineer."
+  read_write_block "HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted." "Run \`git switch -c <slug>\` with a flat name, or switch to the branch of the change, then write the file."
 fi
 rel=$(repo_relative "$path") || exit 0
 lrel=$(printf '%s' "$rel" | tr 'A-Z' 'a-z')
@@ -42,7 +42,7 @@ if ! change_context "$dir"; then
     if [ -n "${branch:-}" ] && [ -f "$top/incidents/$branch.md" ]; then
       read_write_block "incidents/$branch.md exists on disk but is not committed in HEAD yet, so code waits for the incident commit." "Commit incidents/$branch.md first with \`git add incidents/$branch.md && git commit -m \"docs(incident): add lessons\"\`." "Stop now. Tell the engineer to commit the incident file."
     fi
-    read_write_block "The branch $branch has no intent/$branch folder, so code waits for an intent." "Run /sdlc:intent on this branch. An incident fix has incidents/$branch.md instead." "Stop now. Tell the person that the change needs an intent."
+    read_write_block "The branch $branch has no intent/$branch folder, so code waits for an intent." "A branch name holds no slash, so run \`git switch -c <slug>\` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/$branch.md instead." "Stop and ask the person the intent questions. Do not ask the person to run a command."
   fi
   exit 0
 fi

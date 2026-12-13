@@ -76,9 +76,11 @@ function blockWrite(target: string, problem: string, fix: string, retry?: string
   return 2;
 }
 
+const RETRY_PERSON = 'Stop and show this message to the person. Finish every other step first. That person decides and runs this one action.';
+
 function blockBash(cmd: string, problem: string, fix: string, retry?: string): number {
   const safeCmd = String(cmd || '').replace(/:\/\/[^/@ ]+@/g, '://***@');
-  const r = retry || 'Make the fix, then run the command again one time. When the same block repeats, stop and show this message to the engineer.';
+  const r = retry || 'Make the fix yourself, then run the command again one time. Do not ask the person to run it. When the same block repeats, stop and show this message to the engineer.';
   process.stderr.write(`The sdlc plugin hook blocked this command: ${safeCmd}\nProblem: ${problem}\nFix: ${fix}\nRetry: ${r}\n`);
   return 2;
 }
@@ -675,7 +677,7 @@ export function runWrite(raw: string): number {
     const hasIncDir = fs.existsSync(path.join(top, 'incidents'));
 
     if (!branch && hasIntentDir && !/^intent\/[^/]+\.md$/i.test(rel)) {
-      return blockWrite(canon, 'HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted.', 'Switch to the branch <slug>, then write the file.', 'Stop now. Show this message to the engineer.');
+      return blockWrite(canon, 'HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted.', 'Run `git switch -c <slug>` with a flat name, or switch to the branch of the change, then write the file.');
     }
 
     if (/^intent\/[^/]+\/[^/]+\/.+$/i.test(rel) && !/^intent\/[^/]+\/evidence\//i.test(rel)) {
@@ -708,7 +710,7 @@ export function runWrite(raw: string): number {
           if (branch && fs.existsSync(path.join(top, `incidents/${branch}.md`))) {
             return blockWrite(canon, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so code waits for the incident commit.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`, 'Stop now. Tell the engineer to commit the incident file.');
           }
-          return blockWrite(canon, `The branch ${branch} has no intent/${branch} folder, so code waits for an intent.`, 'Run /sdlc:intent on this branch. An incident fix has incidents/<branch>.md instead.', 'Stop now. Tell the person that the change needs an intent.');
+          return blockWrite(canon, `The branch ${branch} has no intent/${branch} folder, so code waits for an intent.`, 'A branch name holds no slash, so run `git switch -c <slug>` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/<branch>.md instead.', 'Stop and ask the person the intent questions. Do not ask the person to run a command.');
         }
       }
     } else {
@@ -735,13 +737,13 @@ export function runWrite(raw: string): number {
 
     if (isTestPath(rel) && runGit(top, ['cat-file', '-e', `HEAD:${rel}`]).ok) {
       if (!branch && (hasIntentDir || hasIncDir)) {
-        return blockWrite(canon, `${rel} is a committed test, and HEAD is detached, so the hook cannot find the accepted plan.`, 'Switch to the branch <slug>. Fix the code, not the test.', 'Stop now. Show this message to the engineer.');
+        return blockWrite(canon, `${rel} is a committed test, and HEAD is detached, so the hook cannot find the accepted plan.`, 'Switch to the branch <slug>. Fix the code, not the test.');
       }
       if (!inChange && inIncident) {
-        return blockWrite(canon, `${rel} is a committed test, and the branch ${branch} fixes the incident in incidents/${branch}.md.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the incident commander.', 'Stop now. Do not edit this test. Show this message to the person.');
+        return blockWrite(canon, `${rel} is a committed test, and the branch ${branch} fixes the incident in incidents/${branch}.md.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the incident commander.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the incident commander.');
       }
       if (inChange && !testChangeAllowed(top, branch, rel)) {
-        return blockWrite(canon, `${rel} is a committed test. The accepted intent/${branch}/plan.md does not list it, or the test has a commit since the engineer accepted the plan.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the engineer. The engineer adds the test under Files that change and accepts the plan again.', 'Stop now. Do not edit this test again. Show this message to the engineer.');
+        return blockWrite(canon, `${rel} is a committed test. The accepted intent/${branch}/plan.md does not list it, or the test has a commit since the engineer accepted the plan.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the engineer. The engineer adds the test under Files that change and accepts the plan again.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer.');
       }
     }
     if (pendingDriftMsg) {
@@ -1521,10 +1523,10 @@ export function runBash(raw: string): number {
       return blockBash(cmd, 'The deploy does not run in a git repo, so the hook cannot match RELEASE_APPROVAL to a commit.', 'Run the deploy from the repo of the release, as a command on its own.');
     }
     if (dirty) {
-      return blockBash(cmd, `The working tree has changes that commit ${head} does not hold, so the deploy can ship content the release manager did not approve.`, 'Commit or stash the changes, then ask the release manager to approve the commit that ships.');
+      return blockBash(cmd, `The working tree has changes that commit ${head} does not hold, so the deploy can ship content the release manager did not approve.`, 'Commit or stash the changes, then ask the release manager to approve the commit that ships.', 'Stop and show this message to the release manager or the incident commander. Wait for their confirmation before you run this command again.');
     }
     if (!/^[0-9a-f]{7,}$/.test(approval) || !head.startsWith(approval)) {
-      return blockBash(cmd, `RELEASE_APPROVAL does not name the commit being released, ${head}.`, 'Wait for the release manager to authorize the current commit.');
+      return blockBash(cmd, `RELEASE_APPROVAL does not name the commit being released, ${head}.`, 'Wait for the release manager to authorize the current commit.', 'Stop and show this message to the release manager or the incident commander. Wait for their confirmation before you run this command again.');
     }
   }
 
@@ -1535,19 +1537,19 @@ export function runBash(raw: string): number {
     const segTop = gitTop(segDirs[idx] || cwd) || top;
 
     if (/\bgh\b[^;&|\n]*\bpr\b[^;&|\n]*\bmerge\b/i.test(cleanSeg)) {
-      return blockBash(cmd, 'gh pr merge merges a pull request. The code owner merges.', 'Open a pull request and leave merging to the code owner.');
+      return blockBash(cmd, 'gh pr merge merges a pull request. The code owner merges.', 'Open a pull request and leave merging to the code owner.', RETRY_PERSON);
     }
     if (/\bgh\b[^;&|\n]*\bpr\b[^;&|\n]*\breview\b[^;&|\n]*(--approve|\s-[a-z]*a[a-z]*\b)/i.test(cleanSeg)) {
-      return blockBash(cmd, 'gh pr review --approve approves a pull request. The code owner approves.', 'Leave the review to the code owner.');
+      return blockBash(cmd, 'gh pr review --approve approves a pull request. The code owner approves.', 'Leave the review to the code owner.', RETRY_PERSON);
     }
     if (/\bgh\b[^;&|\n]*\balias\b/i.test(cleanSeg)) {
       return blockBash(cmd, 'gh alias can hide a merge or an approval.', 'Run the gh command by its own name.');
     }
     if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*(\/merge|merges|git\/refs|\/contents\/|\/branches\/|\/rulesets|\/deployments|\/releases|\/dispatches)/i.test(cleanSeg)) {
-      return blockBash(cmd, 'The gh api call modifies protected GitHub resources or merges/approves a pull request.', 'Leave merges, reviews, releases, and rulesets to the code owner or release manager.');
+      return blockBash(cmd, 'The gh api call modifies protected GitHub resources or merges/approves a pull request.', 'Leave merges, reviews, releases, and rulesets to the code owner or release manager.', RETRY_PERSON);
     }
     if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/reviews/i.test(cleanSeg) && /(--input|-[fF]\S*|--field|--raw-field|-X|--method|\bapprove\b)/i.test(cleanSeg)) {
-      return blockBash(cmd, 'The gh api call writes or approves a pull request review.', 'Leave the review to the code owner. Post findings with `gh pr comment`.');
+      return blockBash(cmd, 'The gh api call writes or approves a pull request review.', 'Leave the review to the code owner. Post findings with `gh pr comment`.', RETRY_PERSON);
     }
     if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\bgraphql\b/i.test(cleanSeg)) {
       if (/([$`@]|--input)/i.test(seg)) {
@@ -1562,7 +1564,7 @@ export function runBash(raw: string): number {
       }
     }
     if (/\b(curl|wget|http|https|node|python3?|ruby|perl|php)\b[^;&|\n]*api\.github\.com[^;&|\n]*(merge|git\/refs|reviews|graphql|\/contents\/|\/branches\/|\/rulesets|\/deployments|\/releases|\/dispatches)/i.test(unquotedScan)) {
-      return blockBash(cmd, 'The request modifies GitHub branches, reviews, or releases via the API.', 'Leave merges, reviews, and releases to the code owner or release manager.');
+      return blockBash(cmd, 'The request modifies GitHub branches, reviews, or releases via the API.', 'Leave merges, reviews, and releases to the code owner or release manager.', RETRY_PERSON);
     }
     if (/(^|[^a-z0-9_.-])git-(push|send-pack|http-push|receive-pack)(\s|$)|--exec-path/i.test(cleanSeg)) {
       return blockBash(cmd, 'The command runs a git transport binary directly or sets --exec-path.', 'Run git push by its own name.');
@@ -1575,16 +1577,16 @@ export function runBash(raw: string): number {
       return blockBash(cmd, 'The command sets --git-dir or --work-tree, moving git outside the checked repository.', 'Run git from inside the repository without --git-dir or --work-tree.');
     }
     if (g.globals.some((a) => /^alias\./i.test(a)) || (g.sub === 'config' && g.args.some((a) => /^(core\.hookspath|alias\.|include\.|includeif\.|remote\.|push\.|branch\..*\.(merge|remote|pushremote))/i.test(a)))) {
-      return blockBash(cmd, 'The command modifies git hooks, aliases, or push/remote configuration.', 'Leave git configuration changes to the engineer.');
+      return blockBash(cmd, 'The command modifies git hooks, aliases, or push/remote configuration.', 'Leave git configuration changes to the engineer.', RETRY_PERSON);
     }
     if (g.sub === 'remote' && g.args.some((a) => /^(add|set-url|set-head|rename)$/i.test(a))) {
-      return blockBash(cmd, 'The command changes a git remote.', 'Leave remote changes to the engineer.');
+      return blockBash(cmd, 'The command changes a git remote.', 'Leave remote changes to the engineer.', RETRY_PERSON);
     }
     if (g.sub === 'send-pack' || g.sub === 'http-push' || (g.sub === 'subtree' && g.args.includes('push'))) {
       return blockBash(cmd, `git ${g.sub} bypasses push checks.`, 'Push with `git push -u origin <slug>`.');
     }
     if (g.sub === 'branch' && g.args.some((a) => /^(-[fFmMCu]|--force|--move|--copy|--set-upstream-to)(=|$)/.test(a))) {
-      return blockBash(cmd, 'The command moves, renames, or retargets a git branch.', 'Leave branch and upstream changes to the engineer.');
+      return blockBash(cmd, 'The command moves, renames, or retargets a git branch.', 'Leave branch and upstream changes to the engineer.', RETRY_PERSON);
     }
     if ((g.sub === 'checkout' && g.args.includes('-B')) || (g.sub === 'switch' && g.args.includes('-C'))) {
       return blockBash(cmd, `git ${g.sub} force-resets a branch.`, 'Use a regular branch switch or ask the engineer.');
@@ -1634,7 +1636,7 @@ export function runBash(raw: string): number {
     }
 
     if (['cherry-pick', 'am', 'commit-tree', 'update-ref', 'revert', 'rebase'].includes(g.sub) && segTop && isSdlcRepo(segTop)) {
-      return blockBash(cmd, `git ${g.sub} alters history without the plan check on an sdlc repository.`, 'Make changes in the working tree and commit with `git commit`.');
+      return blockBash(cmd, `git ${g.sub} alters history without the plan check on an sdlc repository.`, 'To take in the base branch, run `git fetch` and then `git merge origin/<base>`. Otherwise make changes in the working tree and commit with `git commit`.');
     }
 
     if (g.sub === 'commit') {
@@ -1663,7 +1665,8 @@ export function runBash(raw: string): number {
       const cErr = validateCommitSegment(rawCommitSeg, rawCommitArgs, types.length ? types : ['build', 'chore', 'ci', 'docs', 'feat', 'fix', 'perf', 'refactor', 'revert', 'style', 'test', 'wip']);
       if (cErr) return blockBash(cmd, cErr.problem, cErr.fix);
       if (segTop) {
-        const pathSet = new Set(runGit(segTop, ['-c', 'core.quotePath=false', 'diff', '--cached', '--name-only']).out.split(/\r?\n/).filter(Boolean));
+        const staged = runGit(segTop, ['-c', 'core.quotePath=false', 'diff', '--cached', '--no-renames', '--name-only']).out.split(/\r?\n/).filter(Boolean);
+        const pathSet = new Set(staged);
         const hasAddAll = g.args.some((a) => a === '-a' || a === '--all' || /^-[a-zA-Z]*a[a-zA-Z]*$/.test(a)) || scanSegs.some((s) => /\bgit\b.*\b(add|stage|mv|rm)\b/.test(unquoteToken(s)));
         const hasForceAdd = scanSegs.some((s) => /\bgit\b.*\b(add|stage)\b.*(\s-f\b|--force\b)/.test(unquoteToken(s)));
         if (hasAddAll) {
@@ -1701,6 +1704,13 @@ export function runBash(raw: string): number {
           } else {
             pathSet.add(toPosix(a).replace(/^\.\//, ''));
           }
+        }
+        const mergeHead = runGit(segTop, ['rev-parse', '-q', '--verify', 'MERGE_HEAD']).out;
+        const baseRef = ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master'].find((ref) => runGit(segTop, ['rev-parse', '-q', '--verify', ref]).ok);
+        if (mergeHead && baseRef && runGit(segTop, ['merge-base', '--is-ancestor', mergeHead, baseRef]).ok) {
+          const list = (args: string[]) => runGit(segTop, ['-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', ...args]).out.split(/\r?\n/).filter(Boolean);
+          const own = new Set([...list(['--cached', mergeHead]), ...list([])]);
+          for (const f of staged) if (!own.has(f)) pathSet.delete(f);
         }
         const files = [...pathSet];
         const diffChunks: string[] = [runGit(segTop, ['diff', '--cached', '--text', '--no-textconv', '--unified=0']).out];
@@ -1823,7 +1833,7 @@ export function runBash(raw: string): number {
             if (branch && fs.existsSync(path.join(segTop, `incidents/${branch}.md`))) {
               return blockBash(cmd, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so these paths wait: ${outside.join(', ')}.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`);
             }
-            return blockBash(cmd, `The branch ${branch} has no intent/${branch} folder, so these paths wait for an intent: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:intent on this branch. An incident fix has incidents/<branch>.md instead.');
+            return blockBash(cmd, `The branch ${branch} has no intent/${branch} folder, so these paths wait for an intent: ${outside.join(', ')}.`, 'Unstage those paths. A branch name holds no slash, so run `git switch -c <slug>` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/<branch>.md instead.', 'Stop and ask the person the intent questions. Do not ask the person to run a command.');
           }
         }
       }
