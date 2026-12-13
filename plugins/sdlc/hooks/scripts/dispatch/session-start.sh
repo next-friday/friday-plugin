@@ -7,6 +7,7 @@ if [ "${SDLC_HOOK_ENGINE:-}" = ts ]; then
   fi
 fi
 . "$ss_dir/lib/config.sh"
+. "$ss_dir/lib/check-command.sh"
 
 ss_in=$(cat)
 ss_cwd=$PWD
@@ -70,6 +71,8 @@ if [ "$ss_is_sdlc" = yes ]; then
   else
     ss_add "SDLC repo on branch $ss_branch: run /sdlc:intent <problem> to start a change or /sdlc:help for status"
   fi
+
+  [ -z "$(check_command "$ss_top")" ] || ss_add "SDLC push: commit first, then run bash \"$ss_dir/process/verify.sh\" && git push"
 
   if command -v jq > /dev/null 2>&1; then
     ss_gdir=$(git -C "$ss_top" rev-parse --git-common-dir 2> /dev/null || git -C "$ss_top" rev-parse --git-dir 2> /dev/null || true)

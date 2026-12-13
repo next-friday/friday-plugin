@@ -60,6 +60,14 @@ gate_suppression() {
   [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "" "When the suppression is right, stop and tell the person why. Give the person one command, \`git push -u origin $gp_branch\`. After that push, this gate passes."
 }
 
+verified_push() {
+  for vp_run in "bash \"$root/process/verify.sh\"" "bash $root/process/verify.sh"; do
+    vp_rest=${cmd#"$vp_run && git push"}
+    [ "$vp_rest" != "$cmd" ] && [[ $vp_rest =~ ^(\ +[A-Za-z0-9_./:=-]+)*(\ +2\>\&1)?$ ]] && return 0
+  done
+  return 1
+}
+
 gate_check() {
   gc_check=$(check_command "$1")
   [ -n "$gc_check" ] || return 0
@@ -72,7 +80,7 @@ gate_check() {
   if [ -n "$gc_files" ] && ! printf '%s\n' "$gc_files" | grep -qvE '^(intent|incidents)/'; then
     return 0
   fi
-  block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Commit your work, then run \`bash \"$root/process/verify.sh\"\` in this repository. It runs the Check command and records the pass. When the check also fails without your change, stop and tell the person. That person decides to fix it first or to push from their own terminal."
+  block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Commit your work, then run \`bash \"$root/process/verify.sh\" && git push\` in this repository, with your push arguments after \`git push\`. It pushes only when the Check command passes. When the check also fails without your change, stop and tell the person. That person decides to fix it first or to push from their own terminal."
 }
 
 templates() {
@@ -179,7 +187,7 @@ gate_send() {
     block "command" "The command changes commits and sends them in one call, so the hook cannot tell what gets sent." "Run the git commands first, then run the push or the pull request command on its own."
   fi
   gate_suppression "$gs_top" "command"
-  gate_check "$gs_top" "command"
+  verified_push || gate_check "$gs_top" "command"
 }
 
 shell_invocations push "$SDLC_BASH_SCAN"

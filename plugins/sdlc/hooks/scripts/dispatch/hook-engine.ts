@@ -1973,6 +1973,9 @@ export function runSessionStart(raw: string): number {
     } else {
       notes.push(`SDLC repo on branch ${branch}: run /sdlc:intent <problem> to start a change or /sdlc:help for status`);
     }
+    if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].some((file) => /^- Check:[ \t]*[^<\s]/m.test(runGit(top, ['show', `HEAD:${file}`]).out))) {
+      notes.push(`SDLC push: commit first, then run bash "${path.join(HERE, '..', 'process', 'verify.sh')}" && git push`);
+    }
     const tk = activeGrantTicket(top);
     const rel = activeGrantRelease(top);
     if (tk) notes.push(`Active grant ticket: ${tk}`);

@@ -16,6 +16,7 @@ Each block names who acts next in its `Retry:` line.
 A block on the form of a command tells the agent to fix the command and run it again.
 A commit that resolves a merge of the pushed base branch checks only the files that differ from that base.
 The suppression gate checks only what `origin` does not yet hold on the branch, so one push by the person settles a suppression that is right.
+The command `bash "<plugin>/hooks/scripts/process/verify.sh" && git push` passes the Check gate in one call, because the push runs only when the check passes.
 A block on a merge, an approval, an acceptance line, a guarded file, or an unapproved production deploy tells the agent to stop for the person.
 
 ## The write hook
