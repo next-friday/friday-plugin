@@ -1707,6 +1707,7 @@ export function runBash(raw: string): number {
         }
         const mergeHead = runGit(segTop, ['rev-parse', '-q', '--verify', 'MERGE_HEAD']).out;
         const baseRef = mergeHead ? runGit(segTop, ['ls-remote', 'origin', 'HEAD']).out.split(/\s/)[0] : '';
+        if (baseRef && !runGit(segTop, ['cat-file', '-e', `${baseRef}^{commit}`]).ok) runGit(segTop, ['fetch', '-q', 'origin', 'HEAD']);
         if (mergeHead && baseRef && runGit(segTop, ['merge-base', '--is-ancestor', mergeHead, baseRef]).ok) {
           const list = (args: string[]) => runGit(segTop, ['-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', ...args]).out.split(/\r?\n/).filter(Boolean);
           const own = new Set([...list(['--cached', mergeHead]), ...list([])]);

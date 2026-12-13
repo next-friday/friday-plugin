@@ -38,10 +38,18 @@ default_base() {
 
 remote_commit() {
   rc_sha=$(GIT_TERMINAL_PROMPT=0 git -C "$1" ls-remote origin "$2" 2> /dev/null | awk 'NR == 1 { print $1 }')
-  [ -n "$rc_sha" ] && git -C "$1" cat-file -e "$rc_sha^{commit}" 2> /dev/null && printf '%s' "$rc_sha"
+  [ -n "$rc_sha" ] || return 1
+  git -C "$1" cat-file -e "$rc_sha^{commit}" 2> /dev/null || GIT_TERMINAL_PROMPT=0 git -C "$1" fetch -q origin "$2" 2> /dev/null
+  git -C "$1" cat-file -e "$rc_sha^{commit}" 2> /dev/null || return 2
+  printf '%s' "$rc_sha"
 }
 gate_suppression() {
-  gp_base=$(remote_commit "$1" HEAD) || gp_base=$(default_base "$1")
+  gp_base=$(remote_commit "$1" HEAD)
+  case $? in
+    0) ;;
+    2) block "$2" "The hook cannot read the default branch of origin." "Run \`git fetch origin\`, then run the command again." ;;
+    *) gp_base=$(default_base "$1") ;;
+  esac
   gp_found=$(perl "$root/process/suppression.pl" --diff "$gp_base" "$1" 2> /dev/null)
   gp_status=$?
   gp_branch=$(git -C "$1" symbolic-ref -q --short HEAD 2> /dev/null)
@@ -58,7 +66,8 @@ gate_check() {
   gc_git=$(git -C "$1" rev-parse --absolute-git-dir)
   gc_tree=$(git -C "$1" rev-parse 'HEAD^{tree}' 2> /dev/null) || return 0
   grep -qx "$gc_tree" "$gc_git/sdlc-verified" 2> /dev/null && return 0
-  gc_base=$(remote_commit "$1" HEAD) || gc_base=$(default_base "$1")
+  gc_base=$(remote_commit "$1" HEAD)
+  [ $? -ne 1 ] || gc_base=$(default_base "$1")
   gc_files=$(git -C "$1" diff --name-only "$gc_base...HEAD" 2> /dev/null)
   if [ -n "$gc_files" ] && ! printf '%s\n' "$gc_files" | grep -qvE '^(intent|incidents)/'; then
     return 0

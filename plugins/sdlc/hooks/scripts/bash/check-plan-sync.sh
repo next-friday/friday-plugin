@@ -283,6 +283,7 @@ drop_base_merge() {
   dbm_head=$(git -C "$1" rev-parse -q --verify MERGE_HEAD 2> /dev/null) || return 0
   dbm_base=$(GIT_TERMINAL_PROMPT=0 git -C "$1" ls-remote origin HEAD 2> /dev/null | awk 'NR == 1 { print $1 }')
   [ -n "$dbm_base" ] || return 0
+  git -C "$1" cat-file -e "$dbm_base^{commit}" 2> /dev/null || GIT_TERMINAL_PROMPT=0 git -C "$1" fetch -q origin HEAD 2> /dev/null
   git -C "$1" merge-base --is-ancestor "$dbm_head" "$dbm_base" 2> /dev/null || return 0
   dbm_own=$({ git -C "$1" -c core.quotePath=false diff --cached --no-renames --name-only "$dbm_head"; git -C "$1" -c core.quotePath=false diff --no-renames --name-only; } 2> /dev/null)
   dbm_theirs=$(git -C "$1" -c core.quotePath=false diff --cached --no-renames --name-only 2> /dev/null | grep -vxF -e "${dbm_own:-/}")
