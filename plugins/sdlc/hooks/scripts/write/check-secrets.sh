@@ -9,7 +9,7 @@ read_write_raw_check() {
   printf '%s' "$input" | sed -e 's/\\"/"/g' -e "s/\\\\'/'/g" -e 's/\\n/\
 /g' > "$body"
   secrets_scan "$body" || return 0
-  read_write_block "The raw write input holds a credential: $found." "Remove the value. Read it from an environment variable or a secret store instead." "Make the fix, then write the file again one time. Never paste the value in the chat."
+  read_write_block "The raw write input holds a credential: $found." "Remove the value. Read it from an environment variable or a secret store instead. When the problem says that perl did not run, stop and ask the person to install perl." "Make the fix, then write the file again one time. Never paste the value in the chat."
 }
 read_write_begin
 printf '%s' "$input" | jq -r '[.tool_input.content, .tool_input.new_string, .tool_input.new_source, (.tool_input.edits[]?.new_string)] | map(select(type == "string")) | join("\n")' > "$body"

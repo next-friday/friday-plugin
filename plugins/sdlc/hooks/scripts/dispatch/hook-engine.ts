@@ -710,7 +710,7 @@ export function runWrite(raw: string): number {
           if (branch && fs.existsSync(path.join(top, `incidents/${branch}.md`))) {
             return blockWrite(canon, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so code waits for the incident commit.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`, 'Stop now. Tell the engineer to commit the incident file.');
           }
-          return blockWrite(canon, `The branch ${branch} has no intent/${branch} folder, so code waits for an intent.`, 'A branch name holds no slash, so run `git switch -c <slug>` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/<branch>.md instead.', 'Stop and ask the person the intent questions. Do not ask the person to run a command.');
+          return blockWrite(canon, `The branch ${branch} has no intent/${branch} folder, so code waits for an intent.`, 'A branch name holds no slash, so run `git switch -c <slug>` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the one command /sdlc:intent, which asks them the intent questions.');
         }
       }
     } else {
@@ -1706,7 +1706,7 @@ export function runBash(raw: string): number {
           }
         }
         const mergeHead = runGit(segTop, ['rev-parse', '-q', '--verify', 'MERGE_HEAD']).out;
-        const baseRef = ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master'].find((ref) => runGit(segTop, ['rev-parse', '-q', '--verify', ref]).ok);
+        const baseRef = mergeHead ? runGit(segTop, ['ls-remote', 'origin', 'HEAD']).out.split(/\s/)[0] : '';
         if (mergeHead && baseRef && runGit(segTop, ['merge-base', '--is-ancestor', mergeHead, baseRef]).ok) {
           const list = (args: string[]) => runGit(segTop, ['-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', ...args]).out.split(/\r?\n/).filter(Boolean);
           const own = new Set([...list(['--cached', mergeHead]), ...list([])]);
@@ -1833,7 +1833,7 @@ export function runBash(raw: string): number {
             if (branch && fs.existsSync(path.join(segTop, `incidents/${branch}.md`))) {
               return blockBash(cmd, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so these paths wait: ${outside.join(', ')}.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`);
             }
-            return blockBash(cmd, `The branch ${branch} has no intent/${branch} folder, so these paths wait for an intent: ${outside.join(', ')}.`, 'Unstage those paths. A branch name holds no slash, so run `git switch -c <slug>` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/<branch>.md instead.', 'Stop and ask the person the intent questions. Do not ask the person to run a command.');
+            return blockBash(cmd, `The branch ${branch} has no intent/${branch} folder, so these paths wait for an intent: ${outside.join(', ')}.`, 'Unstage those paths. A branch name holds no slash, so run `git switch -c <slug>` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the one command /sdlc:intent, which asks them the intent questions.');
           }
         }
       }

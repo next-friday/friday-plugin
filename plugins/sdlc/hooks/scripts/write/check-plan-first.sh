@@ -42,7 +42,7 @@ if ! change_context "$dir"; then
     if [ -n "${branch:-}" ] && [ -f "$top/incidents/$branch.md" ]; then
       read_write_block "incidents/$branch.md exists on disk but is not committed in HEAD yet, so code waits for the incident commit." "Commit incidents/$branch.md first with \`git add incidents/$branch.md && git commit -m \"docs(incident): add lessons\"\`." "Stop now. Tell the engineer to commit the incident file."
     fi
-    read_write_block "The branch $branch has no intent/$branch folder, so code waits for an intent." "A branch name holds no slash, so run \`git switch -c <slug>\` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/$branch.md instead." "Stop and ask the person the intent questions. Do not ask the person to run a command."
+    read_write_block "The branch $branch has no intent/$branch folder, so code waits for an intent." "A branch name holds no slash, so run \`git switch -c <slug>\` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/$branch.md instead." "Stop. Give the person the one command /sdlc:intent, which asks them the intent questions."
   fi
   exit 0
 fi

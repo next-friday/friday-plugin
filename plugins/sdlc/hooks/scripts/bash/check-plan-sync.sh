@@ -281,7 +281,8 @@ commits=("${inv_args[@]}")
 commit_dirs=("${inv_dir[@]}")
 drop_base_merge() {
   dbm_head=$(git -C "$1" rev-parse -q --verify MERGE_HEAD 2> /dev/null) || return 0
-  dbm_base=$(git -C "$1" rev-parse -q --verify refs/remotes/origin/HEAD 2> /dev/null || git -C "$1" rev-parse -q --verify refs/remotes/origin/main 2> /dev/null || git -C "$1" rev-parse -q --verify refs/remotes/origin/master 2> /dev/null) || return 0
+  dbm_base=$(GIT_TERMINAL_PROMPT=0 git -C "$1" ls-remote origin HEAD 2> /dev/null | awk 'NR == 1 { print $1 }')
+  [ -n "$dbm_base" ] || return 0
   git -C "$1" merge-base --is-ancestor "$dbm_head" "$dbm_base" 2> /dev/null || return 0
   dbm_own=$({ git -C "$1" -c core.quotePath=false diff --cached --no-renames --name-only "$dbm_head"; git -C "$1" -c core.quotePath=false diff --no-renames --name-only; } 2> /dev/null)
   dbm_theirs=$(git -C "$1" -c core.quotePath=false diff --cached --no-renames --name-only 2> /dev/null | grep -vxF -e "${dbm_own:-/}")
@@ -430,7 +431,7 @@ EOF
       if [ -n "$nf_outside" ] && [ -n "${branch:-}" ] && [ -f "$top/incidents/$branch.md" ]; then
         block "incidents/$branch.md exists on disk but is not committed in HEAD yet, so these paths wait: $nf_outside." "Commit incidents/$branch.md first with \`git add incidents/$branch.md && git commit -m \"docs(incident): add lessons\"\`." "Stop now. Tell the engineer to commit the incident file."
       fi
-      [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch folder, so these paths wait for an intent: $nf_outside." "Unstage those paths. A branch name holds no slash, so run \`git switch -c <slug>\` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/$branch.md instead." "Stop and ask the person the intent questions. Do not ask the person to run a command."
+      [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch folder, so these paths wait for an intent: $nf_outside." "Unstage those paths. A branch name holds no slash, so run \`git switch -c <slug>\` first when this one does. Run /sdlc:intent on the branch. An incident fix has incidents/$branch.md instead." "Stop. Give the person the one command /sdlc:intent, which asks them the intent questions."
     fi
     continue
   fi

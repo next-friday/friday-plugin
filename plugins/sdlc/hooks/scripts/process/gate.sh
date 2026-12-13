@@ -36,15 +36,20 @@ default_base() {
   git -C "$1" symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null || printf 'origin/main'
 }
 
+remote_commit() {
+  rc_sha=$(GIT_TERMINAL_PROMPT=0 git -C "$1" ls-remote origin "$2" 2> /dev/null | awk 'NR == 1 { print $1 }')
+  [ -n "$rc_sha" ] && git -C "$1" cat-file -e "$rc_sha^{commit}" 2> /dev/null && printf '%s' "$rc_sha"
+}
 gate_suppression() {
-  gp_found=$(perl "$root/process/suppression.pl" --diff "$(default_base "$1")" "$1" 2> /dev/null)
+  gp_base=$(remote_commit "$1" HEAD) || gp_base=$(default_base "$1")
+  gp_found=$(perl "$root/process/suppression.pl" --diff "$gp_base" "$1" 2> /dev/null)
   gp_status=$?
   gp_branch=$(git -C "$1" symbolic-ref -q --short HEAD 2> /dev/null)
-  if [ $gp_status -eq 1 ] && git -C "$1" rev-parse -q --verify "refs/remotes/origin/$gp_branch" > /dev/null 2>&1; then
-    gp_found=$(perl "$root/process/suppression.pl" --diff "origin/$gp_branch" "$1" 2> /dev/null)
+  if [ $gp_status -eq 1 ] && gp_sent=$(remote_commit "$1" "refs/heads/$gp_branch"); then
+    gp_found=$(perl "$root/process/suppression.pl" --diff "$gp_sent" "$1" 2> /dev/null)
     gp_status=$?
   fi
-  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "When the suppression is right, stop and tell the person why. Give the person one command, \`git push -u origin $gp_branch\`. After that push, this gate passes."
+  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "" "When the suppression is right, stop and tell the person why. Give the person one command, \`git push -u origin $gp_branch\`. After that push, this gate passes."
 }
 
 gate_check() {
@@ -53,7 +58,7 @@ gate_check() {
   gc_git=$(git -C "$1" rev-parse --absolute-git-dir)
   gc_tree=$(git -C "$1" rev-parse 'HEAD^{tree}' 2> /dev/null) || return 0
   grep -qx "$gc_tree" "$gc_git/sdlc-verified" 2> /dev/null && return 0
-  gc_base=$(default_base "$1")
+  gc_base=$(remote_commit "$1" HEAD) || gc_base=$(default_base "$1")
   gc_files=$(git -C "$1" diff --name-only "$gc_base...HEAD" 2> /dev/null)
   if [ -n "$gc_files" ] && ! printf '%s\n' "$gc_files" | grep -qvE '^(intent|incidents)/'; then
     return 0
