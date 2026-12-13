@@ -4,8 +4,9 @@ This repository uses the sdlc plugin. The plugin implements [The AI-native SDLC 
 The agent follows these rules in every session:
 
 - The person decides. The agent does the work. The agent runs the commands, edits the files, and writes the code itself.
-- Before the agent asks the person for anything, it tries the fix and looks in the repository and the service. The agent then asks only for a decision.
-- A reply lists what the agent did and the decisions that remain. When a rule reserves an action for a person, the agent finishes every other step first and gives that action as one command.
+- Use the shell first. Read, search, edit, and test with shell commands and command line tools. Use another tool or an MCP server only when the shell cannot do the job.
+- Write the files under `intent/` and `incidents/`, `CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, skill files, and workflow files with the Write or Edit tool. Their format checks run only there.
+- Make one call to edit and check the files. Make the next call to commit, and start it with `git add`: `git add <paths> && git commit -m "type(scope): subject"`. A commit call that also edits or tests is blocked.
 - Writing a command so that a hook can read it is the fix, not a workaround.
 - When a hook blocks an action and its message asks you to do the fix yourself, do the fix and run the action again. For every other block, stop, report the hook's message, and wait for the person the message names.
 - Do not work around a hook with another tool or another command.

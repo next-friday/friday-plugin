@@ -195,7 +195,8 @@ The hooks match commands and file writes by pattern.
 ### Commands and writes
 
 - An agent that writes a file through a script it runs can get past the write hooks.
-  The commit hook still checks that file when the agent commits it.
+  The commit hook still checks the plan, the frozen tests, the protected paths, and the secrets in that file, and the push gate checks its suppressions.
+  The format checks for intent, spec, plan, and the other artifacts do not run on such a write.
 - The shell hooks expand a git alias before they check the command.
   They read the aliases from the git config of the working folder and of each folder that the command names with `cd`, `pushd`, or `-C`.
   They match an alias name in any letter case, with or without quotes or backslashes, as the shell and git do.
