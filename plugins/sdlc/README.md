@@ -63,7 +63,7 @@ Nine commands support the loop:
 
 - `/sdlc:help` inspects the current branch and artifacts, names the exact next command or human acceptance step, and explains hook blocks. It writes no files.
 - `/sdlc:doubt` red-teams an intent, spec, plan, or diff in a fresh read-only context to surface hidden assumptions, failure modes, security blind spots, and rollback gaps. It writes no files.
-- `/sdlc:install` checks a repo's setup. In `check` mode it reports only. In `setup` mode it writes `sdlc.yml` for the deploy path of each environment, through a pull request. It names the owner or the command for each missing item, and it prints the settings that the code owner applies. The code owner approves `sdlc.yml`.
+- `/sdlc:install` checks a repo's setup. In `check` mode it reports only. In `setup` mode it writes `sdlc.yml` for the deploy path of each environment, through a pull request. It writes each missing `CODEOWNERS`, pull request template, `REVIEW.md`, and `bands.yaml` into that pull request, and their owners approve them. It names the owner or the command for each other missing item, and it prints the settings that the code owner applies. The code owner approves `sdlc.yml`.
 - `/sdlc:project-guide` drafts the root `CLAUDE.md` or `AGENTS.md`. The code owner approves it.
 - `/sdlc:policy` writes one skill from a policy owner's source. That owner signs it off.
 - `/sdlc:steer` splits a large change into streams. The engineer reviews every stream.
