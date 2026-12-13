@@ -143,4 +143,9 @@ printf 'deploy --env production\n' > "$PG/ship.sh"
 pg_file() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"; }
 pg_expect 0 "a comment file was read as a script" pg_file "gh pr comment 1 --body-file $PG/comment.md"
 pg_expect 2 "a production script passed" pg_file "sh $PG/ship.sh"
+for script in "$PG/ship.sh" ./ship.sh; do
+  cp "$PG/ship.sh" "$C/ship.sh"
+  pg_expect 2 "a script on the line after --body-file passed: $script" pg_file "$(printf 'gh pr comment 1 --body-file\n%s' "$script")"
+done
+rm "$C/ship.sh"
 pg_expect 2 "a script after a comment passed" pg_file "gh pr comment 1 --body-file $PG/comment.md && sh $PG/ship.sh"
