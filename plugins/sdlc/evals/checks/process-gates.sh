@@ -126,3 +126,21 @@ printf '// eslint-disable\nconst a = 1\n' > "$U/a.ts"
 pg_commit "$U" "fix(eval): hide"
 pg_expect 2 "A push that sends a suppression written outside the editor passed" pg_bash "$U" 'git push origin feature'
 pg_expect 2 "An MCP pull request that sends a suppression passed" pg_mcp "$U" mcp__github__create_pull_request '{"owner":"acme","repo":"sup","body":"x"}'
+
+for engine in sh ts; do
+  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
+  pg_engine() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"; }
+  for good in 'git -C "$HOME/x" status' 'git -C $d log -1' 'cat .claude/settings.json 2>/dev/null' 'cat .claude/settings.json 2>&1' 'ls .git/hooks > /dev/null' 'cat > "$b"' 'echo hi >> "${out}/x.log"'; do
+    pg_expect 0 "$engine blocked a read-only command: $good" pg_engine "$good"
+  done
+  for bad in 'git -C /tmp $x' 'git -C $d origin main' 'git -C "$d" $verb' 'echo x > .claude/settings.json' 'echo x >> .git/config 2>/dev/null' 'cat a 2>/dev/null > .claude/settings.json' 'git -C "$d" push origin main' 'git -C "$HOME/x" commit -m x' 'git -C "$d" merge x' 'echo x >& .git/config' '$x > a' 'echo > $a; $b' '> "$log" $cmd' 'cat > $($x)'; do
+    pg_expect 2 "$engine passed a guarded command: $bad" pg_engine "$bad"
+  done
+done
+
+printf 'Production is not deployed.\n' > "$PG/comment.md"
+printf 'deploy --env production\n' > "$PG/ship.sh"
+pg_file() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"; }
+pg_expect 0 "a comment file was read as a script" pg_file "gh pr comment 1 --body-file $PG/comment.md"
+pg_expect 2 "a production script passed" pg_file "sh $PG/ship.sh"
+pg_expect 2 "a script after a comment passed" pg_file "gh pr comment 1 --body-file $PG/comment.md && sh $PG/ship.sh"
