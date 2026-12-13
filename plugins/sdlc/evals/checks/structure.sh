@@ -34,6 +34,8 @@ for ag in "$ROOT"/agents/*.md; do
   ag_name=$(basename "$ag" .md)
   grep -Eq "^name:[[:space:]]*$ag_name[[:space:]]*$" "$ag" || fail "$ag frontmatter name does not match file $ag_name"
 done
+[ -x "$HOOKS/process/stop.sh" ] || fail "$HOOKS/process/stop.sh is missing or not executable."
+jq -e '[.hooks.Stop[].hooks[].command | contains("hooks/scripts/process/stop.sh")] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/stop.sh as the one Stop hook."
 runner="$HOOKS/dispatch/run.ts"
 [ -x "$runner" ] || fail "$runner is missing or not executable."
 [ -f "$HOOKS/dispatch/hook-engine.ts" ] || fail "$HOOKS/dispatch/hook-engine.ts is missing."

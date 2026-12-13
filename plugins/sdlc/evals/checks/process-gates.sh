@@ -266,3 +266,33 @@ touch "$PG/vp/broken" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'f
 (cd "$PG/vp" && bash -c "bash \"$V\" && git push -u origin topic") > /dev/null 2>&1 && fail "a failing check still pushed"
 git -C "$PG/vp.git" rev-parse -q --verify refs/heads/topic > /dev/null && fail "a failing check reached the remote"
 true
+
+ST="$PG/st"
+git init -q -b main "$ST"
+git -C "$ST" commit -q --allow-empty -m 'chore(x): init'
+git -C "$ST" switch -qc topic
+mkdir -p "$ST/intent/topic" "$ST/src"
+printf '# Plan\n' > "$ST/intent/topic/plan.md"
+echo a > "$ST/src/a"
+git -C "$ST" add -A && git -C "$ST" commit -qm 'docs(plan): add plan'
+pg_stop() {
+  jq -nc --arg d "${3:-$ST}" --arg m "$1" --argjson a "${2:-false}" '{cwd:$d,last_assistant_message:$m,stop_hook_active:$a}' | sh "$HOOKS/process/stop.sh" > /dev/null 2> "$PG/err"
+}
+echo b > "$ST/src/a"
+pg_expect 0 "the stop gate blocked dirty files before the plan is accepted" pg_stop 'Done.'
+git -C "$ST" checkout -q src/a
+printf '# Plan\n\nAccepted by: p on 2026-01-01 10:00.\n' > "$ST/intent/topic/plan.md"
+git -C "$ST" add -A && git -C "$ST" commit -qm 'docs(plan): accept plan'
+pg_expect 0 "the stop gate blocked a finished turn" pg_stop 'Done.'
+pg_expect 0 "the stop gate blocked a reply that waits for a person" pg_stop 'Waiting for the product owner to accept the spec.'
+for later in "I'll run the tests now." 'I will commit after the check.' 'The check is still running.' 'ผ่านแล้วผมจะ commit' 'กำลังรัน check'; do
+  pg_expect 2 "the stop gate passed: $later" pg_stop "$later"
+done
+pg_expect 0 "the stop gate blocked twice in one turn" pg_stop "I'll run the tests now." true
+echo draft > "$ST/intent/topic/notes.md"
+pg_expect 0 "the stop gate blocked an artifact that waits for a person" pg_stop 'Done.'
+echo b > "$ST/src/a"
+pg_expect 2 "the stop gate passed uncommitted planned files" pg_stop 'Done.'
+grep -q '^Retry: When a step belongs to a person' "$PG/err" || fail "the stop block names no exit"
+git init -q "$PG/plain"
+pg_expect 0 "the stop gate ran outside an sdlc repository" pg_stop "I'll run the tests now." false "$PG/plain"
