@@ -420,15 +420,12 @@ EOF
       fi
       ;;
   esac
+  srt_words=$(printf '%s' "$srt_cmd" | sed -E 's/--body-file[[:blank:]]+[^[:space:];&|()<>]+/--body-file/g')
   set -f
   srt_prev=
-  for srt_word in $srt_cmd; do
+  for srt_word in $srt_words; do
     srt_w=$(printf '%s' "$srt_word" | tr -d "\"'")
     srt_is_script=no
-    if [ "$srt_prev" = --body-file ]; then
-      srt_prev=$srt_w
-      continue
-    fi
     case "$srt_prev" in sh|bash|zsh|source|.|node|python|python3|ruby|perl|-f|--file|--makefile) srt_is_script=yes ;; esac
     case "$srt_w" in --file=*|--makefile=*) srt_w=${srt_w#*=}; srt_is_script=yes ;; esac
     case "$srt_w" in ./*|../*|/*) srt_is_script=yes ;; esac

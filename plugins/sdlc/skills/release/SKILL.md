@@ -51,7 +51,7 @@ Show the diff, the check, and the rollback command in the chat.
    Read the merged commit SHA with `gh pr view <number> --json mergeCommit --jq .mergeCommit.oid`, and verify that local `git rev-parse HEAD` matches that SHA on the default branch. When local `HEAD` differs, stop and tell the release manager to pull or check out the merged commit first.
    Post a release audit summary comment on the merged pull request.
    The comment names the merged commit SHA, the checks, the development deploy result, and the rollback command.
-   Write the comment to a new file with the Write tool, then run `gh pr comment <number> --body-file <path>`.
+   Write the comment to a new file outside the repository with the Write tool, then run `gh pr comment <number> --body-file <path>`.
    The hooks read a heredoc body as commands.
    Show the verified commit SHA in the chat.
    Tell the release manager to grant that commit in their own terminal without restarting Claude Code (`npx github:next-friday/friday-plugin grant release <sha>` or `sh "${CLAUDE_PLUGIN_ROOT}/examples/scripts/sdlc-grant.sh" release <sha>`), or export `RELEASE_APPROVAL=<sha>` in the shell that starts the editor.

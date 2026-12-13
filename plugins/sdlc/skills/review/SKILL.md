@@ -5,7 +5,7 @@ argument-hint: "[<pr-number>]"
 disable-model-invocation: true
 context: fork
 background: false
-allowed-tools: Read, Grep, Glob, Agent, AskUserQuestion, Bash(git show:*), Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(git branch --show-current), Bash(git symbolic-ref --short refs/remotes/origin/HEAD), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checks:*), Bash(gh pr comment:*), Bash(gh pr list:*), Bash(gh run view:*)
+allowed-tools: Read, Grep, Glob, Agent, AskUserQuestion, Write, Bash(git show:*), Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(git branch --show-current), Bash(git symbolic-ref --short refs/remotes/origin/HEAD), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checks:*), Bash(gh pr comment:*), Bash(gh pr list:*), Bash(gh run view:*)
 ---
 
 Write findings for the code owner.
@@ -95,7 +95,7 @@ When the diff touches authentication, authorization, privacy, billing, data migr
    Each pass has findings, or the sentence `No finding.`
    Tag each finding `Important` or `Nit`, and list Important findings first.
    End the comment with the line `Tally: Important <n>. Nit <n>.`
-   Write the findings to a new file with the Write tool.
+   Write the findings to a new file outside the repository with the Write tool.
    Post that file as one comment with `gh pr comment <pr> --body-file <path>`.
    The hooks read a heredoc body as commands.
    Ask the code owner to rate each finding as useful or noise in a reply on the pull request.
