@@ -182,6 +182,7 @@ pg_merge() {
   echo 'export const z = 1' > "$M/src/z.js"
   git -C "$M" add -A && git -C "$M" commit -qm 'feat(src): z'
   [ "$1" = local ] || git -C "$M" push -q origin main
+  [ "$1" != local ] || git -C "$M" update-ref refs/remotes/origin/main main
   git -C "$M" switch -q topic
   git -C "$M" merge -q main > /dev/null 2>&1 || true
   echo 'export const a = 4' > "$M/src/a.js"
@@ -209,3 +210,12 @@ pg_expect 2 "a new suppression was pushed" pg_push
 git -C "$PG/pushed" push -q origin topic
 git -C "$PG/pushed" commit -q --allow-empty -m 'chore(x): more'
 pg_expect 0 "a suppression the person pushed still blocks" pg_push
+
+printf '// eslint-disable-next-line\nexport const d = 4\n' > "$PG/pushed/d.js"
+git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): d'
+pg_expect 2 "a second suppression after a pushed one passed" pg_push
+grep -q '^Retry: When the suppression is right' "$PG/err" || fail "the suppression block names no exit"
+git -C "$PG/pushed" update-ref refs/remotes/origin/topic HEAD
+pg_expect 2 "a forged remote branch ref passed a suppression" pg_push
+git -C "$PG/pushed" update-ref refs/remotes/origin/main HEAD
+pg_expect 2 "a forged default branch ref passed a suppression" pg_push
