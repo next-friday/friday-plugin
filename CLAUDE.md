@@ -19,6 +19,8 @@ Do not write comments in code files. An agent reads a comment as an instruction 
 Use the present tense.
 Put one fact in each sentence.
 Name the actor.
+The agent uses the shell first. It reads, searches, and edits with shell commands and command line tools.
+The agent uses another tool or an MCP server only when the shell cannot do the job.
 Read the matching rule file before you edit these areas:
 
 - Skills: `.claude/rules/skills.md`
@@ -32,7 +34,6 @@ Read the matching rule file before you edit these areas:
 The plugin implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Anthropic.
 Fifteen commands cover six stages: Plan, Design, Build, Test, Deploy, and Maintain.
 Two built-in subagents (`verifier`, edit-tool-restricted to report and save evidence only, and read-only `security-reviewer`) live under `plugins/sdlc/agents/`.
-Scripts are split by role between TypeScript (`.ts` for cross-platform CLI `bin/friday-sdlc.ts`, visual diff `skills/build/scripts/visual-diff.ts`, and hook launcher/engine `dispatch/run.ts` + `dispatch/hook-engine.ts`), POSIX `sh` (`dispatch/write.sh`, `dispatch/mcp.sh`, `dispatch/session-start.sh`, the fourteen write gates, evals, and CI examples), and Bash (`dispatch/bash.sh` and the four bash command gates).
 Each command drafts one artifact or runs one step, then stops for a human decision.
 Pre-tool hooks enforce the stage gates, commit conventions, protected paths, early scope-drift notices, repository templates, a passing Check command before a push, no new lint or test suppressions, and production approvals.
 
