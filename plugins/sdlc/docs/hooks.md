@@ -334,6 +334,8 @@ The format gate runs on `git push`, `gh pr create`, and the pull request tool ca
 It runs the write checks on each `intent.md`, `spec.md`, `plan.md`, and incident file that the branch adds or changes.
 It reads the committed file, so a file written by a shell command is checked too.
 It checks the format only. The write hook keeps the branch and acceptance checks.
+It blocks and does not apply the repairs of the write hook.
+It needs `jq`.
 
 ## The stop gate
 

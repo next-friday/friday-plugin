@@ -43,14 +43,15 @@ remote_commit() {
   git -C "$1" cat-file -e "$rc_sha^{commit}" 2> /dev/null || return 2
   printf '%s' "$rc_sha"
 }
+
+send_base() {
+  gb_base=$(remote_commit "$1" HEAD)
+  gb_rc=$?
+  [ "$gb_rc" -ne 1 ] || gb_base=$(default_base "$1")
+}
 gate_suppression() {
-  gp_base=$(remote_commit "$1" HEAD)
-  case $? in
-    0) ;;
-    2) block "$2" "The hook cannot read the default branch of origin." "Run \`git fetch origin\`, then run the command again." ;;
-    *) gp_base=$(default_base "$1") ;;
-  esac
-  gp_found=$(perl "$root/process/suppression.pl" --diff "$gp_base" "$1" 2> /dev/null)
+  [ "$gb_rc" -ne 2 ] || block "$2" "The hook cannot read the default branch of origin." "Run \`git fetch origin\`, then run the command again."
+  gp_found=$(perl "$root/process/suppression.pl" --diff "$gb_base" "$1" 2> /dev/null)
   gp_status=$?
   gp_branch=$(git -C "$1" symbolic-ref -q --short HEAD 2> /dev/null)
   if [ $gp_status -eq 1 ] && gp_sent=$(remote_commit "$1" "refs/heads/$gp_branch"); then
@@ -61,8 +62,6 @@ gate_suppression() {
 }
 
 gate_format() {
-  gf_base=$(remote_commit "$1" HEAD)
-  [ $? -ne 1 ] || gf_base=$(default_base "$1")
   while IFS= read -r gf_file; do
     case "$gf_file" in
       intent/*/intent.md) gf_check=check-intent.sh ;;
@@ -74,7 +73,7 @@ gate_format() {
     command -v jq > /dev/null 2>&1 || block "$2" "jq is not installed, so the hook cannot check $gf_file." "Install jq, then run it again."
     gf_why=$(git -C "$1" show "HEAD:$gf_file" | jq -Rs --arg p "$1/$gf_file" '{tool_input:{file_path:$p,content:.}}' | RW_FORMAT_ONLY=1 sh "$root/write/$gf_check" 2>&1 > /dev/null) ||
       block "$2" "The committed $gf_file breaks its format. $(printf '%s\n' "$gf_why" | sed -n 's/^Problem: //p')" "$(printf '%s\n' "$gf_why" | sed -n 's/^Fix: //p') Then commit the file." "$(printf '%s\n' "$gf_why" | sed -n 's/^Retry: //p')"
-  done < <(git -C "$1" diff --name-only --diff-filter=AMR "$gf_base...HEAD" -- intent incidents 2> /dev/null)
+  done < <(git -C "$1" diff --name-only --diff-filter=AMR "$gb_base...HEAD" -- intent incidents 2> /dev/null)
 }
 
 verified_push() {
@@ -91,9 +90,7 @@ gate_check() {
   gc_git=$(git -C "$1" rev-parse --absolute-git-dir)
   gc_tree=$(git -C "$1" rev-parse 'HEAD^{tree}' 2> /dev/null) || return 0
   grep -qx "$gc_tree" "$gc_git/sdlc-verified" 2> /dev/null && return 0
-  gc_base=$(remote_commit "$1" HEAD)
-  [ $? -ne 1 ] || gc_base=$(default_base "$1")
-  gc_files=$(git -C "$1" diff --name-only "$gc_base...HEAD" 2> /dev/null)
+  gc_files=$(git -C "$1" diff --name-only "$gb_base...HEAD" 2> /dev/null)
   if [ -n "$gc_files" ] && ! printf '%s\n' "$gc_files" | grep -qvE '^(intent|incidents)/'; then
     return 0
   fi
@@ -168,6 +165,7 @@ META
       ;;
     create_pull_request)
       gate_template "$mg_top" pr "$mg_body" "tool call"
+      send_base "$mg_top"
       gate_suppression "$mg_top" "tool call"
       gate_format "$mg_top" "tool call"
       gate_check "$mg_top" "tool call"
@@ -204,6 +202,7 @@ gate_send() {
   if [ "$chained" = yes ] && [ -n "$(check_command "$gs_top")" ]; then
     block "command" "The command changes commits and sends them in one call, so the hook cannot tell what gets sent." "Run the git commands first, then run the push or the pull request command on its own."
   fi
+  send_base "$gs_top"
   gate_suppression "$gs_top" "command"
   gate_format "$gs_top" "command"
   verified_push || gate_check "$gs_top" "command"

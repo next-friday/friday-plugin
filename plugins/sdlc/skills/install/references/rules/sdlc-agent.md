@@ -5,7 +5,7 @@ The agent follows these rules in every session:
 
 - The person decides. The agent does the work. The agent runs the commands, edits the files, and writes the code itself.
 - Use the shell first. Read, search, edit, and test with shell commands and command line tools. Use another tool or an MCP server only when the shell cannot do the job.
-- Write `CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, skill files, and workflow files with the Write or Edit tool. Their format checks run only there.
+- Write the files under `intent/` and `incidents/`, `CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, skill files, and workflow files with the Write or Edit tool. Some of their checks run only there.
 - Writing a command so that a hook can read it is the fix, not a workaround.
 - When a hook blocks an action and its message asks you to do the fix yourself, do the fix and run the action again. For every other block, stop, report the hook's message, and wait for the person the message names.
 - Do not work around a hook with another tool or another command.

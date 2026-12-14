@@ -99,7 +99,7 @@ The git branch name is `<slug>`.
 The agent writes `intent.md` in the originator's language (with English template headings) and writes `spec.md`, `plan.md`, and other artifacts in English on that branch.
 The agent commits each file, and each decision, on that branch.
 Each commit header names its type and scope, for example `docs(intent): add pay intent`.
-On macOS, Linux, and WSL, the POSIX commit hook requires `perl`, blocks headers that break the convention, and fails closed when `perl` is missing; on native Windows (or when `SDLC_HOOK_ENGINE=ts` is set), the TypeScript hook engine (`dispatch/hook-engine.ts`) enforces the same gates with no WSL, `perl`, or `jq` required.
+On macOS, Linux, and WSL, the POSIX commit hook requires `perl`, blocks headers that break the convention, and fails closed when `perl` is missing; on native Windows without Git Bash (or when `SDLC_HOOK_ENGINE=ts` is set), the TypeScript hook engine (`dispatch/hook-engine.ts`) runs the write, command, and MCP gates with no WSL, `perl`, or `jq`. The gates under `process/` stay shell scripts.
 Teams can also run `npx github:next-friday/friday-plugin` for `init`, `doctor`, `accept`, and `grant`.
 The repo is the source of truth for these files, the incident records, the triage log, and the pull-request findings.
 When a ticket or a record already exists, the intent title names its ID.
