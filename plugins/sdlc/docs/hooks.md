@@ -15,6 +15,7 @@ Read [README.md](../README.md) first for the commands.
 Each block names who acts next in its `Retry:` line.
 A block on the form of a command tells the agent to fix the command and run it again.
 A commit that resolves a merge of the pushed base branch checks only the files that differ from that base.
+When the remote does not answer, the hook uses the last fetched `origin` base.
 The suppression gate checks only what `origin` does not yet hold on the branch, so one push by the person settles a suppression that is right.
 The command `bash "<plugin>/hooks/scripts/process/verify.sh" && git push` passes the Check gate in one call, because the push runs only when the check passes.
 A block on a merge, an approval, an acceptance line, a guarded file, or an unapproved production deploy tells the agent to stop for the person.
@@ -76,7 +77,8 @@ Four more write hooks run on every write.
   It also reads every file under a root `spec/` or `specs/` folder, every file under `test`, `tests`, `__tests__`, `testdata`, `e2e`, or `cypress`, and Ruby, JavaScript, TypeScript, or Python files under nested `*/spec/` or `*/specs/` folders, in any letter case.
   An OpenAPI file named `*.spec.yaml`, `*.spec.yml`, or `*.spec.json` is not a test.
 - On a branch with an `intent/<slug>/` folder, the test hook blocks an edit to a committed test.
-  The edit passes when the accepted plan lists that test and the test has no commit since that acceptance.
+  The edit passes when the accepted plan lists that test and no `test(...)` commit holds it since that acceptance.
+  A bug fix commits the failing test with that header, so the test freezes during the fix.
 - On an incident-fix branch with `incidents/<slug>.md`, the test hook blocks every edit to a committed test.
 - On a detached HEAD, the hooks cannot find the plan.
   The plan-first hook blocks there in a repo with an `intent/` folder.
@@ -197,6 +199,7 @@ An organization with another default branch must set `origin/HEAD` or `init.defa
 The hooks match commands and file writes by pattern.
 The Check guard reads the `- Check:` line only, so an edit to the script that the line runs passes.
 The suppression gate trusts a `@generated` marker in the first five lines of a new file.
+An offline merge trusts the local `origin` ref, which a `git update-ref` outside an sdlc repository rule can move.
 
 ### Commands and writes
 
@@ -348,7 +351,7 @@ One `Stop` hook (`process/stop.sh`) keeps the agent from ending a turn with work
 It runs only in a repository with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
 It blocks a stop when the reply leaves work for later, such as `I'll run the tests`.
 It blocks a stop when the reply hands the person a step, such as `Please run npm test`. A line with a `/sdlc:` command or an acceptance command passes.
-It blocks a stop when the branch has an accepted plan and files outside `intent/` and `incidents/` are uncommitted.
+It blocks a stop when the branch has an accepted plan and a tracked file, or a file that the plan names, is uncommitted outside `intent/` and `incidents/`.
 It blocks one time in each turn, so it cannot hold a session.
 It reads the reply for English phrases only.
 

@@ -50,7 +50,7 @@ plan_lists() {
 test_change_allowed() {
   accepted_plan || return 1
   plan_lists "$1" "$accepted" || return 1
-  [ -z "$(git -C "$top" log --format=%H "$accepted_commit..HEAD" -- "$1" 2> /dev/null)" ]
+  ! git -C "$top" log --format=%s "$accepted_commit..HEAD" -- "$1" 2> /dev/null | grep -qE '^test(\(|:)'
 }
 
 is_test_path() {

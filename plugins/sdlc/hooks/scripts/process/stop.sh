@@ -20,12 +20,16 @@ st_handoff='please (run|edit|add|create|update|execute)|you (can|need to|should|
 st_why=
 st_reply=$(st_field last_assistant_message)
 ! printf '%s\n' "$st_reply" | grep -qiE "$st_later" || st_why="The reply leaves work for later."
-! printf '%s\n' "$st_reply" | grep -vE '/sdlc:|friday-plugin accept' | grep -qiE "$st_handoff" || st_why="$st_why The reply gives the person a step to do."
+! printf '%s\n' "$st_reply" | grep -vE '/sdlc:|friday-(plugin|sdlc) (accept|grant)|sdlc-(accept|grant)\.sh' | grep -qiE "$st_handoff" || st_why="$st_why The reply gives the person a step to do."
 
 st_dirty=
 st_branch=$(git -C "$st_top" symbolic-ref -q --short HEAD 2> /dev/null)
 if [ -n "$st_branch" ] && [ -n "$(git -C "$st_top" log -1 --format=%H -G '^Accepted by:' -- "intent/$st_branch/plan.md" 2> /dev/null)" ]; then
-  st_dirty=$(git -C "$st_top" status --porcelain -- . ':(exclude)intent' ':(exclude)incidents' 2> /dev/null | head -n 10)
+  st_dirty=$(git -C "$st_top" -c core.quotePath=false status --porcelain --untracked-files=all -- . ':(exclude)intent' ':(exclude)incidents' 2> /dev/null |
+    while IFS= read -r st_line; do
+      case "$st_line" in ('?? '*) grep -qF -- "${st_line#?? }" "$st_top/intent/$st_branch/plan.md" || continue ;; esac
+      printf '%s\n' "$st_line"
+    done | head -n 10)
 fi
 [ -z "$st_dirty" ] || st_why="$st_why The accepted plan has uncommitted files: $(printf '%s' "$st_dirty" | tr '\n' ' ')"
 

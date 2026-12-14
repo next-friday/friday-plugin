@@ -152,7 +152,10 @@ done
 if [ "$real_commit" = yes ]; then
   alone_git=$(hook_config_value commit-safe-commands.txt git)
   alone_read=$(hook_config_value commit-safe-commands.txt read)
-  alone_re="^ *(((cd|pushd)( +[^ ]+)*)|(git(${SHELL_GIT_GLOBALS})* +(${alone_git})( +[^\\\$]*)?)|(${alone_read})( +[^ ]+)*|/dev/null|[0-9]+)? *$"
+  live_sub=$(printf '%s' "$cmd" | perl -0777 -ne 'my @c = split //; my $q = ""; for (my $i = 0; $i < @c; $i++) { my $c = $c[$i]; if ($q eq "\x27") { $q = "" if $c eq "\x27"; next } if ($c eq "\\") { $i++; next } if ($c eq "\$" || $c eq "`") { print "yes"; last } if ($q eq "\"") { $q = "" if $c eq "\""; next } $q = $c if $c eq "\x27" || $c eq "\"" }')
+  alone_args='( +[^\\$]*)?'
+  [ -n "$live_sub" ] || alone_args='( +[^\\]*)?'
+  alone_re="^ *(((cd|pushd)( +[^ ]+)*)|(git(${SHELL_GIT_GLOBALS})* +(${alone_git})${alone_args})|(${alone_read})( +[^ ]+)*|/dev/null|[0-9]+)? *$"
   while IFS= read -r seg; do
     [[ $seg =~ $alone_re ]] && continue
     block "The command commits and also runs \`$seg\`. That extra step can change files after the hook reads them." "Run the other steps as their own command first. Then run \`git add <paths> && git commit -m <message>\` as a separate command, with each path written out."
@@ -283,6 +286,7 @@ commit_dirs=("${inv_dir[@]}")
 drop_base_merge() {
   dbm_head=$(git -C "$1" rev-parse -q --verify MERGE_HEAD 2> /dev/null) || return 0
   dbm_base=$(GIT_TERMINAL_PROMPT=0 git -C "$1" ls-remote origin HEAD 2> /dev/null | awk 'NR == 1 { print $1 }')
+  [ -n "$dbm_base" ] || dbm_base=$(git -C "$1" rev-parse -q --verify refs/remotes/origin/HEAD 2> /dev/null || git -C "$1" rev-parse -q --verify refs/remotes/origin/main 2> /dev/null || git -C "$1" rev-parse -q --verify refs/remotes/origin/master 2> /dev/null)
   [ -n "$dbm_base" ] || return 0
   git -C "$1" cat-file -e "$dbm_base^{commit}" 2> /dev/null || GIT_TERMINAL_PROMPT=0 git -C "$1" fetch -q origin HEAD 2> /dev/null
   git -C "$1" merge-base --is-ancestor "$dbm_head" "$dbm_base" 2> /dev/null || return 0
@@ -432,6 +436,7 @@ EOF
     if [ -d "$top/intent" ] || [ -d "$top/incidents" ]; then
       nf_outside=
       while IFS= read -r file; do
+        case "${branch:-}:$file" in sdlc-install:.github/CODEOWNERS|sdlc-install:.github/PULL_REQUEST_TEMPLATE.md) continue ;; esac
         case "$file" in intent/*|incidents/*|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml) ;; *) nf_outside="${nf_outside}${nf_outside:+, }$file" ;; esac
       done < "$paths"
       if [ -n "$nf_outside" ] && [ -n "${branch:-}" ] && [ -f "$top/incidents/$branch.md" ]; then

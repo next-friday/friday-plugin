@@ -527,14 +527,36 @@ function matchesPlanEntry(entry: string, rel: string): boolean {
   return false;
 }
 
+function hasLiveSubstitution(cmd: string): boolean {
+  let quote = '';
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (quote === "'") {
+      if (c === "'") quote = '';
+      continue;
+    }
+    if (c === '\\') {
+      i++;
+      continue;
+    }
+    if (c === '$' || c === '`') return true;
+    if (quote === '"') {
+      if (c === '"') quote = '';
+      continue;
+    }
+    if (c === "'" || c === '"') quote = c;
+  }
+  return false;
+}
+
 function testChangeAllowed(top: string, slug: string, rel: string): boolean {
   const acc = acceptedPlanCommit(top, slug);
   if (!acc) return false;
   const listed = extractPlanFiles(acc.text);
   const norm = toPosix(rel).replace(/^\.\//, '');
   if (!listed.some((f) => matchesPlanEntry(f, norm))) return false;
-  const later = runGit(top, ['log', `${acc.sha}..HEAD`, '--format=%H', '--', norm]);
-  return later.ok && !later.out;
+  const later = runGit(top, ['log', `${acc.sha}..HEAD`, '--format=%s', '--', norm]);
+  return later.ok && !later.out.split(/\r?\n/).some((subject) => /^test(\(|:)/.test(subject));
 }
 
 function applyToolEdits(toolInput: ToolInput, targetPath: string): AppliedEdit {
@@ -709,7 +731,8 @@ export function runWrite(raw: string): number {
     if (!inChange) {
       if ((hasIntentDir || hasIncDir) && !inIncident) {
         const allowedRoot = /^(intent\/|incidents\/|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/agent-evals\.yml$)/i;
-        if (!allowedRoot.test(rel)) {
+        const setupFile = branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(rel);
+        if (!allowedRoot.test(rel) && !setupFile) {
           if (branch && fs.existsSync(path.join(top, `incidents/${branch}.md`))) {
             return blockWrite(canon, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so code waits for the incident commit.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`, 'Stop now. Tell the engineer to commit the incident file.');
           }
@@ -746,7 +769,7 @@ export function runWrite(raw: string): number {
         return blockWrite(canon, `${rel} is a committed test, and the branch ${branch} fixes the incident in incidents/${branch}.md.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the incident commander.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the incident commander.');
       }
       if (inChange && !testChangeAllowed(top, branch, rel)) {
-        return blockWrite(canon, `${rel} is a committed test. The accepted intent/${branch}/plan.md does not list it, or the test has a commit since the engineer accepted the plan.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the engineer. The engineer adds the test under Files that change and accepts the plan again.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer.');
+        return blockWrite(canon, `${rel} is a committed test. The accepted intent/${branch}/plan.md does not list it, or a test(...) commit holds it since the engineer accepted the plan.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the engineer. The engineer adds the test under Files that change and accepts the plan again.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer.');
       }
     }
     if (pendingDriftMsg) {
@@ -1659,7 +1682,7 @@ export function runBash(raw: string): number {
         const oBin = path.posix.basename(toPosix(oToks[0])).toLowerCase();
         if (oBin === 'cd' || oBin === 'pushd' || safeRead.has(oBin)) continue;
         const og = parseGitSubcommand(oToks);
-        if (og && safeGit.has(og.sub)) continue;
+        if (og && safeGit.has(og.sub) && (og.sub === 'commit' || !(/[$`]/.test(otherSeg) && hasLiveSubstitution(cmd)))) continue;
         return blockBash(cmd, 'The command chains another command with git commit, so files can change after the pre-tool check.', 'Run the other command first, then run `git commit` on its own.');
       }
       if (g.args.some((a) => a === '--no-verify' || /^-[a-zA-Z]*n[a-zA-Z]*$/.test(a))) {
@@ -1712,7 +1735,8 @@ export function runBash(raw: string): number {
           }
         }
         const mergeHead = runGit(segTop, ['rev-parse', '-q', '--verify', 'MERGE_HEAD']).out;
-        const baseRef = mergeHead ? runGit(segTop, ['ls-remote', 'origin', 'HEAD']).out.split(/\s/)[0] : '';
+        const trackedBase = () => ['HEAD', 'main', 'master'].map((name) => runGit(segTop, ['rev-parse', '-q', '--verify', `refs/remotes/origin/${name}`]).out).find(Boolean) ?? '';
+        const baseRef = mergeHead ? runGit(segTop, ['ls-remote', 'origin', 'HEAD']).out.split(/\s/)[0] || trackedBase() : '';
         if (baseRef && !runGit(segTop, ['cat-file', '-e', `${baseRef}^{commit}`]).ok) runGit(segTop, ['fetch', '-q', 'origin', 'HEAD']);
         if (mergeHead && baseRef && runGit(segTop, ['merge-base', '--is-ancestor', mergeHead, baseRef]).ok) {
           const list = (args: string[]) => runGit(segTop, ['-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', ...args]).out.split(/\r?\n/).filter(Boolean);
@@ -1850,7 +1874,7 @@ export function runBash(raw: string): number {
           }
         } else if (hasIntent || hasInc) {
           const allowedNonChange = /^(intent\/|incidents\/|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/agent-evals\.yml$)/i;
-          const outside = files.filter((f) => !allowedNonChange.test(f));
+          const outside = files.filter((f) => !allowedNonChange.test(f) && !(branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(f)));
           if (outside.length) {
             if (branch && fs.existsSync(path.join(segTop, `incidents/${branch}.md`))) {
               return blockBash(cmd, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so these paths wait: ${outside.join(', ')}.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`);

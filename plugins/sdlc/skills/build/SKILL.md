@@ -13,7 +13,7 @@ A test file that existed before the change joins Files that change only after th
 When the engineer accepts the plan again, the engineer rewrites the line as `Accepted by: <name> on <YYYY-MM-DD HH:MM>.` and commits it outside this command with the header `docs(plan): accept plan`.
 The new date makes the line change, so the hooks read the new plan as accepted.
 This command never writes an acceptance line, and the plugin hook blocks an agent that tries.
-When the change fixes a bug, freeze the failing test after committing it and fix product code until it passes.
+When the change fixes a bug, commit the failing test with the header `test(<scope>): <subject>`. That commit freezes the test. Fix product code until the test passes.
 This command keeps the pull request green.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.

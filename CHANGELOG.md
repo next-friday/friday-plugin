@@ -33,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **The agent finishes its turn.** A `Stop` hook blocks one time when the reply leaves work for later, hands the person a step, or leaves planned files uncommitted.
 - **Each check has one stage.** The installed rule names when each check runs. `verify.sh` does not run Check again for a tree that already passed.
 - **Gate bypasses are closed.** Quoted or aliased pushes, a body file from another command, a changed `- Check:` line, an uncommitted `bands.yaml`, numbered production names, and destructive MCP verbs no longer pass. Both hook engines apply these rules.
+- **Dead ends are open.** The setup branch can write its repository files. An offline merge of the base, a quoted `$` path, and a request that the person accept no longer block. A listed test freezes at its `test(...)` commit.
 - **User files stay.** An agent cannot write under `.husky/`. A hand-written `CLAUDE.md`, `AGENTS.md`, or agent evals workflow is not rewritten to the template.
 - **Artifact formats are checked at push.** A shell write no longer skips the format check of intent, spec, plan, and incident files. The installed rules drop the lines that a gate enforces.
 - **The additions are listed.** The organization page names each control that the playbook does not describe, and each one waits for a decision.
