@@ -24,14 +24,14 @@ Validate and test the plugin from the repository root:
 sh plugins/sdlc/evals/check.sh
 ```
 
-You can also install dev dependencies, run the same suite, typecheck, and build the CLI through npm:
+You can also install dev dependencies and run the typecheck, the build, and the same suite through npm:
 
 ```sh
 npm ci
 npm run check
-npm run typecheck
-npm run build:cli
 ```
+
+`npm ci` installs a Husky `pre-push` hook. The hook runs `npm run check` one time for each committed tree.
 
 Validate the plugin manifest and test commands in Claude Code:
 
@@ -76,5 +76,5 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 
 1. Whenever a pull request changes runtime plugin files (`plugins/sdlc/skills/`, `plugins/sdlc/agents/`, `plugins/sdlc/hooks/`, `plugins/sdlc/references/`, or `bin/`), bump the SemVer version across all manifests and docs with one command: `node bin/friday-sdlc.ts bump patch` (or `minor` / `major`), then summarize the change in [CHANGELOG.md](CHANGELOG.md). CI (`check.yml`) blocks merging runtime changes without a strictly higher SemVer version so Claude Code consumers never get stuck on a stale cached version.
 2. Open your pull request using [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) and keep its headings in order.
-3. Run `sh plugins/sdlc/evals/check.sh` and `npm run typecheck` locally and paste the output in the pull request description.
+3. Paste the output of the `pre-push` check in the pull request description.
 4. Request a review from `@next-friday/maintainers`. The `protect-main` ruleset requires no approval while one maintainer makes up the organization. It requires resolved review threads and the `check` and `evals` checks on a branch that is up to date with `main`. Nobody pushes to `main` directly. Merging to `main` automatically tags `v<version>` and creates the GitHub Release via `.github/workflows/release.yml`.

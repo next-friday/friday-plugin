@@ -7,9 +7,9 @@ The install id is `sdlc@friday-plugins`.
 ## Commands
 
 - Build: `npm run build:cli` compiles `bin/friday-sdlc.ts` to gitignored `dist/bin/friday-sdlc.js` (also run automatically by `prepare` on `npx` installs).
-- Test: `sh plugins/sdlc/evals/check.sh` from the repository root. `npm run check` runs that script.
+- Test: `sh plugins/sdlc/evals/check.sh` from the repository root. `npm run check` runs that script after the typecheck and the build.
 - Lint: `npm run typecheck` runs `tsc --noEmit` across all `.ts` files.
-- Check: `sh plugins/sdlc/evals/check.sh` from the repository root, `npm run typecheck`, `npm run build:cli`, and `node bin/friday-sdlc.ts verify-bump --base origin/main` before opening a pull request that touches plugin runtime files.
+- Check: `npm run check` runs the typecheck, the build, and the evals. The Husky `pre-push` hook runs it through `verify.sh`, and CI runs it on a pull request.
 - Run: `claude plugin validate ./plugins/sdlc` from the repository root, then `claude --plugin-dir ./plugins/sdlc`.
 
 ## Conventions
