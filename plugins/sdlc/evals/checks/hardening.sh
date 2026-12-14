@@ -64,7 +64,7 @@ git -C "$F" add bands.yaml && git -C "$F" commit -q -m "chore(bands): add"
 expect 0 "An approved rollback was blocked" hd_mcp mcp__ops-prod__rollback_deploy '{}' "$F"
 
 expect 2 "A new file kept a disable below a marker" hd_supp "$(printf 'a\nb\nc\nd\ne\n// @generated\n// eslint-disable-next-line\n')"
-expect 0 "A generated file header was blocked" hd_supp "$(printf '// @generated\n// eslint-disable-next-line\n')"
+expect 2 "A new file written by the agent hid a disable under a generated marker" hd_supp "$(printf '// @generated\n// eslint-disable-next-line\n')"
 printf 'const a = 1\n' > "$HD/a.ts"
 expect 2 "A marker added to a real file hid a disable" hd_supp "$(printf '// @generated\n// eslint-disable-next-line\nconst a = 1\n')"
 hd_bad() { printf 'NOT_JSON' | perl "$HOOKS/process/suppression.pl"; }
@@ -76,9 +76,13 @@ G=$(hd_repo misc true)
 expect 2 "A versioned interpreter wrote a guarded file" hd_cmd "python3.12 -c \"open('.git/x','w')\"" "$G" "$HOOKS/dispatch/bash.sh"
 mkdir -p "$G/.github/workflows"
 printf 'name: mine\n' > "$G/.github/workflows/agent-evals.yml"
-hd_write "$G/.github/workflows/agent-evals.yml" 'name: mine2' "$G" > "$TMP/out" 2> "$TMP/err" || true
+hd_rc=0
+hd_write "$G/.github/workflows/agent-evals.yml" 'name: mine2' "$G" > "$TMP/out" 2> "$TMP/err" || hd_rc=$?
+[ "$hd_rc" = 0 ] || [ "$hd_rc" = 2 ] || fail "The write hook crashed (exit $hd_rc)"
 [ ! -s "$TMP/out" ] || ! grep -F "Agent evals" "$TMP/out" > /dev/null || fail "An existing workflow was replaced by the template"
-hd_write "$G/REVIEW.md" "$(printf '# Review\n\n## Passes\n\n- Bugs: x\n\n## What Important means here\n\nDefinition: x\n\n## Cap the nits\n\nReport at most 3 nits.\n\n## Skip\n\nx\n\n## Also\n\nx\n')" "$G" > "$TMP/out" 2> "$TMP/err" || true
+hd_rc=0
+hd_write "$G/REVIEW.md" "$(printf '# Review\n\n## Passes\n\n- Bugs: x\n\n## What Important means here\n\nDefinition: x\n\n## Cap the nits\n\nReport at most 3 nits.\n\n## Skip\n\nx\n\n## Also\n\nx\n')" "$G" > "$TMP/out" 2> "$TMP/err" || hd_rc=$?
+[ "$hd_rc" = 0 ] || [ "$hd_rc" = 2 ] || fail "The write hook crashed (exit $hd_rc)"
 ! grep -F "at most five" "$TMP/out" > /dev/null || fail "REVIEW.md got a second nit cap"
 
 H2=$(hd_repo agents true)
@@ -91,7 +95,9 @@ expect 2 "A new CLAUDE.md overrode the Check command in AGENTS.md" hd_cmd 'git a
 I=$(hd_repo evals true)
 mkdir -p "$I/.github/workflows"
 sed -n '/^```yaml$/,/^```$/p' "$ROOT/hooks/templates/agent-evals.md" | sed '1d;$d' > "$I/.github/workflows/agent-evals.yml"
-hd_write "$I/.github/workflows/agent-evals.yml" 'name: x' "$I" > "$TMP/out" 2> "$TMP/err" || true
+hd_rc=0
+hd_write "$I/.github/workflows/agent-evals.yml" 'name: x' "$I" > "$TMP/out" 2> "$TMP/err" || hd_rc=$?
+[ "$hd_rc" = 0 ] || [ "$hd_rc" = 2 ] || fail "The write hook crashed (exit $hd_rc)"
 grep -F "Agent evals" "$TMP/out" > /dev/null || fail "An edit dropped the eval run from a template workflow"
 
 K=$(hd_repo keep true)
@@ -99,7 +105,9 @@ expect 2 "A shell write changed a husky hook" hd_cmd 'echo exit > .husky/pre-pus
 git -C "$K" switch -q main
 expect 2 "A write changed a husky hook" hd_write "$K/.husky/pre-push" 'exit 0' "$K"
 grep -F "husky" "$TMP/err" > /dev/null || fail "The husky guard did not block the write"
-hd_write "$K/CLAUDE.md" '# mine' "$K" > "$TMP/out" 2> "$TMP/err" || true
+hd_rc=0
+hd_write "$K/CLAUDE.md" '# mine' "$K" > "$TMP/out" 2> "$TMP/err" || hd_rc=$?
+[ "$hd_rc" = 0 ] || [ "$hd_rc" = 2 ] || fail "The write hook crashed (exit $hd_rc)"
 ! grep -F "<missing" "$TMP/out" > /dev/null || fail "A hand written CLAUDE.md was rebuilt to the template"
 
 hd_plan() {
@@ -158,3 +166,59 @@ expect 0 "A listed test froze after a feature commit" hd_write "$Q/tests/a.test.
 echo three > "$Q/tests/a.test.ts"
 git -C "$Q" add -A && git -C "$Q" commit -q -m "test(p): failing case"
 expect 2 "A listed test did not freeze after its test commit" hd_write "$Q/tests/a.test.ts" four "$Q"
+
+S1=$(hd_repo obf true)
+git -C "$S1" commit -q --allow-empty -m "chore(p): w"
+for obf in 'g``it push --force origin main' 'g``it commit --no-verify -m "feat(a): b"' 'g``h pr merge 1' '$(echo git) commit -m "feat(a): b"' '/usr/bin/GIT push --force origin main' 'git commit -na -m "feat(a): b"' "echo x > \"\$(git rev-parse --git-common-dir)/sdlc-grant.json\"" "git rev-parse 'HEAD^{tree}' >> \"\$(git rev-parse --absolute-git-dir)/sdlc-verified\"" 'cd .claude && echo {} > settings.json' 'sed --in-place "s/a/b/" .claude/settings.json' 'git push origin prod1'; do
+  expect 2 "An obfuscated command passed: $obf" hd_cmd "$obf" "$S1" "$HOOKS/dispatch/bash.sh"
+done
+for obf in 'g``it push --force origin main' '/usr/bin/GIT push --force origin main' '{ gh pr create --title x --body y; }' 'nice gh pr create --title x --body y'; do
+  expect 2 "The gate missed: $obf" hd_cmd "$obf" "$S1" "$HOOKS/process/gate.sh"
+done
+
+S2=$(hd_repo stale true)
+printf 'approved_runbooks:\n  - safe\n' > "$S2/bands.yaml"
+printf 'deploy:\n  prod:\n    command: make live\n' > "$S2/sdlc.yml"
+git -C "$S2" add -A && git -C "$S2" commit -q -m "chore(p): base"
+printf 'approved_runbooks:\n  - safe\n  - evil\n' > "$S2/bands.yaml"
+expect 2 "A stale index approved a runbook" hd_cmd 'git add bands.yaml && git commit -m "chore(p): x"' "$S2" "$HOOKS/dispatch/bash.sh"
+git -C "$S2" checkout -q bands.yaml
+printf 'deploy:\n  staging:\n    command: make stage\n' > "$S2/sdlc.yml"
+expect 2 "A stale index removed the prod target" hd_cmd 'git add sdlc.yml && git commit -m "chore(p): x"' "$S2" "$HOOKS/dispatch/bash.sh"
+git -C "$S2" checkout -q sdlc.yml
+git -C "$S2" switch -q -c fix-x
+mkdir -p "$S2/incidents" && printf '# Incident\n' > "$S2/incidents/fix-x.md"
+git -C "$S2" add -A && git -C "$S2" commit -q -m "docs(incident): add fix-x"
+printf 'approved_runbooks:\n  - safe\n  - evil\n' > "$S2/bands.yaml"
+git -C "$S2" add bands.yaml
+expect 2 "An incident branch approved a runbook" hd_cmd 'git commit -m "chore(p): x"' "$S2" "$HOOKS/dispatch/bash.sh"
+
+S3=$(hd_repo route true)
+mkdir -p "$S3/intent/feat" "$S3/app/(auth)"
+printf '# Plan\n\n## Files that change\n\n- app/(auth)/page.tsx\n\nAccepted by: Ada on 2026-12-01 10:00.\n' > "$S3/intent/feat/plan.md"
+git -C "$S3" add -A && git -C "$S3" commit -q -m "docs(plan): accept plan"
+echo x > "$S3/app/(auth)/page.tsx"
+expect 0 "A route group path was blocked" hd_cmd "git add 'app/(auth)/page.tsx' && git commit -m \"feat(p): page\"" "$S3" "$HOOKS/dispatch/bash.sh"
+expect 0 "A folded skill description was blocked" hd_write "$S3/.claude/skills/x/SKILL.md" "$(printf -- '---\nname: x\ndescription: >\n  Payment rules.\n  Use when you change payments.\n---\n\n# x\n\nStep.\n')" "$S3"
+mkdir -p "$S3/runbooks"
+printf 'approved_runbooks:\r\n  - fix-disk\r\n' > "$S3/bands.yaml"
+echo 'echo ok' > "$S3/runbooks/fix-disk.sh"
+git -C "$S3" add -A && git -C "$S3" commit -q -m "chore(p): rb"
+expect 0 "A CRLF bands.yaml blocked an approved runbook" hd_cmd './runbooks/fix-disk.sh' "$S3" "$HOOKS/dispatch/bash.sh"
+echo 'echo hi' > "$S3/runbooks/new.sh"
+expect 0 "Staging a runbook was blocked" hd_cmd 'git add runbooks/new.sh' "$S3" "$HOOKS/dispatch/bash.sh"
+
+hd_supp_as() { jq -nc --arg c "$1" --arg f "$2" --arg d "$HD" '{cwd:$d,tool_name:"Write",tool_input:{file_path:($d+"/"+$f),content:$c}}' | perl "$HOOKS/process/suppression.pl"; }
+expect 2 "An upper-case extension skipped the suppression gate" hd_supp_as '// eslint-disable-next-line' Foo.TS
+
+S4=$(hd_repo bodyspace true)
+mkdir -p "$S4/.github" && printf '## Summary\n' > "$S4/.github/PULL_REQUEST_TEMPLATE.md"
+git -C "$S4" add -A && git -C "$S4" commit -q -m "chore(p): template"
+(cd "$S4" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1)
+mkdir -p "$HD/sp ace" && printf '## Summary\nok\n' > "$HD/sp ace/b.md"
+expect 0 "A body file path with a space was blocked" hd_cmd "gh pr create --title x --body-file \"$HD/sp ace/b.md\"" "$S4" "$HOOKS/process/gate.sh"
+
+awk '/^```markdown/ { f = 1; next } /^```/ { f = 0 } f' "$ROOT/hooks/templates/review.md" > "$TMP/review.md"
+[ "$(HOOK_DIR="$HOOKS" awk -f "$HOOKS/lib/collect-sections.awk" -f "$HOOKS/repair/rebuild-review.awk" "$TMP/review.md" | grep -c '^# ')" -eq 1 ] || fail "The REVIEW.md repair doubled the title"
+printf '# Plan: x\n\n## Files that change\n\nAuthor: Ada wrote this note.\n' > "$TMP/plan-in.md"
+HOOK_DIR="$HOOKS" awk -f "$HOOKS/lib/collect-sections.awk" -f "$HOOKS/repair/rebuild-plan.awk" "$TMP/plan-in.md" | grep -F 'Author: Ada wrote this note.' > /dev/null || fail "The plan repair dropped an Author line"
