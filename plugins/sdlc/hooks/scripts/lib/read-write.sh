@@ -259,6 +259,7 @@ read_write_emit() {
 }
 
 read_write_require_slug_branch() {
+  [ -z "${RW_FORMAT_ONLY:-}" ] || return 0
   case "$(printf '%s' "$path" | tr 'A-Z' 'a-z')" in
     */intent/*/*.md) ;;
     *) return 0 ;;
@@ -292,6 +293,7 @@ read_write_require_slug_branch() {
 }
 
 read_write_require_accepted() {
+  [ -z "${RW_FORMAT_ONLY:-}" ] || return 0
   sibling=$1
   next=$2
   owner=$3

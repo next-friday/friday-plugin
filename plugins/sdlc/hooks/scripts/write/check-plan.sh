@@ -20,7 +20,9 @@ if cp_top=$(git -C "$plan_dir" rev-parse --show-toplevel 2> /dev/null); then
     esac
   fi
 fi
-if [ -f "$plan_dir/spec.md" ] || [ "$has_committed_spec" = yes ]; then
+if [ -n "${RW_FORMAT_ONLY:-}" ]; then
+  :
+elif [ -f "$plan_dir/spec.md" ] || [ "$has_committed_spec" = yes ]; then
   read_write_require_accepted "$plan_dir/spec.md" /sdlc:spec 'the product owner'
 elif [ -f "$plan_dir/intent.md" ]; then
   read_write_require_accepted "$plan_dir/intent.md" /sdlc:intent 'the product owner'

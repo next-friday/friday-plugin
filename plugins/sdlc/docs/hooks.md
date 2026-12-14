@@ -328,6 +328,13 @@ With `gh`, the body comes from `--body-file`.
 A repository with no template has no template gate.
 The gate does not judge whether the text is true or useful.
 
+## The format gate
+
+The format gate runs on `git push`, `gh pr create`, and the pull request tool call.
+It runs the write checks on each `intent.md`, `spec.md`, `plan.md`, and incident file that the branch adds or changes.
+It reads the committed file, so a file written by a shell command is checked too.
+It checks the format only. The write hook keeps the branch and acceptance checks.
+
 ## The stop gate
 
 One `Stop` hook (`process/stop.sh`) keeps the agent from ending a turn with work it can finish.

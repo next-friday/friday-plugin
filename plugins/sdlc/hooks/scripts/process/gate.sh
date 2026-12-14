@@ -60,6 +60,23 @@ gate_suppression() {
   [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "" "When the suppression is right, stop and tell the person why. Give the person one command, \`git push -u origin $gp_branch\`. After that push, this gate passes."
 }
 
+gate_format() {
+  gf_base=$(remote_commit "$1" HEAD)
+  [ $? -ne 1 ] || gf_base=$(default_base "$1")
+  while IFS= read -r gf_file; do
+    case "$gf_file" in
+      intent/*/intent.md) gf_check=check-intent.sh ;;
+      intent/*/spec.md) gf_check=check-spec.sh ;;
+      intent/*/plan.md) gf_check=check-plan.sh ;;
+      incidents/*.md) gf_check=check-incident.sh ;;
+      *) continue ;;
+    esac
+    command -v jq > /dev/null 2>&1 || block "$2" "jq is not installed, so the hook cannot check $gf_file." "Install jq, then run it again."
+    gf_why=$(git -C "$1" show "HEAD:$gf_file" | jq -Rs --arg p "$1/$gf_file" '{tool_input:{file_path:$p,content:.}}' | RW_FORMAT_ONLY=1 sh "$root/write/$gf_check" 2>&1 > /dev/null) ||
+      block "$2" "The committed $gf_file breaks its format. $(printf '%s\n' "$gf_why" | sed -n 's/^Problem: //p')" "$(printf '%s\n' "$gf_why" | sed -n 's/^Fix: //p') Then commit the file." "$(printf '%s\n' "$gf_why" | sed -n 's/^Retry: //p')"
+  done < <(git -C "$1" diff --name-only --diff-filter=AMR "$gf_base...HEAD" -- intent incidents 2> /dev/null)
+}
+
 verified_push() {
   for vp_run in "bash \"$root/process/verify.sh\"" "bash $root/process/verify.sh"; do
     vp_rest=${cmd#"$vp_run && git push"}
@@ -152,6 +169,7 @@ META
     create_pull_request)
       gate_template "$mg_top" pr "$mg_body" "tool call"
       gate_suppression "$mg_top" "tool call"
+      gate_format "$mg_top" "tool call"
       gate_check "$mg_top" "tool call"
       ;;
     update_pull_request) [ "$mg_has_body" != 1 ] || gate_template "$mg_top" pr "$mg_body" "tool call" ;;
@@ -187,6 +205,7 @@ gate_send() {
     block "command" "The command changes commits and sends them in one call, so the hook cannot tell what gets sent." "Run the git commands first, then run the push or the pull request command on its own."
   fi
   gate_suppression "$gs_top" "command"
+  gate_format "$gs_top" "command"
   verified_push || gate_check "$gs_top" "command"
 }
 
