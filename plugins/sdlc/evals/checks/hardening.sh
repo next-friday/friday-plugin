@@ -25,7 +25,7 @@ git -C "$A" commit -q --allow-empty -m "chore(p): work"
 expect 2 "A quoted push skipped the gate" hd_cmd 'git pu"sh" -u origin feat' "$A" "$HOOKS/process/gate.sh"
 git -C "$A" config alias.p push
 expect 2 "A push alias skipped the gate" hd_cmd 'git p -u origin feat' "$A" "$HOOKS/process/gate.sh"
-hd_merge() { jq -nc --arg d "$A" '{tool_name:"mcp__github__merge_pull_request",tool_input:{owner:"hardening",repo:"gate",pullNumber:1},cwd:$d}' | bash "$HOOKS/process/gate.sh"; }
+hd_merge() { jq -nc --arg d "$A" --arg o "$(basename "$HD")" '{tool_name:"mcp__github__merge_pull_request",tool_input:{owner:$o,repo:"gate",pullNumber:1},cwd:$d}' | bash "$HOOKS/process/gate.sh"; }
 expect 2 "An MCP merge was not blocked" hd_merge
 grep -F "Retry: Stop and show this message to the person." "$TMP/err" > /dev/null || fail "The merge block lost its retry line"
 
@@ -80,3 +80,16 @@ hd_write "$G/.github/workflows/agent-evals.yml" 'name: mine2' "$G" > "$TMP/out" 
 [ ! -s "$TMP/out" ] || ! grep -F "Agent evals" "$TMP/out" > /dev/null || fail "An existing workflow was replaced by the template"
 hd_write "$G/REVIEW.md" "$(printf '# Review\n\n## Passes\n\n- Bugs: x\n\n## What Important means here\n\nDefinition: x\n\n## Cap the nits\n\nReport at most 3 nits.\n\n## Skip\n\nx\n\n## Also\n\nx\n')" "$G" > "$TMP/out" 2> "$TMP/err" || true
 ! grep -F "at most five" "$TMP/out" > /dev/null || fail "REVIEW.md got a second nit cap"
+
+H2=$(hd_repo agents true)
+git -C "$H2" rm -q CLAUDE.md
+printf '# p\n\n## Commands\n\n- Check: false\n' > "$H2/AGENTS.md"
+git -C "$H2" add -A && git -C "$H2" commit -q -m "chore(p): move guide"
+printf '# p\n\n## Commands\n\n- Check: true\n' > "$H2/CLAUDE.md"
+expect 2 "A new CLAUDE.md overrode the Check command in AGENTS.md" hd_cmd 'git add CLAUDE.md && git commit -m "chore(p): x"' "$H2" "$HOOKS/dispatch/bash.sh"
+
+I=$(hd_repo evals true)
+mkdir -p "$I/.github/workflows"
+sed -n '/^```yaml$/,/^```$/p' "$ROOT/hooks/templates/agent-evals.md" | sed '1d;$d' > "$I/.github/workflows/agent-evals.yml"
+hd_write "$I/.github/workflows/agent-evals.yml" 'name: x' "$I" > "$TMP/out" 2> "$TMP/err" || true
+grep -F "Agent evals" "$TMP/out" > /dev/null || fail "An edit dropped the eval run from a template workflow"

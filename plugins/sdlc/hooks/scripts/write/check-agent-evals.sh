@@ -10,15 +10,16 @@ github=$(basename "$(dirname "$(dirname "$path")")" | tr "A-Z" "a-z")
 read_write_load
 fixed_file=$(mktemp)
 reference="$(dirname "$hook_dir")/templates/agent-evals.md"
-live=$(tr -d '\r' < "$text_file" | sed -E 's/[[:space:]]*#.*$//' | grep -v '^[[:space:]]*$' || true)
-has_all=yes
-printf '%s\n' "$live" | grep -Fq 'evals/*.json' || has_all=no
-printf '%s\n' "$live" | grep -Eq 'claude[[:space:]]+-p' || has_all=no
-printf '%s\n' "$live" | grep -Fq '.prompt' || has_all=no
-printf '%s\n' "$live" | grep -Eq 'CLAUDE\.md|AGENTS\.md' || has_all=no
-printf '%s\n' "$live" | grep -Fq '.claude/**' || has_all=no
-printf '%s\n' "$live" | grep -Eq '^[[:space:]]*schedule:' || has_all=no
-if [ "$has_all" = yes ] || [ -f "$path" ]; then
+has_markers() {
+  live=$(tr -d '\r' < "$1" | sed -E 's/[[:space:]]*#.*$//' | grep -v '^[[:space:]]*$' || true)
+  printf '%s\n' "$live" | grep -Fq 'evals/*.json' &&
+    printf '%s\n' "$live" | grep -Eq 'claude[[:space:]]+-p' &&
+    printf '%s\n' "$live" | grep -Fq '.prompt' &&
+    printf '%s\n' "$live" | grep -Eq 'CLAUDE\.md|AGENTS\.md' &&
+    printf '%s\n' "$live" | grep -Fq '.claude/**' &&
+    printf '%s\n' "$live" | grep -Eq '^[[:space:]]*schedule:'
+}
+if has_markers "$text_file" || { [ -f "$path" ] && ! has_markers "$path"; }; then
   cp "$text_file" "$fixed_file"
 else
   sed -n '/^```yaml$/,/^```$/p' "$reference" | sed '1d;$d' > "$fixed_file"

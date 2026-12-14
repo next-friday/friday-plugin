@@ -233,6 +233,7 @@ The gate owner records each decision in the `Decision` column.
 | No second Check run on a passed tree | The same files run through Check again | `process/verify.sh` | `process-gates.sh` | Pending |
 | Suppression gate | An agent disables a lint rule or skips a test | `process/suppression.pl` | `process-gates.sh` | Pending |
 | Artifact format check before a push | A shell write skips the write-time format check | `process/gate.sh` | `process-gates.sh` | Pending |
+| Check line guard | An agent weakens the Check command that gates a push | Commit hook | `hardening.sh` | Pending |
 | Stop gate | A turn ends with work left for the person | `process/stop.sh`, matches English and Thai phrases | `process-gates.sh` | Pending |
 | Shell before other tools | Tool manuals cost tokens | Installed rule, text only | None | Pending |
 | Asking a person, evidence before claims, current state, automation-owned checks, constitution changes | Agent behavior that a script cannot judge | Installed rules, text only | None | Pending |

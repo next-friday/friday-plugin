@@ -4,6 +4,7 @@
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/commit-message.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/secrets.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/protected.sh"
+. "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/check-command.sh"
 input=$(cat)
 shell_command_read "$input"
 shell_prime_cache
@@ -396,13 +397,8 @@ EOF
         fi
         ;;
       CLAUDE.md|AGENTS.md|.claude/CLAUDE.md)
-        cps_old=$(git -C "$top" show "HEAD:$file" 2> /dev/null | tr -d '\r' | grep -m 1 '^- Check:')
-        case "$cps_old" in '' | *'<'*) ;; *)
-          cps_index=$(git -C "$top" show ":$file" 2> /dev/null | tr -d '\r' | grep -m 1 '^- Check:')
-          cps_tree=$(tr -d '\r' 2> /dev/null < "$top/$file" | grep -m 1 '^- Check:')
-          [ "$cps_index" = "$cps_old" ] && [ "$cps_tree" = "$cps_old" ] || block "The commit changes or removes the Check command in $file." "Unstage $file. The person who owns the repository changes the Check line and commits it in their own terminal."
-          ;;
-        esac
+        cps_old=$(check_command "$top")
+        [ -z "$cps_old" ] || { [ "$(check_command "$top" index)" = "$cps_old" ] && [ "$(check_command "$top" tree)" = "$cps_old" ]; } || block "The commit changes or removes the Check command in $file." "Unstage $file. The person who owns the repository changes the Check line and commits it in their own terminal."
         ;;
       sdlc.yml)
         if git -C "$top" cat-file -e HEAD:sdlc.yml 2> /dev/null; then

@@ -66,6 +66,8 @@ Do the step in the table. Then run the command again.
 | `has no intent/<branch> folder`, or `has no accepted plan` | Engineer, with the product owner | Run `/sdlc:intent` on the branch, then wait for the acceptance. Code waits until `plan.md` names an accepted plan. |
 | `is not accepted. Its status line is` | Product owner for `intent.md` and `spec.md`, engineer for `plan.md` | The named person accepts the file in the GitHub web editor or their own terminal, and commits the status line. The agent does not write it. |
 | `These paths are not under Files that change` | Engineer | Agree in the chat. Ask the agent to add the path under Files that change in `plan.md`, and to stage `plan.md` in the same commit. The agent does that edit only after the engineer agrees. |
+| `changes or removes the Check command` | Repository owner | Unstage the file. Change the `- Check:` line and commit it in your own terminal. |
+| `bands.yaml is not committed` | Service owner | Commit `bands.yaml` with `chore(bands): add bands`, then run the runbook again. |
 | `adds an acceptance line`, or `writes an acceptance line` | The person in the message | Remove the acceptance line from the agent's change. The named person writes the line in their own terminal and commits it. |
 | `matches the line ... ticket ... CHANGE_TICKET is not set` | Change manager, then engineer | The change manager issues a ticket id. The engineer exports `CHANGE_TICKET=<ticket id>` and restarts the editor, or runs `npx github:next-friday/friday-plugin grant ticket <id>`. |
 | `CHANGE_TICKET does not match the pattern` | Change manager | Use the ticket id that the change system issued. The pattern is on the line in `.claude/protected-paths`. |

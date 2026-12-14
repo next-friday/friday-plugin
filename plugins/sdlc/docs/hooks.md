@@ -33,6 +33,7 @@ The repairs work as follows:
 - The `CLAUDE.md` or `AGENTS.md`, `REVIEW.md`, skill, and verifier repairs add missing lines.
 - When one of those files has none of its shape, the repair writes the whole template.
 - The agent-evals repair writes the whole template when the workflow lacks one of its markers.
+  The repair leaves an existing workflow alone when that workflow already lacks a marker.
 - The skill repair removes `disable-model-invocation`, so a policy skill loads whenever the task matches it.
 - The verifier repair removes the edit tools, so the verifier keeps tools such as Bash and Read but not Edit or Write.
 
@@ -193,6 +194,8 @@ An organization with another default branch must set `origin/HEAD` or `init.defa
 ## What the hooks do not stop
 
 The hooks match commands and file writes by pattern.
+The Check guard reads the `- Check:` line only, so an edit to the script that the line runs passes.
+The suppression gate trusts a `@generated` marker in the first five lines of a new file.
 
 ### Commands and writes
 

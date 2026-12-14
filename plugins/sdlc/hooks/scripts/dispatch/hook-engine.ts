@@ -995,9 +995,11 @@ export function runWrite(raw: string): number {
     }
   }
   if (lbase === 'agent-evals.yml' && /\/\.github\/workflows\/agent-evals\.yml$/i.test(canon)) {
-    const live = applied.text.replace(/\r/g, '').split('\n').map((l) => l.replace(/\s*#.*$/, '')).filter((l) => l.trim()).join('\n');
-    const hasAll = live.includes('evals/*.json') && /claude\s+-p/.test(live) && live.includes('.prompt') && /(?:CLAUDE\.md|AGENTS\.md)/.test(live) && live.includes('.claude/**') && /^\s*schedule:/m.test(live);
-    if (!hasAll && !fs.existsSync(canon)) {
+    const hasMarkers = (text: string) => {
+      const live = text.replace(/\r/g, '').split('\n').map((l) => l.replace(/\s*#.*$/, '')).filter((l) => l.trim()).join('\n');
+      return live.includes('evals/*.json') && /claude\s+-p/.test(live) && live.includes('.prompt') && /(?:CLAUDE\.md|AGENTS\.md)/.test(live) && live.includes('.claude/**') && /^\s*schedule:/m.test(live);
+    };
+    if (!hasMarkers(applied.text) && !(fs.existsSync(canon) && !hasMarkers(fs.readFileSync(canon, 'utf8')))) {
       const tplPath = path.join(TEMPLATES_DIR, 'agent-evals.md');
       if (fs.existsSync(tplPath)) {
         const rawTpl = fs.readFileSync(tplPath, 'utf8');
@@ -1744,12 +1746,18 @@ export function runBash(raw: string): number {
               }
             }
           }
-          if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].includes(f) && runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok) {
-            const checkLine = (text: string) => text.split(/\r?\n/).find((l) => l.startsWith('- Check:')) ?? '';
-            const oldCheck = checkLine(runGit(segTop, ['show', `HEAD:${f}`]).out);
-            const treePath = path.join(segTop, f);
-            const treeCheck = fs.existsSync(treePath) ? checkLine(fs.readFileSync(treePath, 'utf8')) : '';
-            if (oldCheck && !oldCheck.includes('<') && (checkLine(runGit(segTop, ['show', `:${f}`]).out) !== oldCheck || treeCheck !== oldCheck)) {
+          if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].includes(f)) {
+            const checkFrom = (read: (name: string) => string) => {
+              for (const name of ['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md']) {
+                const line = read(name).split(/\r?\n/).find((l) => l.startsWith('- Check:'));
+                if (line && !line.includes('<')) return line;
+              }
+              return '';
+            };
+            const oldCheck = checkFrom((name) => runGit(segTop, ['show', `HEAD:${name}`]).out);
+            const indexCheck = checkFrom((name) => runGit(segTop, ['show', `:${name}`]).out);
+            const treeCheck = checkFrom((name) => (fs.existsSync(path.join(segTop, name)) ? fs.readFileSync(path.join(segTop, name), 'utf8') : ''));
+            if (oldCheck && (indexCheck !== oldCheck || treeCheck !== oldCheck)) {
               return blockBash(cmd, `The commit changes or removes the Check command in ${f}.`, `Unstage ${f}. The person who owns the repository changes the Check line and commits it in their own terminal.`);
             }
           }
