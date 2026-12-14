@@ -74,7 +74,7 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 
 ## Pull requests
 
-1. Whenever a pull request changes runtime plugin files (`plugins/sdlc/skills/`, `plugins/sdlc/agents/`, `plugins/sdlc/hooks/`, `plugins/sdlc/references/`, or `bin/`), bump the SemVer version across all manifests and docs with one command: `node bin/friday-sdlc.ts bump patch` (or `minor` / `major`), then summarize the change in [CHANGELOG.md](CHANGELOG.md). CI (`check.yml`) blocks merging runtime changes without a strictly higher SemVer version so Claude Code consumers never get stuck on a stale cached version.
+1. The runtime plugin files are `plugins/sdlc/skills/`, `plugins/sdlc/agents/`, `plugins/sdlc/hooks/`, `plugins/sdlc/references/`, and `bin/`. When a pull request changes one of them, run `node bin/friday-sdlc.ts bump patch`, `bump minor`, or `bump major`. That command writes the new SemVer version to every manifest and doc. Then summarize the change in [CHANGELOG.md](CHANGELOG.md). CI (`check.yml`) blocks a runtime change without a higher version, because Claude Code caches a plugin by its version.
 2. Open your pull request using [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) and keep its headings in order.
 3. Paste the output of the `pre-push` check in the pull request description.
 4. Request a review from `@next-friday/maintainers`. The `protect-main` ruleset requires no approval while one maintainer makes up the organization. It requires resolved review threads and the `check` and `evals` checks on a branch that is up to date with `main`. Nobody pushes to `main` directly. Merging to `main` automatically tags `v<version>` and creates the GitHub Release via `.github/workflows/release.yml`.

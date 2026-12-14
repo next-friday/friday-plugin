@@ -11,7 +11,7 @@ The license is MIT.
 Pick your role:
 
 - **Developers.** Follow [plugins/sdlc/docs/quickstart.md](plugins/sdlc/docs/quickstart.md) to ship your first pull request with four commands (`/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`). Bookmark [plugins/sdlc/docs/cheatsheet.md](plugins/sdlc/docs/cheatsheet.md), run `/sdlc:help` when stuck, and run `/sdlc:doubt` to red-team a plan or diff before coding or merging.
-- **Other editors and native Windows.** Run `npx github:next-friday/friday-plugin init --ide cursor` (or from a checkout, `node bin/friday-sdlc.ts init --ide cursor --dir /path/to/your-app-repo`) to install skills for `claude`, `cursor`, `windsurf`, `codex`, `copilot`, or `all`, check setup with `doctor`, and run `accept` or `grant` on macOS, Linux, or Windows PowerShell.
+- **Other editors and native Windows.** To install the skills for another editor, run `npx github:next-friday/friday-plugin init --ide cursor`. From a checkout, run `node bin/friday-sdlc.ts init --ide cursor --dir /path/to/your-app-repo`. The `--ide` value is `claude`, `cursor`, `windsurf`, `codex`, `copilot`, or `all`. `doctor` checks the setup. `accept` and `grant` run on macOS, Linux, and Windows PowerShell.
 - **Tech leads and platform administrators.** Follow [plugins/sdlc/docs/install.md](plugins/sdlc/docs/install.md), run `/sdlc:install` to onboard a repository, and finish the organization controls in [plugins/sdlc/docs/organization.md](plugins/sdlc/docs/organization.md).
 - **Full command reference.** Read [plugins/sdlc/README.md](plugins/sdlc/README.md) and [plugins/sdlc/docs/hooks.md](plugins/sdlc/docs/hooks.md).
 

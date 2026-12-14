@@ -312,9 +312,10 @@ Branch protection, code owner review, and the production environment on GitHub s
 - The bands hook accepts a tier action that sits inside a longer word or a note on the same line.
 - The bands hook checks the keys of `bands.yaml`, including `approved_runbooks`.
   It does not check that the service owner chose the thresholds or listed the right runbooks.
-- The artifact repairs can move a body line that starts with `From:` or `Author:`.
-  They can also move a heading before `## Commands`, or a list in another bullet style.
-- The agent-evals hook checks that `.github/workflows/agent-evals.yml` contains the required non-comment markers (`evals/*.json`, `claude -p`, `.prompt`, `CLAUDE.md` or `AGENTS.md`, `.claude/**`, and `schedule:`) and rebuilds the workflow from `hooks/templates/agent-evals.md` only when one is missing, preserving repository customizations.
+- The artifact repairs can move a heading before `## Commands`, or a list in another bullet style.
+- The agent-evals hook checks that `.github/workflows/agent-evals.yml` contains the required non-comment markers (`evals/*.json`, `claude -p`, `.prompt`, `CLAUDE.md` or `AGENTS.md`, `.claude/**`, and `schedule:`).
+  The hook rebuilds the workflow from `hooks/templates/agent-evals.md` only when a marker is missing.
+  A workflow with every marker keeps its own changes.
   It does not check that the workflow runs the right tests in the target repository.
 - A commit message of many thousands of words can run the commit hook past its 15-second timeout.
 

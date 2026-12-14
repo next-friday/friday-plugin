@@ -90,4 +90,5 @@ Run `/sdlc:install` in `check` mode.
 The command names each missing duty and its owner.
 Show the repeated message to the code owner.
 Do not change a hook, a settings file, or a `.git` file to clear the block.
-Do not use `--no-verify`, `git commit -n`, or an environment variable to bypass a hook in an sdlc repository (`SDLC_HOOK_SCOPE=repo` only limits global workflow hooks to repositories onboarded to sdlc, and managed settings can lock it to `all`).
+Do not use `--no-verify`, `git commit -n`, or an environment variable to bypass a hook in an sdlc repository.
+`SDLC_HOOK_SCOPE=repo` limits the global workflow hooks to repositories that use sdlc, and managed settings can lock that variable to `all`.
