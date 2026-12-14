@@ -6,6 +6,7 @@ paths:
 # Hooks
 
 `hooks.json` registers Claude Code `SessionStart` (`dispatch/session-start.sh`) and `PreToolUse` entry points (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) on `Write|Edit|MultiEdit|NotebookEdit`, on `Bash`, and on `mcp__.*`.
+`hooks.json` also registers a `Stop` entry point (`process/stop.sh`).
 When `SDLC_HOOK_ENGINE=ts` is set (or when invoked via `dispatch/run.ts` on native Windows without Git Bash), the dispatcher delegates to `dispatch/hook-engine.ts`.
 The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
 `process/gate.sh` is the template gate, the format gate, and the Check gate, and it runs under both engines.

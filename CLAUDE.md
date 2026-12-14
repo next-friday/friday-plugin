@@ -36,6 +36,8 @@ Fifteen commands cover six stages: Plan, Design, Build, Test, Deploy, and Mainta
 Two built-in subagents (`verifier`, edit-tool-restricted to report and save evidence only, and read-only `security-reviewer`) live under `plugins/sdlc/agents/`.
 Each command drafts one artifact or runs one step, then stops for a human decision.
 Pre-tool hooks enforce the stage gates, commit conventions, protected paths, early scope-drift notices, repository templates, a passing Check command before a push, no new lint or test suppressions, and production approvals.
+The push gate checks the format of each changed intent, spec, plan, and incident file.
+A `Stop` hook blocks one time when a turn ends with work left.
 
 ## Things Claude gets wrong
 
