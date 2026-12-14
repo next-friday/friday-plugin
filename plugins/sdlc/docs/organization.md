@@ -213,3 +213,26 @@ Each row names the play, the leading measure, the lagging measure, and the recor
 | Deploy | Hooks as approval gates | Time spent waiting on each gate | Gate violations reaching production | OpenTelemetry export, and incident tracker |
 | Deploy | CI/CD | Pipeline failures triaged without paging a human | DORA measures | CI/CD logs |
 | Maintain | Closing the loop | Time from a band breach to `intent.md` in the triage queue | Share of findings merged as fixes, and repeat incidents by class | Detection log, pull request history, and incident tracker |
+
+## Approve the additions to the playbook
+
+The playbook leaves the choice of gates to the organization.
+In Stage 5, engineering leadership, change management, and compliance list the approval gates.
+The platform engineer expresses each gate as a hook.
+This table lists the controls that no text of the playbook describes.
+The list comes from a text search of the playbook PDF, so it does not cover text inside images.
+The gate owner records each decision in the `Decision` column.
+
+| Addition | Problem it answers | Enforced by | Test | Decision |
+| --- | --- | --- | --- | --- |
+| Commit header convention | A history without a type and a scope | Commit hook | `commit-message.sh` | Pending |
+| Branch name equals the change slug | A hook cannot find the plan of a change | Write and commit hooks | `artifacts.sh` | Pending |
+| Scope drift notice | An edit outside Files that change shows up late | Write hook, notice only | `examples.sh` | Pending |
+| Pull request and issue template gate | An agent skips template sections | `process/gate.sh` | `process-gates.sh` | Pending |
+| Check gate with a recorded pass | A push sends a commit that fails Check | `process/gate.sh`, `process/verify.sh` | `process-gates.sh` | Pending |
+| No second Check run on a passed tree | The same files run through Check again | `process/verify.sh` | `process-gates.sh` | Pending |
+| Suppression gate | An agent disables a lint rule or skips a test | `process/suppression.pl` | `process-gates.sh` | Pending |
+| Artifact format check before a push | A shell write skips the write-time format check | `process/gate.sh` | `process-gates.sh` | Pending |
+| Stop gate | A turn ends with work left for the person | `process/stop.sh`, matches English and Thai phrases | `process-gates.sh` | Pending |
+| Shell before other tools | Tool manuals cost tokens | Installed rule, text only | None | Pending |
+| Asking a person, evidence before claims, current state, automation-owned checks, constitution changes | Agent behavior that a script cannot judge | Installed rules, text only | None | Pending |
