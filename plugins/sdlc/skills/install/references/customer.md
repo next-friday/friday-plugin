@@ -9,7 +9,7 @@ The agent names the owner. The agent does not do the duty.
 | Duty | Owner | Where | Done when |
 | --- | --- | --- | --- |
 | Install `jq`, and start the editor from a shell where `jq` is on the PATH (not required on native Windows without Git Bash when configured to use `dispatch/run.ts`). | Engineer | Developer machine | `jq --version` prints a version in that shell, or Node 22.18+ runs `dispatch/run.ts` on native Windows. |
-| Install `perl` (5.14+). macOS, Linux, and Git for Windows ship it (not required on native Windows without Git Bash when configured to use `dispatch/run.ts`). | Engineer | Developer machine | `perl -v` prints a version, or Node 22.18+ runs `dispatch/run.ts` on native Windows. |
+| Install `perl` (5.14+) and `bash`. macOS, Linux, and Git for Windows ship them. Every engine needs them for the gate and the suppression gate. | Engineer | Developer machine | `perl -v` and `bash --version` print a version. |
 | Install `gh`, and run `gh auth login`. | Engineer | Developer machine | `gh auth status` shows a signed-in account. |
 | Set the default branch to `main`, `master`, or `trunk`, or set `init.defaultBranch` or `refs/remotes/<remote>/HEAD` to your default branch. | Platform engineer | Developer setup | `git config init.defaultBranch` or `git symbolic-ref refs/remotes/origin/HEAD` names your default branch. |
 | Require a pull request, one approval, and a code owner review on the default branch. Block direct pushes and force pushes. Give the agent's account no bypass. | Repo admin | GitHub, Settings, Branches or Rulesets | `/sdlc:install` reports the rule as present. |

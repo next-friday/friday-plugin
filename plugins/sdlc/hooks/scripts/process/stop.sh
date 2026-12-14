@@ -15,7 +15,7 @@ st_cwd=$(st_field cwd)
 st_top=$(git -C "${st_cwd:-$PWD}" rev-parse --show-toplevel 2> /dev/null) || exit 0
 [ -f "$st_top/sdlc.yml" ] || [ -d "$st_top/intent" ] || [ -d "$st_top/incidents" ] || [ -f "$st_top/.claude/protected-paths" ] || exit 0
 
-st_later='I.{0,3}ll (now |then )?(commit|run|report|continue|check|verify)|I will (now |then )?(commit|run|report|continue|check|verify)|still running'
+st_later='(^|[^A-Za-z])I[^A-Za-z ]{1,3}ll (now |then |go ahead and )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I (will|am going to) (now |then )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I[^A-Za-z ]{1,3}m going to (commit|run|report|continue|check|verify|push|fix|write|finish)|still (running|need to (commit|run|report|continue|check|verify|push|fix|write|finish))'
 st_handoff='please (run|edit|add|create|update|execute)|you (can|need to|should|must|will need to|have to) (now )?(run|edit|add|create|update|execute)|run the following'
 st_why=
 st_reply=$(st_field last_assistant_message)

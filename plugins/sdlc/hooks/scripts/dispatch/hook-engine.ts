@@ -1049,7 +1049,9 @@ function stripQuotedMessages(cmd: string): string {
       return `${flag}MESSAGE`;
     })
     .replace(/(\bgit\b[^;&|\n]*?\s(?:commit|tag|merge|stash|notes|revert)\b[^;&|\n]*?\s(?:-[A-Za-z]*m|--message)(?:\s+|=))("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE')
-    .replace(/(\bgh\b[^;&|\n]*?\s(?:pr|issue|release)\b[^;&|\n]*?\s(?:-b|--body|-t|--title|--notes)(?:\s+|=))("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE');
+    .replace(/(\bgh\b[^;&|\n]*?\s(?:pr|issue|release)\b[^;&|\n]*?\s(?:-b|--body|-t|--title|--notes)(?:\s+|=))("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE')
+    .replace(/((?:^|[;&|(\n])[ \t]*(?:echo|printf)\b)(?:[ \t]+(?:"(?:[^"\\$`]|\\.)*"|'[^']*'|[^\s;&|<>"'$`]+))+[ \t]*(?=$|[;&\n)])/g, '$1 MESSAGE')
+    .replace(/(\b(?:grep|egrep|fgrep|rg)\b[^;&|\n]*?\s)("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE');
 }
 
 function splitShellSegments(text: string): string[] {
@@ -1522,7 +1524,7 @@ export function runBash(raw: string): number {
     if (/(^|[^a-z0-9_.-])gh\b[^;&|\n]*(review|merge|api)[^;&|\n]*[\$`]/i.test(seg)) {
       return blockBash(cmd, 'The gh command takes a review, merge, or API argument from a variable or a substitution.', 'Run the gh command with its arguments written out.');
     }
-    if (/(^|[^a-z0-9_.-])git\b[^;&|\n]*\s-c\s*alias\.|(^|[^a-z0-9_.-])git\b[^;&|\n]*\sconfig\b[^;&|\n]*\salias\./i.test(cleanSeg)) {
+    if (/(^|[^a-z0-9_.-])git\b[^;&|\n]*\s-c\s*alias\.|(^|[^a-z0-9_.-])git\b[^;&|\n]*\sconfig\b[^;&|\n]*\salias\.\S*\s+\S/i.test(cleanSeg)) {
       return blockBash(cmd, 'The command defines a git alias. An alias can hide a guarded git command.', 'Run the git subcommand by its own name.');
     }
   }
@@ -1581,7 +1583,7 @@ export function runBash(raw: string): number {
     const toks = tokenizeSimple(seg);
     const segTop = gitTop(segDirs[idx] || cwd) || top;
 
-    if (/\bgh\b[^;&|\n]*\bpr\b[^;&|\n]*\bmerge\b/i.test(cleanSeg)) {
+    if (/(^|[^a-z0-9_.-])gh(\s+\S+)*\s+pr(\s+-\S+(\s+[^\s-]\S*)?)*\s+merge(\s|$)/i.test(cleanSeg) && !/\s(--help|-h)(\s|$)/.test(cleanSeg)) {
       return blockBash(cmd, 'gh pr merge merges a pull request. The code owner merges.', 'Open a pull request and leave merging to the code owner.', RETRY_PERSON);
     }
     if (/\bgh\b[^;&|\n]*\bpr\b[^;&|\n]*\breview\b[^;&|\n]*(--approve|\s-[a-z]*a[a-z]*\b)/i.test(cleanSeg)) {
@@ -1621,7 +1623,7 @@ export function runBash(raw: string): number {
     if (g.globals.some((a) => /^--(git-dir|work-tree)(=|$)/.test(a))) {
       return blockBash(cmd, 'The command sets --git-dir or --work-tree, moving git outside the checked repository.', 'Run git from inside the repository without --git-dir or --work-tree.');
     }
-    if (g.globals.some((a) => /^alias\./i.test(a)) || (g.sub === 'config' && g.args.some((a) => /^(core\.hookspath|alias\.|include\.|includeif\.|remote\.|push\.|branch\..*\.(merge|remote|pushremote))/i.test(a)))) {
+    if (g.globals.some((a) => /^alias\./i.test(a)) || (g.sub === 'config' && !g.args.some((a) => /^(--get(-all|-regexp|-urlmatch)?|--list|-l)$/.test(a)) && g.args.some((a, i) => /^(core\.hookspath|alias\.|include\.|includeif\.|remote\.|push\.|branch\..*\.(merge|remote|pushremote))/i.test(a) && (a.includes('=') || i < g.args.length - 1)))) {
       return blockBash(cmd, 'The command modifies git hooks, aliases, or push/remote configuration.', 'Leave git configuration changes to the engineer.', RETRY_PERSON);
     }
     if (g.sub === 'remote' && g.args.some((a) => /^(add|set-url|set-head|rename)$/i.test(a))) {
@@ -1701,7 +1703,7 @@ export function runBash(raw: string): number {
         if (og && safeGit.has(og.sub) && (og.sub === 'commit' || !(/[$`]/.test(otherSeg) && hasLiveSubstitution(cmd)))) continue;
         return blockBash(cmd, 'The command chains another command with git commit, so files can change after the pre-tool check.', 'Run the other command first, then run `git commit` on its own.');
       }
-      if (g.args.some((a) => a === '--no-verify' || /^-[a-zA-Z]*n[a-zA-Z]*$/.test(a))) {
+      if (g.args.some((a) => /^--no-veri[fy]*$/.test(a) || /^-[aeiopqsvz]*n[a-zA-Z]*$/.test(a))) {
         return blockBash(cmd, 'git commit --no-verify skips repository commit hooks.', 'Commit without --no-verify or -n so repository hooks run.');
       }
       const types = readConfigLines('commit-types.txt');

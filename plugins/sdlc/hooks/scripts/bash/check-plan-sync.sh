@@ -23,7 +23,7 @@ scan=$(shell_strip_messages "$cmd")
 shell_guard_write "$scan" && block "The command writes a file the plugin guards, such as .claude/settings.json or .git/*, and the hooks check only the Write and Edit tools." "Ask the engineer to change that file. Read it with a read command instead." "Stop now. Show this message to the engineer."
 shell_self_auth "$scan" && block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal." "Stop now. Show this message to the engineer."
 shell_opaque_exec "$scan" && block "The command pipes text into a shell, or runs a shell or eval on a variable or a substitution. The hook cannot read the commands it runs." "Write each command out as its own command, so the hooks can read it."
-if printf '%s\n' "$scan" | grep -Eq '(^|[ =])--(git-dir|work-tree)([= ]|$)'; then
+if printf '%s\n' "$scan" | grep -Eq '(^|[ ;&|(/])git( +(-[Cc] +[^ ]+|-[^ ]+))* +--(git-dir|work-tree)([= ]|$)'; then
   block "The command sets --git-dir or --work-tree. That moves git outside the repository that the plan check reads." "Run git from inside the repository, without --git-dir or --work-tree." "Stop now. Show this message to the engineer."
 fi
 sdlc_repo() {
@@ -299,7 +299,7 @@ drop_base_merge() {
 
 for i in "${!commits[@]}"; do
   dir=${commit_dirs[$i]}
-  printf ' %s ' "${commits[$i]}" | grep -Eq '(^| )(--no-verify|-[a-zA-Z]*n[a-zA-Z]*)( |$)' && block "git commit --no-verify skips repository commit hooks." "Commit without --no-verify or -n so repository hooks run." "Stop now. Show this message to the engineer."
+  printf ' %s ' "${commits[$i]}" | grep -Eq '(^| )(--no-veri[fy]*|-[aeiopqsvz]*n[a-zA-Z]*)( |$)' && block "git commit --no-verify skips repository commit hooks." "Commit without --no-verify or -n so repository hooks run." "Stop now. Show this message to the engineer."
   top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || block "The commit runs in $dir, and the hook cannot find the repository root." "Run git commit from inside the repository."
   only=no
   commit_only "${commits[$i]}" && only=yes
