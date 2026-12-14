@@ -14,8 +14,6 @@ The install id is `sdlc@friday-plugins`.
 
 ## Conventions
 
-Write skills, references, docs, code, and tests in English.
-The Test command fails on a letter outside ASCII, except σ, in any repository file.
 Do not write comments in code files. An agent reads a comment as an instruction and gets confused.
 Use the present tense.
 Put one fact in each sentence.

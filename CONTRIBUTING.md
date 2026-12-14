@@ -58,7 +58,7 @@ Read [CLAUDE.md](CLAUDE.md) and the matching file under `.claude/rules/` before 
 
 Follow these repository conventions:
 
-- Write all skills, references, and documentation in English using the present tense, with one fact per sentence.
+- Write all skills, references, and documentation in the present tense, with one fact per sentence.
 - Write no comments in `*.sh`, `*.awk`, or `*.ts` code files.
 - Keep shared skill references in `plugins/sdlc/references/` and cite them with `${CLAUDE_PLUGIN_ROOT}/references/<file>.md`. Never duplicate shared references inside `plugins/sdlc/skills/*/references/`.
 - Add or update an eval case under `plugins/sdlc/evals/` whenever you change a skill, shared reference, or hook.

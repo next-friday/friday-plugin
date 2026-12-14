@@ -7,7 +7,6 @@ paths:
 
 Each `SKILL.md` is one command.
 A file in `references/` is material a command reads when a step names it.
-Write the body in English.
 Use the present tense.
 Put one fact in each sentence.
 Name the actor.

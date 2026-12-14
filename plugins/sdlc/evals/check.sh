@@ -17,7 +17,7 @@ done
 [ "$count" -eq 15 ] || fail "Expected 15 eval cases, found $count"
 
 letters=$(cd "$ROOT/../.." && git ls-files -z -co --exclude-standard | xargs -0 perl -CSD -ne 'print "$ARGV:$. " if -T $ARGV && /[^\x00-\x7F\x{3C3}]/ && /(?=[^\x00-\x7F\x{3C3}])\p{L}/; close ARGV if eof')
-[ -z "$letters" ] || fail "Write the repository in English. A letter outside ASCII is at: $letters"
+[ -z "$letters" ] || fail "A letter outside ASCII is at: $letters"
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
