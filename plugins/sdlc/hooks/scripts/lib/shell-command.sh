@@ -370,7 +370,7 @@ shell_var_subcommand() {
 }
 
 shell_var_command() {
-  svc_cmd=$(printf '%s' "$1" | sed -E -e 's/\$\(/$SUBST /g' -e 's/`/ $SUBST /g' -e 's/[<>]{1,2}\|?[[:space:]]*"?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[A-Za-z0-9_.\/-]*"?([[:space:];&|)]|$)/ \1/g')
+  svc_cmd=$(printf '%s' "$1" | sed -E -e 's/\$\(/$SUBST (/g' -e 's/`/ $SUBST /g' -e 's/[<>]{1,2}\|?[[:space:]]*"?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[A-Za-z0-9_.\/-]*"?([[:space:];&|)]|$)/ \1/g')
   shell_segments "$svc_cmd" | grep -Eq '^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*[^[:space:]=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()'
 }
 

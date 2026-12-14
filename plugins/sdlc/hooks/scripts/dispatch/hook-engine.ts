@@ -1505,7 +1505,7 @@ export function runBash(raw: string): number {
   const maskDirArguments = (text: string) => text
     .replace(/(\s-C\s+)(?:"[^"@`(|]*"|\$\{?[A-Za-z_]\w*\}?(?:\/[\w./-]*)?)(?=\s+(?:status|log|diff|show|rev-parse|ls-files|ls-tree|describe|blame|grep|cat-file|rev-list|merge-base|for-each-ref|shortlog)(?:\s|$))/g, '$1DIR');
 
-  for (const seg of splitShellSegments(scan.replace(/\$\(/g, '$SUBST ').replace(/`/g, ' $SUBST '))) {
+  for (const seg of splitShellSegments(scan.replace(/\$\(/g, '$SUBST (').replace(/`/g, ' $SUBST '))) {
     if (/^\s*([A-Za-z_][A-Za-z0-9_]*=\S*\s+)*[^\s=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()/.test(seg.replace(/^(?:\s*\d*[<>]{1,2}\|?\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))+\s*/, ''))) {
       return blockBash(cmd, 'The command runs a program from a variable or a substitution, so the hook cannot check what it runs.', 'Write the command out by its own name.');
     }

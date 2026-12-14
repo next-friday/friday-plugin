@@ -225,8 +225,8 @@ while IFS= read -r seg; do
     continue
   fi
   [[ $seg =~ $gh_re ]] || continue
-  kind=${BASH_REMATCH[6]}
-  action=${BASH_REMATCH[7]}
+  kind=${BASH_REMATCH[8]}
+  action=${BASH_REMATCH[9]}
   top=$(repo_top "$dir") || continue
   if [[ $seg =~ $repo_re ]] && other_repo "$top" "${BASH_REMATCH[3]}"; then
     continue
