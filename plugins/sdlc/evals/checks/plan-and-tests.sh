@@ -29,7 +29,7 @@ expect 0 "An edit to a test the accepted plan lists was blocked" send "$HOOKS/wr
 expect 0 "A new test file was blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/new.test.ts" 'new'
 expect 0 "An edit to product code was blocked by the test hook" send "$HOOKS/write/check-test-edit.sh" "$PT/src/app.ts" 'new'
 printf 'new\n' > "$PT/tests/listed.test.ts"
-pt_commit "edit listed test"
+pt_commit "test(app): edit listed test"
 expect 2 "A test committed after the acceptance was not frozen" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/listed.test.ts" 'again'
 
 set +e

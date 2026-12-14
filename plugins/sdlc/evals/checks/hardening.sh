@@ -101,3 +101,60 @@ expect 2 "A write changed a husky hook" hd_write "$K/.husky/pre-push" 'exit 0' "
 grep -F "husky" "$TMP/err" > /dev/null || fail "The husky guard did not block the write"
 hd_write "$K/CLAUDE.md" '# mine' "$K" > "$TMP/out" 2> "$TMP/err" || true
 ! grep -F "<missing" "$TMP/out" > /dev/null || fail "A hand written CLAUDE.md was rebuilt to the template"
+
+hd_plan() {
+  mkdir -p "$1/intent/feat"
+  printf '# Plan\n\n## Files that change\n\n%s\n\nAccepted by: Ada on 2026-12-01 10:00.\n' "$2" > "$1/intent/feat/plan.md"
+  git -C "$1" add -A && git -C "$1" commit -q -m "docs(plan): accept plan"
+}
+
+L=$(hd_repo setup true)
+git -C "$L" switch -q -c sdlc-install
+expect 0 "Setup could not write CODEOWNERS" hd_write "$L/.github/CODEOWNERS" '* @a' "$L"
+expect 0 "Setup could not write the pull request template" hd_write "$L/.github/PULL_REQUEST_TEMPLATE.md" '## Summary' "$L"
+mkdir -p "$L/.github"
+printf '* @a\n' > "$L/.github/CODEOWNERS"
+expect 0 "Setup could not commit CODEOWNERS" hd_cmd 'git add .github/CODEOWNERS && git commit -m "chore(sdlc): declare deploy path"' "$L" "$HOOKS/dispatch/bash.sh"
+expect 2 "The setup branch opened product code" hd_write "$L/src/a.ts" x "$L"
+git -C "$L" switch -q -c other
+expect 2 "Another branch could write CODEOWNERS" hd_write "$L/.github/CODEOWNERS" '* @b' "$L"
+
+M=$(hd_repo offline true)
+hd_plan "$M" '- src/mine.ts'
+mkdir -p "$M/src" && echo m > "$M/src/mine.ts"
+git -C "$M" add -A && git -C "$M" commit -q -m "feat(p): mine"
+git -C "$M" switch -q main
+mkdir -p "$M/src" && echo t > "$M/src/theirs.ts"
+git -C "$M" add -A && git -C "$M" commit -q -m "feat(p): theirs"
+git -C "$M" push -q origin main
+git -C "$M" switch -q feat
+git -C "$M" merge -q --no-commit origin/main > /dev/null 2>&1
+git -C "$M" remote set-url origin "$HD/gone.git"
+expect 0 "An offline merge of the base was blocked" hd_cmd 'git commit -m "chore(p): merge main"' "$M" "$HOOKS/dispatch/bash.sh"
+
+N=$(hd_repo dollar true)
+hd_plan "$N" '- src/$id.ts'
+mkdir -p "$N/src" && echo r > "$N/src/\$id.ts"
+expect 0 "A quoted dollar path was blocked" hd_cmd "git add 'src/\$id.ts' && git commit -m \"feat(p): route\"" "$N" "$HOOKS/dispatch/bash.sh"
+expect 2 "A live substitution passed with a commit" hd_cmd 'git add "src/$(touch x)" && git commit -m "feat(p): x"' "$N" "$HOOKS/dispatch/bash.sh"
+expect 2 "A substitution between quotes passed" hd_cmd "git add \"a'\" \$(touch x) \"'b\" && git commit -m \"feat(p): x\"" "$N" "$HOOKS/dispatch/bash.sh"
+
+O=$(hd_repo stop true)
+hd_plan "$O" '- src/mine.ts'
+hd_stop() { jq -nc --arg m "$1" --arg d "$O" '{cwd:$d,last_assistant_message:$m,stop_hook_active:false}' | sh "$HOOKS/process/stop.sh"; }
+expect 0 "Asking the person to accept was blocked" hd_stop 'Please run friday-sdlc accept plan in your terminal.'
+echo n > "$O/note.txt"
+expect 0 "An unrelated untracked file blocked the stop" hd_stop 'The answer is 42.'
+mkdir -p "$O/src" && echo m > "$O/src/mine.ts"
+expect 2 "An uncommitted planned file did not block the stop" hd_stop 'The answer is 42.'
+
+Q=$(hd_repo frozen true)
+mkdir -p "$Q/tests" && echo old > "$Q/tests/a.test.ts"
+git -C "$Q" add -A && git -C "$Q" commit -q -m "test(p): a"
+hd_plan "$Q" '- tests/a.test.ts'
+echo two > "$Q/tests/a.test.ts"
+git -C "$Q" add -A && git -C "$Q" commit -q -m "feat(p): two"
+expect 0 "A listed test froze after a feature commit" hd_write "$Q/tests/a.test.ts" three "$Q"
+echo three > "$Q/tests/a.test.ts"
+git -C "$Q" add -A && git -C "$Q" commit -q -m "test(p): failing case"
+expect 2 "A listed test did not freeze after its test commit" hd_write "$Q/tests/a.test.ts" four "$Q"
