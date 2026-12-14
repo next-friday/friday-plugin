@@ -76,6 +76,7 @@ pg_commit "$C"
 pg_expect 2 "A push before the Check passed was not blocked" pg_bash "$C" 'git push -u origin feature'
 pg_expect 2 "A push through git -C before the Check passed was not blocked" pg_bash "$PG" "git -C $C push origin feature"
 (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null) || fail "verify.sh did not record a passing Check"
+if (cd "$C" && bash "$HOOKS/process/verify.sh") | grep -q "Running the Check command"; then fail "verify.sh ran the Check again on an unchanged tree"; fi
 pg_expect 0 "A push after the Check passed was blocked" pg_bash "$C" 'git push -u origin feature'
 pg_expect 0 "A pull request after the Check passed was blocked" pg_bash "$C" 'gh pr create --title t --body x'
 pg_expect 2 "A commit chained to a push passed" pg_bash "$C" 'git commit -am x && git push origin feature'
