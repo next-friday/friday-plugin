@@ -25,7 +25,7 @@ printf '%s' "$input" | jq -e . > /dev/null 2>&1 || emit_ask "The hook received i
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty')
 [ -n "$cmd" ] || exit 0
 
-norm=$(printf '%s' "$cmd" | tr -d "'\"\\\\")
-printf '%s' "$norm" | grep -Eqi '(^|[[:space:];&|(])([^[:space:]]*/)?(terraform([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+(apply|destroy|import|state[[:space:]]+rm)|kubectl([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+(apply|delete|patch|replace|rollout|scale)|helm([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+(upgrade|install|uninstall|rollback)|prisma[[:space:]]+migrate[[:space:]]+(deploy|reset)|aws[[:space:]]+[^;&|]+[[:space:]]+(delete-|terminate-|update-|put-|remove-|destroy-|modify-|stop-|reboot-))([[:space:]]|$)' || exit 0
+norm=$(printf '%s' "$cmd" | sed -e ':a' -e '/\\$/{N;s/\\\n//;ba' -e '}' | tr -d "'\"\\\\")
+printf '%s' "$norm" | grep -Eqi '(^|[[:space:];&|(])([^[:space:]]*/)?(terraform([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+(apply|destroy|import|state[[:space:]]+rm)|kubectl([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+(apply|delete|patch|replace|rollout|scale|drain|cordon|taint|edit)|helm([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+(upgrade|install|uninstall|rollback)|prisma[[:space:]]+migrate[[:space:]]+(deploy|reset)|aws[[:space:]]+[^;&|]*(delete-|terminate-|update-|put-|remove-|destroy-|modify-|stop-|reboot-)[a-z-]*|aws[[:space:]]+s3[[:space:]]+(rm|rb|mv|sync))([^A-Za-z0-9_-]|$)' || exit 0
 
 emit_ask "This command modifies or deletes live infrastructure or schema. Confirm with the designated approver before you continue."

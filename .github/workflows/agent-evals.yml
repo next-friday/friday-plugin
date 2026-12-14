@@ -55,10 +55,15 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FORK: ${{ github.event.pull_request.head.repo.fork || false }}
         run: |
           if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
-            echo "ANTHROPIC_API_KEY secret is not configured; skipping model-backed eval run."
-            exit 0
+            if [ "$FORK" = true ]; then
+              echo "A pull request from a fork gets no ANTHROPIC_API_KEY, so a maintainer runs the evals."
+              exit 0
+            fi
+            echo "ANTHROPIC_API_KEY secret is not configured." >&2
+            exit 1
           fi
           claude plugin eval ./plugins/sdlc --trust-plugin --no-publish --ablation none \
             --model claude-sonnet-5-5 --judge-model claude-haiku-5-5 --runs 3 --threshold 0.8 -j 4 --max-cost-usd 5

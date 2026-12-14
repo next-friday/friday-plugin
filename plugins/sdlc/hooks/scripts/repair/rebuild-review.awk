@@ -1,4 +1,4 @@
-function take_title(line) { return 0 }
+function take_title(line) { return line ~ /^# / }
 function has_definition(s,    n, part, i) {
   n = split(s, part, /\n/)
   for (i = 1; i <= n; i++) if (part[i] ~ /^[[:space:]]*Definition:/) return 1

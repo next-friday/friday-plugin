@@ -36,10 +36,10 @@ rb_read_only() {
   [ $# -gt 0 ] || return 0
   rb_cmd=${1##*/}
   case "$rb_cmd" in
-    cat|head|tail|less|more|ls|stat|wc|file|grep|egrep|fgrep|rg|bat) return 0 ;;
+    cat|head|tail|less|more|ls|stat|wc|file|grep|egrep|fgrep|rg|bat|chmod|shellcheck|shfmt) return 0 ;;
     git)
       case "${2:-}" in
-        diff|show|log|status|blame) return 0 ;;
+        diff|show|log|status|blame|add|stage|rm|mv|restore|commit) return 0 ;;
       esac
       ;;
   esac

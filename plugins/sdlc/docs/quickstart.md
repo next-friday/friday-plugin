@@ -198,3 +198,5 @@ Read the `Fix:` line first, run `/sdlc:help` and paste the message, or open [che
 - Read [README.md](../README.md) when you need the remaining commands (`/sdlc:review`, `/sdlc:release`, `/sdlc:triage`, and others).
 - Share [install.md](install.md) and [organization.md](organization.md) with your tech lead or platform administrator to finish repository branch protection and CI rules.
 - To avoid manual status-line edits and environment restarts, copy `examples/workflows/auto-accept-status.yml` for GitHub pull request approval automation and use `npx github:next-friday/friday-plugin` for `doctor`, `accept`, and `grant`.
+  The workflow accepts only an approval from a reviewer whom CODEOWNERS names with `@<login>`.
+  A push with `GITHUB_TOKEN` starts no other workflow, so set an `SDLC_ACCEPT_TOKEN` secret to run CI on the accept commit.

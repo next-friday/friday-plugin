@@ -1005,7 +1005,8 @@ export function runWrite(raw: string): number {
       return blockWrite(canon, 'The skill has no YAML frontmatter.', 'Add `---` frontmatter with `name:` and `description:` saying what the skill does and when it triggers.');
     }
     const descMatch = fm[1].match(/^\s*description\s*:\s*(.+)$/im);
-    const desc = descMatch ? descMatch[1].trim().replace(/^["']|["']$/g, '') : '';
+    const blockScalar = fm[1].match(/^\s*description\s*:\s*[>|][-+0-9]*\s*\r?\n((?:[ \t]+\S.*(?:\r?\n|$))+)/im);
+    const desc = blockScalar ? blockScalar[1].replace(/\s+/g, ' ').trim() : descMatch ? descMatch[1].trim().replace(/^["']|["']$/g, '') : '';
     if (!desc || desc === 'Apply this policy. Use whenever the task matches this skill.') {
       return blockWrite(canon, 'The skill has no description, so Claude cannot tell when to load it.', 'Write `description:` in the frontmatter. Say what the skill does, then `Use when <the task that triggers it>.`');
     }
@@ -1423,6 +1424,15 @@ function expandGitAliases(rawCmd: string, cwd: string): { cmd: string; blocked?:
   return { cmd: cur, blocked: 'The hook could not expand a git alias before the pass limit, so it cannot read what the command runs.' };
 }
 
+function normalizeCommandWords(cmd: string): string {
+  return cmd
+    .replace(/\$\(\)/g, '')
+    .replace(/``/g, '')
+    .replace(/''/g, '')
+    .replace(/""/g, '')
+    .replace(/(^|[\s;&|(`{/])(git|gh)(?=[\s;&|)}]|$)/gi, (_m, lead: string, word: string) => lead + word.toLowerCase());
+}
+
 export function runBash(raw: string): number {
   if (!raw || !raw.trim()) {
     return blockBash('', 'The hook received no input from the editor.', 'Run the command again.');
@@ -1434,7 +1444,7 @@ export function runBash(raw: string): number {
     return blockBash('', 'The hook received input that is not JSON, so it cannot check the command.', 'Run the command again. When the same block repeats, show this message to the plugin maintainer.');
   }
   const ti: ToolInput = payload.tool_input || {};
-  const rawCmd = String(ti.command || payload.command || '');
+  const rawCmd = normalizeCommandWords(String(ti.command || payload.command || ''));
   if (!rawCmd.trim()) return 0;
   const cwd = payload.cwd || ti.cwd || process.cwd();
   const aliasExp = expandGitAliases(rawCmd, cwd);
@@ -1454,8 +1464,8 @@ export function runBash(raw: string): number {
 
   const unquotedScan = unquoteToken(scan);
   const dropNullRedirects = (text: string) => text.replace(/\d*>&[0-9-](?=[\s;&|)'"]|$)/g, '').replace(/(?:&|\d*)>{1,2}\s*\/dev\/null(?=[\s;&|)'"]|$)/g, '');
-  const guardTargetRe = /\.claude[\\/](settings(\.local)?\.json|hooks([\\/]|$)|protected-paths)|\.git([\\/]|[\s;&|)'"]|$)|\.githooks|\.husky([\\/]|[\s;&|)'"]|$)|hooks[\\/]hooks\.json/i;
-  const writeOpRe = />|(^|[ ;&|(])(?:[^\s;&|(]*\/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex|set-content|out-file|add-content|copy-item|move-item|remove-item|python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk)( |$)|(?:[^\s;&|(]*\/)?sed\s+-[a-z]*i|(?:[^\s;&|(]*\/)?perl\s+-[a-z]*i|\bgit\s+config\b.*?\s+\S+\s+\S+/i;
+  const guardTargetRe = /\.claude[\\/](settings(\.local)?\.json|hooks([\\/]|$)|protected-paths)|\.git([\\/]|[\s;&|)'"]|$)|\.githooks|\.husky([\\/]|[\s;&|)'"]|$)|hooks[\\/]hooks\.json|rev-parse\s+(-[a-z-]+\s+)*--(git-dir|git-common-dir|absolute-git-dir|git-path)|(^|[\s;&|(])(cd|pushd)\s+([^\s;&|]*\/)?\.(claude|git|githooks|husky)([\/\s;&|)]|$)/i;
+  const writeOpRe = />|(^|[ ;&|(])(?:[^\s;&|(]*\/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex|set-content|out-file|add-content|copy-item|move-item|remove-item|python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk)( |$)|(?:[^\s;&|(]*\/)?sed\s+([^;&|]*\s)?(-[a-z]*i|--in-place)|(?:[^\s;&|(]*\/)?perl\s+-[a-z]*i|\bgit\s+config\b.*?\s+\S+\s+\S+/i;
   if ((guardTargetRe.test(scan) || guardTargetRe.test(unquotedScan)) && (writeOpRe.test(dropNullRedirects(scan)) || writeOpRe.test(dropNullRedirects(unquotedScan)))) {
     return blockBash(cmd, 'The command writes a file the plugin guards, such as .claude/settings.json or .git/*.', 'Ask the engineer to change that file. Read it with a read command instead.', 'Stop now. Show this message to the engineer.');
   }
@@ -1494,6 +1504,12 @@ export function runBash(raw: string): number {
 
   const maskDirArguments = (text: string) => text
     .replace(/(\s-C\s+)(?:"[^"@`(|]*"|\$\{?[A-Za-z_]\w*\}?(?:\/[\w./-]*)?)(?=\s+(?:status|log|diff|show|rev-parse|ls-files|ls-tree|describe|blame|grep|cat-file|rev-list|merge-base|for-each-ref|shortlog)(?:\s|$))/g, '$1DIR');
+
+  for (const seg of splitShellSegments(scan.replace(/\$\(/g, '$SUBST ').replace(/`/g, ' $SUBST '))) {
+    if (/^\s*([A-Za-z_][A-Za-z0-9_]*=\S*\s+)*[^\s=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()/.test(seg.replace(/^(?:\s*\d*[<>]{1,2}\|?\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))+\s*/, ''))) {
+      return blockBash(cmd, 'The command runs a program from a variable or a substitution, so the hook cannot check what it runs.', 'Write the command out by its own name.');
+    }
+  }
 
   for (const seg of scanSegs) {
     const cleanSeg = unquoteToken(seg);
@@ -1767,8 +1783,8 @@ export function runBash(raw: string): number {
           }
           if (lf === 'bands.yaml' && runGit(segTop, ['cat-file', '-e', 'HEAD:bands.yaml']).ok) {
             const headRbs = new Set(extractApprovedRunbooks(runGit(segTop, ['show', 'HEAD:bands.yaml']).out));
-            const stagedBands = runGit(segTop, ['show', ':bands.yaml']).out || (fs.existsSync(path.join(segTop, 'bands.yaml')) ? fs.readFileSync(path.join(segTop, 'bands.yaml'), 'utf8') : '');
-            for (const cand of extractApprovedRunbooks(stagedBands)) {
+            const treeBands = fs.existsSync(path.join(segTop, 'bands.yaml')) ? fs.readFileSync(path.join(segTop, 'bands.yaml'), 'utf8') : '';
+            for (const cand of [...extractApprovedRunbooks(runGit(segTop, ['show', ':bands.yaml']).out), ...extractApprovedRunbooks(treeBands)]) {
               if (!headRbs.has(cand)) {
                 return blockBash(cmd, `The commit adds '${cand}' to approved_runbooks in committed bands.yaml. An agent cannot self-approve runbooks.`, 'Unstage bands.yaml and ask the service owner to commit the runbook approval outside this session.');
               }
@@ -1791,10 +1807,11 @@ export function runBash(raw: string): number {
           }
           if (lf === 'sdlc.yml' && runGit(segTop, ['cat-file', '-e', 'HEAD:sdlc.yml']).ok) {
             const headTargets = extractSdlcProdTargetsFromText(runGit(segTop, ['show', 'HEAD:sdlc.yml']).out);
-            const stagedSdlc = runGit(segTop, ['show', ':sdlc.yml']).out || (fs.existsSync(path.join(segTop, 'sdlc.yml')) ? fs.readFileSync(path.join(segTop, 'sdlc.yml'), 'utf8') : '');
-            const newTargets = new Set(extractSdlcProdTargetsFromText(stagedSdlc));
+            const treeSdlc = fs.existsSync(path.join(segTop, 'sdlc.yml')) ? fs.readFileSync(path.join(segTop, 'sdlc.yml'), 'utf8') : '';
+            const indexTargets = new Set(extractSdlcProdTargetsFromText(runGit(segTop, ['show', ':sdlc.yml']).out));
+            const treeTargets = new Set(extractSdlcProdTargetsFromText(treeSdlc));
             for (const t of headTargets) {
-              if (!newTargets.has(t)) {
+              if (!indexTargets.has(t) || !treeTargets.has(t)) {
                 return blockBash(cmd, `The commit removes declared production target '${t}' from committed sdlc.yml.`, 'Unstage sdlc.yml and ask the code owner or release manager to change deploy.prod.');
               }
             }
@@ -1893,6 +1910,7 @@ export function runBash(raw: string): number {
         const seg = scanSegs[sIdx];
         if (isSegmentReadOnly(seg)) continue;
         const cleanSeg = unquoteToken(seg);
+        if (/^\s*(?:[^\s;&|]*\/)?(?:chmod|shellcheck|shfmt|git\s+(?:add|stage|rm|mv|restore|commit))(?:\s|$)/i.test(cleanSeg)) continue;
         for (const m of cleanSeg.matchAll(/runbook:([A-Za-z0-9_.-]+)/gi)) names.add(m[1]);
         for (const m of cleanSeg.matchAll(/runbooks[\\/](?:[^\s;&|]*[\\/])?([A-Za-z0-9_.-]+)/gi)) names.add(m[1].replace(/\.[A-Za-z0-9]+$/, ''));
         if (/(^|[\\/])runbooks([\\/]|$)/i.test(segDirs[sIdx] || '')) {

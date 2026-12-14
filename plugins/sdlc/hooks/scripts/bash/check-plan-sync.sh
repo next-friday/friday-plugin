@@ -299,7 +299,7 @@ drop_base_merge() {
 
 for i in "${!commits[@]}"; do
   dir=${commit_dirs[$i]}
-  printf ' %s ' "${commits[$i]}" | grep -Eq '(^| )(--no-verify|-[a-zA-Z]*n)( |$)' && block "git commit --no-verify skips repository commit hooks." "Commit without --no-verify or -n so repository hooks run." "Stop now. Show this message to the engineer."
+  printf ' %s ' "${commits[$i]}" | grep -Eq '(^| )(--no-verify|-[a-zA-Z]*n[a-zA-Z]*)( |$)' && block "git commit --no-verify skips repository commit hooks." "Commit without --no-verify or -n so repository hooks run." "Stop now. Show this message to the engineer."
   top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || block "The commit runs in $dir, and the hook cannot find the repository root." "Run git commit from inside the repository."
   only=no
   commit_only "${commits[$i]}" && only=yes
@@ -362,17 +362,6 @@ for i in "${!commits[@]}"; do
   if ! git -C "$dir" symbolic-ref -q HEAD > /dev/null && { [ -d "$top/intent" ] || [ -d "$top/incidents" ]; }; then
     block "The commit runs on a detached HEAD in a repository with intent/ or incidents/ folders, so the hook cannot find the plan." "Switch to the branch <slug>, then commit."
   fi
-  if incident_context "$dir"; then
-    case " ${commits[$i]} " in
-      *" --amend "*) block "git commit --amend rewrites the last commit on an sdlc branch. That can alter an incident record or a committed test." "Make a new commit instead of --amend. Ask the engineer when a commit must be rewritten." "Stop now. Show this message to the engineer." ;;
-    esac
-    tests=
-    while IFS= read -r file; do
-      is_test_path "$file" && git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null && tests="${tests}${tests:+, }$file"
-    done < "$paths"
-    [ -z "$tests" ] || block "These paths are committed tests, and the branch $branch fixes the incident in incidents/$branch.md: $tests." "Restore them with \`git restore --staged <path>\` and \`git restore <path>\`. Fix the code, not the test." "Stop now. Show this message to the incident commander."
-    continue
-  fi
   while IFS= read -r file; do
     case "$file" in
       bands.yaml)
@@ -391,7 +380,7 @@ for i in "${!commits[@]}"; do
             inlist { exit }
           '
           cps_head_rbs=$(git -C "$top" show HEAD:bands.yaml 2> /dev/null | awk "$rb_awk")
-          cps_new_rbs=$( (git -C "$top" show :bands.yaml 2> /dev/null || cat "$top/bands.yaml" 2> /dev/null) | awk "$rb_awk")
+          cps_new_rbs=$(git -C "$top" show :bands.yaml 2> /dev/null | awk "$rb_awk"; cat "$top/bands.yaml" 2> /dev/null | awk "$rb_awk")
           while IFS= read -r cps_rb; do
             [ -n "$cps_rb" ] || continue
             printf '%s\n' "$cps_head_rbs" | grep -Fxq -- "$cps_rb" || block "The commit adds '$cps_rb' to approved_runbooks in committed bands.yaml. An agent cannot self-approve runbooks." "Unstage bands.yaml and ask the service owner to commit the runbook approval outside this session." "Stop now. Show this message to the service owner."
@@ -421,10 +410,11 @@ EOF
             }
           '
           cps_head_prod=$(git -C "$top" show HEAD:sdlc.yml 2> /dev/null | awk "$sy_awk")
-          cps_new_prod=$( (git -C "$top" show :sdlc.yml 2> /dev/null || cat "$top/sdlc.yml" 2> /dev/null) | awk "$sy_awk")
+          cps_idx_prod=$(git -C "$top" show :sdlc.yml 2> /dev/null | awk "$sy_awk")
+          cps_tree_prod=$(cat "$top/sdlc.yml" 2> /dev/null | awk "$sy_awk")
           while IFS= read -r cps_pt; do
             [ -n "$cps_pt" ] || continue
-            printf '%s\n' "$cps_new_prod" | grep -Fxq -- "$cps_pt" || block "The commit removes declared production target '$cps_pt' from committed sdlc.yml." "Unstage sdlc.yml and ask the code owner or release manager to change deploy.prod." "Stop now. Show this message to the release manager."
+            { printf '%s\n' "$cps_idx_prod" | grep -Fxq -- "$cps_pt" && printf '%s\n' "$cps_tree_prod" | grep -Fxq -- "$cps_pt"; } || block "The commit removes declared production target '$cps_pt' from committed sdlc.yml." "Unstage sdlc.yml and ask the code owner or release manager to change deploy.prod." "Stop now. Show this message to the release manager."
           done << EOF
 $cps_head_prod
 EOF
@@ -432,6 +422,17 @@ EOF
         ;;
     esac
   done < "$paths"
+  if incident_context "$dir"; then
+    case " ${commits[$i]} " in
+      *" --amend "*) block "git commit --amend rewrites the last commit on an sdlc branch. That can alter an incident record or a committed test." "Make a new commit instead of --amend. Ask the engineer when a commit must be rewritten." "Stop now. Show this message to the engineer." ;;
+    esac
+    tests=
+    while IFS= read -r file; do
+      is_test_path "$file" && git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null && tests="${tests}${tests:+, }$file"
+    done < "$paths"
+    [ -z "$tests" ] || block "These paths are committed tests, and the branch $branch fixes the incident in incidents/$branch.md: $tests." "Restore them with \`git restore --staged <path>\` and \`git restore <path>\`. Fix the code, not the test." "Stop now. Show this message to the incident commander."
+    continue
+  fi
   if ! change_context "$dir"; then
     if [ -d "$top/intent" ] || [ -d "$top/incidents" ]; then
       nf_outside=

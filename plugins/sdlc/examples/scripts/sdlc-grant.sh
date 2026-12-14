@@ -29,7 +29,8 @@ case "$action" in
       echo "No active sdlc grants."
       exit 0
     fi
-    cat "$grant"
+    live=$(jq --argjson now "$(date +%s)" 'with_entries(select((.value.expires // 0) > $now))' "$grant" 2> /dev/null || echo '{}')
+    if [ "$live" = '{}' ]; then echo "No active sdlc grants."; else printf '%s\n' "$live"; fi
     exit 0
     ;;
   release)

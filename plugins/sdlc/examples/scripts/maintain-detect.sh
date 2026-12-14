@@ -114,8 +114,16 @@ BEGIN {
       if (v >= 1) p1++
       if (v <= -1) m1++
     }
-    if ((p2 >= 2 || m2 >= 2) && hit < 3) hit = 3
-    else if ((p1 >= 4 || m1 >= 4) && hit < 2) hit = 2
+    if (((z >= 2 && p2 >= 2) || (z <= -2 && m2 >= 2)) && hit < 3) hit = 3
+    else if (((z >= 1 && p1 >= 4) || (z <= -1 && m1 >= 4)) && hit < 2) hit = 2
+    run = (z > 0 ? 1 : (z < 0 ? -1 : 0))
+    same = (run != 0 ? 1 : 0)
+    for (i = 1; i <= n && i <= 7 && same; i++) {
+      v = vals[i] + 0
+      if ((run > 0 && v > 0) || (run < 0 && v < 0)) same++
+      else same = 0
+    }
+    if (same >= 8 && hit < 2) hit = 2
   }
   if (hit < min_s) { print "none"; exit }
   print hit "sigma"

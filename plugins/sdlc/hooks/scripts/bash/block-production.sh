@@ -247,7 +247,7 @@ read_only() {
             printf '%s' "$ro_word" | grep -Eq '(^|[^a-z0-9])(prod|production)([^a-z0-9]|$)' && { set +f; return 1; }
             continue
           fi
-          printf '%s' "${ro_word##*:}" | grep -Eq '(^|/)(prod|production)([^a-z0-9]|$)|-(prod|production)$' && { set +f; return 1; }
+          printf '%s' "${ro_word##*:}" | grep -Eq '(^|/)(prod|production)[0-9]*([^a-z0-9]|$)|-(prod|production)[0-9]*$' && { set +f; return 1; }
         done
         set +f
         return 0

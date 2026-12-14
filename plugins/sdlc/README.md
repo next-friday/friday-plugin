@@ -157,5 +157,4 @@ It starts with the thirteen items that decide whether the hooks hold.
 Install steps for Claude Code are in [docs/install.md](docs/install.md).
 The skill eval files and the hook-gate runner are in [evals](evals).
 Run `sh evals/check.sh` from this directory.
-That script checks JSON shape and hook gates.
-A write-case `query` contains the interview answers.
+That script checks each eval case's `prompt.md` and graders, and the hook gates.

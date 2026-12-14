@@ -23,8 +23,9 @@ my @rules = (
 );
 
 sub added {
-  my ($path, $old, $new) = @_;
-  my $header = join "\n", grep { defined } (split /\n/, length $old ? $old : $new)[0 .. 4];
+  my ($path, $old, $new, $tool_write) = @_;
+  $path = lc $path;
+  my $header = join "\n", grep { defined } (split /\n/, length $old ? $old : ($tool_write ? '' : $new))[0 .. 4];
   return () if $path =~ $generated || $header =~ /\@generated\b/;
   my $kind = $path =~ $test_file ? 'test' : 'source';
   my @names;
@@ -108,7 +109,7 @@ if (ref($tool->{edits}) eq 'ARRAY') {
   }
 }
 
-my @names = added($path, $old, $new);
+my @names = added($path, $old, $new, 1);
 exit 0 unless @names;
 binmode STDERR, ':encoding(UTF-8)';
 print STDERR "The sdlc plugin hook blocked this write.\n",

@@ -231,10 +231,20 @@ function cmdInit(argv: string[]): number {
   return 0;
 }
 
+function isPlaceholderName(name: string): boolean {
+  const text = name.trim();
+  if (/^<[^>]+>$/.test(text)) return true;
+  const file = path.join(PLUGIN_ROOT, 'hooks', 'config', 'placeholders.txt');
+  const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split(/\r?\n/) : [];
+  const value = (key: string) => (lines.find((l) => l.startsWith(`${key}=`)) || '').slice(key.length + 1);
+  const exact = value('exact');
+  const accepted = value('accepted');
+  return (exact !== '' && new RegExp(exact, 'i').test(text)) || (accepted !== '' && new RegExp(`^(${accepted})$`, 'i').test(text));
+}
+
 function cmdDoctor(argv: string[]): number {
   const { flags } = parseArgs(argv);
   const targetDir = path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd());
-  const isWin = process.platform === 'win32';
   const topRes = runCmd('git', ['rev-parse', '--show-toplevel'], targetDir);
   const repoRoot = topRes.ok ? topRes.stdout : targetDir;
   const gitVer = runCmd('git', ['--version'], targetDir);
@@ -246,7 +256,7 @@ function cmdDoctor(argv: string[]): number {
 
   const posixOk = bashVer.ok && jqVer.ok && perlInfo.ok;
   const tsEngineSelected = process.env.SDLC_HOOK_ENGINE === 'ts';
-  const hookRuntimeOk = posixOk || (tsEngineSelected && nodeOk && (isWin || bashVer.ok));
+  const hookRuntimeOk = posixOk || (tsEngineSelected && nodeOk && bashVer.ok && perlInfo.ok);
   const perlDetail = perlInfo.ok ? perlInfo.detail : `${perlInfo.detail} (need >= 5.14)`;
 
   const checks: DoctorCheck[] = [
@@ -271,7 +281,7 @@ function cmdDoctor(argv: string[]): number {
     }
     process.stdout.write(`Score: ${passed}/${checks.length}\n`);
   }
-  return 0;
+  return nodeOk && gitVer.ok && hookRuntimeOk ? 0 : 1;
 }
 
 function refuseClaudeSession(cmdName: string): boolean {
@@ -346,11 +356,11 @@ function cmdAccept(argv: string[]): number {
     return 1;
   }
   const who = (process.env.SDLC_APPROVER || runCmd('git', ['config', 'user.name'], top).stdout || '').trim();
-  if (!who || /[\r\n]/.test(who) || /^(tbd|todo|n\/a|none|placeholder|<[^>]+>)$/i.test(who)) {
+  if (!who || /[\r\n]/.test(who) || isPlaceholderName(who)) {
     process.stderr.write('Set a real name in SDLC_APPROVER or git config user.name before accepting.\n');
     return 1;
   }
-  if (second && (/[\r\n]/.test(second) || /^(tbd|todo|n\/a|none|placeholder|<[^>]+>)$/i.test(second))) {
+  if (second && (/[\r\n]/.test(second) || isPlaceholderName(second))) {
     process.stderr.write('Second approver must be a real single-line name.\n');
     return 1;
   }
@@ -441,7 +451,14 @@ function cmdGrant(argv: string[]): number {
       process.stdout.write('No active sdlc grants.\n');
       return 0;
     }
-    process.stdout.write(`${fs.readFileSync(grantFile, 'utf8')}\n`);
+    let live: GrantData = {};
+    try { live = JSON.parse(fs.readFileSync(grantFile, 'utf8')) as GrantData; } catch { live = {}; }
+    const nowSec = Math.floor(Date.now() / 1000);
+    for (const key of Object.keys(live) as (keyof GrantData)[]) {
+      const entry = live[key] as { expires?: number } | undefined;
+      if (!entry || typeof entry.expires !== 'number' || entry.expires <= nowSec) delete live[key];
+    }
+    process.stdout.write(Object.keys(live).length ? `${JSON.stringify(live, null, 2)}\n` : 'No active sdlc grants.\n');
     return 0;
   }
   let data: GrantData = {};
@@ -539,7 +556,9 @@ function cmdBump(argv: string[]): number {
     process.stderr.write('Usage: friday-sdlc bump <patch|minor|major|X.Y.Z> [--dir <path>] [--dry-run]\n');
     return 1;
   }
-  const root = path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd());
+  const startDir = path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd());
+  const bumpTop = runCmd('git', ['rev-parse', '--show-toplevel'], startDir);
+  const root = bumpTop.ok ? bumpTop.stdout : startDir;
   const pkgPath = path.join(root, 'package.json');
   if (!fs.existsSync(pkgPath)) {
     process.stderr.write(`Missing ${pkgPath}\n`);

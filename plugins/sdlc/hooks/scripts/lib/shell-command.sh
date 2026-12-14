@@ -53,6 +53,10 @@ shell_command_read() {
     *\\*) cmd=$(printf '%s' "$cmd" | awk '{ if (sub(/\\\r?$/, "")) printf "%s", $0; else print }') ;;
   esac
   cmd=${cmd//\$()/}
+  cmd=${cmd//\`\`/}
+  cmd=${cmd//\'\'/}
+  cmd=${cmd//\"\"/}
+  cmd=$(printf '%s' "$cmd" | perl -pe 's{(^|[\s;&|(`{/])(git|gh)(?=[\s;&|)}]|$)}{$1\L$2}gi')
   [ -d "$cwd" ] || cwd=$(pwd)
   cmd=$(shell_expand_aliases "$cmd" "$cwd")
   case "$cmd" in
@@ -267,7 +271,7 @@ shell_segments() {
     printf '%s\n' "$SDLC_BASH_SEGMENTS"
     return 0
   fi
-  printf '%s\n' "$1" | { perl -pe 's/((?:^|[\s;&|(])(?:--?[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_.-]*)=|(?:^|[\s;&|(])(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env|attr-source|exec-path|super-prefix))\s+)(["\x27])((?:\\.|(?!\2).)*)\2|("(?:\\.|[^"\\])*"|\x27[^\x27]*\x27)/my ($a,$b,$c,$d)=($1,$2,$3,$4); defined $a ? (($c =~ m{\$\(|\x60} || ($a =~ m{(?:^|[\s;&|(])-c\s+$} && $c !~ m{^[A-Za-z0-9_.-]+=})) ? "$a$b$c$b" : $a . ($c =~ s{[\s<>;&|()]}{_}gr)) : $d/ge' 2> /dev/null || cat; } | sed -E 's/(^|[[:space:]])[0-9]+([<>])/\1\2/g' | tr -d "'\"\\\\\r" | tr '\t' ' ' | tr ';&|()`<>' '\n\n\n\n\n\n\n\n'
+  printf '%s\n' "$1" | { perl -pe 's/((?:^|[\s;&|(])(?:--?[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_.-]*)=|(?:^|[\s;&|(])(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env|attr-source|exec-path|super-prefix))\s+)(["\x27])((?:\\.|(?!\2).)*)\2|("(?:\\.|[^"\\])*"|\x27[^\x27]*\x27)/my ($a,$b,$c,$d)=($1,$2,$3,$4); defined $a ? (($c =~ m{\$\(|\x60} || ($a =~ m{(?:^|[\s;&|(])-c\s+$} && $c !~ m{^[A-Za-z0-9_.-]+=})) ? "$a$b$c$b" : $a . ($c =~ s{[\s<>;&|()]}{_}gr)) : (($d =~ m{^\x27} || $d !~ m{\$\(|\x60}) ? ($d =~ s{[;&|()<>]}{_}gr) : $d)/ge' 2> /dev/null || cat; } | sed -E 's/(^|[[:space:]])[0-9]+([<>])/\1\2/g' | tr -d "'\"\\\\\r" | tr '\t' ' ' | tr ';&|()`<>' '\n\n\n\n\n\n\n\n'
 }
 
 SHELL_GIT_GLOBALS='( +-[Cc] +[^ ]+)|( +-C[^ ]+)|( +--(git-dir|work-tree|namespace|config-env|attr-source|exec-path|super-prefix) +[^ -][^ ]*)|( +--?[A-Za-z][^ ]*)'
@@ -366,7 +370,7 @@ shell_var_subcommand() {
 }
 
 shell_var_command() {
-  svc_cmd=$(printf '%s' "$1" | sed -E 's/[<>]{1,2}\|?[[:space:]]*"?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[A-Za-z0-9_.\/-]*"?([[:space:];&|)]|$)/ \1/g')
+  svc_cmd=$(printf '%s' "$1" | sed -E -e 's/\$\(/$SUBST /g' -e 's/`/ $SUBST /g' -e 's/[<>]{1,2}\|?[[:space:]]*"?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[A-Za-z0-9_.\/-]*"?([[:space:];&|)]|$)/ \1/g')
   shell_segments "$svc_cmd" | grep -Eq '^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*[^[:space:]=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()'
 }
 
@@ -465,10 +469,10 @@ shell_makefile_text() {
 
 shell_guard_write() {
   sgw_clean=$(printf '%s' "$1" | tr -d "'\"\\\\")
-  printf '%s' "$sgw_clean" | grep -Eiq '\.claude/(settings(\.local)?\.json|hooks(/|$)|protected-paths)|\.git(/|[[:space:];&|)]|$)|\.githooks|\.husky(/|[[:space:];&|)]|$)|hooks/hooks\.json' || return 1
+  printf '%s' "$sgw_clean" | grep -Eiq '\.claude/(settings(\.local)?\.json|hooks(/|$)|protected-paths)|\.git(/|[[:space:];&|)]|$)|\.githooks|\.husky(/|[[:space:];&|)]|$)|hooks/hooks\.json|rev-parse +(-[a-z-]+ +)*--(git-dir|git-common-dir|absolute-git-dir|git-path)|(^|[ ;&|(])(cd|pushd) +([^ ;&|]*/)?\.(claude|git|githooks|husky)([/ ;&|)]|$)' || return 1
   printf '%s' "$sgw_clean" |
     sed -E -e 's/[0-9]*>&[0-9-]([[:space:];&|)]|$)/\1/g' -e 's/(&|[0-9]*)>{1,2}[[:space:]]*\/dev\/null([[:space:];&|)]|$)/\2/g' |
-    grep -Eq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +-[a-zA-Z]*i|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) |([^[:space:];&|(]*/)?(curl|wget) .* (-[oO]|--output|--output-document)([ =]|$)|git +config( +-[a-z-]+)* +[^ ]+ +[^ ]'
+    grep -Eiq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +([^;&|]* )?(-[a-zA-Z]*i|--in-place)|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) |([^[:space:];&|(]*/)?(curl|wget) .* (-[oO]|--output|--output-document)([ =]|$)|git +config( +-[a-z-]+)* +[^ ]+ +[^ ]'
 }
 
 shell_accept_write() {

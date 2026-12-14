@@ -192,7 +192,7 @@ shell_command_read "$input"
 [ -n "$cmd" ] || exit 0
 shell_prime_cache
 segments=$SDLC_BASH_SEGMENTS
-gh_re='^ *([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*((env|command|exec|time|nohup|sudo) +)*([^ ]*/)?gh( +[^ ]+)* +(pr|issue) +(create|edit)( |$)'
+gh_re='^ *(\{ +)?([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*((env|command|exec|time|nohup|sudo|nice|timeout|ionice|stdbuf|caffeinate|doas)( +-[^ ]+| +[0-9][0-9.]*[smhd]?)* +)*([^ ]*/)?gh( +[^ ]+)* +(pr|issue) +(create|edit)( |$)'
 moves='(^|[^A-Za-z0-9_.-])git( +[^ ]+)* +(commit|merge|rebase|cherry-pick|pull|am|revert|reset|checkout|switch)( |$)'
 chained=no
 printf '%s\n' "$segments" | grep -Eq "$moves" && chained=yes
@@ -231,7 +231,7 @@ while IFS= read -r seg; do
   if [[ $seg =~ $repo_re ]] && other_repo "$top" "${BASH_REMATCH[3]}"; then
     continue
   fi
-  body=$(printf '%s' "$seg" | perl -0777 -ne 'print $1 // $2 // $3 if /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/')
+  body=$(printf '%s' "$cmd" | perl -0777 -ne 'print $1 // $2 // $3 if /\bgh\b[^;&|\n]*?\b(?:pr|issue)\s+(?:create|edit)\b[^;&|\n]*?(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/')
   [ -z "$body" ] || body=$(shell_resolve_dir "$body" "$dir")
   has_body=no
   [[ " $seg " =~ \ (--body|--body-file|-b|-F)[=\ ] ]] && has_body=yes

@@ -12,6 +12,7 @@ jobs:
   accept-artifact:
     if: >-
       github.event.review.state == 'approved' &&
+      github.event.pull_request.state == 'open' &&
       contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) &&
       github.event.review.user.login != github.event.pull_request.user.login &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -21,7 +22,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.SDLC_ACCEPT_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Update accepted status on approved intent or spec
         env:
@@ -32,6 +33,11 @@ jobs:
         run: |
           set -e
           changed=$(gh pr diff "$PR_NUMBER" --name-only)
+          owners=$(cat .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS 2> /dev/null || true)
+          if [ -n "$owners" ] && ! printf '%s\n' "$owners" | grep -Eiq "(^|[[:space:]])@$REVIEWER([[:space:]]|$)"; then
+            gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: \`@$REVIEWER\` is not named in CODEOWNERS. A code owner approves, or a person writes the acceptance line."
+            exit 0
+          fi
           printf '%s\n' "$changed" | grep -Eq '^intent/' || exit 0
           case "$SLUG" in
             main|master|trunk|*[!a-z0-9-]*|"")

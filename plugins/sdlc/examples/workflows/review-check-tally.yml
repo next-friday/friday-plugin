@@ -28,7 +28,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          git fetch --depth=1 origin "${BASE_REF}"
+          git fetch --no-tags origin "${BASE_REF}"
           review_policy=$(git show "origin/${BASE_REF}:REVIEW.md") || { echo "Missing REVIEW.md on origin/${BASE_REF}" >&2; exit 1; }
           claude -p "Follow this base-branch REVIEW.md policy verbatim:
           $review_policy

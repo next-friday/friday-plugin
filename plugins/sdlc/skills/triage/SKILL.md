@@ -75,6 +75,7 @@ Run only a runbook that `approved_runbooks` lists.
    At `3sigma`, diagnose, then propose one route from that tier's `routes` line.
    Done when you have acted on the tier, or stopped at `1sigma`.
 2. Write the finding as `intent/<slug>/intent.md` on the branch `<slug>`.
+   When that branch does not exist, create it from the default branch with `git switch -c <slug>`.
    Use the headings above.
    When the finding has a record ID, write it in the title as `# Intent: <name> (<record id>)`.
    Leave the file uncommitted until the product owner reviews it in step 4.

@@ -1,3 +1,4 @@
+{ sub(/\r$/, "") }
 /^[[:space:]]*#/ { next }
 /^[[:space:]]*$/ { next }
 /^[[:space:]]*approved_runbooks[[:space:]]*:/ {

@@ -37,6 +37,8 @@ trap 'rm -f "$lead_hours_file"' EXIT
 if [ -d intent ]; then
   for dir in intent/*/; do
     [ -d "$dir" ] || continue
+    dir_ts=$(git log --reverse --format=%ct -- "$dir" 2> /dev/null | head -n 1)
+    [ -n "$dir_ts" ] && [ "$dir_ts" -lt "$cutoff_epoch" ] && continue
     intent_file="${dir}intent.md"
     spec_file="${dir}spec.md"
     plan_file="${dir}plan.md"

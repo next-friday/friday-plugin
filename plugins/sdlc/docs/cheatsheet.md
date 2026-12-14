@@ -62,7 +62,7 @@ To avoid manual editing mistakes, teams can use the TypeScript CLI (`bin/friday-
 - `scripts/sdlc-accept.sh` accepts `intent`, `spec`, or `plan` with one POSIX shell command, preserves prefixes, bumps timestamps on re-accept, and commits only the target artifact.
 - `scripts/sdlc-grant.sh` writes short-lived, branch-scoped `CHANGE_TICKET` and SHA-scoped `RELEASE_APPROVAL` grants to `.git/sdlc-grant.json` so you never need to restart your editor during an incident.
 
-## Top 6 hook blocks and fixes
+## Top 8 hook blocks and fixes
 
 Hooks protect the workflow and print `Problem:`, `Fix:`, and `Retry:`. Never disable hooks or pass `--no-verify`.
 

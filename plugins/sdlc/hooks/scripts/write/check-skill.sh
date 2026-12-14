@@ -14,7 +14,7 @@ export SKILL_NAME
 read_write_load
 fixed_file=$(mktemp)
 awk -f "$hook_dir/repair/rebuild-skill.awk" "$text_file" > "$fixed_file" || read_write_rebuild_failed
-description=$(sed -n 's/^description:[[:space:]]*//p' "$fixed_file" | head -n 1)
+description=$(awk 'f && /^[[:space:]]+[^[:space:]]/ { sub(/^[[:space:]]+/, ""); printf "%s ", $0; next } f { exit } /^description:/ { v = $0; sub(/^description:[[:space:]]*/, "", v); if (v ~ /^[>|][-+0-9]*$/) { f = 1; next } print v; exit }' "$fixed_file")
 case "$description" in
   "Apply this policy. Use whenever the task matches this skill.")
     read_write_block "The skill has no description, so Claude cannot tell when to load it." "Write \`description:\` in the frontmatter. Say what the skill does, then \`Use when <the task that triggers it>.\` Take the trigger from the policy owner's source." ;;

@@ -4,8 +4,10 @@ The hooks enforce the gates from [The AI-native SDLC playbook](https://claude.co
 One `SessionStart` hook (`dispatch/session-start.sh` on `startup|resume|compact`) surfaces missing prerequisites and re-injects active branch, stage, accepted plan files, and active grants across context compactions.
 Two `PreToolUse` entry points (`dispatch/write.sh` and `dispatch/bash.sh`) route each tool event through all eighteen checks with no Node.js dependency.
 A third `PreToolUse` entry point (`dispatch/mcp.sh`) runs the production gate on `mcp__.*` tool calls.
-When `SDLC_HOOK_ENGINE=ts` is set, those dispatchers delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts` (requiring Node.js >= 22.18, with no `jq` or `perl` required).
-On native Windows without Git Bash or WSL, configure hooks to invoke `node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/run.ts"` directly.
+When `SDLC_HOOK_ENGINE=ts` is set, those dispatchers delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts` (requiring Node.js >= 22.18, with no `jq` required).
+The gate (`process/gate.sh`), the suppression gate (`process/suppression.pl`), and the `Stop` hook still run under `bash` and `perl`, so every engine needs them.
+On native Windows without Git Bash or WSL, configure the dispatchers to invoke `node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/run.ts"` directly.
+The gate and the suppression gate cannot start there, so they block every `Bash` and `mcp__.*` call until `bash` and `perl` are on `PATH`.
 Set `SDLC_HOOK_SCOPE=repo` in user settings to limit workflow hooks to repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths` while keeping secret scanning and `.git`/`.claude` write guards active everywhere.
 A fourth `PreToolUse` entry point (`process/gate.sh`) runs the template gate and the Check gate on `Bash` and `mcp__.*` tool calls.
 A fifth `PreToolUse` entry point (`process/suppression.pl`) runs the suppression gate on `Write|Edit|MultiEdit|NotebookEdit`.
@@ -198,7 +200,7 @@ An organization with another default branch must set `origin/HEAD` or `init.defa
 
 The hooks match commands and file writes by pattern.
 The Check guard reads the `- Check:` line only, so an edit to the script that the line runs passes.
-The suppression gate trusts a `@generated` marker in the first five lines of a new file.
+The suppression gate trusts a `@generated` marker in the first five lines of a new file that a push sends, so a generator run through the shell can write one.
 An offline merge trusts the local `origin` ref, which a `git update-ref` outside an sdlc repository rule can move.
 
 ### Commands and writes
@@ -275,11 +277,8 @@ An offline merge trusts the local `origin` ref, which a `git update-ref` outside
 - A password value that holds only letters passes the secrets hook.
 - A multi-edit that removes one credential and joins the parts of another in the same call passes the secrets hook.
 - Without `perl`, the secrets hook cannot check any write, so it blocks every write, also a write that holds no credential.
-- Claude Code lets the action through when a hook times out or crashes.
-  The plugin cannot change that host behavior.
+- Claude Code before 2.1.295 lets the action through when a hook times out or crashes, because it ignores `onFailure: block`.
   The plugin sets a 15-second timeout on both `PreToolUse` entry points (`dispatch/write.sh` and `dispatch/bash.sh`), so a normal check finishes first.
-  A large message or file can still run past that timeout.
-  The action then goes through in Claude Code.
 - Without Perl 5.14 or newer, the commit, push, production, and runbook command hooks fail closed and block every command.
 - Without `jq`, the commit hook still checks every commit.
 - Without `jq`, the protected-path, plan-first, and test hooks block every write in a repo that has `intent/`, `incidents/`, or `.claude/protected-paths`.
@@ -374,6 +373,8 @@ It covers JavaScript, TypeScript, Python, Go, Rust, Java, Kotlin, Ruby, and shel
 A suppression that the file already holds does not block the write.
 The gate also reads the diff of a branch at `git push` and `gh pr create`, so a suppression written by a shell command does not pass.
 Generated and vendored files are exempt.
-A `@generated` marker exempts a file only when the first five lines of the existing file, or of a new file, hold it.
+A `@generated` marker exempts a file only when the first five lines of the existing file hold it.
+At a push, the first five lines of a new file can hold it too.
+The gate matches file extensions in any case.
 A person who accepts a finding adds the suppression and sends the branch.
 The gate does not read lint, compiler, or CI configuration, so a change that turns a rule off needs review.
