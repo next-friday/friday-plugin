@@ -15,6 +15,12 @@ if [ -n "$dirty" ]; then
   } >&2
   exit 1
 fi
+record="$(git -C "$top" rev-parse --absolute-git-dir)/sdlc-verified"
+tree=$(git -C "$top" rev-parse 'HEAD^{tree}') || exit 1
+if grep -qx "$tree" "$record" 2> /dev/null; then
+  echo "A pass is already recorded for this tree, so Check does not run again. Push now."
+  exit 0
+fi
 head=$(git -C "$top" rev-parse HEAD) || exit 1
 echo "Running the Check command: $check"
 if ! (cd "$top" && bash -c "$check"); then
@@ -25,5 +31,5 @@ if [ "$(git -C "$top" rev-parse HEAD)" != "$head" ] || ! git -C "$top" diff --qu
   echo "The Check command changed tracked files. Commit them and run this again." >&2
   exit 1
 fi
-git -C "$top" rev-parse 'HEAD^{tree}' >> "$(git -C "$top" rev-parse --absolute-git-dir)/sdlc-verified" || exit 1
+git -C "$top" rev-parse 'HEAD^{tree}' >> "$record" || exit 1
 echo "Recorded a pass for this commit. Push now."
