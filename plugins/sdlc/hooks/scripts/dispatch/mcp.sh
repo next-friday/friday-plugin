@@ -30,10 +30,10 @@ else
   cwd=$(pwd)
 fi
 md_kind=
+printf '%s' "$action" | grep -Eq 'release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch' && md_kind=release
 printf '%s' "$action" | grep -Eq 'rollback|runbook' && md_kind=runbook
-printf '%s' "$action" | grep -Eq 'release|deploy|promote|rollout|publish|ship|apply|upgrade' && md_kind=release
 [ -n "$md_kind" ] || exit 0
-printf '%s' "$hay" | tr 'A-Z' 'a-z' | grep -Eq '(^|[^a-z0-9])(prod|production)([^a-z0-9]|$)' || exit 0
+printf '%s' "$hay" | tr 'A-Z' 'a-z' | grep -Eq '(^|[^a-z0-9])(prod|production)[0-9]*([^a-z0-9]|$)' || exit 0
 [ -n "$cwd" ] || cwd=$(pwd)
 
 top=$(git -C "$cwd" rev-parse --show-toplevel 2> /dev/null)

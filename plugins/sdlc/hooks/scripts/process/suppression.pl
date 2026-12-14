@@ -24,7 +24,8 @@ my @rules = (
 
 sub added {
   my ($path, $old, $new) = @_;
-  return () if $path =~ $generated || $new =~ /\@generated\b/;
+  my $header = join "\n", grep { defined } (split /\n/, length $old ? $old : $new)[0 .. 4];
+  return () if $path =~ $generated || $header =~ /\@generated\b/;
   my $kind = $path =~ $test_file ? 'test' : 'source';
   my @names;
   for my $rule (@rules) {
@@ -72,7 +73,12 @@ if (@ARGV && $ARGV[0] eq '--diff') {
 local $/;
 my $input = <STDIN>;
 my $data = eval { JSON::PP->new->utf8->decode($input // '') };
-exit 0 unless ref($data) eq 'HASH' && ref($data->{tool_input}) eq 'HASH';
+exit 0 unless length($input // '');
+if (ref($data) ne 'HASH') {
+  print STDERR "The sdlc plugin hook blocked this edit.\nProblem: The hook input is not valid JSON.\nFix: Run the edit again.\n";
+  exit 2;
+}
+exit 0 unless ref($data->{tool_input}) eq 'HASH';
 my $tool = $data->{tool_input};
 my $path = $tool->{file_path} // $tool->{notebook_path} // '';
 exit 0 unless length $path;

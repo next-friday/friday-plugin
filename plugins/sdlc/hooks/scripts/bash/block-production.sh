@@ -165,7 +165,7 @@ done << EOF
 $(shell_dirs "$cmd" "${cwd:-.}")
 EOF
 [ "$sdlc_hit" = yes ] && lower="$lower production deploy"
-printf '%s\n%s' "$lower" "$ref_lower" | grep -Eq '(^|[^a-z0-9])(production|prod)([^a-z0-9]|$)' || exit 0
+printf '%s\n%s' "$lower" "$ref_lower" | grep -Eq '(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)' || exit 0
 if shell_var_subcommand "$text"; then
   { echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"; echo "Problem: The command runs git or gh with a subcommand from a variable or a substitution. It names production. The hook cannot tell what it deploys."; echo "Fix: Run the deploy as a command on its own, with its subcommand written out."; echo "Retry: Make the fix yourself, then run the command again one time. The rewritten command passes the same production gate. When the same block repeats, stop and show this message to the release manager or the incident commander."; } >&2
   exit 2

@@ -93,8 +93,7 @@ while IFS= read -r rb_dir; do
     bands_found=yes
     rb_list=$(git -C "$rb_top" show HEAD:bands.yaml 2> /dev/null | extract_approved)
   elif [ -f "$rb_top/bands.yaml" ]; then
-    bands_found=yes
-    rb_list=$(extract_approved < "$rb_top/bands.yaml")
+    block "bands.yaml is not committed, and the hook reads committed HEAD:bands.yaml." "Ask the service owner to commit bands.yaml with \`chore(bands): add bands\` first."
   else
     continue
   fi

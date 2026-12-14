@@ -1,8 +1,8 @@
 #!/bin/bash
 root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 input=$(cat)
-case "$input" in
-  *push* | *gh* | *mcp__*) ;;
+case "$(printf '%s' "$input" | tr -d '"'\''\\')" in
+  *push* | *gh* | *git* | *mcp__*) ;;
   *) exit 0 ;;
 esac
 . "$root/lib/shell-command.sh"
@@ -13,7 +13,7 @@ block() {
     echo "The sdlc plugin hook blocked this $1."
     echo "Problem: $2"
     echo "Fix: $3"
-    echo "Retry: ${5:-Do the fix yourself, then run it again.}"
+    echo "Retry: ${4:-Do the fix yourself, then run it again.}"
   } >&2
   exit 2
 }
@@ -58,7 +58,7 @@ gate_suppression() {
     gp_found=$(perl "$root/process/suppression.pl" --diff "$gp_sent" "$1" 2> /dev/null)
     gp_status=$?
   fi
-  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "" "When the suppression is right, stop and tell the person why. Give the person one command, \`git push -u origin $gp_branch\`. After that push, this gate passes."
+  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "When the suppression is right, stop and tell the person why. Give the person one command, \`git push -u origin $gp_branch\`. After that push, this gate passes."
 }
 
 gate_format() {
@@ -231,7 +231,7 @@ while IFS= read -r seg; do
   if [[ $seg =~ $repo_re ]] && other_repo "$top" "${BASH_REMATCH[3]}"; then
     continue
   fi
-  body=$(printf '%s' "$cmd" | perl -0777 -ne 'print $1 // $2 // $3 if /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/')
+  body=$(printf '%s' "$seg" | perl -0777 -ne 'print $1 // $2 // $3 if /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/')
   [ -z "$body" ] || body=$(shell_resolve_dir "$body" "$dir")
   has_body=no
   [[ " $seg " =~ \ (--body|--body-file|-b|-F)[=\ ] ]] && has_body=yes

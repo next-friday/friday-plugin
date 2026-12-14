@@ -1,4 +1,4 @@
-HD="$TMP/hardening"
+HD="$TMP/hardening${SDLC_HOOK_ENGINE:-}"
 mkdir -p "$HD"
 hd_repo() {
   d="$HD/$1"
@@ -25,7 +25,7 @@ git -C "$A" commit -q --allow-empty -m "chore(p): work"
 expect 2 "A quoted push skipped the gate" hd_cmd 'git pu"sh" -u origin feat' "$A" "$HOOKS/process/gate.sh"
 git -C "$A" config alias.p push
 expect 2 "A push alias skipped the gate" hd_cmd 'git p -u origin feat' "$A" "$HOOKS/process/gate.sh"
-hd_merge() { jq -nc --arg d "$A" '{tool_name:"mcp__github__merge_pull_request",tool_input:{owner:"o",repo:"r",pullNumber:1},cwd:$d}' | bash "$HOOKS/process/gate.sh"; }
+hd_merge() { jq -nc --arg d "$A" '{tool_name:"mcp__github__merge_pull_request",tool_input:{owner:"hardening",repo:"gate",pullNumber:1},cwd:$d}' | bash "$HOOKS/process/gate.sh"; }
 expect 2 "An MCP merge was not blocked" hd_merge
 grep -F "Retry: Stop and show this message to the person." "$TMP/err" > /dev/null || fail "The merge block lost its retry line"
 
@@ -59,7 +59,7 @@ expect 2 "A numbered production name passed the shell gate" hd_cmd 'kubectl appl
 expect 2 "A numbered production name passed the MCP gate" hd_mcp mcp__deploy__release '{"env":"prod1"}' "$F"
 expect 2 "A production delete passed" hd_mcp mcp__k8s-prod__delete_pod '{}' "$F"
 expect 2 "A production drop passed" hd_mcp mcp__db-prod__drop_table '{}' "$F"
-printf 'approved_runbooks:\n  - rollback_deploy\n' > "$F/bands.yaml"
+printf 'approved_runbooks:\n  - mcp__ops-prod__rollback_deploy\n' > "$F/bands.yaml"
 git -C "$F" add bands.yaml && git -C "$F" commit -q -m "chore(bands): add"
 expect 0 "An approved rollback was blocked" hd_mcp mcp__ops-prod__rollback_deploy '{}' "$F"
 

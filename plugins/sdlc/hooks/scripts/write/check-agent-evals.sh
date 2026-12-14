@@ -18,7 +18,7 @@ printf '%s\n' "$live" | grep -Fq '.prompt' || has_all=no
 printf '%s\n' "$live" | grep -Eq 'CLAUDE\.md|AGENTS\.md' || has_all=no
 printf '%s\n' "$live" | grep -Fq '.claude/**' || has_all=no
 printf '%s\n' "$live" | grep -Eq '^[[:space:]]*schedule:' || has_all=no
-if [ "$has_all" = yes ]; then
+if [ "$has_all" = yes ] || [ -f "$path" ]; then
   cp "$text_file" "$fixed_file"
 else
   sed -n '/^```yaml$/,/^```$/p' "$reference" | sed '1d;$d' > "$fixed_file"

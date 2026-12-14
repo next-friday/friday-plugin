@@ -39,7 +39,7 @@ protected_match() {
       */\*\*/?*)
         pm_head=${pm_glob%%/\*\*/*}
         pm_tail=${pm_glob#*/\*\*/}
-        case "$pm_rel" in "$pm_head/$pm_tail"|$pm_glob) ;; *) continue ;; esac
+        case "$pm_rel" in "$pm_head"/$pm_tail|$pm_glob) ;; *) continue ;; esac
         ;;
       *)
         case "$pm_rel" in $pm_glob) ;; *) continue ;; esac

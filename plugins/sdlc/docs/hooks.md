@@ -85,8 +85,8 @@ Four more write hooks run on every write.
 The MCP production hook (`dispatch/mcp.sh`) runs before each MCP tool call.
 The playbook names this gap.
 A gate on Bash does not cover a deploy tool that an MCP server exposes.
-The hook acts on a tool whose own name, after the last `__`, holds `release`, `deploy`, `promote`, `rollout`, `publish`, `ship`, `apply`, or `upgrade`.
-The hook acts only when the tool name or the tool input holds the word `prod` or `production`, such as `mcp__deploy-prod__release`.
+The hook acts on a tool whose own name, after the last `__`, holds `release`, `deploy`, `promote`, `rollout`, `publish`, `ship`, `apply`, `upgrade`, `delete`, `destroy`, `drop`, `restart`, `scale`, or `patch`.
+The hook acts only when the tool name or the tool input holds the word `prod` or `production`, with or without a number, such as `mcp__deploy-prod__release` or `prod1`.
 The hook blocks that call until `RELEASE_APPROVAL`, or an active release grant, names the commit at `HEAD` of the session folder.
 The hook also blocks the call when the working tree holds uncommitted changes or the session folder is not a git repo.
 A `status` tool passes the hook.
@@ -103,7 +103,7 @@ It then also blocks a production `status` or `rollback` call when any part of th
 
 Four hooks run before a shell command.
 
-- The runbook hook (`check-runbook.sh`) blocks a command that invokes a `runbook:<name>` reference or a script under `runbooks/` when `bands.yaml` (from `HEAD:bands.yaml` when committed) does not list that runbook under `approved_runbooks`.
+- The runbook hook (`check-runbook.sh`) blocks a command that invokes a `runbook:<name>` reference or a script under `runbooks/` when committed `HEAD:bands.yaml` does not list that runbook under `approved_runbooks`.
 - The production hook blocks a production deploy until `RELEASE_APPROVAL` names the commit being released.
   The release manager or the incident commander sets `RELEASE_APPROVAL`.
   Deploy commands also stop when the working tree holds uncommitted changes.
@@ -139,6 +139,7 @@ Four hooks run before a shell command.
   Agent work reaches the default branch through a pull request that the code owner merges.
 - The commit hook blocks a commit that adds an acceptance line to `intent.md`, `spec.md`, or `plan.md`.
   It also blocks these commits:
+  - A commit that changes or removes a filled `- Check:` line in `CLAUDE.md` or `AGENTS.md`. The person who owns the repository makes that commit.
   - In a repo with `intent/` or `incidents/` folders, a commit outside `intent/`, `incidents/`, and loop-config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/skills/`, `.claude/agents/`, `.claude/rules/sdlc/`, `.github/workflows/agent-evals.yml`, `evals/`) on a branch with no `intent/<slug>/` folder and no committed `incidents/<slug>.md`.
   - A commit of any path outside that folder's markdown, on a branch with an `intent/<slug>/` folder and no accepted `plan.md`.
   - A commit with a path outside Files that change, on a branch with an accepted `plan.md`.
@@ -366,5 +367,6 @@ It covers JavaScript, TypeScript, Python, Go, Rust, Java, Kotlin, Ruby, and shel
 A suppression that the file already holds does not block the write.
 The gate also reads the diff of a branch at `git push` and `gh pr create`, so a suppression written by a shell command does not pass.
 Generated and vendored files are exempt.
+A `@generated` marker exempts a file only when the first five lines of the existing file, or of a new file, hold it.
 A person who accepts a finding adds the suppression and sends the branch.
 The gate does not read lint, compiler, or CI configuration, so a change that turns a rule off needs review.

@@ -1,5 +1,6 @@
 {
   "permissions": {
+    "disableBypassPermissionsMode": "disable",
     "deny": [
       "Read(.env*)",
       "Edit(.env*)",
@@ -44,7 +45,8 @@
       ],
       "envVars": [
         { "name": "AWS_SECRET_ACCESS_KEY", "mode": "deny" },
-        { "name": "PROD_DEPLOY_TOKEN", "mode": "deny" }
+        { "name": "PROD_DEPLOY_TOKEN", "mode": "deny" },
+        { "name": "GITHUB_TOKEN", "mode": "deny" }
       ]
     }
   },
@@ -68,6 +70,5 @@
   "disableSideloadFlags": true,
   "allowManagedPermissionRulesOnly": true,
   "allowManagedMcpServersOnly": true,
-  "disableBypassPermissionsMode": "disable",
   "requiredMinimumVersion": "2.1.328"
 }

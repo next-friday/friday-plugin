@@ -997,7 +997,7 @@ export function runWrite(raw: string): number {
   if (lbase === 'agent-evals.yml' && /\/\.github\/workflows\/agent-evals\.yml$/i.test(canon)) {
     const live = applied.text.replace(/\r/g, '').split('\n').map((l) => l.replace(/\s*#.*$/, '')).filter((l) => l.trim()).join('\n');
     const hasAll = live.includes('evals/*.json') && /claude\s+-p/.test(live) && live.includes('.prompt') && /(?:CLAUDE\.md|AGENTS\.md)/.test(live) && live.includes('.claude/**') && /^\s*schedule:/m.test(live);
-    if (!hasAll) {
+    if (!hasAll && !fs.existsSync(canon)) {
       const tplPath = path.join(TEMPLATES_DIR, 'agent-evals.md');
       if (fs.existsSync(tplPath)) {
         const rawTpl = fs.readFileSync(tplPath, 'utf8');
@@ -1426,7 +1426,7 @@ export function runBash(raw: string): number {
   const unquotedScan = unquoteToken(scan);
   const dropNullRedirects = (text: string) => text.replace(/\d*>&[0-9-](?=[\s;&|)'"]|$)/g, '').replace(/(?:&|\d*)>{1,2}\s*\/dev\/null(?=[\s;&|)'"]|$)/g, '');
   const guardTargetRe = /\.claude[\\/](settings(\.local)?\.json|hooks([\\/]|$)|protected-paths)|\.git([\\/]|[\s;&|)'"]|$)|\.githooks|hooks[\\/]hooks\.json/i;
-  const writeOpRe = />|(^|[ ;&|(])(?:[^\s;&|(]*\/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex|set-content|out-file|add-content|copy-item|move-item|remove-item|python3?|node|ruby|perl|awk)( |$)|(?:[^\s;&|(]*\/)?sed\s+-[a-z]*i|(?:[^\s;&|(]*\/)?perl\s+-[a-z]*i|\bgit\s+config\b.*?\s+\S+\s+\S+/i;
+  const writeOpRe = />|(^|[ ;&|(])(?:[^\s;&|(]*\/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex|set-content|out-file|add-content|copy-item|move-item|remove-item|python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk)( |$)|(?:[^\s;&|(]*\/)?sed\s+-[a-z]*i|(?:[^\s;&|(]*\/)?perl\s+-[a-z]*i|\bgit\s+config\b.*?\s+\S+\s+\S+/i;
   if ((guardTargetRe.test(scan) || guardTargetRe.test(unquotedScan)) && (writeOpRe.test(dropNullRedirects(scan)) || writeOpRe.test(dropNullRedirects(unquotedScan)))) {
     return blockBash(cmd, 'The command writes a file the plugin guards, such as .claude/settings.json or .git/*.', 'Ask the engineer to change that file. Read it with a read command instead.', 'Stop now. Show this message to the engineer.');
   }
@@ -1452,8 +1452,8 @@ export function runBash(raw: string): number {
   const opaqueShVar = /(^|[^a-z0-9_.-])(?:[^\s;&|]*\/)?(sh|bash|zsh|dash|ksh)(?:\s+-[a-zA-Z]+)*\s+-[a-zA-Z]*c\s+["']?[\$`]/i.test(scan);
   const opaqueShRedir = /(^|[^a-z0-9_.-])(?:(?:[^\s;&|]*\/)?(sh|bash|zsh|dash|ksh)|source|eval)(?:\s+[^\s;&|]*)?\s+(<|<<|<\()/i.test(scan);
   const opaqueXargs = /(^|[^a-z0-9_.-])xargs\b[^;&|\n]*\b(sh|bash|zsh|dash|ksh)(\s|$)/i.test(scan);
-  const opaqueInterp = /(^|[^a-z0-9_.-])(python3?|node|perl|ruby|php|lua|gawk|awk)\b[\s\S]*(\b(child_process|subprocess|os\.system|execSync|spawnSync|popen|shell_exec|system|execfile|readpipe)\b|qx[^a-z0-9_]|\|\s*getline)/i.test(scan);
-  const heredocExec = /<<-?\s*["']?\w+["']?[^\n]*>>?/.test(cmd) && /(^|[\n;&|])[ \t]*(?:(?:[^\s;&|]*\/)?(?:env|exec|command|nohup|nice|time|timeout|xargs|sudo|sh|bash|zsh|dash|ksh|node|python3?|perl|ruby|php|lua|chmod)|source|\.)\b/i.test(cmd);
+  const opaqueInterp = /(^|[^a-z0-9_.-])(python[0-9.]*|node|bun|deno|tsx|perl|ruby|php|lua|gawk|awk)\b[\s\S]*(\b(child_process|subprocess|os\.system|execSync|spawnSync|popen|shell_exec|system|execfile|readpipe)\b|qx[^a-z0-9_]|\|\s*getline)/i.test(scan);
+  const heredocExec = /<<-?\s*["']?\w+["']?[^\n]*>>?/.test(cmd) && /(^|[\n;&|])[ \t]*(?:(?:[^\s;&|]*\/)?(?:env|exec|command|nohup|nice|time|timeout|xargs|sudo|sh|bash|zsh|dash|ksh|node|bun|deno|tsx|python[0-9.]*|perl|ruby|php|lua|chmod)|source|\.)\b/i.test(cmd);
   if (opaquePipe || opaqueEval || opaqueShVar || opaqueShRedir || opaqueXargs || opaqueInterp || heredocExec) {
     return blockBash(cmd, 'The command pipes text into a shell, executes an inline script, or runs eval/Invoke-Expression. The hook cannot read the commands it runs.', 'Write each command out as its own command, so the hooks can read it.');
   }
@@ -1486,7 +1486,7 @@ export function runBash(raw: string): number {
   const allReadOnly = !hasMeta && scanSegs.length > 0 && scanSegs.every((s) => isSegmentReadOnly(s));
   const declaredProd = tops.flatMap((t) => extractSdlcProdTargets(t));
   const declaredHit = declaredProd.some((t) => unquotedLow.includes(t));
-  const prodMention = declaredHit || /(^|[^a-z0-9])(production|prod)([^a-z0-9]|$)/.test(unquotedLow);
+  const prodMention = declaredHit || /(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)/.test(unquotedLow);
   const deployVerb = declaredHit || /(deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|\bgit\b[^;&|\n]*\bpush\b)/.test(unquotedLow);
 
   if (prodMention && deployVerb && !allReadOnly) {
@@ -1744,6 +1744,15 @@ export function runBash(raw: string): number {
               }
             }
           }
+          if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].includes(f) && runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok) {
+            const checkLine = (text: string) => text.split(/\r?\n/).find((l) => l.startsWith('- Check:')) ?? '';
+            const oldCheck = checkLine(runGit(segTop, ['show', `HEAD:${f}`]).out);
+            const treePath = path.join(segTop, f);
+            const treeCheck = fs.existsSync(treePath) ? checkLine(fs.readFileSync(treePath, 'utf8')) : '';
+            if (oldCheck && !oldCheck.includes('<') && (checkLine(runGit(segTop, ['show', `:${f}`]).out) !== oldCheck || treeCheck !== oldCheck)) {
+              return blockBash(cmd, `The commit changes or removes the Check command in ${f}.`, `Unstage ${f}. The person who owns the repository changes the Check line and commits it in their own terminal.`);
+            }
+          }
           if (lf === 'sdlc.yml' && runGit(segTop, ['cat-file', '-e', 'HEAD:sdlc.yml']).ok) {
             const headTargets = extractSdlcProdTargetsFromText(runGit(segTop, ['show', 'HEAD:sdlc.yml']).out);
             const stagedSdlc = runGit(segTop, ['show', ':sdlc.yml']).out || (fs.existsSync(path.join(segTop, 'sdlc.yml')) ? fs.readFileSync(path.join(segTop, 'sdlc.yml'), 'utf8') : '');
@@ -1856,7 +1865,7 @@ export function runBash(raw: string): number {
             const t = toks[ti2];
             if (/^\.[\\/]/.test(t) || /\.(sh|ts|py|bash|js|rb|pl)$/i.test(t)) {
               names.add(path.posix.basename(toPosix(t)).replace(/\.[A-Za-z0-9]+$/, ''));
-            } else if (['sh', 'bash', 'zsh', 'dash', 'ksh', 'source', '.', 'python', 'python3', 'node', 'perl', 'ruby'].includes(path.posix.basename(toPosix(t)).toLowerCase()) && toks[ti2 + 1] && !toks[ti2 + 1].startsWith('-')) {
+            } else if (['sh', 'bash', 'zsh', 'dash', 'ksh', 'source', '.', 'python', 'python3', 'python3.11', 'python3.12', 'python3.13', 'bun', 'deno', 'tsx', 'node', 'perl', 'ruby'].includes(path.posix.basename(toPosix(t)).toLowerCase()) && toks[ti2 + 1] && !toks[ti2 + 1].startsWith('-')) {
               names.add(path.posix.basename(toPosix(toks[ti2 + 1])).replace(/\.[A-Za-z0-9]+$/, ''));
             }
           }
@@ -1871,12 +1880,15 @@ export function runBash(raw: string): number {
           const wtBandsPath = path.join(rbTop, 'bands.yaml');
           const wtBands = fs.existsSync(wtBandsPath) ? fs.readFileSync(wtBandsPath, 'utf8') : '';
           if (!hasHeadBands && !wtBands) continue;
+          if (!hasHeadBands) {
+            return blockBash(cmd, 'bands.yaml is not committed, and the hook reads committed HEAD:bands.yaml.', 'Ask the service owner to commit bands.yaml with `chore(bands): add bands` first.');
+          }
           bandsFound = true;
-          const approved = new Set(extractApprovedRunbooks(hasHeadBands ? headBands : wtBands));
+          const approved = new Set(extractApprovedRunbooks(headBands));
           const wtApproved = new Set(extractApprovedRunbooks(wtBands));
           for (const name of names) {
             if (!approved.has(name)) {
-              if (hasHeadBands && wtApproved.has(name)) {
+              if (wtApproved.has(name)) {
                 return blockBash(cmd, `${name} is listed in uncommitted bands.yaml, and the hook reads committed HEAD:bands.yaml.`, `Ask the service owner to commit bands.yaml with \`chore(bands): approve ${name}\` first.`);
               }
               return blockBash(cmd, `${name} is named as a runbook, and bands.yaml does not list it under approved_runbooks.`, `Ask the service owner to add ${name} under approved_runbooks in bands.yaml.`);
@@ -1908,11 +1920,11 @@ export function runMcp(raw: string): number {
   const tool = String(payload.tool_name || '');
   if (!/^mcp__.+__.+/.test(tool)) return 0;
   const action = tool.slice(tool.lastIndexOf('__') + 2).toLowerCase();
-  const isRelease = /release|deploy|promote|rollout|publish|ship|apply|upgrade/.test(action);
-  const isRunbook = !isRelease && /rollback|runbook/.test(action);
+  const isRunbook = /rollback|runbook/.test(action);
+  const isRelease = !isRunbook && /release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch/.test(action);
   if (!isRelease && !isRunbook) return 0;
   const hay = `${tool} ${JSON.stringify(payload.tool_input ?? {})}`.toLowerCase();
-  if (!/(^|[^a-z0-9])(prod|production)([^a-z0-9]|$)/.test(hay)) return 0;
+  if (!/(^|[^a-z0-9])(prod|production)[0-9]*([^a-z0-9]|$)/.test(hay)) return 0;
   const cwd = payload.cwd || process.cwd();
   const top = gitTop(cwd);
   if ((process.env.SDLC_HOOK_SCOPE || 'all') === 'repo' && !isSdlcRepo(top)) return 0;

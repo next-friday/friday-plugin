@@ -31,7 +31,7 @@ BEGIN {
 END {
   if (sec[1] !~ /- Bugs:/) sec[1] = body[1] "\n" sec[1]
   if (!has_definition(sec[2])) sec[2] = body[2] "\n" sec[2]
-  if (sec[3] !~ /five/) sec[3] = body[3] "\n" sec[3]
+  if (sec[3] !~ /[Aa]t most|five/) sec[3] = body[3] "\n" sec[3]
   if (sec[4] ~ /^[[:space:]]*$/) sec[4] = body[4]
   if (sec[5] ~ /^[[:space:]]*$/) sec[5] = body[5]
   print title
