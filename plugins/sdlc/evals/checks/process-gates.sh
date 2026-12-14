@@ -303,3 +303,26 @@ pg_expect 2 "the stop gate passed uncommitted planned files" pg_stop 'Done.'
 grep -q '^Retry: When a step belongs to a person' "$PG/err" || fail "the stop block names no exit"
 git init -q "$PG/plain"
 pg_expect 0 "the stop gate ran outside an sdlc repository" pg_stop "I'll run the tests now." false "$PG/plain"
+
+pg_repo fmt
+F="$PG/fmt"
+git -C "$F" remote set-url origin "$PG/acme/fmt"
+pg_commit "$F"
+git -C "$F" update-ref refs/remotes/origin/main HEAD
+mkdir -p "$F/intent/other"
+printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\n' > "$F/intent/other/intent.md"
+pg_commit "$F" "docs(intent): add other"
+pg_expect 2 "A push with a broken intent passed" pg_bash "$F" 'git push origin feature'
+grep -q 'intent/other/intent.md' "$PG/err" || fail "the format block names no file"
+pg_expect 2 "A pull request tool call with a broken intent passed" pg_mcp "$F" mcp__github__create_pull_request '{"owner":"acme","repo":"fmt","body":"x"}'
+printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\nAda cannot see the pay status.\n## Proposed outcome\nAda sees the pay status.\n## Affected users and systems\nAda and the billing page.\n## Constraints\nThe page keeps its layout.\n## Open questions\nWhich page shows it first?\n' > "$F/intent/other/intent.md"
+pg_commit "$F" "docs(intent): add other"
+pg_expect 0 "A push with a valid intent of another branch was blocked" pg_bash "$F" 'git push origin feature'
+mkdir -p "$F/incidents"
+printf '# Lessons\n\ntext\n' > "$F/incidents/outage.md"
+pg_commit "$F" "docs(incident): add lessons"
+pg_expect 2 "A push with an incident file without an ID passed" pg_bash "$F" 'git push origin feature'
+git -C "$F" update-ref refs/remotes/origin/main HEAD
+echo x > "$F/README.md"
+pg_commit "$F"
+pg_expect 0 "A push was blocked by a file that the branch did not change" pg_bash "$F" 'git push origin feature'
