@@ -2,7 +2,7 @@ use strict;
 use warnings;
 use JSON::PP;
 
-my $comment = qr{(?://|/\*)\s*};
+my $comment = qr{(?://|/\*|<!--)\s*};
 my $test_file = qr{(?:^|/)(?:tests?|__tests__|e2e)/|\.(?:test|spec)\.[^/]+$|_test\.(?:go|rb|py)$|(?:^|/)test_[^/]*\.py$};
 my $generated = qr{(?:^|/)(?:node_modules|vendor|dist|build|gen|generated|__generated__)/|\.(?:gen|generated)\.[^/]+$};
 
@@ -11,8 +11,8 @@ my @rules = (
   [ qr{\.(?:[cm]?[jt]sx?|vue|svelte|astro)$}, 'any', 'biome-ignore', qr{${comment}biome-ignore} ],
   [ qr{\.(?:[cm]?tsx?|vue|svelte|astro)$}, 'any', '@ts-ignore or @ts-nocheck', qr{${comment}\@ts-(?:ignore|nocheck)} ],
   [ qr{\.(?:[cm]?tsx?|vue|svelte|astro)$}, 'source', '@ts-expect-error', qr{${comment}\@ts-expect-error} ],
-  [ qr{\.(?:[cm]?[jt]sx?)$}, 'test', 'a skipped or focused test', qr{\b(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme)\b|\bx(?:it|describe|test)\s*\(} ],
-  [ qr{\.py$}, 'any', 'noqa, type: ignore, or pylint: disable', qr{#\s*(?:noqa\b|type:\s*ignore|pylint:\s*disable)} ],
+  [ qr{\.(?:[cm]?[jt]sx?)$}, 'test', 'a skipped or focused test', qr{\b(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme|skipIf|todo)\b|\bx(?:it|describe|test)\s*\(} ],
+  [ qr{\.py$}, 'any', 'noqa, type: ignore, or pylint: disable', qr{#\s*(?:(?:ruff|flake8):\s*)?(?:noqa\b|type:\s*ignore|pylint:\s*disable|pyright:\s*ignore|nosec\b)}i ],
   [ qr{\.py$}, 'any', 'a skipped test', qr{\@(?:pytest\.mark\.(?:skip|xfail)|unittest\.skip\w*)\b} ],
   [ qr{\.go$}, 'any', 'nolint', qr{//\s*nolint} ],
   [ qr{\.go$}, 'test', 'a skipped test', qr{\bt\.Skip(?:f|Now)?\(} ],
@@ -109,7 +109,10 @@ if (ref($tool->{edits}) eq 'ARRAY') {
   }
 }
 
-my @names = added($path, $old, $new, 1);
+my $rel = $path;
+my $cwd = $data->{cwd} // '';
+$rel =~ s{^\Q$cwd\E/+}{} if length $cwd;
+my @names = added($rel, $old, $new, 1);
 exit 0 unless @names;
 binmode STDERR, ':encoding(UTF-8)';
 print STDERR "The sdlc plugin hook blocked this write.\n",

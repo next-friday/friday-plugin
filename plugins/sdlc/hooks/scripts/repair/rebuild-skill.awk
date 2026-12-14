@@ -20,7 +20,7 @@ BEGIN { skill = ENVIRON["SKILL_NAME"]; in_front = 0; seen_front = 0; key = "" }
   if (line == "") {
     if (in_front) next
     if (title == "" && nbody == 0) next
-    if (nbody > 0 && body[nbody] == "") next
+    if (!fence && nbody > 0 && body[nbody] == "") next
     body[++nbody] = ""
     next
   }
@@ -43,6 +43,8 @@ BEGIN { skill = ENVIRON["SKILL_NAME"]; in_front = 0; seen_front = 0; key = "" }
       if (key == "disable-model-invocation") { key = ""; next }
       front_key[++nfront] = key
       front_val[key] = val
+    } else if (key != "" && line ~ /^-([[:space:]]|$)/) {
+      front_nest[key] = front_nest[key] "  " line "\n"
     } else if (key != "") {
       front_val[key] = front_val[key] " " line
     }
@@ -50,7 +52,7 @@ BEGIN { skill = ENVIRON["SKILL_NAME"]; in_front = 0; seen_front = 0; key = "" }
   }
   if (line ~ /^(```|~~~)/) fence = !fence
   else if (!fence && line ~ /^# / && title == "") { title = line; next }
-  else if (!fence && line ~ /^# /) { body[++nbody] = substr(line, 3); next }
+  else if (!fence && line ~ /^# /) { body[++nbody] = "#" line; next }
   body[++nbody] = raw
 }
 END {

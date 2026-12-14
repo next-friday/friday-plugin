@@ -48,9 +48,9 @@ function print_sections(    i, body) {
     sec[current] = sec[current] line "\n"
     next
   }
-  if (line ~ /^Author:/ && meta != "") { meta = line; next }
-  if (line ~ /^From:/ && from != "") { from = line; next }
-  if (line ~ /^Skills applied:/ && skills != "") { skills = line; next }
+  if (line ~ /^Author:/ && meta != "" && !got_meta && current == 0) { meta = line; got_meta = 1; next }
+  if (line ~ /^From:/ && from != "" && !got_from && current == 0) { from = line; got_from = 1; next }
+  if (line ~ /^Skills applied:/ && skills != "" && !got_skills && current == 0) { skills = line; got_skills = 1; next }
   if (line ~ /^Accepted by:/) { accepted = line; next }
   if (line ~ /^[[:space:]]*$/) {
     if (current > 0) sec[current] = sec[current] "\n"

@@ -192,13 +192,13 @@ shell_command_read "$input"
 [ -n "$cmd" ] || exit 0
 shell_prime_cache
 segments=$SDLC_BASH_SEGMENTS
-gh_re='^ *(\{ +)?([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*((env|command|exec|time|nohup|sudo|nice|timeout|ionice|stdbuf|caffeinate|doas)( +-[^ ]+| +[0-9][0-9.]*[smhd]?)* +)*([^ ]*/)?gh( +[^ ]+)* +(pr|issue) +(create|edit)( |$)'
+gh_re='^ *((\{|\(|!|if|then|else|elif|do|while|until) +)*([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*((env|command|exec|time|nohup|sudo|nice|timeout|ionice|stdbuf|caffeinate|doas)( +-[^ ]+| +[0-9][0-9.]*[smhd]?)* +)*([^ ]*/)?gh( +[^ ]+)* +(pr|issue) +(create|edit)( |$)'
 moves='(^|[^A-Za-z0-9_.-])git( +[^ ]+)* +(commit|merge|rebase|cherry-pick|pull|am|revert|reset|checkout|switch)( |$)'
 chained=no
 printf '%s\n' "$segments" | grep -Eq "$moves" && chained=yes
 
 gate_send() {
-  gs_top=$(repo_top "$1") || return 0
+  gs_top=$(repo_top "$1") || gs_top=$(repo_top "$cwd") || return 0
   if [ "$chained" = yes ] && [ -n "$(check_command "$gs_top")" ]; then
     block "command" "The command changes commits and sends them in one call, so the hook cannot tell what gets sent." "Run the git commands first, then run the push or the pull request command on its own."
   fi
@@ -211,7 +211,7 @@ gate_send() {
 shell_invocations push "$SDLC_BASH_SCAN"
 for i in "${!inv_dir[@]}"; do
   case " ${inv_args[$i]} " in
-    *' --dry-run '* | *' --delete '* | *' -d '* | *' :'*) continue ;;
+    *' --dry-run '* | *' -n '* | *' --delete '* | *' -d '* | *' :'*) continue ;;
   esac
   gate_send "${inv_dir[$i]}"
 done
@@ -225,8 +225,8 @@ while IFS= read -r seg; do
     continue
   fi
   [[ $seg =~ $gh_re ]] || continue
-  kind=${BASH_REMATCH[8]}
-  action=${BASH_REMATCH[9]}
+  kind=${BASH_REMATCH[9]}
+  action=${BASH_REMATCH[10]}
   top=$(repo_top "$dir") || continue
   if [[ $seg =~ $repo_re ]] && other_repo "$top" "${BASH_REMATCH[3]}"; then
     continue

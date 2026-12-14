@@ -87,6 +87,8 @@ BEGIN {
       }
       front_val[lkey] = val
       key = lkey
+    } else if (key != "" && line ~ /^-([[:space:]]|$)/) {
+      front_nest[key] = front_nest[key] "  " line "\n"
     } else if (key != "") {
       front_val[key] = front_val[key] " " line
     }

@@ -21,7 +21,8 @@ if command -v jq > /dev/null 2>&1 && printf '%s' "$input" | jq -e 'type == "obje
     mcp__*__*) ;;
     *) exit 0 ;;
   esac
-  action=$(printf '%s' "${tool##*__}" | tr 'A-Z' 'a-z')
+  action=$(printf '%s' "${tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr 'A-Z' 'a-z')
+  printf '%s' "$action" | grep -Eq '^(list|get|describe|read|search|show|fetch|view)([^a-z]|$)' && exit 0
   hay=$(printf '%s' "$input" | jq -r '[.tool_name // "", (.tool_input // {} | tostring)] | join(" ")' 2> /dev/null)
   cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2> /dev/null)
 else
@@ -30,10 +31,10 @@ else
   cwd=$(pwd)
 fi
 md_kind=
-printf '%s' "$action" | grep -Eq 'release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch' && md_kind=release
+printf '%s' "$action" | grep -Eq 'release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch|sync|run|trigger|execute|migrate|invoke|terminate' && md_kind=release
 printf '%s' "$action" | grep -Eq 'rollback|runbook' && md_kind=runbook
 [ -n "$md_kind" ] || exit 0
-printf '%s' "$hay" | tr 'A-Z' 'a-z' | grep -Eq '(^|[^a-z0-9])(prod|production)[0-9]*([^a-z0-9]|$)' || exit 0
+printf '%s' "$hay" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr 'A-Z' 'a-z' | grep -Eq '(^|[^a-z0-9])(prod|production)[0-9]*([^a-z0-9]|$)' || exit 0
 [ -n "$cwd" ] || cwd=$(pwd)
 
 top=$(git -C "$cwd" rev-parse --show-toplevel 2> /dev/null)

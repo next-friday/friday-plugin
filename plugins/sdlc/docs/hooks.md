@@ -40,6 +40,9 @@ The repairs work as follows:
   The repair leaves an existing workflow alone when that workflow already lacks a marker.
 - The skill repair removes `disable-model-invocation`, so a policy skill loads whenever the task matches it.
 - The verifier repair removes the edit tools, so the verifier keeps tools such as Bash and Read but not Edit or Write.
+  The repair reads a `tools:` list in flow style, and in block style with or without an indent.
+- The intent, spec, and plan repairs read `Author:`, `From:`, and `Skills applied:` only above the first heading, so a later line with one of those words stays in its section.
+- The skill repair turns a second `# ` title into a `## ` heading, and it keeps blank lines inside a code fence.
 
 The bands hook blocks a `bands.yaml` that names no metric, so the service owner writes that file.
 It also blocks a `bands.yaml` that lacks a key, the `tools` key on `2sigma`, or the `routes` key on `3sigma`.
@@ -202,6 +205,19 @@ The hooks match commands and file writes by pattern.
 The Check guard reads the `- Check:` line only, so an edit to the script that the line runs passes.
 The suppression gate trusts a `@generated` marker in the first five lines of a new file that a push sends, so a generator run through the shell can write one.
 An offline merge trusts the local `origin` ref, which a `git update-ref` outside an sdlc repository rule can move.
+A pattern cannot follow a command that hides its words.
+These forms pass the hooks:
+
+- A program name that a glob builds, such as `/usr/bin/gi? push`, or a copy or symlink of `git` under another name.
+- A guarded path that a glob, a variable, or a symlink builds, such as `.cla*/settings.json`.
+- An alias in the user's own `~/.gitconfig` or `gh` config, and a `HOME` or `GH_CONFIG_DIR` that points at another config.
+- A database or remote shell client that names a production host, such as `ssh` or `psql`.
+- The first commit of `bands.yaml`, and a `deploy:` map that `sdlc.yml` writes in flow style.
+- A suppression form that the gate does not list. The gate lists the common forms of each language.
+
+The hooks stop a mistake by an agent that follows the workflow.
+The hooks do not stop an agent that works to get past them.
+Branch protection, code owner review, and the production environment on GitHub stop that agent.
 
 ### Commands and writes
 

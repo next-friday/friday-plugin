@@ -1004,9 +1004,9 @@ export function runWrite(raw: string): number {
     if (!fm) {
       return blockWrite(canon, 'The skill has no YAML frontmatter.', 'Add `---` frontmatter with `name:` and `description:` saying what the skill does and when it triggers.');
     }
-    const descMatch = fm[1].match(/^\s*description\s*:\s*(.+)$/im);
+    const descMatch = fm[1].match(/^\s*description\s*:\s*(.+(?:\r?\n[ \t]+\S.*)*)$/im);
     const blockScalar = fm[1].match(/^\s*description\s*:\s*[>|][-+0-9]*\s*\r?\n((?:[ \t]+\S.*(?:\r?\n|$))+)/im);
-    const desc = blockScalar ? blockScalar[1].replace(/\s+/g, ' ').trim() : descMatch ? descMatch[1].trim().replace(/^["']|["']$/g, '') : '';
+    const desc = blockScalar ? blockScalar[1].replace(/\s+/g, ' ').trim() : descMatch ? descMatch[1].replace(/\s+/g, ' ').trim().replace(/^["']|["']$/g, '') : '';
     if (!desc || desc === 'Apply this policy. Use whenever the task matches this skill.') {
       return blockWrite(canon, 'The skill has no description, so Claude cannot tell when to load it.', 'Write `description:` in the frontmatter. Say what the skill does, then `Use when <the task that triggers it>.`');
     }
@@ -1594,7 +1594,7 @@ export function runBash(raw: string): number {
   const prodHay = `${unquotedLow}\n${refLow}`;
   const declaredHit = declaredProd.some((t) => prodHay.includes(t));
   const prodMention = declaredHit || /(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)/.test(prodHay);
-  const deployVerb = declaredHit || /(deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|\bgit\b[^;&|\n]*\bpush\b)/.test(prodHay);
+  const deployVerb = declaredHit || /(deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|\bgh\b[^;&|\n]*\bworkflow\s+run\b|\bgit\b[^;&|\n]*\bpush\b)/.test(prodHay);
 
   if (prodMention && deployVerb && !allReadOnly) {
     let seenNonCd = false;
@@ -1721,6 +1721,11 @@ export function runBash(raw: string): number {
       }
       const hasRepoFlag = g.args.some((a) => a === '--repo' || a.startsWith('--repo='));
       const refspecs = hasRepoFlag ? posArgs : posArgs.slice(1);
+      const switchesBranch = scanSegs.some((s) => ['checkout', 'switch'].includes(parseGitSubcommand(tokenizeSimple(s))?.sub || ''));
+      const usesCurrent = (refspecs.length === 0 && !g.args.includes('--tags')) || refspecs.some((spec) => /^(HEAD|@)?$/.test(spec.includes(':') ? spec.split(':')[1] : spec));
+      if (switchesBranch && usesCurrent) {
+        return blockBash(cmd, 'The command switches the branch and pushes the current branch in one call, so the hook cannot tell which branch the push reaches.', 'Name the branch in the push: `git push -u origin <slug>`.');
+      }
       if (refspecs.length === 0 && !g.args.includes('--tags')) {
         if (!curBranch || defaultSet.has(curBranch.toLowerCase())) {
           return blockBash(cmd, `The push targets the default branch ${curBranch || 'HEAD'}.`, 'Run `git push -u origin <slug>` from a feature branch.');
@@ -2035,11 +2040,13 @@ export function runMcp(raw: string): number {
   }
   const tool = String(payload.tool_name || '');
   if (!/^mcp__.+__.+/.test(tool)) return 0;
-  const action = tool.slice(tool.lastIndexOf('__') + 2).toLowerCase();
+  const camel = (t: string) => t.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  const action = camel(tool.slice(tool.lastIndexOf('__') + 2));
+  if (/^(list|get|describe|read|search|show|fetch|view)([^a-z]|$)/.test(action)) return 0;
   const isRunbook = /rollback|runbook/.test(action);
-  const isRelease = !isRunbook && /release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch/.test(action);
+  const isRelease = !isRunbook && /release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch|sync|run|trigger|execute|migrate|invoke|terminate/.test(action);
   if (!isRelease && !isRunbook) return 0;
-  const hay = `${tool} ${JSON.stringify(payload.tool_input ?? {})}`.toLowerCase();
+  const hay = camel(`${tool} ${JSON.stringify(payload.tool_input ?? {})}`);
   if (!/(^|[^a-z0-9])(prod|production)[0-9]*([^a-z0-9]|$)/.test(hay)) return 0;
   const cwd = payload.cwd || process.cwd();
   const top = gitTop(cwd);

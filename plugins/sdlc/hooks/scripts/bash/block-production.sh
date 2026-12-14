@@ -174,7 +174,7 @@ if shell_var_command "$text"; then
   { echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"; echo "Problem: The command runs a program from a variable or a substitution. It names production. The hook cannot tell what it deploys."; echo "Fix: Write the deploy command out as its own command. The release manager or the incident commander confirms the target."; echo "Retry: Make the fix yourself, then run the command again one time. The rewritten command passes the same production gate. When the same block repeats, stop and show this message to the release manager or the incident commander."; } >&2
   exit 2
 fi
-printf '%s\n%s' "$lower" "$ref_lower" | grep -Eq 'deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|git( +[^ ]+)* +push( |$)' || exit 0
+printf '%s\n%s' "$lower" "$ref_lower" | grep -Eq 'deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|gh( +[^ ]+)* +workflow +run|git( +[^ ]+)* +push( |$)' || exit 0
 
 ro_verbs() {
   printf '%s' "$ro_args" | grep -Eq "$2" && return 1
