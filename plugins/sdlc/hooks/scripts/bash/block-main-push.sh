@@ -23,15 +23,20 @@ shell_self_auth "$scan" && block "The command invokes a human-only approval or g
 segments=$(shell_segments "$scan")
 lower_segments=$(printf '%s\n' "$segments" | tr 'A-Z' 'a-z')
 seg_has() { printf '%s\n' "$lower_segments" | grep -Eq "$1"; }
+seg_both() { printf '%s\n' "$lower_segments" | grep -E "$1" | grep -Eq "$2"; }
+seg_not() { printf '%s\n' "$lower_segments" | grep -E "$1" | grep -Evq "$2"; }
+cfg_read=' (--get[a-z-]*|--list|-l)( |=|$)'
+cfg_write=' --?(unset|unset-all|add|replace-all|remove-section|rename-section|edit|e)( |=|$)'
+cfg_set() { seg_not "(^|[^a-z0-9_.-])git( +[^ ]+)* +config( +[^ ]+)* +$1(( +-[^ ]+)* +[^ -]|=)" "$cfg_read" || seg_both "(^|[^a-z0-9_.-])git( +[^ ]+)* +config( +[^ ]+)* +$1" "$cfg_write"; }
 
 if seg_has '(gh|push|merge|review|alias|remote|config|branch|send-pack|receive-pack|exec-path|mirror|api\.github\.com)'; then
-  seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +pr( +-[^ ]+( +[^ -][^ ]*)?)* +merge( |$)' && ! seg_has ' (--help|-h)( |$)' && block "gh pr merge merges a pull request. The code owner merges." "" "$retry_person"
+  seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +pr( +-[^ ]+( +[^ -][^ ]*)?)* +merge( |$)' && block "gh pr merge merges a pull request. The code owner merges." "" "$retry_person"
   seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +pr( +[^ ]+)* +review( +[^ ]+)* +(--approve[^ ]*|-[a-z]*a[a-z]*)( |$)' && block "gh pr review --approve approves a pull request. The code owner approves." "Leave the review to the code owner." "$retry_person"
   seg_has '(^|[^a-z0-9_.-])gh +alias( |$)' && block "gh alias can hide a merge or an approval." "Run the gh command by its own name."
   seg_has '(^|[^a-z0-9_.-])git-(push|send-pack|http-push|receive-pack)( |$)|--exec-path' && block "The command runs a git transport binary by path or sets --exec-path. That bypasses the push checks." "Run git push by its own name."
   seg_has '(^|[ =])--mirror' && block "The command sets or runs a mirror. That pushes every local ref." "Push the branch <slug> by name."
   seg_has '(^|[^a-z0-9_.-])git( +[^ ]+)* +remote( +[^ ]+)* +(add|set-url|set-head|rename)( |$)' && block "The command changes a remote. That can send pushes to another repository." "Leave remote changes to the engineer." "$retry_person"
-  seg_has '(^|[^a-z0-9_.-])git( +[^ ]+)* +config( +[^ ]+)* +(core\.hookspath|alias\.[^ ]*|include\.[^ ]*|includeif\.[^ ]*) +[^ ]' && block "The command changes the hook path, an alias, or an included config. That can move the checks." "Leave git configuration changes to the engineer." "$retry_person"
+  cfg_set '(core\.hookspath|alias\.[^ ]*|include\.[^ ]*|includeif\.[^ ]*)' && block "The command changes the hook path, an alias, or an included config. That can move the checks." "Leave git configuration changes to the engineer." "$retry_person"
   seg_has '(^|[^a-z0-9_.-])git( +[^ ]+)* +config( +[^ ]+)* +remote\.[^ ]+ +[^ ]' && block "The command sets a remote option, such as mirror or url. That changes where pushes go." "Leave remote configuration changes to the engineer." "$retry_person"
   printf '%s\n' "$scan" | grep -Eqi '(^|[^a-z0-9_.-])gh( +-[^ ]+)* +(pr|issue|release|repo) +[$`{]' && block "The gh command takes its subcommand from a variable or a substitution, so the hook cannot tell what it runs." "Run the gh command by its own name."
   seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*(merges|/merge|git/refs)' && block "The gh api call merges a pull request or moves a branch. The code owner merges." "" "$retry_person"
@@ -55,7 +60,7 @@ if seg_has '(gh|push|merge|review|alias|remote|config|branch|send-pack|receive-p
   printf '%s\n' "$scan" | tr -d "'\"\\\\" | tr 'A-Z' 'a-z' | grep -Eq '(^|[^a-z0-9_.-])(curl|wget|http|https|node|python3?|ruby|perl|php)([^;&|\n]*)api\.github\.com[^;&|\n]*(merge|git/refs|reviews|graphql|/contents/|/branches/|/rulesets|/deployments|/releases|/actions/workflows/[^ ]+/dispatches)' && block "The request merges, approves, deploys, or moves a branch through the GitHub API. The code owner merges." "" "$retry_person"
   seg_has '(^|[^a-z0-9_.-])git( +[^ ]+)* +(send-pack|http-push)( |$)' && block "git send-pack and git http-push update remote branches without the push checks."
   seg_has '(^|[^a-z0-9_.-])git( +[^ ]+)* +subtree( +[^ ]+)* +push( |$)' && block "git subtree push updates a remote branch without the push checks."
-  seg_has '(^|[^a-z0-9_.-])git( +[^ ]+)* +config( .*)? (remote\.[^ ]+\.push|push\.[^ ]+|branch\.[^ ]+\.(merge|remote|pushremote)|remote\.pushdefault)( +[^ ]|=)' && block "The command changes where git pushes." "Leave the push configuration to the engineer." "$retry_person"
+  cfg_set '(remote\.[^ ]+\.push|push\.[^ ]+|branch\.[^ ]+\.(merge|remote|pushremote)|remote\.pushdefault)' && block "The command changes where git pushes." "Leave the push configuration to the engineer." "$retry_person"
   seg_has '(^|[^a-z0-9_.-])git( +[^ ]+)* +branch( .*)? (-u|--set-upstream-to)( |=)' && block "The command changes the branch a push goes to." "Leave the upstream to the engineer. Push with \`git push -u origin <slug>\`."
 fi
 shell_git_alias "$scan" && block "The command defines a git alias. An alias can hide a push." "Run the git subcommand by its own name."

@@ -1050,8 +1050,8 @@ function stripQuotedMessages(cmd: string): string {
     })
     .replace(/(\bgit\b[^;&|\n]*?\s(?:commit|tag|merge|stash|notes|revert)\b[^;&|\n]*?\s(?:-[A-Za-z]*m|--message)(?:\s+|=))("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE')
     .replace(/(\bgh\b[^;&|\n]*?\s(?:pr|issue|release)\b[^;&|\n]*?\s(?:-b|--body|-t|--title|--notes)(?:\s+|=))("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE')
-    .replace(/((?:^|[;&|(\n])[ \t]*(?:echo|printf)\b)(?:[ \t]+(?:"(?:[^"\\$`]|\\.)*"|'[^']*'|[^\s;&|<>"'$`]+))+[ \t]*(?=$|[;&\n)])/g, '$1 MESSAGE')
-    .replace(/(\b(?:grep|egrep|fgrep|rg)\b[^;&|\n]*?\s)("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE');
+    .replace(/((?:^|[;&|(\n])[ \t]*(?:echo|printf)\b)(?:[ \t]+(?:"(?:[^"\\$`]|\\.)*"|'[^']*'|[^\s;&|<>"'$`]+))+[ \t]*(?=$|[;&\n)])/g, (m, p1) => (/[<>]|\bexec\b/.test(norm) ? m : `${p1} MESSAGE`))
+    .replace(/(\b(?:grep|egrep|fgrep|rg)\b[^;&|\n]*?\s)("(?:[^"\\$`]|\\.)*"|'[^']*')/g, (m, p1) => (/[<>]|\bexec\b|--pre\b/.test(norm) ? m : `${p1}MESSAGE`));
 }
 
 function splitShellSegments(text: string): string[] {
@@ -1472,7 +1472,7 @@ function runnerText(cmd: string, cwd: string): string {
   let prev = '';
   for (const word of cmd.replace(/--body-file[ \t]+[^\s;&|()<>]+/g, '--body-file').replace(/\n/g, ' ; ').split(/\s+/).filter(Boolean)) {
     let w = strip(word);
-    let isScript = /^(sh|bash|zsh|source|\.|node|bun|deno|tsx|python|python3|python3\.[0-9]+|ruby|perl|-f|--file|--makefile)$/.test(prev);
+    let isScript = /^(sh|bash|zsh|source|\.|node|bun|deno|tsx|python|python3|python3\.[0-9]+|ruby|perl|-f|--file|--makefile|--pre)$/.test(prev);
     const eq = /^--(?:file|makefile)=(.*)$/.exec(w);
     if (eq) {
       w = eq[1];
@@ -1483,6 +1483,14 @@ function runnerText(cmd: string, cwd: string): string {
     prev = w;
   }
   return out;
+}
+
+function configWrites(args: string[]): boolean {
+  const key = args.findIndex((a) => /^(core\.hookspath|alias\.|include\.|includeif\.|remote\.|push\.|branch\..*\.(merge|remote|pushremote))/i.test(a));
+  if (key < 0) return false;
+  if (args.some((a) => /^--?(unset|unset-all|add|replace-all|remove-section|rename-section|edit|e)$/.test(a))) return true;
+  if (args.some((a) => /^(--get(-all|-regexp|-urlmatch)?|--list|-l)$/.test(a))) return false;
+  return args[key].includes('=') || args.slice(key + 1).some((a) => !a.startsWith('-'));
 }
 
 export function runBash(raw: string): number {
@@ -1574,7 +1582,7 @@ export function runBash(raw: string): number {
     if (/(^|[^a-z0-9_.-])gh\b[^;&|\n]*(review|merge|api)[^;&|\n]*[\$`]/i.test(seg)) {
       return blockBash(cmd, 'The gh command takes a review, merge, or API argument from a variable or a substitution.', 'Run the gh command with its arguments written out.');
     }
-    if (/(^|[^a-z0-9_.-])git\b[^;&|\n]*\s-c\s*alias\.|(^|[^a-z0-9_.-])git\b[^;&|\n]*\sconfig\b[^;&|\n]*\salias\.\S*\s+\S/i.test(cleanSeg)) {
+    if (/(^|[^a-z0-9_.-])git\b[^;&|\n]*\s-c\s*alias\./i.test(cleanSeg)) {
       return blockBash(cmd, 'The command defines a git alias. An alias can hide a guarded git command.', 'Run the git subcommand by its own name.');
     }
   }
@@ -1643,7 +1651,7 @@ export function runBash(raw: string): number {
     const toks = tokenizeSimple(seg);
     const segTop = gitTop(segDirs[idx] || cwd) || top;
 
-    if (/(^|[^a-z0-9_.-])gh(\s+\S+)*\s+pr(\s+-\S+(\s+[^\s-]\S*)?)*\s+merge(\s|$)/i.test(cleanSeg) && !/\s(--help|-h)(\s|$)/.test(cleanSeg)) {
+    if (/(^|[^a-z0-9_.-])gh(\s+\S+)*\s+pr(\s+-\S+(\s+[^\s-]\S*)?)*\s+merge(\s|$)/i.test(cleanSeg)) {
       return blockBash(cmd, 'gh pr merge merges a pull request. The code owner merges.', 'Open a pull request and leave merging to the code owner.', RETRY_PERSON);
     }
     if (/\bgh\b[^;&|\n]*\bpr\b[^;&|\n]*\breview\b[^;&|\n]*(--approve|\s-[a-z]*a[a-z]*\b)/i.test(cleanSeg)) {
@@ -1683,7 +1691,7 @@ export function runBash(raw: string): number {
     if (g.globals.some((a) => /^--(git-dir|work-tree)(=|$)/.test(a))) {
       return blockBash(cmd, 'The command sets --git-dir or --work-tree, moving git outside the checked repository.', 'Run git from inside the repository without --git-dir or --work-tree.');
     }
-    if (g.globals.some((a) => /^alias\./i.test(a)) || (g.sub === 'config' && !g.args.some((a) => /^(--get(-all|-regexp|-urlmatch)?|--list|-l)$/.test(a)) && g.args.some((a, i) => /^(core\.hookspath|alias\.|include\.|includeif\.|remote\.|push\.|branch\..*\.(merge|remote|pushremote))/i.test(a) && (a.includes('=') || i < g.args.length - 1)))) {
+    if (g.globals.some((a) => /^alias\./i.test(a)) || (g.sub === 'config' && configWrites(g.args))) {
       return blockBash(cmd, 'The command modifies git hooks, aliases, or push/remote configuration.', 'Leave git configuration changes to the engineer.', RETRY_PERSON);
     }
     if (g.sub === 'remote' && g.args.some((a) => /^(add|set-url|set-head|rename)$/i.test(a))) {

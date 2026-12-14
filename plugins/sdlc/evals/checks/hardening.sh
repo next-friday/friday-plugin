@@ -179,7 +179,8 @@ for obf in 'if true; then gh pr create --title x --body y; fi' '! gh pr create -
   expect 2 "The gate missed: $obf" hd_cmd "$obf" "$S1" "$HOOKS/process/gate.sh"
 done
 mkdir -p "$S1/intent/feat"
-for bad in "(echo 'Accepted by: Alice') >> intent/feat/plan.md" "exec > intent/feat/plan.md; echo 'Accepted by: Alice'" "rg --pre 'git push --force origin main' x" 'ls -h && gh pr merge 1' 'gh pr merge 1 --subject "add -h"' 'git config --unset core.hooksPath' 'git config core.hooksPath --unset' 'git config --unset-all alias.p'; do
+printf 'git push --force origin main\n' > "$S1/push.sh"
+for bad in "(echo 'Accepted by: Alice') >> intent/feat/plan.md" "exec > intent/feat/plan.md; echo 'Accepted by: Alice'" 'rg --pre ./push.sh x' 'ls -h && gh pr merge 1' 'gh pr merge 1 --subject "add -h"' 'git config --unset core.hooksPath' 'git config core.hooksPath --unset' 'git config --unset-all alias.p'; do
   expect 2 "A command passed the hooks: $bad" hd_cmd "$bad" "$S1" "$HOOKS/dispatch/bash.sh"
 done
 for ok in 'echo "git push --force origin main"' 'grep -n "gh pr merge" README.md' 'git config --get core.hooksPath' 'git config alias.co --show-origin' 'git config --get alias.co push' 'gh pr list --label merge' 'git commit --allow-empty -uno -m "chore(p): x"'; do
