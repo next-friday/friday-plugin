@@ -16,8 +16,8 @@ for case_dir in "$EVALS"/*/; do
 done
 [ "$count" -eq 15 ] || fail "Expected 15 eval cases, found $count"
 
-thai=$(cd "$ROOT/../.." && git ls-files -z -co --exclude-standard | xargs -0 perl -ne 'print "$ARGV:$. " if /\xE0[\xB8\xB9]/ && -T $ARGV; close ARGV if eof')
-[ -z "$thai" ] || fail "Write the repository in English. Thai text at: $thai"
+letters=$(cd "$ROOT/../.." && git ls-files -z -co --exclude-standard | xargs -0 perl -CSD -ne 'print "$ARGV:$. " if -T $ARGV && /[^\x00-\x7F\x{3C3}]/ && /(?=[^\x00-\x7F\x{3C3}])\p{L}/; close ARGV if eof')
+[ -z "$letters" ] || fail "Write the repository in English. A letter outside ASCII is at: $letters"
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

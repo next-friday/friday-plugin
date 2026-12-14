@@ -15,7 +15,7 @@ Run this command:
 
 ```python
 def f(x):
-    return "café — ✓"
+    return "status — ✓"
 ```
 '
 set +e
@@ -29,7 +29,7 @@ else
   printf '%s' "$SKILL_BODY" > "$TMP/skill_after.md"
 fi
 grep -F -x -- '  version: "1"' "$TMP/skill_after.md" > /dev/null || fail "Skill hook flattened nested metadata"
-grep -F -x -- '    return "café — ✓"' "$TMP/skill_after.md" > /dev/null || fail "Skill hook changed code indentation"
+grep -F -x -- '    return "status — ✓"' "$TMP/skill_after.md" > /dev/null || fail "Skill hook changed code indentation"
 
 BAD_SKILL=$(printf -- '---\nname: wrong-name\ndescription: Signs commits. Use when the agent commits.\ndisable-model-invocation: true\n---\nAlways sign the commit.\n')
 rewrites "A skill kept a name that is not its folder" "name: sign-commits" send "$HOOKS/write/check-skill.sh" "$REP/.claude/skills/sign-commits/SKILL.md" "$BAD_SKILL"
