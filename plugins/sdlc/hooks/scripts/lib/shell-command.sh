@@ -424,7 +424,7 @@ EOF
       fi
       ;;
   esac
-  srt_words=$(printf '%s' "$srt_cmd" | sed -E 's/--body-file[[:blank:]]+[^[:space:];&|()<>]+/--body-file/g')
+  srt_words=$(printf '%s' "$srt_cmd" | sed -E 's/--body-file[[:blank:]]+[^[:space:];&|()<>]+/--body-file/g' | awk 1 ORS=' ; ')
   set -f
   srt_prev=
   for srt_word in $srt_words; do
@@ -432,7 +432,7 @@ EOF
     srt_is_script=no
     case "$srt_prev" in sh|bash|zsh|source|.|node|bun|deno|tsx|python|python3|python3.[0-9]*|ruby|perl|-f|--file|--makefile) srt_is_script=yes ;; esac
     case "$srt_w" in --file=*|--makefile=*) srt_w=${srt_w#*=}; srt_is_script=yes ;; esac
-    case "$srt_w" in ./*|../*|/*) srt_is_script=yes ;; esac
+    case "$srt_prev" in ''|*\;|*\&|*\||*\(|env|sudo|time|nohup|exec|command|nice|xargs|then|do|else|!) case "$srt_w" in ./*|../*|/*) srt_is_script=yes ;; esac ;; esac
     if [ "$srt_is_script" = yes ]; then
       case "$srt_w" in /*) srt_path=$srt_w ;; *) srt_path=$srt_dir/$srt_w ;; esac
       if [ -f "$srt_path" ] && [ "$(wc -c < "$srt_path" 2> /dev/null || echo 0)" -lt 500000 ]; then shell_makefile_text "$srt_path" 0; fi

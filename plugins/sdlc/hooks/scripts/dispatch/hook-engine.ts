@@ -1435,6 +1435,56 @@ function normalizeCommandWords(cmd: string): string {
     .replace(/(^|[\s;&|(`{/])(git|gh)(?=[\s;&|)}]|$)/gi, (_m, lead: string, word: string) => lead + word.toLowerCase());
 }
 
+function makefileText(file: string, depth: number): string {
+  if (depth >= 4 || !fs.existsSync(file) || !fs.statSync(file).isFile() || fs.statSync(file).size >= 500000) return '';
+  const text = fs.readFileSync(file, 'utf8');
+  let out = text + '\n';
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^-?include\s+(.*)$/.exec(line);
+    if (!m) continue;
+    for (const inc of m[1].split(/\s+/).filter(Boolean)) out += makefileText(path.isAbsolute(inc) ? inc : path.join(path.dirname(file), inc), depth + 1);
+  }
+  return out;
+}
+
+function runnerText(cmd: string, cwd: string): string {
+  let dir = cwd;
+  const strip = (w: string) => w.replace(/["']/g, '');
+  const cdFirst = /^cd\s+([^\s;&|]+)/.exec(cmd);
+  if (cdFirst) dir = path.resolve(dir, strip(cdFirst[1]));
+  const padded = ` ${cmd} `;
+  let out = '';
+  if (padded.includes(' make ')) {
+    const makeDirs = [dir];
+    for (const m of cmd.matchAll(/(?:^|\s)(?:-C\s+|--directory[= ])([^\s;&|)]+)/g)) makeDirs.push(path.resolve(dir, strip(m[1])));
+    for (const d of makeDirs) for (const f of ['Makefile', 'makefile', 'GNUmakefile']) out += makefileText(path.join(d, f), 0);
+  }
+  if (padded.includes(' just ')) out += makefileText(path.join(dir, 'justfile'), 3);
+  if (padded.includes(' task ')) out += makefileText(path.join(dir, 'Taskfile.yml'), 3);
+  if (/ (npm|yarn|pnpm) /.test(padded) && fs.existsSync(path.join(dir, 'package.json'))) {
+    try {
+      const scripts = (JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as { scripts?: Record<string, unknown> }).scripts || {};
+      for (const w of cmd.split(/\s+/).map(strip)) if (typeof scripts[w] === 'string') out += `${scripts[w]}\n`;
+    } catch {
+      out += '';
+    }
+  }
+  let prev = '';
+  for (const word of cmd.replace(/--body-file[ \t]+[^\s;&|()<>]+/g, '--body-file').replace(/\n/g, ' ; ').split(/\s+/).filter(Boolean)) {
+    let w = strip(word);
+    let isScript = /^(sh|bash|zsh|source|\.|node|bun|deno|tsx|python|python3|python3\.[0-9]+|ruby|perl|-f|--file|--makefile)$/.test(prev);
+    const eq = /^--(?:file|makefile)=(.*)$/.exec(w);
+    if (eq) {
+      w = eq[1];
+      isScript = true;
+    }
+    if (/^(|.*[;&|(]|env|sudo|time|nohup|exec|command|nice|xargs|then|do|else|!)$/.test(prev) && /^(\.\.?\/|\/)/.test(w)) isScript = true;
+    if (isScript) out += makefileText(path.isAbsolute(w) ? w : path.join(dir, w), 0);
+    prev = w;
+  }
+  return out;
+}
+
 export function runBash(raw: string): number {
   if (!raw || !raw.trim()) {
     return blockBash('', 'The hook received no input from the editor.', 'Run the command again.');
@@ -1529,12 +1579,22 @@ export function runBash(raw: string): number {
     }
   }
 
+  const refText = runnerText(scan, cwd);
+  const refLow = refText.toLowerCase().replace(/['"\\]/g, '');
+  if (/(^|[^a-z0-9_.-])git( +-[^ ]+)* +push( |$)|(^|[^a-z0-9_.-])gh +pr +(merge|review)|gh +api +.*(merge|reviews)/im.test(refText)) {
+    return blockBash(cmd, 'The command runs a Makefile, justfile, Taskfile, package.json script, or script file that runs git push or a pull request action. The hook cannot check steps inside that file.', 'Run the push as its own command: `git push -u origin <slug>`.');
+  }
+  if (/(^|[^a-z0-9_.-])git( +-[^ ]+)* +(commit|cherry-pick|rebase|revert|am|reset|checkout|switch|merge|pull|update-ref|commit-tree|branch|fetch)( |$)/m.test(refText) && isSdlcRepo(top)) {
+    return blockBash(cmd, 'The command runs a Makefile, justfile, Taskfile, package.json script, or script file. That file changes git history or the branch. The hook cannot check those steps against the plan.', 'Run the git step as its own command, so the plan check can read it.');
+  }
+
   const hasMeta = /[()`$<>&\n]/.test(scan.replace(/&&|\|\|/g, ';'));
   const allReadOnly = !hasMeta && scanSegs.length > 0 && scanSegs.every((s) => isSegmentReadOnly(s));
   const declaredProd = tops.flatMap((t) => extractSdlcProdTargets(t));
-  const declaredHit = declaredProd.some((t) => unquotedLow.includes(t));
-  const prodMention = declaredHit || /(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)/.test(unquotedLow);
-  const deployVerb = declaredHit || /(deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|\bgit\b[^;&|\n]*\bpush\b)/.test(unquotedLow);
+  const prodHay = `${unquotedLow}\n${refLow}`;
+  const declaredHit = declaredProd.some((t) => prodHay.includes(t));
+  const prodMention = declaredHit || /(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)/.test(prodHay);
+  const deployVerb = declaredHit || /(deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|\bgit\b[^;&|\n]*\bpush\b)/.test(prodHay);
 
   if (prodMention && deployVerb && !allReadOnly) {
     let seenNonCd = false;
