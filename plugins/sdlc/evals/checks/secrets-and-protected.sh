@@ -1,23 +1,25 @@
 
 SP="$TMP/sec-prot"
 mkdir -p "$SP/app"
+DASH=-----
+SK=sk
 
 expect 2 "A write with an AWS key was not blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/config.ts" "const key = \"$AWS_KEY\""
 grep -F "an AWS access key on line 1" "$TMP/err" > /dev/null || fail "Secret block message does not name the kind and line"
 grep -F "$AWS_KEY" "$TMP/err" > /dev/null && fail "Secret block message prints the value"
-expect 0 "A documented example key was blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/config.ts" 'const key = "AKIAIOSFODNN7EXAMPLE"'
-expect 2 "A write with a private key was not blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/id" '-----BEGIN OPENSSH PRIVATE KEY-----'
+expect 0 "A documented example key was blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/config.ts" 'const key = "AKIAIOSFODNN7''EXAMPLE"'
+expect 2 "A write with a private key was not blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/id" "$DASH""BEGIN OPENSSH PRIVATE KEY$DASH"
 expect 2 "A password value was not blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/db.ts" 'const password = "hunter2hunter2"'
 expect 2 "A password in a URL was not blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/.env" 'DATABASE_URL=postgres://app:s3cretpass@db/app'
 expect 2 "EXAMPLE on the same line got a key through" send "$HOOKS/write/check-secrets.sh" "$SP/app/config.ts" "const key = \"$AWS_KEY\" // EXAMPLE"
 expect 0 "A password read from the environment was blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/db.ts" 'const password = process.env.DB_PASSWORD'
 
-expect 2 "A PGP private key block was not blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/key.asc" '-----BEGIN PGP PRIVATE KEY BLOCK-----'
-expect 2 "An AWS secret access key was not blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/.env" 'aws_secret_access_key = "Zx9Qw8Er7Ty6Ui5Op4As3Df2Gh1Jk0LzXcVbNm12"'
+expect 2 "A PGP private key block was not blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/key.asc" "$DASH""BEGIN PGP PRIVATE KEY BLOCK$DASH"
+expect 2 "An AWS secret access key was not blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/.env" "aws_secret_access_key = \"$(printf 'Zx9Qw8Er7T%.0s' 1 2 3 4)\""
 expect 0 "A CSS class with sk- was blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/a.css" '.task-list-item-checkbox-container-wrapper-element-a {}'
 
-printf 'token=ghp_aB3dE5fG7hJ9kL1mN3pQ5r\n' > "$SP/app/split.env"
-expect 2 "Two edits that join a token got it through" run_edit_hook check-secrets.sh "$SP/app/split.env" 'Q5r' 'Q5rS7tU9vW1xY3zA5'
+printf 'token=ghp_%sZ\n' "$(printf 'a1%.0s' 1 2 3 4 5 6 7 8 9 10 11)" > "$SP/app/split.env"
+expect 2 "Two edits that join a token got it through" run_edit_hook check-secrets.sh "$SP/app/split.env" 'Z' "Z$(printf 'b2%.0s' 1 2 3 4 5 6 7)"
 printf 'old = "%s"\nx=1\n' "$AWS_KEY" > "$SP/app/old.env"
 expect 0 "An edit beside a credential already in the file was blocked" run_edit_hook check-secrets.sh "$SP/app/old.env" 'x=1' 'x=2'
 
@@ -29,13 +31,13 @@ expect 0 "A password label was blocked" send "$HOOKS/write/check-secrets.sh" "$S
 expect 0 "A secret name was blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/github.ts" 'token: { secretName: "GITHUB_TOKEN" }'
 expect 2 "A notebook cell got a key through" notebook_edit check-secrets.sh "$SP/app/a.ipynb" "key = \"$AWS_KEY\""
 
-for line in 'const k = "sk-ant-api03-abcDEF123456ghiJKL789012mnoPQR345678stu"' 'const k = "sk-proj-abc-def1234567890abcdefghijklmnop"' 'headers: { Authorization: "Bearer abcDEF1234567890xyzQRS" }' 'const p = process.env.DB_PASSWORD || "hunter2hunter2x9"' 'db_pass = "Zq8xLm2Pw9Rt"' 'x-api-key: Ab12Cd34Ef56Gh78'; do
+for line in "const k = \"$SK-ant-api03-$(printf 'aB3%.0s' 1 2 3 4 5 6 7 8 9 10 11)\"" "const k = \"$SK-proj-abc-$(printf 'd4e%.0s' 1 2 3 4 5 6 7 8 9)\"" 'headers: { Authorization: "Bearer abcDEF1234567890xyzQRS" }' 'const p = process.env.DB_PASSWORD || "hunter2hunter2x9"' 'db_pass = "Zq8xLm2Pw9Rt"' 'x-api-key: Ab12Cd34Ef56Gh78'; do
   expect 2 "This credential was not blocked: $line" send "$HOOKS/write/check-secrets.sh" "$SP/app/creds.ts" "$line"
 done
 for line in 'secret_arn = "arn:aws:secretsmanager:us-east-1:123:secret:db"' 'password: "test_password_123"' 'const tokenType = "bearer_token_v2"' '.sk-button-primary-container-wrapper-12345678 {}'; do
   expect 0 "This value that holds no secret was blocked: $line" send "$HOOKS/write/check-secrets.sh" "$SP/app/creds.ts" "$line"
 done
-printf 'k = "AKIAQ3EGRT7K\nXP4MZB2W"\n' > "$SP/app/split.ts"
+printf 'k = "%s\n%s"\n' "${AWS_KEY%????????}" "${AWS_KEY#????????????}" > "$SP/app/split.ts"
 expect 2 "An edit that joins a split key was not blocked" run_edit_hook check-secrets.sh "$SP/app/split.ts" "$NL" ''
 expect 2 "A typed password literal passed" send "$HOOKS/write/check-secrets.sh" "$SP/app/a.ts" 'const password: string = "hunter2hunter2"'
 expect 0 "A typed password read from the environment was blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/a.ts" 'const password: string = process.env.DB_PASSWORD'

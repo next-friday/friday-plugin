@@ -42,7 +42,7 @@ for tool in sh bash cat grep sed awk mktemp cmp basename dirname tr rm perl cut 
 done
 
 set +e
-printf '%s' '{"tool_input":{"file_path":"/repo/src/k.ts","content":"key = AKIAQ3EGRT7KXP4MZB2W"}}' | env PATH="$NOJQ_PERL" sh "$HOOKS/write/check-secrets.sh" > /dev/null 2>"$TMP/err"
+printf '{"tool_input":{"file_path":"/repo/src/k.ts","content":"key = %s"}}' "$AWS_KEY" | env PATH="$NOJQ_PERL" sh "$HOOKS/write/check-secrets.sh" > /dev/null 2>"$TMP/err"
 code=$?
 set -e
 [ "$code" -eq 2 ] || fail "A credential passed the secrets hook without jq"
