@@ -1,6 +1,6 @@
 ---
 name: help
-description: Router skill that inspects repository state, names the exact next sdlc command or human acceptance step, and explains hook blocks without modifying files.
+description: Reads the repository state, names the one next sdlc command or human acceptance step, and explains a hook block. Changes no file.
 argument-hint: "[<pasted-hook-block-or-question>]"
 disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, AskUserQuestion, Bash(git branch --show-current), Bash(git status:*), Bash(git show:*), Bash(git cat-file:*), Bash(git symbolic-ref --short refs/remotes/origin/HEAD), Bash(gh auth status:*), Bash(gh pr list:*), Bash(command -v:*)

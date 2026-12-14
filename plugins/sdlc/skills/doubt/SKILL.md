@@ -1,6 +1,6 @@
 ---
 name: doubt
-description: Adversarial pre-mortem and assumption challenger that red-teams an intent, spec, plan, or diff in a fresh read-only context before code or merge.
+description: Red-teams an intent, spec, plan, or diff in a fresh read-only context before code or merge, and prints findings only.
 argument-hint: "[<slug|diff>]"
 disable-model-invocation: true
 context: fork
@@ -68,5 +68,5 @@ End with one line naming the owner who decides next and the exact `/sdlc:` comma
 ## Guardrails
 
 - Keep the repository untouched. Never create, edit, or delete files, and never commit or push.
-- Ground every finding in the actual files or diff you read. Never invent file paths, symbols, or behavior you did not observe.
+- Ground every finding in a file or a diff that you read. Cite only the paths, symbols, and behavior that you observed.
 - Keep findings sharp and bounded. Report concrete failure scenarios only, and write `No finding.` when a heading has none.

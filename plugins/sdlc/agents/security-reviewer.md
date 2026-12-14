@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Threat-led read-only security reviewer that checks diffs and plans against STRIDE and OWASP failure modes before approval or merge.
+description: Checks a diff or a plan against STRIDE and OWASP failure modes before approval or merge, and reports only.
 tools: Read, Grep, Glob, Bash(git diff:*), Bash(git show:*), Bash(git log:*), Bash(git status:*), Bash(git symbolic-ref --short refs/remotes/origin/HEAD)
 disallowedTools: Write, Edit, MultiEdit, NotebookEdit
 maxTurns: 20
