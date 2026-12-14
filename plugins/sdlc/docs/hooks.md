@@ -205,7 +205,7 @@ The hooks match commands and file writes by pattern.
 The Check guard reads the `- Check:` line only, so an edit to the script that the line runs passes.
 The suppression gate trusts a `@generated` marker in the first five lines of a new file that a push sends, so a generator run through the shell can write one.
 An offline merge trusts the local `origin` ref, which a `git update-ref` outside an sdlc repository rule can move.
-A pattern cannot follow a command that hides its words.
+A pattern cannot match a command that builds its words when it runs.
 These forms pass the hooks:
 
 - A program name that a glob builds, such as `/usr/bin/gi? push`, or a copy or symlink of `git` under another name.
@@ -355,7 +355,7 @@ The gate does not judge whether the text is true or useful.
 
 The format gate runs on `git push`, `gh pr create`, and the pull request tool call.
 It runs the write checks on each `intent.md`, `spec.md`, `plan.md`, and incident file that the branch adds or changes.
-It reads the committed file, so a file written by a shell command is checked too.
+It reads the committed file, so it also checks a file that a shell command writes.
 It checks the format only. The write hook keeps the branch and acceptance checks.
 It blocks and does not apply the repairs of the write hook.
 It needs `jq`.

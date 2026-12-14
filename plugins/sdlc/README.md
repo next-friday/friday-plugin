@@ -93,7 +93,7 @@ Nine commands support the loop:
 
 ## Where the files go
 
-Intent, spec, and plan for one change live in `intent/<slug>/`.
+Intent, spec, and plan for one change are in `intent/<slug>/`.
 `<slug>` is lowercase words joined by single hyphens.
 The git branch name is `<slug>`.
 The agent writes `intent.md` in the originator's language (with English template headings) and writes `spec.md`, `plan.md`, and other artifacts in English on that branch.

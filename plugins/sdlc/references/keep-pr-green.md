@@ -4,7 +4,7 @@ Keep the pull request that this command opens green.
 Stop where a person's decision begins.
 The scope is `plan.md` when the change has one.
 Otherwise the scope is the change that the pull request describes.
-The decider is fixed by finding type.
+The finding type sets the decider.
 A finding on security, privacy, auth, billing, data, or migration, or a finding of high severity, goes to the tech lead.
 A finding on policy or on an area of concern goes to the policy owner.
 A comment that asks to change the scope, and a finding that is new or unclear, goes to the product owner.

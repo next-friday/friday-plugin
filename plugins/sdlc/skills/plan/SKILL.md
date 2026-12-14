@@ -35,7 +35,7 @@ The hook blocks the write when Files that change, Order of work, Risks, or Proof
 The hook blocks the write when Proof has no `Command:` line or no `Pass shows:` line.
 
 The person who runs this command passes the slug as the argument, such as `/sdlc:plan pay-status`.
-When no argument is passed, the slug is the current git branch name, when that name is a slug.
+When the person passes no argument, the slug is the current git branch name, when that name is a slug.
 When neither exists, ask the person who runs this command for the slug through the question UI.
 The file path is `intent/<slug>/plan.md`, next to the accepted intent and spec.
 The git branch name is `<slug>`.

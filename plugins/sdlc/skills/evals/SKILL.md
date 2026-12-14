@@ -28,7 +28,7 @@ The checks are these:
 - The agent followed the named policy.
 
 The rate falls when this run's pass rate is lower than the suite's last recorded rate.
-The recorded rates live in `evals/results.jsonl`, one line per run.
+The recorded rates are in `evals/results.jsonl`, one line per run.
 Each line has `date`, `commit`, `passed`, and `total`.
 The team that owns the change reviews a fallen pass rate before that change merges.
 The workflow fails when the pass rate stays below the last recorded rate after it adds `EVAL_TOLERANCE` cases for model noise.
@@ -40,7 +40,7 @@ Each case is one `evals/*.json` file with a `prompt` and a `checks` list.
 A case from a shipped incident has `"source": "incident"`.
 A case from a recurring review finding has `"source": "review"`.
 When `CLAUDE.md`, `AGENTS.md`, a skill, a hook, a prompt, or the model changes, run the suite.
-In a product repo, skills, hooks, and settings live under `.claude/`.
+In a product repo, skills, hooks, and settings are under `.claude/`.
 The `pull_request` trigger fires on every pull request, so the required check always reports.
 The scope step runs the suite only when the pull request changes `CLAUDE.md`, `AGENTS.md`, or `.claude/**`.
 The workflow also runs the suite every Monday at 02:00 UTC, and that run catches a model change.

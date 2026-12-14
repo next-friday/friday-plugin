@@ -23,7 +23,7 @@ The hook rewrites the file to the headings below, in English.
 It blocks the write when `intent.md` is not accepted, or when Requirements, Design, or How each constraint in the intent is met has no answer.
 
 The person who runs this command passes the slug as the argument, such as `/sdlc:spec pay-status`.
-When no argument is passed, the slug is the current git branch name, when that name is a slug.
+When the person passes no argument, the slug is the current git branch name, when that name is a slug.
 When neither exists, ask the person who runs this command for the slug through the question UI.
 The files are `intent/<slug>/intent.md` and `intent/<slug>/spec.md`.
 The git branch name is `<slug>`.

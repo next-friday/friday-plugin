@@ -111,8 +111,9 @@ The pipeline that runs the agent is an organization control, not a plugin file.
 ## Enable Auto mode for routine work
 
 The platform engineer enables Claude Code Auto mode after the controls have a track record.
-Auto mode uses a permission classifier to review each tool call in real time, allowing routine actions and blocking high-risk actions without skipping safety checks.
-Auto mode is distinct from `acceptEdits` and bypass-permissions mode. `acceptEdits` approves file edits only, and bypass-permissions mode disables permission checks.
+In Auto mode, a permission classifier reviews each tool call before it runs.
+The classifier allows routine actions and blocks high-risk actions, and the safety checks still run.
+Auto mode differs from `acceptEdits` and from bypass-permissions mode. `acceptEdits` approves file edits only, and bypass-permissions mode disables permission checks.
 Auto mode is the default for routine work, not for every change.
 Routine work has a tight `spec.md`, a narrow scope, and code the tests already cover.
 

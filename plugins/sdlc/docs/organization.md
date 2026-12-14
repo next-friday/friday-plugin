@@ -126,7 +126,7 @@ The sections below hold the full list from the playbook.
 - A CI job that starts the next command when an artifact merges.
   For example, a job drafts `spec.md` as a pull request when an intent merges.
 - A check run on each pull request that publishes the proof output, the findings, and the review severity tally as machine-readable JSON output.
-  The platform engineer and the tech lead own that check run, and it lives in `.github/workflows/`.
+  The platform engineer and the tech lead own that check run, and it is in `.github/workflows/`.
 - Branch protection that requires a code owner's approval and gives the agent no direct push to the default branch.
 - The managed Code Review service or `claude-code-action` in CI, with `@claude` on a review comment, and `@claude review` for a fresh review. [examples/workflows/pr-review-action.yml](../examples/workflows/pr-review-action.yml) shows a starting workflow.
 - Model calls through Bedrock, Vertex, or Foundry, where needed.

@@ -47,7 +47,7 @@ The git branch name is `<slug>`.
 Write that file on that branch.
 When a pull request is already in review, use it.
 The severity is the level on the finding.
-The control bands live in `bands.yaml` at the repo root.
+The control bands are in `bands.yaml` at the repo root.
 The service owner writes the file.
 The hook blocks the write when the file names no metric, or lacks a key or a tier action.
 The three tiers log at `1sigma`, diagnose at `2sigma`, and propose a pull request or runbook at `3sigma`:

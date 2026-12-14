@@ -43,7 +43,7 @@ Skip style nits and hypothetical worries with no concrete failure path.
 1. **Hidden assumptions.** Name each unstated belief about callers, data shape, ordering, permissions, or environment that breaks this change if false.
 2. **Failure modes and edge cases.** Test the design mentally against null or malformed input, partial failures, timeouts, retries, duplicate events, and concurrent writes.
 3. **Security, privacy, data, and billing blind spots.** Check authorization boundaries, untrusted input, secret handling, PII leaks, schema locks, and backward-incompatible migrations. When the target touches those areas, pair this pass with the read-only `security-reviewer` subagent (`sdlc:security-reviewer`) for deeper STRIDE and OWASP review.
-4. **Scope and verification gaps.** Check whether `Files that change` misses a coupled caller or config file, whether `Proof` actually proves the riskiest invariant, and whether negative tests exist.
+4. **Scope and verification gaps.** Check whether `Files that change` misses a coupled caller or config file, whether `Proof` proves the riskiest invariant, and whether negative tests exist.
 5. **Rollback and observability.** Check what observable signal proves the change failed in production, and whether the stated rollback restores data and behavior cleanly.
 
 ## Output

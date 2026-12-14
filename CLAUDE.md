@@ -32,7 +32,7 @@ Read the matching rule file before you edit these areas:
 
 The plugin implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Anthropic.
 Fifteen commands cover six stages: Plan, Design, Build, Test, Deploy, and Maintain.
-Two built-in subagents (`verifier`, edit-tool-restricted to report and save evidence only, and read-only `security-reviewer`) live under `plugins/sdlc/agents/`.
+Two built-in subagents (`verifier`, edit-tool-restricted to report and save evidence only, and read-only `security-reviewer`) are under `plugins/sdlc/agents/`.
 Each command drafts one artifact or runs one step, then stops for a human decision.
 Pre-tool hooks enforce the stage gates, commit conventions, protected paths, early scope-drift notices, repository templates, a passing Check command before a push, no new lint or test suppressions, and production approvals.
 The push gate checks the format of each changed intent, spec, plan, and incident file.
