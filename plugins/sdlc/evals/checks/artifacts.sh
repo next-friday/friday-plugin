@@ -162,7 +162,7 @@ FIDELITY_PLAN='# Plan: pay (from intent.md and spec.md)
 
 ## Files that change
 
-- portal/src/ClaimStatus.tsx (หน้าสถานะ) — the status page.
+- portal/src/ClaimStatus.tsx (status view ✓) — the status page.
 
 ## Order of work
 
@@ -181,13 +181,13 @@ set +e
 send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" "$FIDELITY_PLAN" > "$TMP/out" 2>"$TMP/err"
 code=$?
 set -e
-[ "$code" -eq 0 ] || fail "Plan with Thai text, a semicolon, or a long line was blocked"
+[ "$code" -eq 0 ] || fail "Plan with non-ASCII text, a semicolon, or a long line was blocked"
 if [ -s "$TMP/out" ]; then
   jq -r '.hookSpecificOutput.updatedInput.content' "$TMP/out" > "$TMP/after.md"
 else
   printf '%s' "$FIDELITY_PLAN" > "$TMP/after.md"
 fi
-grep -F -x -- '- portal/src/ClaimStatus.tsx (หน้าสถานะ) — the status page.' "$TMP/after.md" > /dev/null || fail "Plan hook changed a file line"
+grep -F -x -- '- portal/src/ClaimStatus.tsx (status view ✓) — the status page.' "$TMP/after.md" > /dev/null || fail "Plan hook changed a file line"
 grep -F -x -- '1. The engineer runs `npm test -- --grep "a; b" && make check; echo done`.' "$TMP/after.md" > /dev/null || fail "Plan hook changed a command"
 grep -F -x -- "$FIDELITY_RISK" "$TMP/after.md" > /dev/null || fail "Plan hook wrapped a long line"
 

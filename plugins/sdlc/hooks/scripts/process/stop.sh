@@ -15,8 +15,8 @@ st_cwd=$(st_field cwd)
 st_top=$(git -C "${st_cwd:-$PWD}" rev-parse --show-toplevel 2> /dev/null) || exit 0
 [ -f "$st_top/sdlc.yml" ] || [ -d "$st_top/intent" ] || [ -d "$st_top/incidents" ] || [ -f "$st_top/.claude/protected-paths" ] || exit 0
 
-st_later='จะ ?(ทำต่อ|commit|รัน|รายงาน|แก้ต่อ|ตรวจต่อ|ทดสอบต่อ)|กำลังรัน|ผ่านแล้ว(ผม)?จะ|I.{0,3}ll (now |then )?(commit|run|report|continue|check|verify)|I will (now |then )?(commit|run|report|continue|check|verify)|still running'
-st_handoff='please (run|edit|add|create|update|execute)|you (can|need to|should|must|will need to|have to) (now )?(run|edit|add|create|update|execute)|run the following|คุณ(ต้อง|ช่วย)?(รัน|แก้|สร้างไฟล์|เพิ่มไฟล์)|กรุณา(รัน|แก้)|ช่วยรัน'
+st_later='I.{0,3}ll (now |then )?(commit|run|report|continue|check|verify)|I will (now |then )?(commit|run|report|continue|check|verify)|still running'
+st_handoff='please (run|edit|add|create|update|execute)|you (can|need to|should|must|will need to|have to) (now )?(run|edit|add|create|update|execute)|run the following'
 st_why=
 st_reply=$(st_field last_assistant_message)
 ! printf '%s\n' "$st_reply" | grep -qiE "$st_later" || st_why="The reply leaves work for later."

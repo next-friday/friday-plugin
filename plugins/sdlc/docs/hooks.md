@@ -350,7 +350,7 @@ It blocks a stop when the reply leaves work for later, such as `I'll run the tes
 It blocks a stop when the reply hands the person a step, such as `Please run npm test`. A line with a `/sdlc:` command or an acceptance command passes.
 It blocks a stop when the branch has an accepted plan and files outside `intent/` and `incidents/` are uncommitted.
 It blocks one time in each turn, so it cannot hold a session.
-It reads the reply for English and Thai phrases only.
+It reads the reply for English phrases only.
 
 ## The Check gate
 

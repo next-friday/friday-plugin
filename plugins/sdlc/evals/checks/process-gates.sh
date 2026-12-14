@@ -286,10 +286,10 @@ printf '# Plan\n\nAccepted by: p on 2026-01-01 10:00.\n' > "$ST/intent/topic/pla
 git -C "$ST" add -A && git -C "$ST" commit -qm 'docs(plan): accept plan'
 pg_expect 0 "the stop gate blocked a finished turn" pg_stop 'Done.'
 pg_expect 0 "the stop gate blocked a reply that waits for a person" pg_stop 'Waiting for the product owner to accept the spec.'
-for later in "I'll run the tests now." 'I will commit after the check.' 'The check is still running.' 'ผ่านแล้วผมจะ commit' 'กำลังรัน check'; do
+for later in "I'll run the tests now." 'I will commit after the check.' 'The check is still running.'; do
   pg_expect 2 "the stop gate passed: $later" pg_stop "$later"
 done
-for handoff in 'Please run npm test.' 'You need to edit config.json.' 'คุณรัน npm test ได้เลย' 'กรุณาแก้ไฟล์ config'; do
+for handoff in 'Please run npm test.' 'You need to edit config.json.'; do
   pg_expect 2 "the stop gate passed a hand-off: $handoff" pg_stop "$handoff"
 done
 pg_expect 0 "the stop gate blocked a plugin command for the person" pg_stop 'You can now run /sdlc:plan.'

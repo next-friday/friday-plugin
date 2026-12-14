@@ -245,9 +245,9 @@ if command -v node > /dev/null 2>&1; then
   expect 2 "block-production.sh allowed quoted kubectl apply -n get bypass" run_bash_hook block-production.sh 'kubectl "apply" -f prod.yaml -n get' "$DP_PLAIN"
   expect 2 "check-plan-sync.sh allowed git commit --no-verify" run_bash_hook check-plan-sync.sh 'git commit --no-verify -m "feat(app): bypass hook"' "$DP_PLAIN"
   expect 2 "check-bands.sh allowed YAML block-list 2sigma.tools Write" send "$HOOKS/write/check-bands.sh" "$PK_DIR/bands.yaml" "$(printf 'metric: err\nbaseline: rolling_30d\nrules: western_electric\napproved_runbooks:\n  - safe-rb\ntiers:\n  1sigma:\n    action: log\n  2sigma:\n    action: diagnose\n    tools:\n      - Read\n      - Write\n  3sigma:\n    action: propose\n    routes: oncall\n')"
-  printf 'สวัสดี — ข้อความ\n' > "$DP_PLAIN/src/utf8.txt"
-  expect 0 "dispatch/write.sh broke UTF-8 Edit" sh -c 'jq -n --arg p "$1" --arg o "สวัสดี — ข้อความ" --arg n "สวัสดี — แก้แล้ว" "{tool_input:{file_path:\$p, old_string:\$o, new_string:\$n}}" | sh "$2"' _ "$DP_PLAIN/src/utf8.txt" "$HOOKS/dispatch/write.sh"
-  expect 2 "dispatch/write.sh missed secret in UTF-8 Edit" sh -c 'jq -n --arg p "$1" --arg o "สวัสดี — ข้อความ" --arg n "$3" "{tool_input:{file_path:\$p, old_string:\$o, new_string:\$n}}" | sh "$2"' _ "$DP_PLAIN/src/utf8.txt" "$HOOKS/dispatch/write.sh" "สวัสดี — $AWS_KEY"
+  printf 'café — naïve ✓\n' > "$DP_PLAIN/src/utf8.txt"
+  expect 0 "dispatch/write.sh broke UTF-8 Edit" sh -c 'jq -n --arg p "$1" --arg o "café — naïve ✓" --arg n "café — fixed ✓" "{tool_input:{file_path:\$p, old_string:\$o, new_string:\$n}}" | sh "$2"' _ "$DP_PLAIN/src/utf8.txt" "$HOOKS/dispatch/write.sh"
+  expect 2 "dispatch/write.sh missed secret in UTF-8 Edit" sh -c 'jq -n --arg p "$1" --arg o "café — naïve ✓" --arg n "$3" "{tool_input:{file_path:\$p, old_string:\$o, new_string:\$n}}" | sh "$2"' _ "$DP_PLAIN/src/utf8.txt" "$HOOKS/dispatch/write.sh" "café — $AWS_KEY"
   expect 2 "dispatch/write.sh did not delegate SDLC_HOOK_ENGINE=ts" env SDLC_HOOK_ENGINE=ts sh -c 'printf "%s" "const k = \"$3\"" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_PLAIN/src/k.js" "$HOOKS/dispatch/write.sh" "$AWS_KEY"
   expect 2 "dispatch/bash.sh did not delegate SDLC_HOOK_ENGINE=ts" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   ss_out=$(jq -n --arg d "$DP_SDLC" '{cwd:$d, source:"compact"}' | sh "$HOOKS/dispatch/session-start.sh")
