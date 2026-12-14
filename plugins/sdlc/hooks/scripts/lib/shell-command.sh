@@ -465,7 +465,7 @@ shell_makefile_text() {
 
 shell_guard_write() {
   sgw_clean=$(printf '%s' "$1" | tr -d "'\"\\\\")
-  printf '%s' "$sgw_clean" | grep -Eiq '\.claude/(settings(\.local)?\.json|hooks(/|$)|protected-paths)|\.git(/|[[:space:];&|)]|$)|\.githooks|hooks/hooks\.json' || return 1
+  printf '%s' "$sgw_clean" | grep -Eiq '\.claude/(settings(\.local)?\.json|hooks(/|$)|protected-paths)|\.git(/|[[:space:];&|)]|$)|\.githooks|\.husky(/|[[:space:];&|)]|$)|hooks/hooks\.json' || return 1
   printf '%s' "$sgw_clean" |
     sed -E -e 's/[0-9]*>&[0-9-]([[:space:];&|)]|$)/\1/g' -e 's/(&|[0-9]*)>{1,2}[[:space:]]*\/dev\/null([[:space:];&|)]|$)/\2/g' |
     grep -Eq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +-[a-zA-Z]*i|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) |([^[:space:];&|(]*/)?(curl|wget) .* (-[oO]|--output|--output-document)([ =]|$)|git +config( +-[a-z-]+)* +[^ ]+ +[^ ]'

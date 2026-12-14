@@ -7,6 +7,7 @@ lpath=$(printf '%s' "$path" | tr 'A-Z' 'a-z')
 case "/$lpath" in
   */.git|*/.git/*) read_write_block "$path is inside the git folder, and an agent does not edit git's config or hooks." "Change git settings with git commands so the hooks can check them. Ask the engineer for any other change." "Stop now. Show this message to the engineer." ;;
   */.githooks|*/.githooks/*) read_write_block "$path holds repository git hooks, and a change there can weaken or switch off hook gates." "Ask the engineer to change repository git hooks." "Stop now. Show this message to the engineer." ;;
+  */.husky|*/.husky/*) read_write_block "$path holds husky git hooks, and a change there can weaken or switch off hook gates." "Ask the engineer to change husky hooks." "Stop now. Show this message to the engineer." ;;
   */hooks/hooks.json) read_write_block "$path registers plugin hooks, and a change there can weaken or switch off hook gates." "Ask the engineer to change hook registrations." "Stop now. Show this message to the engineer." ;;
   */.claude/settings.json|*/.claude/settings.local.json) read_write_block "$path holds the hook settings, and a change there can switch these hooks off." "Ask the engineer to change the hook settings." "Stop now. Show this message to the engineer." ;;
   */.claude/hooks|*/.claude/hooks/*) read_write_block "$path holds repository hook scripts, and a change there can weaken or switch off hook gates." "Ask the engineer to change repository hooks." "Stop now. Show this message to the engineer." ;;

@@ -31,6 +31,7 @@ The repairs work as follows:
 
 - The intent, spec, and plan hooks keep the words under each heading.
 - The `CLAUDE.md` or `AGENTS.md`, `REVIEW.md`, skill, and verifier repairs add missing lines.
+  The `CLAUDE.md` or `AGENTS.md` repair leaves an existing file alone when that file lacks `## Commands` or `## Things Claude gets wrong`.
 - When one of those files has none of its shape, the repair writes the whole template.
 - The agent-evals repair writes the whole template when the workflow lacks one of its markers.
   The repair leaves an existing workflow alone when that workflow already lacks a marker.
@@ -55,7 +56,7 @@ Four more write hooks run on every write.
   - A glob cannot hold a space. Write `?` for a space in a path.
   - The hook reads `src/gen/`, `/src/gen/*`, and `./src/gen/*` as `src/gen/*`.
   - The hook also blocks every write inside the `.git/` folder.
-  - The hook also blocks every write to `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/*`, `.githooks/*`, and `hooks/hooks.json`.
+  - The hook also blocks every write to `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/*`, `.githooks/*`, `.husky/*`, and `hooks/hooks.json`.
   - The hook does not expand `~` in a path.
     Claude Code sends absolute paths.
   - When two ticket lines match one path, the id must match the pattern of each line.

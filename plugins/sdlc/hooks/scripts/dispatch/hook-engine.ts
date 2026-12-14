@@ -636,6 +636,9 @@ export function runWrite(raw: string): number {
   if (/\/\.githooks(\/|$)/.test(lowerCanon)) {
     return blockWrite(canon, `${canon} holds repository git hooks, and a change there can weaken or switch off hook gates.`, 'Ask the engineer to change repository git hooks.', 'Stop now. Show this message to the engineer.');
   }
+  if (/\/\.husky(\/|$)/.test(lowerCanon)) {
+    return blockWrite(canon, `${canon} holds husky git hooks, and a change there can weaken or switch off hook gates.`, 'Ask the engineer to change husky hooks.', 'Stop now. Show this message to the engineer.');
+  }
   if (/\/hooks\/hooks\.json$/.test(lowerCanon)) {
     return blockWrite(canon, `${canon} registers plugin hooks, and a change there can weaken or switch off hook gates.`, 'Ask the engineer to change hook registrations.', 'Stop now. Show this message to the engineer.');
   }
@@ -937,7 +940,8 @@ export function runWrite(raw: string): number {
       }
     }
   }
-  if ((lbase === 'claude.md' || lbase === 'agents.md') && (!top || (rel && (rel.toLowerCase() === 'claude.md' || rel.toLowerCase() === 'agents.md')))) {
+  const handWritten = (lbase === 'claude.md' || lbase === 'agents.md') && fs.existsSync(canon) && !/^## Commands[\s\S]*^## Things Claude gets wrong/m.test(fs.readFileSync(canon, 'utf8'));
+  if (!handWritten && (lbase === 'claude.md' || lbase === 'agents.md') && (!top || (rel && (rel.toLowerCase() === 'claude.md' || rel.toLowerCase() === 'agents.md')))) {
     const required = ['## Commands', '## Conventions', '## Architecture', '## Things Claude gets wrong', '## Verifying your work'];
     const missing = required.filter((h) => !new RegExp(`^${h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'im').test(applied.text));
     if (missing.length > 0) {
@@ -1427,7 +1431,7 @@ export function runBash(raw: string): number {
 
   const unquotedScan = unquoteToken(scan);
   const dropNullRedirects = (text: string) => text.replace(/\d*>&[0-9-](?=[\s;&|)'"]|$)/g, '').replace(/(?:&|\d*)>{1,2}\s*\/dev\/null(?=[\s;&|)'"]|$)/g, '');
-  const guardTargetRe = /\.claude[\\/](settings(\.local)?\.json|hooks([\\/]|$)|protected-paths)|\.git([\\/]|[\s;&|)'"]|$)|\.githooks|hooks[\\/]hooks\.json/i;
+  const guardTargetRe = /\.claude[\\/](settings(\.local)?\.json|hooks([\\/]|$)|protected-paths)|\.git([\\/]|[\s;&|)'"]|$)|\.githooks|\.husky([\\/]|[\s;&|)'"]|$)|hooks[\\/]hooks\.json/i;
   const writeOpRe = />|(^|[ ;&|(])(?:[^\s;&|(]*\/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex|set-content|out-file|add-content|copy-item|move-item|remove-item|python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk)( |$)|(?:[^\s;&|(]*\/)?sed\s+-[a-z]*i|(?:[^\s;&|(]*\/)?perl\s+-[a-z]*i|\bgit\s+config\b.*?\s+\S+\s+\S+/i;
   if ((guardTargetRe.test(scan) || guardTargetRe.test(unquotedScan)) && (writeOpRe.test(dropNullRedirects(scan)) || writeOpRe.test(dropNullRedirects(unquotedScan)))) {
     return blockBash(cmd, 'The command writes a file the plugin guards, such as .claude/settings.json or .git/*.', 'Ask the engineer to change that file. Read it with a read command instead.', 'Stop now. Show this message to the engineer.');
