@@ -70,7 +70,8 @@ editsf=
 names=
 listed=
 dropdown=
-trap 'rm -rf "$work" "$errs" "$editsf" "$names" "$listed" "$dropdown"' EXIT
+notices=$(mktemp) || { rm -rf "$work" "$errs"; echo "require-docs.sh could not create notice buffer." >&2; exit 2; }
+trap 'rm -rf "$work" "$errs" "$notices" "$editsf" "$names" "$listed" "$dropdown"' EXIT
 mkdir -p "$work/.claude-plugin" "$work/.github/ISSUE_TEMPLATE" "$work/plugins/sdlc/.claude-plugin" "$work/plugins/sdlc/docs" "$work/plugins/sdlc/skills" "$work/plugins/sdlc/references"
 cp "$root/README.md" "$root/CLAUDE.md" "$root/CHANGELOG.md" "$root/package.json" "$root/package-lock.json" "$work/"
 cp "$root/.claude-plugin/marketplace.json" "$work/.claude-plugin/"
@@ -124,17 +125,35 @@ note() {
   printf '%s\n' "$1" >> "$errs"
 }
 
+notice() {
+  if [ "$mode" = check ]; then
+    note "$1"
+  else
+    printf '%s\n' "$1" >> "$notices"
+  fi
+}
+
+number_word() {
+  case "$1" in
+    1) echo one ;; 2) echo two ;; 3) echo three ;; 4) echo four ;; 5) echo five ;;
+    6) echo six ;; 7) echo seven ;; 8) echo eight ;; 9) echo nine ;; 10) echo ten ;;
+    11) echo eleven ;; 12) echo twelve ;; 13) echo thirteen ;; 14) echo fourteen ;; 15) echo fifteen ;;
+    16) echo sixteen ;; 17) echo seventeen ;; 18) echo eighteen ;; 19) echo nineteen ;; 20) echo twenty ;;
+    *) echo "" ;;
+  esac
+}
+
 version=$(jq -r '.version // empty' "$work/package.json")
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || note "package.json version '$version' is not valid SemVer."
 lock_version=$(jq -r '.version // empty' "$work/package-lock.json")
 lock_root_version=$(jq -r '.packages[""].version // empty' "$work/package-lock.json")
-[ "$lock_version" = "$version" ] && [ "$lock_root_version" = "$version" ] || note "package-lock.json ($lock_version/$lock_root_version) does not match package.json version $version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\`."
+[ "$lock_version" = "$version" ] && [ "$lock_root_version" = "$version" ] || notice "package-lock.json ($lock_version/$lock_root_version) does not match package.json version $version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\`."
 claude_version=$(jq -r '.version // empty' "$work/plugins/sdlc/.claude-plugin/plugin.json")
-[ "$claude_version" = "$version" ] || note "plugins/sdlc/.claude-plugin/plugin.json ($claude_version) does not match package.json version $version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\` to update all synced files atomically."
-grep -F "placeholder: \"$version\"" "$work/.github/ISSUE_TEMPLATE/bug_report.yml" > /dev/null || note ".github/ISSUE_TEMPLATE/bug_report.yml does not carry version $version."
-grep -F "## [$version]" "$work/CHANGELOG.md" > /dev/null || note "CHANGELOG.md does not have a heading for version $version."
+[ "$claude_version" = "$version" ] || notice "plugins/sdlc/.claude-plugin/plugin.json ($claude_version) does not match package.json version $version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\` to update all synced files atomically."
+grep -F "placeholder: \"$version\"" "$work/.github/ISSUE_TEMPLATE/bug_report.yml" > /dev/null || notice ".github/ISSUE_TEMPLATE/bug_report.yml does not carry version $version."
+grep -F "## [$version]" "$work/CHANGELOG.md" > /dev/null || notice "CHANGELOG.md does not have a heading for version $version."
 
-jq -e --arg s ./plugins/sdlc --arg v "$version" '.name == "friday-plugins" and (.plugins[] | select(.name == "sdlc") | .source == $s and .version == $v)' "$work/.claude-plugin/marketplace.json" > /dev/null 2>&1 || note ".claude-plugin/marketplace.json does not list sdlc@friday-plugins version $version from ./plugins/sdlc."
+jq -e --arg s ./plugins/sdlc --arg v "$version" '.name == "friday-plugins" and (.plugins[] | select(.name == "sdlc") | .source == $s and .version == $v)' "$work/.claude-plugin/marketplace.json" > /dev/null 2>&1 || notice ".claude-plugin/marketplace.json does not list sdlc@friday-plugins version $version from ./plugins/sdlc."
 
 readme="$work/plugins/sdlc/README.md"
 install="$work/plugins/sdlc/docs/install.md"
@@ -147,15 +166,15 @@ for doc in "$readme" "$install" "$root_readme" "$claude"; do
   fi
 done
 
-grep -F "version $version." "$readme" > /dev/null || note "plugins/sdlc/README.md omits version $version."
-grep -F "version $version." "$install" > /dev/null || note "plugins/sdlc/docs/install.md omits version $version."
-grep -F "version $version." "$root_readme" > /dev/null || note "README.md omits version $version."
-grep -F '/sdlc:intent' "$readme" > /dev/null || note "plugins/sdlc/README.md omits /sdlc:intent."
-grep -F '/sdlc:intent' "$install" > /dev/null || note "plugins/sdlc/docs/install.md omits /sdlc:intent."
-grep -F '/sdlc:intent' "$root_readme" > /dev/null || note "README.md omits /sdlc:intent."
-grep -F 'plugins/sdlc/README.md' "$root_readme" > /dev/null || note "README.md omits plugins/sdlc/README.md."
-grep -F 'plugins/sdlc/docs/install.md' "$root_readme" > /dev/null || note "README.md omits plugins/sdlc/docs/install.md."
-grep -F 'sh plugins/sdlc/evals/check.sh' "$claude" > /dev/null || note "CLAUDE.md omits sh plugins/sdlc/evals/check.sh."
+grep -F "version $version." "$readme" > /dev/null || notice "plugins/sdlc/README.md omits version $version."
+grep -F "version $version." "$install" > /dev/null || notice "plugins/sdlc/docs/install.md omits version $version."
+grep -F "version $version." "$root_readme" > /dev/null || notice "README.md omits version $version."
+grep -F '/sdlc:intent' "$readme" > /dev/null || notice "plugins/sdlc/README.md omits /sdlc:intent."
+grep -F '/sdlc:intent' "$install" > /dev/null || notice "plugins/sdlc/docs/install.md omits /sdlc:intent."
+grep -F '/sdlc:intent' "$root_readme" > /dev/null || notice "README.md omits /sdlc:intent."
+grep -F 'plugins/sdlc/README.md' "$root_readme" > /dev/null || notice "README.md omits plugins/sdlc/README.md."
+grep -F 'plugins/sdlc/docs/install.md' "$root_readme" > /dev/null || notice "README.md omits plugins/sdlc/docs/install.md."
+grep -F 'sh plugins/sdlc/evals/check.sh' "$claude" > /dev/null || notice "CLAUDE.md omits sh plugins/sdlc/evals/check.sh."
 
 names=$(mktemp)
 for dir in "$work"/plugins/sdlc/skills/*/; do
@@ -163,44 +182,45 @@ for dir in "$work"/plugins/sdlc/skills/*/; do
   basename "$dir" >> "$names"
 done
 count=$(wc -l < "$names" | tr -d ' ')
-if [ "$count" -eq 15 ]; then
-  grep -F 'fifteen' "$readme" > /dev/null || note "plugins/sdlc/README.md omits the count fifteen."
-  grep -F 'fifteen' "$install" > /dev/null || note "plugins/sdlc/docs/install.md omits the count fifteen."
+count_word=$(number_word "$count")
+if [ -n "$count_word" ]; then
+  grep -F "$count_word" "$readme" > /dev/null || notice "plugins/sdlc/README.md omits the count $count_word."
+  grep -F "$count_word" "$install" > /dev/null || notice "plugins/sdlc/docs/install.md omits the count $count_word."
 else
-  note "There are $count commands. The docs still say fifteen."
+  notice "There are $count commands. require-docs.sh has no number word for $count."
 fi
 
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  grep -F "/sdlc:$name" "$readme" > /dev/null || note "plugins/sdlc/README.md omits /sdlc:$name."
-  grep -F "$name" "$install" > /dev/null || note "plugins/sdlc/docs/install.md omits $name."
+  grep -F "/sdlc:$name" "$readme" > /dev/null || notice "plugins/sdlc/README.md omits /sdlc:$name."
+  grep -F "$name" "$install" > /dev/null || notice "plugins/sdlc/docs/install.md omits $name."
 done < "$names"
 
 listed=$(mktemp)
 grep -o '/sdlc:[a-z][a-z0-9-]*' "$readme" | sed 's|/sdlc:||' | sort -u > "$listed"
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  grep -F -x "$name" "$names" > /dev/null || note "plugins/sdlc/README.md names /sdlc:$name, and that command is absent."
+  grep -F -x "$name" "$names" > /dev/null || notice "plugins/sdlc/README.md names /sdlc:$name, and that command is absent."
 done < "$listed"
 
 dropdown=$(mktemp)
 grep -o '/sdlc:[a-z][a-z0-9-]*' "$work/.github/ISSUE_TEMPLATE/bug_report.yml" | sed 's|/sdlc:||' | sort -u > "$dropdown"
 if ! sort -u "$names" | cmp -s - "$dropdown"; then
-  note ".github/ISSUE_TEMPLATE/bug_report.yml does not list every /sdlc command."
+  notice ".github/ISSUE_TEMPLATE/bug_report.yml does not list every /sdlc command."
 fi
 rm -f "$dropdown"
 
 if grep -F 'Ask one question at a time.' "$work/plugins/sdlc/references/ask.md" > /dev/null 2>&1; then
-  grep -F 'one question at a time' "$install" > /dev/null || note "plugins/sdlc/docs/install.md omits one question at a time."
+  grep -F 'one question at a time' "$install" > /dev/null || notice "plugins/sdlc/docs/install.md omits one question at a time."
 fi
 if grep -F 'The git branch name is `<slug>`.' "$work"/plugins/sdlc/skills/*/SKILL.md > /dev/null 2>&1; then
-  grep -F 'The git branch name is `<slug>`.' "$readme" > /dev/null || note "plugins/sdlc/README.md omits the git branch name."
+  grep -F 'The git branch name is `<slug>`.' "$readme" > /dev/null || notice "plugins/sdlc/README.md omits the git branch name."
 fi
 if grep -F 'could implement the change from the plan alone' "$work"/plugins/sdlc/skills/plan/references/interview.md > /dev/null 2>&1; then
-  grep -F 'could implement the change from the plan alone' "$readme" > /dev/null || note "plugins/sdlc/README.md omits the plan interview."
+  grep -F 'could implement the change from the plan alone' "$readme" > /dev/null || notice "plugins/sdlc/README.md omits the plan interview."
 fi
 if grep -F 'fallen pass rate' "$work"/plugins/sdlc/skills/*/SKILL.md > /dev/null 2>&1; then
-  grep -F 'fallen pass rate' "$readme" > /dev/null || note "plugins/sdlc/README.md omits fallen pass rate."
+  grep -F 'fallen pass rate' "$readme" > /dev/null || notice "plugins/sdlc/README.md omits fallen pass rate."
 fi
 
 for marker in \
@@ -211,15 +231,20 @@ for marker in \
   'verifier.md' \
   'agent-evals.yml'
 do
-  grep -F "$marker" "$readme" > /dev/null || note "plugins/sdlc/README.md omits $marker."
+  grep -F "$marker" "$readme" > /dev/null || notice "plugins/sdlc/README.md omits $marker."
 done
 
 rm -f "$names" "$listed"
 if [ -s "$errs" ]; then
   cat "$errs" >&2
+  [ ! -s "$notices" ] || cat "$notices" >&2
   if [ "$mode" = check ]; then
     exit 1
   fi
   exit 2
+fi
+if [ -s "$notices" ]; then
+  echo "Notice: these cross-file checks fail until the other files change. The pre-push and CI Check run them as errors." >&2
+  cat "$notices" >&2
 fi
 exit 0
