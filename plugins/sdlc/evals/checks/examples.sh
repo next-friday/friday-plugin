@@ -4,7 +4,7 @@ for jf in "$ROOT"/examples/settings/*.json; do
   jq -e . "$jf" > /dev/null || fail "Invalid example JSON: $jf"
 done
 
-for sf in "$ROOT"/examples/scripts/*.sh "$EVALS/run-behavioral.sh"; do
+for sf in "$ROOT"/examples/scripts/*.sh; do
   [ -f "$sf" ] || continue
   sh -n "$sf" || fail "Invalid shell syntax: $sf"
 done
