@@ -192,7 +192,7 @@ npx skills add next-friday/friday-plugin --skill intent
 ```
 
 Each skill includes inline fallbacks for asking questions, pull request headings, and pull request hygiene when `${CLAUDE_PLUGIN_ROOT}` is not set.
-Installing skills alone loads the workflow instructions without the eighteen Claude Code `PreToolUse` hooks.
+Installing skills alone loads the workflow instructions without the five Claude Code `PreToolUse` hook entries and their eighteen check scripts.
 Teams using other editors rely on GitHub branch protection, `CODEOWNERS`, and CI workflows in `examples/workflows/` to enforce the gates.
 
 ## Check the plugin files

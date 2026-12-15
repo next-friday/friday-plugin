@@ -12,7 +12,7 @@ The agent states the mode in its first reply.
 ## Steps
 
 1. **Preflight, read only.** Run `git status --short`, `git rev-parse --abbrev-ref HEAD`, and `gh auth status`. Run `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` for the default branch.
-   Stop in `setup` mode when the working tree holds uncommitted changes, because the setup commit holds only `sdlc.yml` and `.claude/rules/sdlc/`. Stop when `gh auth status` fails.
+   Stop in `setup` mode when the working tree holds uncommitted changes, because the setup commits hold `sdlc.yml`, `.claude/rules/sdlc/`, `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml`. Stop when `gh auth status` fails.
    Done when the preflight passes, or the agent has stopped and named the reason.
 
 2. **Inventory, read only.** Check each row of the table below. Use `gh api` GET calls for GitHub settings, and send no other method.
@@ -42,7 +42,7 @@ The agent states the mode in its first reply.
 
 3. **Find the deploy path and repo values.** Read the jobs under `.github/workflows/` for a deploy, a `workflow_dispatch` trigger, or a deploy command. Run `gh run list --workflow <file> --limit 5` for each deploy workflow. Scan the repo for generated, migration, and infra folders, such as `src/gen/`, `migrations/`, `infra/`, and `terraform/`.
    Ask the engineer, one question at a time, for the method of dev and of prod: `manual`, `ci`, or `platform`. Ask for the gate of each environment. When `.github/CODEOWNERS` is missing or incomplete, ask for the code owner GitHub handle, such as `@org/team` or `@user`. Ask for the GitHub `<owner>/<repo>` that hosts `friday-plugins` when the organization deploys managed settings, or skip when it does not. Read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` before you ask. When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time and wait for the answer.
-   Ask which optional rules from `examples/rules/` in the plugin root the repo adds, as one question that allows several answers. Name each file with its first heading. The engineer may pick none.
+   Ask which optional rules from `examples/rules/` in the plugin root the repo adds, as one question that allows several answers. Name each file with its first heading, or with the first heading after its YAML frontmatter when the file starts with `---`. The engineer may pick none.
    In `check` mode, the agent names the deploy path as unknown and skips the questions.
    Done when each environment has one method and one gate, or the path is named unknown, and the engineer has picked the optional rules or none.
 

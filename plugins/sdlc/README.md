@@ -101,8 +101,9 @@ The agent commits each file, and each decision, on that branch.
 Each commit header names its type and scope, for example `docs(intent): add pay intent`.
 On macOS, Linux, and WSL, the POSIX commit hook requires `perl`.
 The hook blocks a header that breaks the convention, and it blocks every commit when `perl` is missing.
-On native Windows without Git Bash, or when `SDLC_HOOK_ENGINE=ts` is set, the TypeScript hook engine (`dispatch/hook-engine.ts`) runs the write, command, and MCP gates without WSL or `jq`.
-The gates under `process/` stay shell and Perl scripts, so they still need `bash` and `perl`.
+When `SDLC_HOOK_ENGINE=ts` is set, the TypeScript hook engine (`dispatch/hook-engine.ts`) runs the write, command, and MCP gates without `jq`.
+The gate (`process/gate.sh`), the `Stop` hook (`process/stop.sh`), and the suppression gate (`process/suppression.pl`) have no TypeScript port, so they always run under `bash` and `perl`.
+Every engine needs `bash` and `perl`, and native Windows needs Git Bash or WSL for them.
 Teams can also run `npx github:next-friday/friday-plugin` for `init`, `doctor`, `accept`, and `grant`.
 The repo is the source of truth for these files, the incident records, the triage log, and the pull-request findings.
 When a ticket or a record already exists, the intent title names its ID.

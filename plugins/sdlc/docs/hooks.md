@@ -2,15 +2,18 @@
 
 The hooks enforce the gates from [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook).
 One `SessionStart` hook (`dispatch/session-start.sh` on `startup|resume|compact`) surfaces missing prerequisites and re-injects active branch, stage, accepted plan files, and active grants across context compactions.
-Two `PreToolUse` entry points (`dispatch/write.sh` and `dispatch/bash.sh`) route each tool event through all eighteen checks with no Node.js dependency.
-A third `PreToolUse` entry point (`dispatch/mcp.sh`) runs the production gate on `mcp__.*` tool calls.
+`hooks.json` registers five `PreToolUse` entries, and each has a 15-second timeout and `onFailure: block`.
+`dispatch/write.sh` matches `Write|Edit|MultiEdit|NotebookEdit`, and `dispatch/bash.sh` matches `Bash`.
+Those two dispatchers route each tool event through all eighteen checks with no Node.js dependency.
+`dispatch/mcp.sh` matches `mcp__.*` and runs the production gate on those tool calls.
 When `SDLC_HOOK_ENGINE=ts` is set, those dispatchers delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts` (requiring Node.js >= 22.18, with no `jq` required).
 The gate (`process/gate.sh`), the suppression gate (`process/suppression.pl`), and the `Stop` hook still run under `bash` and `perl`, so every engine needs them.
 On native Windows without Git Bash or WSL, configure the dispatchers to invoke `node "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/run.ts"` directly.
-The gate and the suppression gate cannot start there, so they block every `Bash` and `mcp__.*` call until `bash` and `perl` are on `PATH`.
+The gate (`process/gate.sh`) cannot start there, so it blocks every `Bash` and `mcp__.*` call until `bash` and `perl` are on `PATH`.
+The suppression gate (`process/suppression.pl`) cannot start there either, so it blocks every `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` call until `perl` is on `PATH`.
 Set `SDLC_HOOK_SCOPE=repo` in user settings to limit workflow hooks to repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths` while keeping secret scanning and `.git`/`.claude` write guards active everywhere.
-A fourth `PreToolUse` entry point (`process/gate.sh`) runs the template gate and the Check gate on `Bash` and `mcp__.*` tool calls.
-A fifth `PreToolUse` entry point (`process/suppression.pl`) runs the suppression gate on `Write|Edit|MultiEdit|NotebookEdit`.
+The fourth `PreToolUse` entry (`process/gate.sh`) matches `Bash|mcp__.*` and runs the template gate and the Check gate.
+The fifth `PreToolUse` entry (`process/suppression.pl`) matches `Write|Edit|MultiEdit|NotebookEdit` and runs the suppression gate.
 This page lists what each hook blocks and what it cannot check.
 Read [README.md](../README.md) first for the commands.
 
@@ -294,7 +297,7 @@ Branch protection, code owner review, and the production environment on GitHub s
 - A multi-edit that removes one credential and joins the parts of another in the same call passes the secrets hook.
 - Without `perl`, the secrets hook cannot check any write, so it blocks every write, also a write that holds no credential.
 - Claude Code before 2.1.295 lets the action through when a hook times out or crashes, because it ignores `onFailure: block`.
-  The plugin sets a 15-second timeout on both `PreToolUse` entry points (`dispatch/write.sh` and `dispatch/bash.sh`), so a normal check finishes first.
+  The plugin sets a 15-second timeout on each of the five `PreToolUse` entries, so a normal check finishes first.
 - Without Perl 5.14 or newer, the commit, push, production, and runbook command hooks fail closed and block every command.
 - Without `jq`, the commit hook still checks every commit.
 - Without `jq`, the protected-path, plan-first, and test hooks block every write in a repo that has `intent/`, `incidents/`, or `.claude/protected-paths`.
@@ -332,6 +335,12 @@ Branch protection, code owner review, and the production environment on GitHub s
 
 - The shipped hooks return `allow` (with optional `updatedInput` template repairs or `additionalContext` early scope-drift notices) or `block`. For an interactive approval gate that prompts a designated approver, add an `ask` hook from [examples/scripts/approval-ask-hook.sh](../examples/scripts/approval-ask-hook.sh).
 - Engineers can turn off the plugin hooks in their own settings, unless managed settings ship them.
+- The process gate calls `git ls-remote` and `git fetch` on `origin` inside a `PreToolUse` hook with a 15-second timeout, so a slow or offline remote blocks the command.
+- `process/gate.sh`, `process/stop.sh`, and `process/suppression.pl` have no TypeScript port, so they always run under `bash` and `perl`.
+- The visual diff reads only 8-bit RGB and RGBA PNG files.
+- `sdlc-accept.sh` and `sdlc-grant.sh` detect an agent only through the `CLAUDECODE` environment variable, so an agent that unsets it, or a harness that does not set it, can run them.
+  The command hook blocks a command that clears `CLAUDECODE`.
+- The production hook acts only on a command that names `prod` or `production`, or on the deploy that `sdlc.yml` declares, so a deploy such as `npx prisma migrate deploy` passes until `sdlc.yml` declares it.
 - Each `PreToolUse` hook sets `onFailure: block`, so a hook that cannot start, crashes, or runs past its timeout blocks the tool call.
   `onFailure` needs Claude Code 2.1.295 or later.
   The docs do not say what an older version does with it.

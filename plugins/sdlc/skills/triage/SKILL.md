@@ -91,7 +91,7 @@ Run only a runbook that `approved_runbooks` lists.
 4. Write the decision, and a dismissal's reason, under Open questions in `intent.md`.
    Ask the product owner to review and correct `intent.md`.
    Write the corrections the product owner states.
-   Commit `intent.md` after that review with the header `docs(intent): record triage decision`.
+   Commit `intent.md` after that review with the header `docs(intent): add <slug>`.
    When the product owner accepts the file, the product owner writes `Status: accepted by <product owner>.` and commits it with the header `docs(intent): accept <slug>`. This command never writes that line.
    Done when `intent.md` holds the decision and is committed after the product owner's review.
 5. On a dismissal, propose the band change in `bands.yaml` that the reason implies, for the service owner to accept.
@@ -105,7 +105,7 @@ Run only a runbook that `approved_runbooks` lists.
    For a larger fix or a fix that changes a committed test, such as a flaky-test quarantine, require product owner acceptance of `intent.md` first. Name `/sdlc:spec` as the next command after that acceptance.
    For an active production incident that needs an immediate rollback or hotfix, name `/sdlc:authorize`.
    Done when a dismissal has a proposed band change, a `3sigma` runbook has its output, or you have named `/sdlc:plan`, `/sdlc:spec`, or `/sdlc:authorize`.
-6. When this command opens a pull request, read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead and scope changes to the product owner, and never merge or approve the pull request.
+6. When a pull request is open for the branch `<slug>`, read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead and scope changes to the product owner, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that pull request.
    Done when that file's last step is done, you have stopped where it says to stop, or no pull request exists.
 7. When the fix ships, name the eval owner as the team that owns the configuration.

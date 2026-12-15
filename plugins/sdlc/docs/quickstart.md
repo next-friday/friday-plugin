@@ -23,7 +23,7 @@ claude --version
 
 Fix any missing tool before continuing:
 
-- Windows: Git for Windows (required by Claude Code) runs the default POSIX shell dispatchers (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) with `jq` and `perl`. For native PowerShell or CMD without Git Bash, install Node.js 22.18 or newer (`node --version`), `git`, `gh`, and `claude`, and invoke `dispatch/run.ts` (`dispatch/hook-engine.ts`).
+- Windows: Git for Windows (required by Claude Code) runs the default POSIX shell dispatchers (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) with `jq` and `perl`. The TypeScript engine (`dispatch/run.ts` and `dispatch/hook-engine.ts`, Node.js 22.18 or newer) replaces `jq` only. The gate (`process/gate.sh`), the `Stop` hook (`process/stop.sh`), and the suppression gate (`process/suppression.pl`) always run under `bash` and `perl`, so native PowerShell or CMD without Git Bash blocks every `Bash`, `mcp__.*`, and file-write call until Git Bash and `perl` are on `PATH`.
 - Missing `jq` on macOS: run `brew install jq`, then restart Claude Code from that shell.
 - Missing `perl` on minimal Linux or WSL: install `perl` with your package manager, because missing `perl` blocks commits and writes.
 - Missing `gh`: install GitHub CLI, for example `brew install gh`, then run `gh auth login`.
