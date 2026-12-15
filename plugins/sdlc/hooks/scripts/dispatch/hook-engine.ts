@@ -585,12 +585,28 @@ function applyToolEdits(toolInput: ToolInput, targetPath: string): AppliedEdit {
   return { ok: true, text, added: addedParts.join('\n') };
 }
 
+function fenceLine(state: { mark: string }, line: string): boolean {
+  const m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+  if (!m) return false;
+  if (!state.mark) {
+    if (m[1][0] === '`' && m[2].includes('`')) return false;
+    state.mark = m[1];
+    return true;
+  }
+  if (m[1][0] === state.mark[0] && m[1].length >= state.mark.length && /^\s*$/.test(m[2])) {
+    state.mark = '';
+    return true;
+  }
+  return false;
+}
+
 function sectionContent(text: string, heading: string): string {
   const lines = String(text || '').split(/\r?\n/);
   let inSec = false;
   const out: string[] = [];
+  const fence = { mark: '' };
   for (const line of lines) {
-    if (/^##\s+/.test(line)) {
+    if (!fenceLine(fence, line) && !fence.mark && /^##\s+/.test(line)) {
       inSec = line.trim().toLowerCase() === `## ${heading.toLowerCase()}`;
       continue;
     }
@@ -1092,6 +1108,10 @@ function splitShellSegments(text: string): string[] {
       i++;
       continue;
     }
+    if (ch === '&' && (text[i - 1] === '>' || text[i - 1] === '<' || text[i + 1] === '>')) {
+      cur += ch;
+      continue;
+    }
     if (ch === '|' || ch === '&') {
       if (cur.trim()) segs.push(cur.trim());
       cur = '';
@@ -1198,8 +1218,8 @@ function isSegmentReadOnly(seg: string): boolean {
     const g = parseGitSubcommand(toks);
     if (!g) return false;
     if (g.sub === 'branch') {
-      const hasPos = g.args.some((t) => !t.startsWith('-'));
-      return !hasPos && !g.args.some((t) => /^(-[dDfFmMcCu]|--delete|--force|--move|--copy|--set-upstream-to)$/.test(t));
+      if (g.args.some((t) => /^(-[A-Za-z]*[dDfFmMcCu][A-Za-z]*|--delete|--force|--move|--copy|--set-upstream-to|--edit-description|--unset-upstream)(=|$)/.test(t))) return false;
+      return !g.args.some((t) => !t.startsWith('-')) || g.args.some((t) => ['--list', '-l', '--show-current', '-a', '-r'].includes(t));
     }
     return ['status', 'diff', 'log', 'show', 'blame', 'grep', 'rev-parse'].includes(g.sub);
   }
@@ -1210,13 +1230,14 @@ function isSegmentReadOnly(seg: string): boolean {
     let sub = '';
     for (const a of lowerArgs) {
       if (skip) { skip = false; continue; }
-      if (['-n', '--namespace', '-f', '--filename', '-c', '--container', '--context', '--kubeconfig', '-o', '--output', '-chdir', '--chdir'].includes(a)) {
+      if (['-n', '--namespace', '-f', '--filename', '-c', '--container', '--context', '--kube-context', '--kubeconfig', '--cluster', '--user', '-o', '--output', '-l', '--selector', '-H', '--host', '-chdir', '--chdir'].includes(a)) {
         skip = true;
         continue;
       }
       if (a.startsWith('-')) continue;
+      if (sub === 'config') { sub = a; break; }
       sub = a;
-      break;
+      if (sub !== 'config') break;
     }
     return Boolean(sub && readSet.has(sub));
   };
@@ -1288,7 +1309,13 @@ function parseGitSubcommand(toks: string[]): { sub: string; subIdx: number; glob
       globals.push(t);
       continue;
     }
-    return { sub: t.toLowerCase(), subIdx: j, globals, args: toks.slice(j + 1) };
+    const args: string[] = [];
+    for (let k = j + 1; k < toks.length; k++) {
+      const r = /^(?:[0-9]*|&)(?:>>?|<)(.*)$/.exec(toks[k]) || /^[0-9]*>&(.*)$/.exec(toks[k]);
+      if (!r) { args.push(toks[k]); continue; }
+      if (!r[1]) k++;
+    }
+    return { sub: t.toLowerCase(), subIdx: j, globals, args };
   }
   return null;
 }
@@ -1391,7 +1418,7 @@ function validateCommitSegment(rawSeg: string, args: string[], types: string[]):
     return { problem: 'The commit has no -m message.', fix: 'Commit with `-m "<type>(<scope>): <subject>"`.' };
   }
   const firstLine = (body.split(/\r?\n/).find((l) => l.trim().length > 0) || '').trim();
-  const headerRe = new RegExp(`^(${types.join('|')})\\(([a-z0-9][a-z0-9._/-]*)\\): ([^\\sA-Z].*)$`);
+  const headerRe = new RegExp(`^(${types.join('|')})\\(([^()A-Z]+)\\): ([^\\sA-Z].*)$`);
   const hm = firstLine.match(headerRe);
   if (!hm) {
     return { problem: `The commit header does not have the form \`type(scope): subject\`: ${firstLine}`, fix: 'Use a lower-case type, scope, and subject with no `!` and no trailing period, for example `feat(claim): show pay status`.' };
@@ -1629,29 +1656,51 @@ export function runBash(raw: string): number {
     return blockBash(cmd, 'The command runs a Makefile, justfile, Taskfile, package.json script, or script file. That file changes git history or the branch. The hook cannot check those steps against the plan.', 'Run the git step as its own command, so the plan check can read it.');
   }
 
-  const hasMeta = /[()`$<>&\n]/.test(scan.replace(/&&|\|\|/g, ';'));
-  const allReadOnly = !hasMeta && scanSegs.length > 0 && scanSegs.every((s) => isSegmentReadOnly(s));
+  const hasMeta = /[()`$<>&\n]/.test(scan.replace(/(?:&|[0-9]*)>(?:&[0-9]|\s*\/dev\/null\b)/g, '').replace(/&&|\|\|/g, ';'));
   const declaredProd = tops.flatMap((t) => extractSdlcProdTargets(t));
   const pushTrim = (seg: string): string => {
     const m = /^(.*?\bpush)\b(.*)$/.exec(seg);
     if (!m || !/(^|[^a-z0-9_.-])git( +[^ ]+)* +push( |$)/.test(seg)) return seg;
+    const words = m[2].split(/\s+/).filter(Boolean);
+    const keep: string[] = [];
     let remote = false;
-    const keep = m[2].split(/\s+/).filter(Boolean).filter((x) => {
-      if (x.startsWith('-')) return true;
-      if (!remote) {
+    for (let i = 0; i < words.length; i++) {
+      const x = words[i];
+      if (/^(-o|--push-option|--receive-pack|--exec)$/.test(x)) {
+        keep.push(x, words[i + 1] ?? '');
+        i++;
+      } else if (/^--repo=/.test(x)) {
+        keep.push(x.slice(7));
         remote = true;
-        return true;
+      } else if (x === '--repo') {
+        keep.push(words[i + 1] ?? '');
+        i++;
+        remote = true;
+      } else if (x.startsWith('-')) {
+        keep.push(x);
+      } else if (!remote) {
+        keep.push(x);
+        remote = true;
+      } else if (x.includes(':') || /^(prod|production)[0-9]*([-_/]|$)|[-_/](prod|production)[0-9]*$/.test(x)) {
+        keep.push(x);
       }
-      return x.includes(':') || /(^|\/)(prod|production)[0-9]*$|-(prod|production)[0-9]*$/.test(x);
-    });
+    }
     return `${m[1]} ${keep.join(' ')}`;
   };
+  const plainPush = (seg: string): boolean => {
+    const pg = parseGitSubcommand(tokenizeSimple(seg));
+    if (!pg || pg.sub !== 'push') return false;
+    const low = pushTrim(seg.toLowerCase());
+    return !declaredProd.some((t) => low.includes(t)) && !/(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)/.test(low);
+  };
+  const allReadOnly = !hasMeta && scanSegs.length > 0 && scanSegs.every((s) => isSegmentReadOnly(s));
+  const prodReadOnly = !hasMeta && scanSegs.length > 0 && scanSegs.every((s) => isSegmentReadOnly(s) || plainPush(s));
   const prodHay = `${splitShellSegments(unquotedLow).map(pushTrim).join('\n')}\n${refLow}`;
   const declaredHit = declaredProd.some((t) => prodHay.includes(t));
   const prodMention = declaredHit || /(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)/.test(prodHay);
   const deployVerb = declaredHit || /(deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|\bgh\b[^;&|\n]*\bworkflow\s+run\b|\bgit\b[^;&|\n]*\bpush\b)/.test(prodHay);
 
-  if (prodMention && deployVerb && !allReadOnly) {
+  if (prodMention && deployVerb && !prodReadOnly) {
     let seenNonCd = false;
     let trailingCd = false;
     let prodDir = cwd;
@@ -1719,7 +1768,18 @@ export function runBash(raw: string): number {
       }
       if (/\bmutation\b/i.test(cleanSeg)) {
         const mutMatch = cleanSeg.match(/mutation(?:\s+\w+)?(?:\s*\([^)]*\))?\s*\{([\s\S]*)/i);
-        const calls = mutMatch ? [...mutMatch[1].matchAll(/(?:\b\w+\s*:\s*)?(\w+)\s*\(/g)].map((m) => m[1].toLowerCase()) : [];
+        const calls: string[] = [];
+        let depth = 1;
+        let paren = 0;
+        for (const m of (mutMatch ? mutMatch[1] : '').matchAll(/("(?:\\.|[^"\\])*")|(\()|(\))|(\{)|(\})|(\.\.\.)|([A-Za-z_]\w*)(?:\s*:\s*([A-Za-z_]\w*))?|[\s\S]/g)) {
+          if (m[2]) paren++;
+          else if (m[3]) paren--;
+          else if (paren > 0 || m[1]) continue;
+          else if (m[4]) depth++;
+          else if (m[5]) { depth--; if (depth === 0) break; }
+          else if (m[6] && depth === 1) calls.push('...');
+          else if (m[7] && depth === 1) calls.push((m[8] || m[7]).toLowerCase());
+        }
         if (calls.length === 0 || calls.some((c) => c !== 'resolvereviewthread')) {
           return blockBash(cmd, 'The gh api call runs a GraphQL mutation other than resolveReviewThread.', 'Run only resolveReviewThread as the mutation, or leave the step to the code owner.');
         }
@@ -1755,9 +1815,27 @@ export function runBash(raw: string): number {
     }
 
     if (g.sub === 'push') {
+      const prefix = toks.slice(0, g.subIdx - g.globals.length - 1);
+      if (prefix.length) {
+        return blockBash(cmd, `git push runs behind ${prefix.join(' ')}, so the hook cannot check what it pushes.`, 'Run `git push -u origin <slug>` as its own command, and open a pull request. The code owner approves and merges it.');
+      }
+      for (let k = 0; k < g.globals.length; k++) {
+        const w = g.globals[k];
+        if (w === '-C') { k++; continue; }
+        if (w === '--no-pager') continue;
+        return blockBash(cmd, `The git option ${w} before push can change what the push reaches.`, 'Run `git push -u origin <slug>` as its own command, and open a pull request. The code owner approves and merges it.');
+      }
+      const opaque = g.args.find((a) => !a.startsWith('-') && /[$*?{}[]/.test(a));
+      if (opaque) {
+        return blockBash(cmd, `The push names ${opaque}, and the hook cannot tell which branch that reaches.`, 'Name the remote and the branch <slug> as plain words.');
+      }
       const hasBadFlag = g.args.some((a) => /^(--force|--force-with-lease(=|$)|--force-if-includes|--mirror|--all|--delete|-[a-zA-Z]*[fd][a-zA-Z]*|\+\S|:\S)/.test(a));
       if (hasBadFlag) {
         return blockBash(cmd, 'The push uses force, mirror, all, or delete flags.', 'Push new commits with `git push -u origin <slug>`.');
+      }
+      const otherFlag = g.args.find((a) => a.startsWith('-') && !/^(-u|--set-upstream|-q|--quiet|-v|--verbose|-n|--dry-run|--progress|--porcelain|--atomic|--thin|--no-thin|--signed|--signed=.*|--no-signed|--recurse-submodules=check|--recurse-submodules=no|--push-option=.*|-h|--help|-4|-6|--ipv4|--ipv6|--tags|--follow-tags)$/.test(a));
+      if (otherFlag) {
+        return blockBash(cmd, `The push flag ${otherFlag} is outside the flags the hook allows: -u, -q, -v, -n, and --tags.`, 'Push new commits with `git push -u origin <slug>`. Merge the base branch instead of a rebase.');
       }
       const curBranch = segTop ? runGit(segTop, ['symbolic-ref', '--short', 'HEAD']).out : '';
       const defaultSet = new Set(['main', 'master', 'trunk']);
@@ -1780,6 +1858,19 @@ export function runBash(raw: string): number {
       const usesCurrent = (refspecs.length === 0 && !g.args.includes('--tags')) || refspecs.some((spec) => /^(HEAD|@)?$/.test(spec.includes(':') ? spec.split(':')[1] : spec));
       if (switchesBranch && usesCurrent) {
         return blockBash(cmd, 'The command switches the branch and pushes the current branch in one call, so the hook cannot tell which branch the push reaches.', 'Name the branch in the push: `git push -u origin <slug>`.');
+      }
+      if (refspecs.length === 0 && !g.args.includes('--tags') && segTop) {
+        if (runGit(segTop, ['config', 'push.default']).out === 'matching') {
+          return blockBash(cmd, 'push.default is matching, so a push without a branch also updates the default branch.', 'Name the branch: `git push -u origin <slug>`.');
+        }
+        const remote = hasRepoFlag ? '' : posArgs[0] || runGit(segTop, ['config', `branch.${curBranch}.pushRemote`]).out || runGit(segTop, ['config', 'remote.pushDefault']).out || runGit(segTop, ['config', `branch.${curBranch}.remote`]).out || 'origin';
+        const configured = remote ? runGit(segTop, ['config', '--get-all', `remote.${remote}.push`]).out : '';
+        for (const spec of configured.split('\n').filter(Boolean)) {
+          const dest = spec.includes(':') ? spec.slice(spec.lastIndexOf(':') + 1) : spec;
+          if (/^\+|\*|^:/.test(spec) || !dest || defaultSet.has(dest.replace(/^(?:refs\/)?heads\//, '').toLowerCase())) {
+            return blockBash(cmd, `The configured push refspec ${spec} force-pushes, uses a wildcard, deletes, or targets the default branch.`, 'Name the branch: `git push -u origin <slug>`.');
+          }
+        }
       }
       if (refspecs.length === 0 && !g.args.includes('--tags')) {
         if (!curBranch || defaultSet.has(curBranch.toLowerCase())) {
@@ -1871,9 +1962,17 @@ export function runBash(raw: string): number {
         const oToks = tokenizeSimple(otherSeg);
         if (oToks.length === 0) continue;
         const oBin = path.posix.basename(toPosix(oToks[0])).toLowerCase();
+        if (parseGitSubcommand(oToks)?.sub !== 'commit' && /(?:^|[^0-9&<>])>>?[ \t]*(?!&|\/dev\/null\b)\S/.test(otherSeg)) {
+          return blockBash(cmd, `The command commits and also runs \`${otherSeg}\`, which writes a file. That extra step can change files after the hook reads them.`, 'Run the other command first, then run `git commit` on its own.');
+        }
         if (oBin === 'cd' || oBin === 'pushd' || safeRead.has(oBin)) continue;
         const og = parseGitSubcommand(oToks);
-        if (og && safeGit.has(og.sub) && (og.sub === 'commit' || !(/[$`]/.test(otherSeg) && hasLiveSubstitution(cmd)))) continue;
+        const liveSub = /[$`]/.test(otherSeg) && hasLiveSubstitution(cmd);
+        const runsCode = /`|\$\(/.test(otherSeg) && hasLiveSubstitution(cmd);
+        if (og?.sub === 'commit' && runsCode) {
+          return blockBash(cmd, 'The commit command holds `$(...)` or a backtick outside single quotes, so the shell runs code before the hook can read the message.', 'Put the message in single quotes, or write it to a file and run `git commit -F <file>`.');
+        }
+        if (og && safeGit.has(og.sub) && (og.sub === 'commit' || !liveSub)) continue;
         return blockBash(cmd, 'The command chains another command with git commit, so files can change after the pre-tool check.', 'Run the other command first, then run `git commit` on its own.');
       }
       if (g.args.some((a) => /^--no-veri[fy]*$/.test(a) || /^-[aeiopqsvz]*n[a-zA-Z]*$/.test(a))) {
@@ -1973,10 +2072,9 @@ export function runBash(raw: string): number {
           if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].includes(f)) {
             const checkFrom = (read: (name: string) => string) => {
               for (const name of ['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md']) {
-                let fence = false;
+                const fence = { mark: '' };
                 const line = read(name).split(/\r?\n/).find((l) => {
-                  if (/^\s*(```|~~~)/.test(l)) fence = !fence;
-                  return !fence && l.startsWith('- Check:');
+                  return !fenceLine(fence, l) && !fence.mark && l.startsWith('- Check:');
                 });
                 if (line && !line.includes('<')) return line;
               }
@@ -2159,7 +2257,7 @@ export function runMcp(raw: string): number {
   if (!/^mcp__.+__.+/.test(tool)) return 0;
   const camel = (t: string) => t.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   const action = camel(tool.slice(tool.lastIndexOf('__') + 2));
-  if (/^(list|get|describe|read|search|show|fetch|view)([^a-z]|$)/.test(action)) return 0;
+  if (/^(list|get|describe|read|search|show|fetch|view)([^a-z]|$)/.test(action) && !/_(release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch|sync|run|trigger|execute|migrate|invoke|terminate|rollback|runbook)(s|ed)?(_|$)/.test(action)) return 0;
   const isRunbook = /rollback|runbook/.test(action);
   const isRelease = !isRunbook && /release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch|sync|run|trigger|execute|migrate|invoke|terminate/.test(action);
   if (!isRelease && !isRunbook) return 0;

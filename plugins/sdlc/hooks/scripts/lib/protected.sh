@@ -7,14 +7,14 @@ protected_match() {
   pm_top=$1
   pm_rel=$2
   pm_list="$pm_top/.claude/protected-paths"
-  [ -f "$pm_list" ] || return 1
   pm_fold=no
   [ "$(git -C "$pm_top" config --bool core.ignorecase 2> /dev/null)" = true ] && pm_fold=yes
   [ "$pm_fold" = yes ] && pm_rel=$(printf '%s' "$pm_rel" | tr 'A-Z' 'a-z')
-  if [ "$pm_rel" = .claude/protected-paths ]; then
+  if [ "$(printf '%s' "$pm_rel" | tr 'A-Z' 'a-z')" = .claude/protected-paths ]; then
     protected_kind=list
     return 0
   fi
+  [ -f "$pm_list" ] || return 1
   pm_ticket=
   pm_res=
   while IFS= read -r pm_raw; do

@@ -6,7 +6,8 @@ The `pull_request` trigger fires on every pull request, so the required check al
 The scope step decides whether the suite runs.
 Each case is `evals/*.json`.
 `evals/check.sh` scores the result.
-On a pull request, the workflow reads the Check command for `--allowedTools` from the base branch and runs the `evals/check.sh` copy from the base branch.
+On a pull request, the workflow reads the Check command for `--allowedTools`, the `evals/check.sh` copy, the cases in `evals/*.json`, and the last rate in `evals/results.jsonl` from the base branch.
+A pull request from a fork gets no `ANTHROPIC_API_KEY`, so the workflow passes it without a run, and a maintainer runs the evals.
 When the workflow lacks the required triggers or eval loop markers, the hook rewrites it with this file.
 
 ```yaml
@@ -56,12 +57,17 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           EVENT: ${{ github.event_name }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           EVAL_JOBS: 4
           EVAL_BUDGET_USD: 1
           EVAL_TOLERANCE: 1
         run: |
           set -euo pipefail
-          [ -n "${ANTHROPIC_API_KEY:-}" ] || { echo "Set the ANTHROPIC_API_KEY repository secret." >&2; exit 1; }
+          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+            [ "$FORK" != true ] || { echo "A pull request from a fork gets no ANTHROPIC_API_KEY, so a maintainer runs the evals."; exit 0; }
+            echo "Set the ANTHROPIC_API_KEY repository secret." >&2
+            exit 1
+          fi
           trusted=HEAD
           [ "${EVENT:-}" != pull_request ] || trusted=HEAD^1
           check_cmd=
@@ -80,25 +86,34 @@ jobs:
             break
           done
           tools="Read,Edit,Write"
-          [ -z "$check_cmd" ] || tools="$tools,Bash($check_cmd)"
+          case "$check_cmd" in
+            '') ;;
+            *[,\)]*) echo "The Check command holds a comma or a parenthesis, so the agent run gets no Bash tool for it: $check_cmd" ;;
+            *) tools="$tools,Bash($check_cmd)" ;;
+          esac
+          export SDLC_CHECK_CMD="$check_cmd"
           out=$(mktemp -d)
+          trap 'for w in "$out"/wt-*; do [ -d "$w" ] && git worktree remove --force "$w"; done; rm -rf "$out"' EXIT
           if ! git show "$trusted:evals/check.sh" > "$out/check.sh" 2> /dev/null; then
             echo "evals/check.sh is not on the trusted branch yet. The suite starts after it merges."
+            [ "${EVENT:-}" = pull_request ] || exit 1
             exit 0
           fi
           chmod +x "$out/check.sh"
           total=0
-          for eval in evals/*.json; do
-            [ -f "$eval" ] || continue
+          for eval in $(git ls-tree --name-only "$trusted" evals/); do
+            case "$eval" in evals/*/*) continue ;; evals/*.json) ;; *) continue ;; esac
             total=$((total + 1))
+            git show "$trusted:$eval" > "$out/case-$total.json"
             git worktree add --detach "$out/wt-$total" HEAD
             (
               cd "$out/wt-$total"
-              claude -p "$(jq -r '.prompt' "$GITHUB_WORKSPACE/$eval")" \
+              prompt=$(jq -er '.prompt' "$out/case-$total.json") || { echo "FAIL $eval: the case has no prompt"; exit 0; }
+              claude -p "$prompt" \
                 --allowedTools "$tools" \
                 --max-budget-usd "$EVAL_BUDGET_USD" \
                 --output-format json > "$out/$total.json" || true
-              if "$out/check.sh" "$GITHUB_WORKSPACE/$eval" "$out/$total.json"; then
+              if "$out/check.sh" "$out/case-$total.json" "$out/$total.json"; then
                 : > "$out/$total.pass"
                 echo "PASS $eval"
               else
@@ -111,11 +126,12 @@ jobs:
           passed=$(find "$out" -maxdepth 1 -name '*.pass' | wc -l | tr -d ' ')
           echo "Eval pass rate: $passed/$total"
           [ "$passed" -gt 0 ] || { echo "No case passed. Check the API key, the Check command, and evals/check.sh." >&2; exit 1; }
-          if [ ! -s evals/results.jsonl ]; then
-            echo "evals/results.jsonl has no recorded rate. Record one with /sdlc:evals."
+          baseline=$(git show "$trusted:evals/results.jsonl" 2> /dev/null | grep -v '^[[:space:]]*$' | tail -n 1 || true)
+          if [ -z "$baseline" ]; then
+            echo "evals/results.jsonl on the trusted branch has no recorded rate. Record one with /sdlc:evals."
             exit 0
           fi
-          tail -n 1 evals/results.jsonl \
+          printf '%s\n' "$baseline" \
             | jq -e --argjson p "$passed" --argjson t "$total" --argjson n "$EVAL_TOLERANCE" '($p + $n) / $t >= .passed / .total' > /dev/null \
             || { echo "The pass rate fell below the recorded rate." >&2; exit 1; }
 ```

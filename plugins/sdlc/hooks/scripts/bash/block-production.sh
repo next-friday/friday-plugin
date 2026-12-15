@@ -166,7 +166,7 @@ $(shell_dirs "$cmd" "${cwd:-.}")
 EOF
 [ "$sdlc_hit" = yes ] && lower="$lower production deploy"
 push_trim() {
-  perl -ne 'chomp; if (/(^|[^a-z0-9_.-])git( +[^ ]+)* +push( |$)/) { my ($h, $t) = /^(.*?\bpush)\b(.*)$/; my @w = split " ", $t; my @k; my $r = 0; for my $x (@w) { if ($x =~ /^-/) { push @k, $x; next } if (!$r) { push @k, $x; $r = 1; next } push @k, $x if $x =~ /:/ || $x =~ m{(^|/)(prod|production)[0-9]*$|-(prod|production)[0-9]*$} } print "$h @k\n" } else { print "$_\n" }'
+  perl -ne 'chomp; if (/(^|[^a-z0-9_.-])git( +[^ ]+)* +push( |$)/) { my ($h, $t) = /^(.*?\bpush)\b(.*)$/; my @w = split " ", $t; my @k; my $r = 0; for (my $i = 0; $i < @w; $i++) { my $x = $w[$i]; if ($x =~ /^(-o|--push-option|--receive-pack|--exec)$/) { push @k, $x, $w[$i + 1] // ""; $i++; next } if ($x =~ /^--repo=(.*)$/) { push @k, $1; $r = 1; next } if ($x eq "--repo") { push @k, $w[$i + 1] // ""; $i++; $r = 1; next } if ($x =~ /^-/) { push @k, $x; next } if (!$r) { push @k, $x; $r = 1; next } push @k, $x if $x =~ /:/ || $x =~ m{^(prod|production)[0-9]*([-_/]|$)|[-_/](prod|production)[0-9]*$} } print "$h @k\n" } else { print "$_\n" }'
 }
 prod_lower=$(shell_segments "$lower" | push_trim)
 printf '%s\n%s' "$prod_lower" "$ref_lower" | grep -Eq '(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)' || exit 0
@@ -189,7 +189,7 @@ ro_verbs() {
   for ro_tok in $ro_args; do
     if [ "$ro_skip" = yes ]; then ro_skip=no; continue; fi
     case "$ro_tok" in
-      -n|--namespace|-f|--filename|-c|--container|--context|--kubeconfig|--cluster|--user|-o|--output|-l|--selector|-H|--host|-chdir|--chdir)
+      -n|--namespace|-f|--filename|-c|--container|--context|--kube-context|--kubeconfig|--cluster|--user|-o|--output|-l|--selector|-H|--host|-chdir|--chdir)
         ro_skip=yes
         continue
         ;;
@@ -221,7 +221,7 @@ read_only() {
   ro_cfg=read-only-verbs.txt
   ro_first=${1##*/}
   ro_args=" ${*:2} "
-  printf '%s\n' "$ro_first" | grep -Eqx "$(hook_config_value "$ro_cfg" first)" && return 0
+  printf '%s\n' "$ro_first" | grep -Eqx "cd|pushd|$(hook_config_value "$ro_cfg" first)" && return 0
   case "$ro_first" in
     rg) case "$ro_args" in *" $(hook_config_value "$ro_cfg" rg_flag)"*) return 1 ;; esac; return 0 ;;
     bat) case "$ro_args" in *" $(hook_config_value "$ro_cfg" bat_flag)"*) return 1 ;; esac; return 0 ;;
@@ -234,6 +234,10 @@ read_only() {
       case "$ro_args" in *' -c '*|*' --open-files-in-pager'*|*' -O'*|*' --ext-diff'*|*' --exec'*) return 1 ;; esac
       ro_sub=$(printf '%s' "$*" | sed -nE 's/^[^ ]*git(( +-C *[^ ]+)|( +--?[A-Za-z][^ ]*))* +([a-z-]+).*/\4/p')
       printf '%s\n' "$ro_sub" | grep -Eqx "$(hook_config_value "$ro_cfg" git_read)" && return 0
+      if [ "$ro_sub" = branch ]; then
+        case "$ro_args" in *' -'[!-]*[dDfFmMcCu]*|*' --delete'*|*' --force'*|*' --move'*|*' --copy'*|*' --set-upstream-to'*|*' --edit-description'*|*' --unset-upstream'*) return 1 ;; esac
+        case "$ro_args" in *' --list '*|*' -l '*|*' --show-current '*|*' -a '*|*' -r '*) return 0 ;; esac
+      fi
       if [ "$ro_sub" = push ]; then
         [ "$sdlc_hit" = yes ] && return 1
         ro_remote=
@@ -281,11 +285,12 @@ done <<EOF
 $chain
 EOF
 
-case "$text" in
+ro_text=$(printf '%s' "$text" | sed -E 's/(&|[0-9]*)>(&[0-9]|[[:space:]]*\/dev\/null)//g')
+case "$ro_text" in
   *[\(\)\`\$\<\>]*|*"
 "*) ;;
   *)
-    chain=$(printf '%s' "$text" | sed -E 's/&&|\|\||;|\|/\
+    chain=$(printf '%s' "$ro_text" | sed -E 's/&&|\|\||;|\|/\
 /g')
     case "$chain" in
       *'&'*) ;;

@@ -1,3 +1,20 @@
+function fence_line(line,    m, c, rest) {
+  if (!match(line, /^ ? ? ?(```+|~~~+)/)) return 0
+  m = substr(line, RSTART, RLENGTH)
+  sub(/^ +/, "", m)
+  c = substr(m, 1, 1)
+  rest = substr(line, RSTART + RLENGTH)
+  if (fmark == "") {
+    if (c == "`" && index(rest, "`")) return 0
+    fmark = m
+    return 1
+  }
+  if (substr(fmark, 1, 1) == c && length(m) >= length(fmark) && rest ~ /^[ \t]*$/) {
+    fmark = ""
+    return 1
+  }
+  return 0
+}
 function trim(s) {
   gsub(/^[[:space:]]+|[[:space:]]+$/, "", s)
   return s
@@ -26,7 +43,7 @@ function filled(s,    lines, k, i) {
 }
 BEGIN { n = split(names, want, "|") }
 { sub(/\r$/, "") }
-/^[[:space:]]*(```|~~~)/ { fence = !fence }
+fence_line($0) { fence = (fmark != "") }
 !fence && /^##[[:space:]]+/ {
   cur = $0
   sub(/^##[[:space:]]+/, "", cur)

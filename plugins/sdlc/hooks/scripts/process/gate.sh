@@ -1,7 +1,7 @@
 #!/bin/bash
 root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 input=$(cat)
-case "$(printf '%s' "$input" | tr -d '"'\''\\')" in
+case "$(printf '%s' "$input" | tr -d '"'\''\\' | tr 'A-Z' 'a-z')" in
   *push* | *gh* | *git* | *mcp__*) ;;
   *) exit 0 ;;
 esac
@@ -147,7 +147,7 @@ mcp_gate() {
 $mg_meta
 META
   case "$mg_tool" in mcp__*__*) ;; *) exit 0 ;; esac
-  mg_action=${mg_tool##*__}
+  mg_action=$(printf '%s' "${mg_tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g; s/-/_/g' | tr 'A-Z' 'a-z')
   case "$mg_action" in
     create_pull_request | update_pull_request | issue_write | create_issue | update_issue | push_files | create_or_update_file | delete_file | merge_pull_request | enable_pr_auto_merge | create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review) ;;
     *) exit 0 ;;
@@ -223,7 +223,6 @@ done
 dir=$cwd
 cd_re='^ *(cd|pushd)( +-[A-Za-z]+)* +([^ ]+) *$'
 repo_re='(^| )(-R|--repo)[= ]+([^ ]+)'
-gh_n=0
 kind_re='(pr|issue)( +-[^ ]+( +[^ -][^ ]*)?)* +(create|edit)( |$)'
 while IFS= read -r seg; do
   if [[ $seg =~ $cd_re ]]; then
@@ -238,8 +237,14 @@ while IFS= read -r seg; do
   if [[ $seg =~ $repo_re ]] && other_repo "$top" "${BASH_REMATCH[3]}"; then
     continue
   fi
-  gh_n=$((gh_n + 1))
-  body=$(printf '%s' "$cmd" | perl -0777 -ne 'while (/\bgh\b[^;&|\n]*?\b(?:pr|issue)\b[^;&|\n]*?\b(?:create|edit)\b([^;&|\n]*)/g) { my $t = $1; print(($t =~ /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/ ? ($1 // $2 // $3) : ""), "\n") }' | sed -n "${gh_n}p")
+  body=$(printf '%s' "$seg" | perl -0777 -ne 'while (/\bgh\b[^;&|\n]*?\b(?:pr|issue)\b[^;&|\n]*?\b(?:create|edit)\b([^;&|\n]*)/g) { my $t = $1; print(($t =~ /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/ ? ($1 // $2 // $3) : ""), "\n") }' | head -n 1)
+  if [ -n "$body" ]; then
+    while IFS= read -r gb_raw; do
+      case "$gb_raw" in "$body "*) [[ $seg == *"$gb_raw"* ]] && { body=$gb_raw; break; } ;; esac
+    done << RAWBODY
+$(printf '%s' "$cmd" | perl -ne 'print "$1$2\n" while /(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27)/g')
+RAWBODY
+  fi
   [ -z "$body" ] || body=$(shell_resolve_dir "$body" "$dir")
   has_body=no
   [[ " $seg " =~ \ (--body|--body-file|-b|-F)[=\ ] ]] && has_body=yes

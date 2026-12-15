@@ -15,6 +15,16 @@ fi
 . "$md_dir/lib/release-approval.sh"
 
 input=$(cat)
+md_verbs='release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch|sync|run|trigger|execute|migrate|invoke|terminate|rollback|runbook'
+if command -v jq > /dev/null 2>&1 && [ -n "$(printf '%s' "$input" | tr -d '[:space:]')" ] && ! printf '%s' "$input" | jq -e . > /dev/null 2>&1; then
+  {
+    echo "The sdlc plugin hook blocked the MCP tool call: an MCP tool"
+    echo "Problem: The hook received input that is not JSON, so it cannot check the MCP tool call."
+    echo "Fix: Call the tool again. When the same block repeats, show this message to the plugin maintainer."
+    echo "Retry: Make the fix yourself, then call the tool again one time."
+  } >&2
+  exit 2
+fi
 if command -v jq > /dev/null 2>&1 && printf '%s' "$input" | jq -e 'type == "object"' > /dev/null 2>&1; then
   tool=$(printf '%s' "$input" | jq -r '.tool_name // empty' 2> /dev/null) || tool=
   case "$tool" in
@@ -22,7 +32,7 @@ if command -v jq > /dev/null 2>&1 && printf '%s' "$input" | jq -e 'type == "obje
     *) exit 0 ;;
   esac
   action=$(printf '%s' "${tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr 'A-Z' 'a-z')
-  printf '%s' "$action" | grep -Eq '^(list|get|describe|read|search|show|fetch|view)([^a-z]|$)' && exit 0
+  printf '%s' "$action" | grep -Eq '^(list|get|describe|read|search|show|fetch|view)([^a-z]|$)' && ! printf '%s' "$action" | grep -Eq "_($md_verbs)(s|ed)?(_|$)" && exit 0
   hay=$(printf '%s' "$input" | jq -r '[.tool_name // "", (.tool_input // {} | tostring)] | join(" ")' 2> /dev/null)
   cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2> /dev/null)
 else

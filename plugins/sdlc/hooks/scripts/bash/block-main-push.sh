@@ -46,7 +46,11 @@ if seg_has '(gh|push|merge|review|alias|remote|config|branch|send-pack|receive-p
       my $ok = 0;
       while (/mutation(?:\s+\w+)?(?:\s*\([^)]*\))?\s*\{(.*)/gsi) {
         my $rest = $1;
-        my @calls = ($rest =~ /(?:\b\w+\s*:\s*)?(\w+)\s*\(/g);
+        my @calls;
+        my ($d, $p) = (1, 0);
+        while ($rest =~ /\G(?:("(?:\\.|[^"\\])*")|(\()|(\))|(\{)|(\})|(\.\.\.)|([A-Za-z_]\w*)(?:\s*:\s*([A-Za-z_]\w*))?|.)/gcs) {
+          if (defined $2) { $p++ } elsif (defined $3) { $p-- } elsif ($p > 0 || defined $1) { next } elsif (defined $4) { $d++ } elsif (defined $5) { $d--; last if $d == 0 } elsif (defined $6) { push @calls, "..." if $d == 1 } elsif (defined $7) { push @calls, (defined $8 ? $8 : $7) if $d == 1 }
+        }
         exit 1 unless @calls;
         for my $c (@calls) { exit 1 unless lc($c) eq "resolvereviewthread"; }
         $ok = 1;
@@ -117,7 +121,7 @@ for i in "${!inv_args[@]}"; do
   for word in ${inv_args[$i]}; do
     case "$word" in
       --tags) tags=yes; continue ;;
-      --follow-tags) tags=yes; continue ;;
+      --follow-tags) continue ;;
       -u|--set-upstream|-q|--quiet|-v|--verbose|-n|--dry-run|--progress|--porcelain|--atomic|--thin|--no-thin|--signed|--signed=*|--no-signed|--recurse-submodules=check|--recurse-submodules=no|--push-option=*|-h|--help|-4|-6|--ipv4|--ipv6) continue ;;
       -*) block "The push flag $word is outside the flags the hook allows: -u, -q, -v, -n, and --tags." "Push new commits with \`git push -u origin <slug>\`. Merge the base branch instead of a rebase." ;;
     esac

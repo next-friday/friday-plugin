@@ -18,10 +18,14 @@ sub sections {
   $text =~ s/<!--.*?-->//sg;
   my @lines = split /\n/, $text;
   my @headings;
-  my $fenced = 0;
+  my $fenced = '';
   for my $index (0 .. $#lines) {
-    if ($lines[$index] =~ /^\s*(```|~~~)/) { $fenced = !$fenced; next; }
-    next if $fenced;
+    if ($lines[$index] =~ /^ {0,3}(`{3,}|~{3,})(.*)$/) {
+      my ($mark, $rest) = ($1, $2);
+      if ($fenced eq '' && !($mark =~ /^`/ && $rest =~ /`/)) { $fenced = $mark; next; }
+      if ($fenced ne '' && substr($mark, 0, 1) eq substr($fenced, 0, 1) && length $mark >= length $fenced && $rest =~ /^\s*$/) { $fenced = ''; next; }
+    }
+    next if $fenced ne '';
     if ($lines[$index] =~ /^(#{1,6})\s+(.*?)\s*#*\s*$/) {
       push @headings, { level => length $1, name => $2, start => $index };
     }

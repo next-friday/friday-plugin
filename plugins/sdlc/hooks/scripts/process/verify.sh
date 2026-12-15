@@ -8,10 +8,10 @@ if [ -z "$check" ]; then
   echo "No committed CLAUDE.md or AGENTS.md has a '- Check:' line, so no push waits for a check."
   exit 0
 fi
-dirty=$(git -C "$top" status --porcelain --untracked-files=no)
+dirty=$(git -C "$top" status --porcelain --untracked-files=all)
 if [ -n "$dirty" ]; then
   {
-    echo "Commit the files of this change. Stash the rest with git stash push -- <path>, run this again, then run git stash pop. These files are in the way:"
+    echo "Commit the files of this change. Stash the rest with git stash push --include-untracked -- <path>, run this again, then run git stash pop. These files are in the way:"
     echo "$dirty"
   } >&2
   exit 1
