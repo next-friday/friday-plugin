@@ -86,6 +86,7 @@ if [ "$mode" = hook ]; then
   has_edits=$(printf '%s' "$input" | jq -r 'if (.tool_input.edits | type) == "array" then "yes" else "no" end')
   has_old=$(printf '%s' "$input" | jq -r 'if ((.tool_input.old_string // .old_string) | type) == "string" then "yes" else "no" end')
   has_content=$(printf '%s' "$input" | jq -r 'if ((.tool_input.content // .content) | type) == "string" then "yes" else "no" end')
+  [ "$has_content" = yes ] || has_content=$(printf '%s' "$input" | jq -r 'if (.tool_input.new_source | type) == "string" then "yes" else "no" end')
   dest="$work/$rel"
   mkdir -p "$(dirname "$dest")"
   if [ "$has_edits" = yes ] || [ "$has_old" = yes ]; then
@@ -117,7 +118,7 @@ file.write_text(text)
 PY
     rm -f "$editsf"
   elif [ "$has_content" = yes ]; then
-    printf '%s' "$input" | jq -j '.tool_input.content // .content' > "$dest"
+    printf '%s' "$input" | jq -j '.tool_input.content // .content // .tool_input.new_source' > "$dest"
   fi
 fi
 
@@ -143,12 +144,15 @@ number_word() {
   esac
 }
 
-version=$(jq -r '.version // empty' "$work/package.json")
+for json in package.json package-lock.json .claude-plugin/marketplace.json plugins/sdlc/.claude-plugin/plugin.json; do
+  jq -e . "$work/$json" > /dev/null 2>&1 || note "$json is not valid JSON."
+done
+version=$(jq -r '.version // empty' "$work/package.json" 2>/dev/null)
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || note "package.json version '$version' is not valid SemVer."
-lock_version=$(jq -r '.version // empty' "$work/package-lock.json")
-lock_root_version=$(jq -r '.packages[""].version // empty' "$work/package-lock.json")
+lock_version=$(jq -r '.version // empty' "$work/package-lock.json" 2>/dev/null)
+lock_root_version=$(jq -r '.packages[""].version // empty' "$work/package-lock.json" 2>/dev/null)
 [ "$lock_version" = "$version" ] && [ "$lock_root_version" = "$version" ] || notice "package-lock.json ($lock_version/$lock_root_version) does not match package.json version $version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\`."
-claude_version=$(jq -r '.version // empty' "$work/plugins/sdlc/.claude-plugin/plugin.json")
+claude_version=$(jq -r '.version // empty' "$work/plugins/sdlc/.claude-plugin/plugin.json" 2>/dev/null)
 [ "$claude_version" = "$version" ] || notice "plugins/sdlc/.claude-plugin/plugin.json ($claude_version) does not match package.json version $version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\` to update all synced files atomically."
 grep -F "placeholder: \"$version\"" "$work/.github/ISSUE_TEMPLATE/bug_report.yml" > /dev/null || notice ".github/ISSUE_TEMPLATE/bug_report.yml does not carry version $version."
 grep -F "## [$version]" "$work/CHANGELOG.md" > /dev/null || notice "CHANGELOG.md does not have a heading for version $version."
@@ -184,8 +188,8 @@ done
 count=$(wc -l < "$names" | tr -d ' ')
 count_word=$(number_word "$count")
 if [ -n "$count_word" ]; then
-  grep -F "$count_word" "$readme" > /dev/null || notice "plugins/sdlc/README.md omits the count $count_word."
-  grep -F "$count_word" "$install" > /dev/null || notice "plugins/sdlc/docs/install.md omits the count $count_word."
+  grep -Fiw "$count_word" "$readme" > /dev/null || notice "plugins/sdlc/README.md omits the count $count_word."
+  grep -Fiw "$count_word" "$install" > /dev/null || notice "plugins/sdlc/docs/install.md omits the count $count_word."
 else
   notice "There are $count commands. require-docs.sh has no number word for $count."
 fi
@@ -216,8 +220,8 @@ fi
 if grep -F 'The git branch name is `<slug>`.' "$work"/plugins/sdlc/skills/*/SKILL.md > /dev/null 2>&1; then
   grep -F 'The git branch name is `<slug>`.' "$readme" > /dev/null || notice "plugins/sdlc/README.md omits the git branch name."
 fi
-if grep -F 'could implement the change from the plan alone' "$work"/plugins/sdlc/skills/plan/references/interview.md > /dev/null 2>&1; then
-  grep -F 'could implement the change from the plan alone' "$readme" > /dev/null || notice "plugins/sdlc/README.md omits the plan interview."
+if grep -F 'implement the change from the answers alone' "$work"/plugins/sdlc/skills/plan/references/interview.md > /dev/null 2>&1; then
+  grep -F 'implement the change from the plan alone' "$readme" > /dev/null || notice "plugins/sdlc/README.md omits the plan interview."
 fi
 if grep -F 'fallen pass rate' "$work"/plugins/sdlc/skills/*/SKILL.md > /dev/null 2>&1; then
   grep -F 'fallen pass rate' "$readme" > /dev/null || notice "plugins/sdlc/README.md omits fallen pass rate."

@@ -8,7 +8,7 @@ The agent names the owner. The agent does not do the duty.
 
 | Duty | Owner | Where | Done when |
 | --- | --- | --- | --- |
-| Install `jq`, and start the editor from a shell where `jq` is on the PATH (not required on native Windows without Git Bash when configured to use `dispatch/run.ts`). | Engineer | Developer machine | `jq --version` prints a version in that shell, or Node 22.18+ runs `dispatch/run.ts` on native Windows. |
+| Install `jq`, and start the editor from a shell where `jq` is on the PATH. On native Windows, install Git for Windows first. | Engineer | Developer machine | `jq --version` prints a version in that shell. |
 | Install `perl` (5.14+) and `bash`. macOS, Linux, and Git for Windows ship them. Every engine needs them for the gate and the suppression gate. | Engineer | Developer machine | `perl -v` and `bash --version` print a version. |
 | Install `gh`, and run `gh auth login`. | Engineer | Developer machine | `gh auth status` shows a signed-in account. |
 | Set the default branch to `main`, `master`, or `trunk`, or set `init.defaultBranch` or `refs/remotes/<remote>/HEAD` to your default branch. | Platform engineer | Developer setup | `git config init.defaultBranch` or `git symbolic-ref refs/remotes/origin/HEAD` names your default branch. |
@@ -79,6 +79,7 @@ Do the step in the table. Then run the command again.
 | `The push targets the default branch`, or `The refspec ... force-pushes` | Engineer | Push a branch with `git push -u origin <slug>`, then open a pull request. The code owner merges it. |
 | `gh pr merge`, `gh pr review --approve`, or `The gh api call approves` | Code owner | The code owner merges or approves the pull request on GitHub. |
 | `The command runs git or gh with a subcommand from a variable`, `pipes text into a shell`, or `defines a git alias` | Engineer | Run the command yourself as its own command, with the git subcommand written out. |
+| `It adds a code comment` | Agent | Remove the comment. Keep it only when ESLint requires it, as `docs/hooks.md` lists. |
 | `The hook could not` or `The hook received input` | Engineer | Run the command again one time. When the message repeats, show it to the code owner, and run `/sdlc:install` in `check` mode. |
 | A credential in the content, such as `holds a credential` | Engineer | Remove the value. Read it from the secret store or an environment variable that the engineer sets in a shell. Never commit a secret. |
 | `Order of work has no numbered step`, `Proof has no`, or `Skills applied` | Agent, with the engineer | The agent fills in the section from the chat, then writes the file again. |

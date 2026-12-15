@@ -17,8 +17,9 @@ The license is MIT.
 Use a checkout of friday-plugin, or install the plugin directly with Claude Code.
 On macOS, Linux, WSL, and Windows with Git Bash, `hooks/hooks.json` invokes the three POSIX shell dispatchers (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) directly with no Node.js runtime dependency.
 Install `jq`, `perl` (5.14 or newer), `bash`, `git`, and `gh`, and start the editor from a shell where they are on PATH.
-For the `friday-sdlc` CLI (`npx github:next-friday/friday-plugin`), `visual-diff.ts`, or running the dispatchers natively on Windows PowerShell/CMD (`dispatch/run.ts` + `dispatch/hook-engine.ts`), install Node.js 22.18 or newer.
-The gate and the suppression gate still need `bash` and `perl` on `PATH` there.
+On native Windows, install Git for Windows, because Claude Code runs hooks in PowerShell without it and the hooks then block every tool call.
+For the `friday-sdlc` CLI (`npx github:next-friday/friday-plugin`), `visual-diff.ts`, or `SDLC_HOOK_ENGINE=ts`, install Node.js 22.18 or newer.
+The gate and the suppression gate still need `bash` and `perl` on `PATH` under every engine.
 When `jq` is absent, the hooks behave as follows:
 
 - The commit hook still checks every commit.

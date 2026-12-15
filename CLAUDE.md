@@ -34,9 +34,10 @@ The plugin implements [The AI-native SDLC playbook](https://claude.com/resources
 Fifteen commands cover six stages: Plan, Design, Build, Test, Deploy, and Maintain.
 Two built-in subagents (`verifier`, edit-tool-restricted to report and save evidence only, and read-only `security-reviewer`) are under `plugins/sdlc/agents/`.
 Each command drafts one artifact or runs one step, then stops for a human decision.
-Pre-tool hooks enforce the stage gates, commit conventions, protected paths, early scope-drift notices, repository templates, a passing Check command before a push, no new lint or test suppressions, and production approvals.
+Pre-tool hooks enforce the stage gates, commit conventions, protected paths, early scope-drift notices, repository templates, a passing Check command before a push, no new lint or test suppressions, no new code comments unless ESLint requires them, and production approvals.
 The push gate checks the format of each changed intent, spec, plan, and incident file.
 A `Stop` hook blocks one time when a turn ends with work left.
+The command hooks are not a security boundary. Rulesets, environments, CI checks, and the sandbox are.
 
 ## Things Claude gets wrong
 

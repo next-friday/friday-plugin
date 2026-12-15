@@ -53,6 +53,7 @@ The agent states the mode in its first reply.
    - Write each rule the engineer picked from `examples/rules/` to `.claude/rules/sdlc/` under the same name, when that file is missing.
    - Commit `sdlc.yml` and `.claude/rules/sdlc/` with the header `chore(sdlc): declare deploy path`.
    - Push the branch and open a pull request.
+   - Commit each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` to the same branch, as step 6 says.
    Stop unless the engineer says go.
    Done when the engineer says go.
 
