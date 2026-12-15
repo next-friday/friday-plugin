@@ -31,7 +31,7 @@ sdlc_repo() {
 }
 shell_var_subcommand "$scan" && block "The command runs git or gh with a subcommand from a variable or a substitution, so the hook cannot tell what it runs." "Run the git subcommand by its own name."
 ref_text=$(shell_runner_text "$scan" "${cwd:-.}")
-if printf '%s' "$ref_text" | grep -Eq '(^|[^a-z0-9_.-])git( +-[^ ]+)* +(commit|cherry-pick|rebase|revert|am|reset|checkout|switch|merge|pull|update-ref|commit-tree|branch|fetch)( |$)' && sdlc_repo "${cwd:-.}"; then
+if printf '%s' "$ref_text" | grep -Eq '(^|[^a-z0-9_.-])git( +-[cC] +[^ ]+| +-[^ ]+)* +(commit|cherry-pick|rebase|revert|am|reset|checkout|switch|merge|pull|update-ref|commit-tree|branch|fetch)( |$)' && sdlc_repo "${cwd:-.}"; then
   block "The command runs a Makefile, justfile, Taskfile, package.json script, or script file. That file changes git history or the branch. The hook cannot check those steps against the plan." "Run the git step as its own command, so the plan check can read it."
 fi
 shell_invocations '[A-Za-z][A-Za-z-]*' "$scan"

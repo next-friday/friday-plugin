@@ -3,7 +3,7 @@ use warnings;
 use JSON::PP;
 
 my $comment = qr{(?://|/\*|<!--)\s*};
-my $test_file = qr{(?:^|/)(?:tests?|__tests__|e2e)/|\.(?:test|spec)\.[^/]+$|_test\.(?:go|rb|py)$|(?:^|/)test_[^/]*\.py$};
+my $test_file = qr{(?:^|/)(?:tests?|__tests__|e2e|cypress|spec|specs)/|\.(?:test|spec|cy|e2e)\.[^/]+$|_(?:test|spec)\.[^/]+$|(?:^|/)test_[^/]*\.py$};
 my $generated = qr{(?:^|/)(?:node_modules|vendor|dist|build|gen|generated|__generated__)/|\.(?:gen|generated)\.[^/]+$};
 
 my @rules = (
@@ -11,7 +11,7 @@ my @rules = (
   [ qr{\.(?:[cm]?[jt]sx?|vue|svelte|astro)$}, 'any', 'biome-ignore', qr{${comment}biome-ignore} ],
   [ qr{\.(?:[cm]?tsx?|vue|svelte|astro)$}, 'any', '@ts-ignore or @ts-nocheck', qr{${comment}\@ts-(?:ignore|nocheck)} ],
   [ qr{\.(?:[cm]?tsx?|vue|svelte|astro)$}, 'source', '@ts-expect-error', qr{${comment}\@ts-expect-error} ],
-  [ qr{\.(?:[cm]?[jt]sx?)$}, 'test', 'a skipped or focused test', qr{\b(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme|skipIf|todo)\b|\bx(?:it|describe|test)\s*\(} ],
+  [ qr{\.(?:[cm]?[jt]sx?)$}, 'test', 'a skipped or focused test', qr{(?<![.\w'"\x60])(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme|skipIf|todo)\b|(?<![.\w'"\x60])x(?:it|describe|test)\s*\(} ],
   [ qr{\.py$}, 'any', 'noqa, type: ignore, or pylint: disable', qr{#\s*(?:(?:ruff|flake8):\s*)?(?:noqa\b|type:\s*ignore|pylint:\s*disable|pyright:\s*ignore|nosec\b)}i ],
   [ qr{\.py$}, 'any', 'a skipped test', qr{\@(?:pytest\.mark\.(?:skip|xfail)|unittest\.skip\w*)\b} ],
   [ qr{\.go$}, 'any', 'nolint', qr{//\s*nolint} ],
@@ -23,9 +23,9 @@ my @rules = (
 );
 
 sub added {
-  my ($path, $old, $new, $tool_write) = @_;
+  my ($path, $old, $new, $tool_write, $disk) = @_;
   $path = lc $path;
-  my $header = join "\n", grep { defined } (split /\n/, length $old ? $old : ($tool_write ? '' : $new))[0 .. 4];
+  my $header = join "\n", grep { defined } (split /\n/, defined $disk ? $disk : length $old ? $old : ($tool_write ? '' : $new))[0 .. 4];
   return () if $path =~ $generated || $header =~ /\@generated\b/;
   my $kind = $path =~ $test_file ? 'test' : 'source';
   my @names;
@@ -64,7 +64,7 @@ if (@ARGV && $ARGV[0] eq '--diff') {
     my ($status, @paths) = split /\t/, $line;
     my ($old_path, $path) = ($paths[0], $paths[-1]);
     my $old = $status =~ /^A/ ? '' : git_show($top, "$from:$old_path");
-    my @names = added($path, $old, git_show($top, "HEAD:$path"));
+    my @names = added($path, $old, git_show($top, "HEAD:$path"), 1);
     push @found, "$path (" . join(', ', @names) . ")" if @names;
   }
   print join(', ', @found), "\n" if @found;
@@ -81,9 +81,11 @@ if (ref($data) ne 'HASH') {
 }
 exit 0 unless ref($data->{tool_input}) eq 'HASH';
 my $tool = $data->{tool_input};
-my $path = $tool->{file_path} // $tool->{notebook_path} // '';
+my $path = $tool->{file_path} // $tool->{notebook_path} // $tool->{target_notebook} // '';
 exit 0 unless length $path;
 $path = ($data->{cwd} // '.') . "/$path" unless $path =~ m{^(?:/|[A-Za-z]:)};
+$path =~ s{/\.(?=/)}{}g;
+1 while $path =~ s{/(?!\.\.(?:/|$))[^/]+/\.\.(?=/|$)}{};
 
 if (($ENV{SDLC_HOOK_SCOPE} // 'all') eq 'repo') {
   my $dir = $path;
@@ -112,7 +114,17 @@ if (ref($tool->{edits}) eq 'ARRAY') {
 my $rel = $path;
 my $cwd = $data->{cwd} // '';
 $rel =~ s{^\Q$cwd\E/+}{} if length $cwd;
-my @names = added($rel, $old, $new, 1);
+my $disk = '';
+(my $dir = $path) =~ s{/[^/]*$}{};
+if (-f $path && open my $tracked, '-|', 'git', '-C', $dir, 'ls-files', '--error-unmatch', '--', $path) {
+  my $listed = <$tracked> // '';
+  close $tracked;
+  if ($? == 0 && length $listed && open my $file, '<:encoding(UTF-8)', $path) {
+    $disk = <$file> // '';
+    close $file;
+  }
+}
+my @names = added($rel, $old, $new, 1, $disk);
 exit 0 unless @names;
 binmode STDERR, ':encoding(UTF-8)';
 print STDERR "The sdlc plugin hook blocked this write.\n",

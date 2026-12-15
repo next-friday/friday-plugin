@@ -16,6 +16,7 @@ fi
 . "$db_dir/lib/shell-command.sh"
 
 input=$(cat)
+
 shell_command_read "$input"
 [ -n "$cmd" ] || exit 0
 shell_prime_cache
@@ -31,7 +32,7 @@ db_block() {
 }
 
 shell_guard_write "$SDLC_BASH_SCAN" && db_block "The command writes a file the plugin guards, such as .claude/settings.json or .git/*." "Ask the engineer to change that file. Read it with a read command instead."
-shell_accept_write "$SDLC_BASH_SCAN" && db_block "The command writes an acceptance line, such as Accepted by or Status: accepted by. A person writes that line, not an agent." "Remove the line. Ask the person to write it and commit it outside this command."
+shell_accept_write "$cmd" && db_block "The command writes an acceptance line, such as Accepted by or Status: accepted by. A person writes that line, not an agent." "Remove the line. Ask the person to write it and commit it outside this command."
 shell_self_auth "$SDLC_BASH_SCAN" && db_block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal."
 
 if [ "${SDLC_HOOK_SCOPE:-all}" = repo ]; then

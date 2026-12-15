@@ -75,7 +75,7 @@ lpath=$(printf '%s' "$path" | tr 'A-Z' 'a-z')
 if [ "${SDLC_HOOK_SCOPE:-all}" = repo ]; then
   dw_always=no
   case "/$lpath" in
-    */.git|*/.git/*|*/.githooks|*/.githooks/*|*/hooks/hooks.json|*/.claude/settings.json|*/.claude/settings.local.json|*/.claude/hooks|*/.claude/hooks/*|*/.claude/protected-paths) dw_always=yes ;;
+    */.git|*/.git/*|*/.githooks|*/.githooks/*|*/.husky|*/.husky/*|*/hooks/hooks.json|*/.claude/settings.json|*/.claude/settings.local.json|*/.claude/hooks|*/.claude/hooks/*|*/.claude/protected-paths) dw_always=yes ;;
   esac
   if [ "$dw_always" = no ]; then
     dw_ed=$(existing_dir "$path" 2> /dev/null) || exit 0

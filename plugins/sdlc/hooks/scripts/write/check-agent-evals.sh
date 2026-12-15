@@ -11,13 +11,13 @@ read_write_load
 fixed_file=$(mktemp)
 reference="$(dirname "$hook_dir")/templates/agent-evals.md"
 has_markers() {
-  live=$(tr -d '\r' < "$1" | sed -E 's/[[:space:]]*#.*$//' | grep -v '^[[:space:]]*$' || true)
+  live=$(tr -d '\r' < "$1" | sed -E 's/(^|[[:space:]])#.*$//' | grep -v '^[[:space:]]*$' || true)
   printf '%s\n' "$live" | grep -Fq 'evals/*.json' &&
     printf '%s\n' "$live" | grep -Eq 'claude[[:space:]]+-p' &&
     printf '%s\n' "$live" | grep -Fq '.prompt' &&
     printf '%s\n' "$live" | grep -Eq 'CLAUDE\.md|AGENTS\.md' &&
     printf '%s\n' "$live" | grep -Fq '.claude/**' &&
-    printf '%s\n' "$live" | grep -Eq '^[[:space:]]*schedule:'
+    printf '%s\n' "$live" | grep -Eq '(^|[{,[:space:]])schedule[[:space:]]*:'
 }
 if has_markers "$text_file" || { [ -f "$path" ] && ! has_markers "$path"; }; then
   cp "$text_file" "$fixed_file"

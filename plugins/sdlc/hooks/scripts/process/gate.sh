@@ -26,6 +26,7 @@ repo_top() {
 
 other_repo() {
   or_url=$(git -C "$1" remote get-url origin 2> /dev/null) || return 1
+  or_url=${or_url%/}
   or_url=$(printf '%s' "${or_url%.git}" | tr 'A-Z' 'a-z')
   or_want=$(printf '%s' "${2%.git}" | tr 'A-Z' 'a-z')
   case "$or_url" in *[/:]"$or_want") return 1 ;; esac
@@ -148,7 +149,7 @@ META
   case "$mg_tool" in mcp__*__*) ;; *) exit 0 ;; esac
   mg_action=${mg_tool##*__}
   case "$mg_action" in
-    create_pull_request | update_pull_request | issue_write | create_issue | update_issue | push_files | create_or_update_file | delete_file | merge_pull_request | enable_pr_auto_merge) ;;
+    create_pull_request | update_pull_request | issue_write | create_issue | update_issue | push_files | create_or_update_file | delete_file | merge_pull_request | enable_pr_auto_merge | create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review) ;;
     *) exit 0 ;;
   esac
   mg_top=$(repo_top "${mg_cwd:-$PWD}") || exit 0
@@ -161,7 +162,10 @@ META
   case "$mg_action" in
     merge_pull_request | enable_pr_auto_merge) block "tool call" "$mg_tool merges a pull request. The code owner merges." "Leave the merge to the code owner and say that the pull request is ready." "Stop and show this message to the person." ;;
     push_files | create_or_update_file | delete_file)
-      [ -z "$(check_command "$mg_top")" ] || block "tool call" "$mg_tool commits on GitHub, so the Check command never runs on that commit." "Commit in the local repository, run \`bash \"$root/process/verify.sh\"\`, and use \`git push\`."
+      block "tool call" "$mg_tool commits on GitHub, so the commit hooks and the Check command never run on that commit." "Commit in the local repository, run \`bash \"$root/process/verify.sh\"\`, and use \`git push\`."
+      ;;
+    create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review)
+      printf '%s' "$input" | grep -Eiq '"event"[[:space:]]*:[[:space:]]*"approve"' && block "tool call" "$mg_tool approves a pull request. The code owner approves." "Leave the approval to the code owner. Post the review as a comment." "Stop and show this message to the person."
       ;;
     create_pull_request)
       gate_template "$mg_top" pr "$mg_body" "tool call"
@@ -192,7 +196,7 @@ shell_command_read "$input"
 [ -n "$cmd" ] || exit 0
 shell_prime_cache
 segments=$SDLC_BASH_SEGMENTS
-gh_re='^ *((\{|\(|!|if|then|else|elif|do|while|until) +)*([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*((env|command|exec|time|nohup|sudo|nice|timeout|ionice|stdbuf|caffeinate|doas)( +-[^ ]+| +[0-9][0-9.]*[smhd]?)* +)*([^ ]*/)?gh( +[^ ]+)* +(pr|issue) +(create|edit)( |$)'
+gh_re='^ *((\{|\(|!|if|then|else|elif|do|while|until) +)*([A-Za-z_][A-Za-z0-9_]*=[^ ]* +)*(([^ ]*/)?(env|command|exec|time|nohup|sudo|nice|timeout|ionice|stdbuf|caffeinate|doas)( +-[^ ]+( +[^ -][^ ]*)?| +[0-9][0-9.]*[smhd]?| +[A-Za-z_][A-Za-z0-9_]*=[^ ]*)* +)*([^ ]*/)?gh( +[^ ]+)* +(pr|issue)( +-[^ ]+( +[^ -][^ ]*)?)* +(create|edit)( |$)'
 moves='(^|[^A-Za-z0-9_.-])git( +[^ ]+)* +(commit|merge|rebase|cherry-pick|pull|am|revert|reset|checkout|switch)( |$)'
 chained=no
 printf '%s\n' "$segments" | grep -Eq "$moves" && chained=yes
@@ -219,19 +223,23 @@ done
 dir=$cwd
 cd_re='^ *(cd|pushd)( +-[A-Za-z]+)* +([^ ]+) *$'
 repo_re='(^| )(-R|--repo)[= ]+([^ ]+)'
+gh_n=0
+kind_re='(pr|issue)( +-[^ ]+( +[^ -][^ ]*)?)* +(create|edit)( |$)'
 while IFS= read -r seg; do
   if [[ $seg =~ $cd_re ]]; then
     dir=$(shell_resolve_dir "${BASH_REMATCH[3]}" "$dir")
     continue
   fi
   [[ $seg =~ $gh_re ]] || continue
-  kind=${BASH_REMATCH[9]}
-  action=${BASH_REMATCH[10]}
+  [[ ${BASH_REMATCH[0]} =~ $kind_re ]] || continue
+  kind=${BASH_REMATCH[1]}
+  action=${BASH_REMATCH[4]}
   top=$(repo_top "$dir") || continue
   if [[ $seg =~ $repo_re ]] && other_repo "$top" "${BASH_REMATCH[3]}"; then
     continue
   fi
-  body=$(printf '%s' "$cmd" | perl -0777 -ne 'print $1 // $2 // $3 if /\bgh\b[^;&|\n]*?\b(?:pr|issue)\s+(?:create|edit)\b[^;&|\n]*?(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/')
+  gh_n=$((gh_n + 1))
+  body=$(printf '%s' "$cmd" | perl -0777 -ne 'while (/\bgh\b[^;&|\n]*?\b(?:pr|issue)\b[^;&|\n]*?\b(?:create|edit)\b([^;&|\n]*)/g) { my $t = $1; print(($t =~ /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/ ? ($1 // $2 // $3) : ""), "\n") }' | sed -n "${gh_n}p")
   [ -z "$body" ] || body=$(shell_resolve_dir "$body" "$dir")
   has_body=no
   [[ " $seg " =~ \ (--body|--body-file|-b|-F)[=\ ] ]] && has_body=yes

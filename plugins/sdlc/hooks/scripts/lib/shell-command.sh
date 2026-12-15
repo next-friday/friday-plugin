@@ -56,7 +56,7 @@ shell_command_read() {
   cmd=${cmd//\`\`/}
   cmd=${cmd//\'\'/}
   cmd=${cmd//\"\"/}
-  cmd=$(printf '%s' "$cmd" | perl -pe 's{(^|[\s;&|(`{/])(git|gh)(?=[\s;&|)}]|$)}{$1\L$2}gi')
+  cmd=$(printf '%s' "$cmd" | perl -pe 's{(^|[\s;&|(`{/])(["\x27]?)(git|gh)\2(?=[\s;&|)}]|$)}{$1\L$3}gi')
   [ -d "$cwd" ] || cwd=$(pwd)
   cmd=$(shell_expand_aliases "$cmd" "$cwd")
   case "$cmd" in
@@ -294,7 +294,7 @@ shell_strip_messages() {
     printf '%s' "$SDLC_BASH_SCAN"
     return 0
   fi
-  printf '%s' "$1" | perl -0777 -pe 'my $full = $_; s/((?:-m|--message|-F|--body|-b|--title|-t|--notes)[= ]+"?)\$\(\s*cat\s*<<-?\s*(["\x27]?)(\w+)\2\s*\n((?:(?!\n[ \t]*\3[ \t]*(?:\n|\))).)*)\n[ \t]*\3[ \t]*\n?[ \t]*\)/my ($all, $flag, $q, $body) = ($&, $1, $2, $4); ($q eq "" && $body =~ m{\$\(|\x60}) ? $all : "${flag}MESSAGE"/sge; s/(^|\n)([^\n|(&;]*\bcat\b[^\n|&;]*)<<-?\s*(["\x27]?)(\w+)\3([^\n|&;]*)\n((?:(?!\n[ \t]*\4[ \t]*(?:\n|$)).)*)\n[ \t]*\4[ \t]*(\n|$)/my ($all, $lead, $head, $q, $redir, $body, $tail) = ($&, $1, $2, $3, $5, $6, $7); my $exec_after = ($redir =~ m{>>?} && $full =~ m{(?:^|[\n;&|])[ \t]*(?:(?:[^\s;&|]*\/)?(?:env|exec|command|nohup|nice|time|timeout|xargs|sudo|sh|bash|zsh|dash|ksh|node|python3?|perl|ruby|php|lua|chmod)|source|\.)\b}); (($q eq "" && $body =~ m{\$\(|\x60}) || $exec_after || $body =~ m{accepted\s+by\s*:|status\**\s*:\**\s*\**accepted}i) ? $all : "$lead$head$redir$tail"/sge; 1 while s/(\bgit\b[^;&|\n]*?\s(?:commit|tag|merge|stash|notes|revert)\b[^;&|\n]*?\s(?:-[A-Za-z]*m|--message)(?:\s+|=))("(?:[^"\\\$\x60]|\\.|\$(?!\())*"|\x27[^\x27]*\x27)/$1MESSAGE/; 1 while s/(\bgh\b[^;&|\n]*?\s(?:pr|issue|release)\b[^;&|\n]*?\s(?:-b|--body|-t|--title|--notes)(?:\s+|=))("(?:[^"\\\$\x60]|\\.|\$(?!\())*"|\x27[^\x27]*\x27)/$1MESSAGE/; 1 while s/(\bgh\b[^;&|\n]*?\sapi\b[^;&|\n]*?\/comments\/[^;&|\n]*?\/replies\b[^;&|\n]*?\s(?:-f|--raw-field)\s+body=)\x27[^\x27]*\x27/$1MESSAGE/; $full =~ m{[<>]|\bexec\b} or s/((?:^|[;&|(\n])[ \t]*(?:echo|printf)\b)(?:[ \t]+(?:"(?:[^"\\\$\x60]|\\.)*"|\x27[^\x27]*\x27|[^\s;&|<>"\x27\$\x60]+))+[ \t]*(?=\z|[;&\n)])/$1 MESSAGE/g; $full =~ m{[<>]|\bexec\b|--pre\b} or s/(\b(?:grep|egrep|fgrep|rg)\b[^;&|\n]*?\s)("(?:[^"\\\$\x60]|\\.)*"|\x27[^\x27]*\x27)/$1MESSAGE/g' 2> /dev/null || printf '%s' "$1"
+  printf '%s' "$1" | perl -0777 -pe 'my $full = $_; s/((?:-m|--message|-F|--body|-b|--title|-t|--notes)[= ]+"?)\$\(\s*cat\s*<<-?\s*(["\x27]?)(\w+)\2\s*\n((?:(?!\n[ \t]*\3[ \t]*(?:\n|\))).)*)\n[ \t]*\3[ \t]*\n?[ \t]*\)/my ($all, $flag, $q, $body) = ($&, $1, $2, $4); ($q eq "" && $body =~ m{\$\(|\x60}) ? $all : "${flag}MESSAGE"/sge; s/(^|\n)([^\n|(&;]*\bcat\b[^\n|&;]*)<<-?\s*(["\x27]?)(\w+)\3([^\n|&;]*)\n((?:(?!\n[ \t]*\4[ \t]*(?:\n|$)).)*)\n[ \t]*\4[ \t]*(\n|$)/my ($all, $lead, $head, $q, $redir, $body, $tail) = ($&, $1, $2, $3, $5, $6, $7); my $exec_after = ($redir =~ m{>>?} && $full =~ m{(?:^|[\n;&|])[ \t]*(?:(?:[^\s;&|]*\/)?(?:env|exec|command|nohup|nice|time|timeout|xargs|sudo|sh|bash|zsh|dash|ksh|node|python3?|perl|ruby|php|lua|chmod)|source|\.)\b}); (($q eq "" && $body =~ m{\$\(|\x60}) || $exec_after || $body =~ m{accepted\s+by\s*:|status\**\s*:\**\s*\**accepted}i) ? $all : "$lead$head$redir$tail"/sge; 1 while s/(\bgit\b[^;&|\n]*?\s(?:commit|tag|merge|stash|notes|revert)\b[^;&|\n]*?\s(?:-[A-Za-z]*m|--message)(?:\s+|=))("(?:[^"\\\$\x60]|\\.|\$(?!\())*"|\x27[^\x27]*\x27)/$1MESSAGE/; 1 while s/(\bgh\b[^;&|\n]*?\s(?:pr|issue|release)\b[^;&|\n]*?\s(?:-b|--body|-t|--title|--notes)(?:\s+|=))("(?:[^"\\\$\x60]|\\.|\$(?!\())*"|\x27[^\x27]*\x27)/$1MESSAGE/; 1 while s/(\bgh\b[^;&|\n]*?\sapi\b[^;&|\n]*?\/comments\/[^;&|\n]*?\/replies\b[^;&|\n]*?\s(?:-f|--raw-field)\s+body=)\x27[^\x27]*\x27/$1MESSAGE/; $full =~ m{\bexec\b|\beval\b|(?:^|[^0-9&<>])>>?[ \t]*(?!&|/dev/null\b)[^\s]|\|[ \t]*(?:sudo[ \t]+)?(?:[^\s;&|]*/)?(?:ba|da|z|k|fi)?sh\b|\|[ \t]*(?:xargs|source|\.)(?:\s|$)} or s/((?:^|[;&|\n]|(?<!\$)\()[ \t]*(?:echo|printf)\b)(?:[ \t]+(?:"(?:[^"\\\$\x60]|\\.)*"|\x27[^\x27]*\x27|[^\s;&|<>"\x27\$\x60]+))+[ \t]*(?=\z|[;&|\n)<>]|[0-9]+>)/$1 MESSAGE/g; $full =~ m{--pre\b|\bexec\b|\beval\b|\|[ \t]*(?:sudo[ \t]+)?(?:[^\s;&|]*/)?(?:ba|da|z|k|fi)?sh\b|\|[ \t]*(?:xargs|source|\.)(?:\s|$)} or s/(\b(?:grep|egrep|fgrep|rg)\b[^;&|\n]*?\s)("(?:[^"\\\$\x60]|\\.)*"|\x27[^\x27]*\x27)/$1MESSAGE/g' 2> /dev/null || printf '%s' "$1"
 }
 
 shell_prime_cache() {
@@ -371,8 +371,8 @@ shell_var_subcommand() {
 }
 
 shell_var_command() {
-  svc_cmd=$(printf '%s' "$1" | sed -E -e 's/\$\(/$SUBST (/g' -e 's/`/ $SUBST /g' -e 's/[<>]{1,2}\|?[[:space:]]*"?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[A-Za-z0-9_.\/-]*"?([[:space:];&|)]|$)/ \1/g')
-  shell_segments "$svc_cmd" | grep -Eq '^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*[^[:space:]=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()'
+  svc_cmd=$(printf '%s' "$1" | sed -E -e 's/\$\(/$SUBST (/g' -e 's/`/ $SUBST /g' -e 's/\)(["'"'"'[:space:]]*)\$SUBST/)\1ARG/g' -e 's/[<>]{1,2}\|?[[:space:]]*"?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[A-Za-z0-9_.\/-]*"?([[:space:];&|)]|$)/ \1/g')
+  shell_segments "$svc_cmd" | grep -Eq '^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|([^[:space:]]*/)?(env|sudo|command|builtin|nice|nohup|time|exec|xargs|doas)([[:space:]]+-[^[:space:]]+)*)[[:space:]]+)*[^[:space:]=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()'
 }
 
 shell_runner_text() {
@@ -428,12 +428,20 @@ EOF
   srt_words=$(printf '%s' "$srt_cmd" | sed -E 's/--body-file[[:blank:]]+[^[:space:];&|()<>]+/--body-file/g' | awk 1 ORS=' ; ')
   set -f
   srt_prev=
+  srt_interp=no
+  srt_make=no
   for srt_word in $srt_words; do
     srt_w=$(printf '%s' "$srt_word" | tr -d "\"'")
     srt_is_script=no
-    case "$srt_prev" in sh|bash|zsh|source|.|node|bun|deno|tsx|python|python3|python3.[0-9]*|ruby|perl|-f|--file|--makefile|--pre) srt_is_script=yes ;; esac
-    case "$srt_w" in --file=*|--makefile=*) srt_w=${srt_w#*=}; srt_is_script=yes ;; esac
-    case "$srt_prev" in ''|*\;|*\&|*\||*\(|env|sudo|time|nohup|exec|command|nice|xargs|then|do|else|!) case "$srt_w" in ./*|../*|/*) srt_is_script=yes ;; esac ;; esac
+    if [ "$srt_interp" = yes ]; then
+      case "$srt_w" in -*) srt_prev=$srt_w; continue ;; *) srt_is_script=yes; srt_interp=no ;; esac
+    fi
+    case "${srt_w##*/}" in sh|bash|zsh|dash|ksh|node|bun|deno|tsx|python|python3|python3.[0-9]*|ruby|perl) srt_interp=yes ;; esac
+    case "$srt_w" in *\;|*\&|*\||'{'|'(') srt_make=no ;; make|gmake|bmake|*/make) srt_make=yes ;; esac
+    case "$srt_prev" in source|.|--pre) srt_is_script=yes ;; esac
+    [ "$srt_make" = yes ] && case "$srt_prev" in -f|--file|--makefile) srt_is_script=yes ;; esac
+    [ "$srt_make" = yes ] && case "$srt_w" in --file=*|--makefile=*) srt_w=${srt_w#*=}; srt_is_script=yes ;; esac
+    case "$srt_prev" in ''|*\;|*\&|*\||*\(|\{|*=*|env|sudo|time|nohup|exec|command|nice|xargs|then|do|else|!) case "$srt_w" in ./*|../*|/*) srt_is_script=yes ;; esac ;; esac
     if [ "$srt_is_script" = yes ]; then
       case "$srt_w" in /*) srt_path=$srt_w ;; *) srt_path=$srt_dir/$srt_w ;; esac
       if [ -f "$srt_path" ] && [ "$(wc -c < "$srt_path" 2> /dev/null || echo 0)" -lt 500000 ]; then shell_makefile_text "$srt_path" 0; fi
@@ -470,20 +478,32 @@ shell_makefile_text() {
 
 shell_guard_write() {
   sgw_clean=$(printf '%s' "$1" | tr -d "'\"\\\\")
-  printf '%s' "$sgw_clean" | grep -Eiq '\.claude/(settings(\.local)?\.json|hooks(/|$)|protected-paths)|\.git(/|[[:space:];&|)]|$)|\.githooks|\.husky(/|[[:space:];&|)]|$)|hooks/hooks\.json|rev-parse +(-[a-z-]+ +)*--(git-dir|git-common-dir|absolute-git-dir|git-path)|(^|[ ;&|(])(cd|pushd) +([^ ;&|]*/)?\.(claude|git|githooks|husky)([/ ;&|)]|$)' || return 1
+  if printf '%s' "$sgw_clean" | grep -Eq '(^|[ ;&|(])(git +([^ ]+ +)*(apply|am)|patch)( |$)'; then
+    set -f
+    for sgw_w in $sgw_clean; do
+      case "$sgw_w" in /*) sgw_p=$sgw_w ;; *) sgw_p=${cwd:-.}/$sgw_w ;; esac
+      [ -f "$sgw_p" ] || continue
+      sgw_clean="$sgw_clean $(grep -E '^(diff --git|\+\+\+|---|rename to|copy to) ' "$sgw_p" 2> /dev/null | head -n 200 | tr '\n' ' ')"
+    done
+    set +f
+  fi
+  printf '%s' "$sgw_clean" | grep -Eiq '\.claude/(settings(\.local)?\.json|hooks(/|$)|protected-paths)|\.git(/|[[:space:];&|)]|$)|\.githooks|\.husky(/|[[:space:];&|)]|$)|hooks/hooks\.json|(\$\(|`) *git( +[^ ]+)* +rev-parse +(-[^ ]+ +)*--(git-dir|git-common-dir|absolute-git-dir|git-path)|(^|[ ;&|(])(cd|pushd)( +-[^ ]*)* +([^ ;&|]*/)?\.(claude|git|githooks|husky)([/ ;&|)]|$)|(^|[ ;&|(])env( +-[^ ]+)* +(-C *|--chdir[= ])([^ ;&|]*/)?\.(claude|git|githooks|husky)([/ ;&|)]|$)' || return 1
   printf '%s' "$sgw_clean" |
     sed -E -e 's/[0-9]*>&[0-9-]([[:space:];&|)]|$)/\1/g' -e 's/(&|[0-9]*)>{1,2}[[:space:]]*\/dev\/null([[:space:];&|)]|$)/\2/g' |
-    grep -Eiq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +([^;&|]* )?(-[a-zA-Z]*i|--in-place)|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) |([^[:space:];&|(]*/)?(curl|wget) .* (-[oO]|--output|--output-document)([ =]|$)|git +config( +-[a-z-]+)* +[^ ]+ +[^ ]'
+    grep -Eiq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex)( |$)|git +([^ ]+ +)*(apply|am)( |$)|([^[:space:];&|(]*/)?sed +([^;&|]* )?(-[a-zA-Z]*i|--in-place)|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) |([^[:space:];&|(]*/)?(curl|wget)( .*)? (-[oO]|--output|--output-document)([ =]|$)|git +config( +-[a-z-]+)* +[^ ]+ +[^ ]'
 }
 
 shell_accept_write() {
   saw_clean=$(printf '%s' "$1" | tr -d "'\"\\\\")
-  printf '%s' "$saw_clean" | grep -Eiq "$acceptance_line_re" || return 1
-  printf '%s' "$saw_clean" | grep -Eq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +-[a-zA-Z]*i|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) '
+  if ! printf '%s' "$saw_clean" | grep -Eiq "$acceptance_line_re"; then
+    printf '%s' "$saw_clean" | grep -Eiq '(^|[^a-z])accepted([^a-z]|$)' && printf '%s' "$saw_clean" | grep -Eq '(^|[ /=])(intent|incidents)/' || return 1
+  fi
+  printf '%s' "$saw_clean" | grep -Eq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +([^;&|]* )?(-[a-zA-Z]*i|--in-place)|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) '
 }
 
 shell_self_auth() {
   ssa_clean=$(printf '%s' "$1" | tr -d "'\"\\\\")
+  printf '%s' "$ssa_clean" | grep -Eq '(^|[^A-Za-z0-9_])(unset([[:space:]]+-[a-z]+)*[[:space:]]+([^;&|]*[[:space:]])?CLAUDECODE|-u[[:space:]]*CLAUDECODE|--unset[= ]CLAUDECODE|CLAUDECODE=|env([[:space:]]+-[A-Za-z0-9]+)*[[:space:]]+(-[A-Za-z]*i|--ignore-environment)([[:space:]]|$))' && return 0
   printf '%s' "$ssa_clean" | grep -Eiq '(friday-sdlc|friday-plugin|sdlc-(accept|grant)\.sh)' || return 1
   while IFS= read -r ssa_seg; do
     ssa_trim=$(printf '%s' "$ssa_seg" | sed -E 's/^[[:space:]]+//')

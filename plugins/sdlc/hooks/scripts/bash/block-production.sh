@@ -165,7 +165,11 @@ done << EOF
 $(shell_dirs "$cmd" "${cwd:-.}")
 EOF
 [ "$sdlc_hit" = yes ] && lower="$lower production deploy"
-printf '%s\n%s' "$lower" "$ref_lower" | grep -Eq '(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)' || exit 0
+push_trim() {
+  perl -ne 'chomp; if (/(^|[^a-z0-9_.-])git( +[^ ]+)* +push( |$)/) { my ($h, $t) = /^(.*?\bpush)\b(.*)$/; my @w = split " ", $t; my @k; my $r = 0; for my $x (@w) { if ($x =~ /^-/) { push @k, $x; next } if (!$r) { push @k, $x; $r = 1; next } push @k, $x if $x =~ /:/ || $x =~ m{(^|/)(prod|production)[0-9]*$|-(prod|production)[0-9]*$} } print "$h @k\n" } else { print "$_\n" }'
+}
+prod_lower=$(shell_segments "$lower" | push_trim)
+printf '%s\n%s' "$prod_lower" "$ref_lower" | grep -Eq '(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)' || exit 0
 if shell_var_subcommand "$text"; then
   { echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"; echo "Problem: The command runs git or gh with a subcommand from a variable or a substitution. It names production. The hook cannot tell what it deploys."; echo "Fix: Run the deploy as a command on its own, with its subcommand written out."; echo "Retry: Make the fix yourself, then run the command again one time. The rewritten command passes the same production gate. When the same block repeats, stop and show this message to the release manager or the incident commander."; } >&2
   exit 2
@@ -237,14 +241,14 @@ read_only() {
         for ro_word in $(printf '%s' "${ro_args#* push }" | tr 'A-Z' 'a-z'); do
           case "$ro_word" in
             --repo=*)
-              printf '%s' "${ro_word#--repo=}" | grep -Eq '(^|[^a-z0-9])(prod|production)([^a-z0-9]|$)' && { set +f; return 1; }
+              printf '%s' "${ro_word#--repo=}" | grep -Eq '(^|[^a-z0-9])(prod|production)[0-9]*([^a-z0-9]|$)' && { set +f; return 1; }
               continue
               ;;
             -*) continue ;;
           esac
           if [ -z "$ro_remote" ]; then
             ro_remote=$ro_word
-            printf '%s' "$ro_word" | grep -Eq '(^|[^a-z0-9])(prod|production)([^a-z0-9]|$)' && { set +f; return 1; }
+            printf '%s' "$ro_word" | grep -Eq '(^|[^a-z0-9])(prod|production)[0-9]*([^a-z0-9]|$)' && { set +f; return 1; }
             continue
           fi
           printf '%s' "${ro_word##*:}" | grep -Eq '(^|/)(prod|production)[0-9]*([^a-z0-9]|$)|-(prod|production)[0-9]*$' && { set +f; return 1; }

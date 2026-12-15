@@ -1,4 +1,5 @@
 #!/bin/bash
+. "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/config.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/check-command.sh"
 
 top=$(git rev-parse --show-toplevel) || exit 1
@@ -7,10 +8,10 @@ if [ -z "$check" ]; then
   echo "No committed CLAUDE.md or AGENTS.md has a '- Check:' line, so no push waits for a check."
   exit 0
 fi
-dirty=$(git -C "$top" status --porcelain)
+dirty=$(git -C "$top" status --porcelain --untracked-files=no)
 if [ -n "$dirty" ]; then
   {
-    echo "Commit the files of this change. Stash the rest with git stash push -u -- <path>, run this again, then run git stash pop. These files are in the way:"
+    echo "Commit the files of this change. Stash the rest with git stash push -- <path>, run this again, then run git stash pop. These files are in the way:"
     echo "$dirty"
   } >&2
   exit 1

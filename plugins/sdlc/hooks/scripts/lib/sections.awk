@@ -26,7 +26,8 @@ function filled(s,    lines, k, i) {
 }
 BEGIN { n = split(names, want, "|") }
 { sub(/\r$/, "") }
-/^##[[:space:]]+/ {
+/^[[:space:]]*(```|~~~)/ { fence = !fence }
+!fence && /^##[[:space:]]+/ {
   cur = $0
   sub(/^##[[:space:]]+/, "", cur)
   cur = trim(cur)

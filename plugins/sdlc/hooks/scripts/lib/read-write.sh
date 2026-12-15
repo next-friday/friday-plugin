@@ -57,7 +57,7 @@ read_write_begin() {
       ' 2> /dev/null | tr '\\' '/') || nj_paths=
     fi
     [ -n "$nj_paths" ] || nj_paths=$(printf '%s' "$input" | grep -oE '"(file_path|notebook_path|target_notebook)"[[:space:]]*:[[:space:]]*"[^"]*"')
-    printf '%s' "${nj_paths:-$input}" | grep -Eiq '(/intent/|/incidents/|intent\.md|spec\.md|plan\.md|AGENTS\.md|CLAUDE\.md|REVIEW\.md|bands\.yaml|SKILL\.md|verifier\.md|agent-evals\.yml|\.claude/settings(\.local)?\.json|\.claude/hooks(/|$)|\.claude/protected-paths|\.git(/|$)|\.githooks|hooks/hooks\.json)' || exit 0
+    printf '%s' "${nj_paths:-$input}" | grep -Eiq '(/intent/|/incidents/|intent\.md|spec\.md|plan\.md|AGENTS\.md|CLAUDE\.md|REVIEW\.md|bands\.yaml|SKILL\.md|verifier\.md|agent-evals\.yml|\.claude/settings(\.local)?\.json|\.claude/hooks(/|$)|\.claude/protected-paths|\.git(/|$)|\.githooks|\.husky|hooks/hooks\.json)' || exit 0
     read_write_block "jq is not installed, so the hook cannot read this write." "Install jq, for example with \`brew install jq\`. Then restart the editor."
   fi
   rw_meta=$(printf '%s' "$input" | jq -r '

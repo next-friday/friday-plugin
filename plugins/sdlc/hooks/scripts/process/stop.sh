@@ -15,7 +15,7 @@ st_cwd=$(st_field cwd)
 st_top=$(git -C "${st_cwd:-$PWD}" rev-parse --show-toplevel 2> /dev/null) || exit 0
 [ -f "$st_top/sdlc.yml" ] || [ -d "$st_top/intent" ] || [ -d "$st_top/incidents" ] || [ -f "$st_top/.claude/protected-paths" ] || exit 0
 
-st_later='(^|[^A-Za-z])I[^A-Za-z ]{1,3}ll (now |then |go ahead and )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I (will|am going to) (now |then )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I[^A-Za-z ]{1,3}m going to (commit|run|report|continue|check|verify|push|fix|write|finish)|still (running|need to (commit|run|report|continue|check|verify|push|fix|write|finish))'
+st_later='(^|[^A-Za-z])I[^A-Za-z ]{1,3}ll (now |then |go ahead and )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I (will|am going to) (now |then )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I[^A-Za-z ]{1,3}m going to (commit|run|report|continue|check|verify|push|fix|write|finish)|still running|(^|[^A-Za-z])(I|we) still need to ((commit|run|report|continue|check|verify|push|fix|write|finish))'
 st_handoff='please (run|edit|add|create|update|execute)|you (can|need to|should|must|will need to|have to) (now )?(run|edit|add|create|update|execute)|run the following'
 st_why=
 st_reply=$(st_field last_assistant_message)
@@ -24,10 +24,10 @@ st_reply=$(st_field last_assistant_message)
 
 st_dirty=
 st_branch=$(git -C "$st_top" symbolic-ref -q --short HEAD 2> /dev/null)
-if [ -n "$st_branch" ] && [ -n "$(git -C "$st_top" log -1 --format=%H -G '^Accepted by:' -- "intent/$st_branch/plan.md" 2> /dev/null)" ]; then
+if [ -n "$st_branch" ] && git -C "$st_top" show "HEAD:intent/$st_branch/plan.md" 2> /dev/null | grep -Eiq '^Accepted by:[[:space:]]*[^<[:space:]]'; then
   st_dirty=$(git -C "$st_top" -c core.quotePath=false status --porcelain --untracked-files=all -- . ':(exclude)intent' ':(exclude)incidents' 2> /dev/null |
     while IFS= read -r st_line; do
-      case "$st_line" in ('?? '*) grep -qF -- "${st_line#?? }" "$st_top/intent/$st_branch/plan.md" || continue ;; esac
+      case "$st_line" in ('?? '*) perl -e 'my $p = shift; while (<STDIN>) { exit 0 if /^\s*[-*]\s+`?\Q$p\E`?(\s|$)/ } exit 1' -- "${st_line#?? }" < "$st_top/intent/$st_branch/plan.md" || continue ;; esac
       printf '%s\n' "$st_line"
     done | head -n 10)
 fi

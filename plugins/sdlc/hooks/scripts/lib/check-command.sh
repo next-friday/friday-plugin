@@ -4,7 +4,7 @@ check_command() {
       (tree) cat "$1/$cc_file" ;;
       (index) git -C "$1" show ":$cc_file" ;;
       (*) git -C "$1" show "HEAD:$cc_file" ;;
-    esac 2> /dev/null | tr -d '\r' | sed -n 's/^- Check:[[:space:]]*//p' | head -n 1)
+    esac 2> /dev/null | tr -d '\r' | awk '/^[[:space:]]*(```|~~~)/ { f = !f; next } !f && sub(/^- Check:[[:space:]]*/, "") { print; exit }')
     case "$cc_line" in
       '' | '<'*) continue ;;
       *'`'*'`'*)
