@@ -2,12 +2,12 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
             "timeout": 30,
-            "command": "sh -c 'command -v jq >/dev/null 2>&1 || exit 0; f=$(jq -r \".tool_input.file_path // empty\"); [ -n \"$f\" ] && [ -f \"$f\" ] || exit 0; <lint-command> -- \"$f\"'"
+            "command": "sh -c 'command -v jq >/dev/null 2>&1 || exit 0; f=$(jq -r \".tool_input.file_path // .tool_input.notebook_path // empty\"); [ -n \"$f\" ] && [ -f \"$f\" ] || exit 0; <lint-command> -- \"$f\"'"
           }
         ]
       }
@@ -18,7 +18,7 @@
           {
             "type": "command",
             "timeout": 120,
-            "command": "sh -c 'in=$(cat); printf \"%s\" \"$in\" | jq -e \".stop_hook_active == true\" >/dev/null 2>&1 && exit 0; git status --porcelain | grep -qvE \"(^$|\\.md$)\" || exit 0; <check-command>'"
+            "command": "sh -c 'command -v jq >/dev/null 2>&1 || exit 0; in=$(cat); printf \"%s\" \"$in\" | jq -e \".stop_hook_active == true\" >/dev/null 2>&1 && exit 0; git status --porcelain | grep -qvE \"(^$|\\.md$)\" || exit 0; <check-command>'"
           }
         ]
       }

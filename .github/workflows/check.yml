@@ -27,6 +27,7 @@ jobs:
           node-version: '22'
       - name: Install TypeScript type definitions, typecheck, and build CLI
         run: |
+          set -euo pipefail
           npm ci
           npm run typecheck
           npm run build:cli
@@ -39,12 +40,11 @@ jobs:
       - name: Install jq and perl
         run: sudo apt-get update && sudo apt-get install -y jq perl
       - name: Install Claude Code
-        run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION:-stable}"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        run: npm install -g @anthropic-ai/claude-code@2.1.346
       - name: Check eval files, hook gates, examples, and markdownlint
         run: sh plugins/sdlc/evals/check.sh
       - name: Validate the sdlc plugin and marketplace
         run: |
+          set -euo pipefail
           claude plugin validate ./plugins/sdlc
           claude plugin validate .

@@ -48,6 +48,10 @@ esac
 
 [ -n "$value" ] || { echo "Missing value for $action." >&2; exit 1; }
 case "$value" in -*) echo "Invalid value for $action: $value" >&2; exit 1 ;; esac
+nl='
+'
+case "$value" in *"$nl"*) echo "Invalid value for $action: it spans several lines." >&2; exit 1 ;; esac
+! printf '%s' "$value" | grep -q '[[:cntrl:]]' || { echo "Invalid value for $action: it holds a control character." >&2; exit 1; }
 printf '%s' "$ttl" | grep -Eq '^[1-9][0-9]*$' && [ "$ttl" -le 1440 ] || { echo "TTL must be an integer between 1 and 1440 minutes." >&2; exit 1; }
 
 now=$(date +%s)

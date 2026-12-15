@@ -13,6 +13,10 @@ permissions:
   pull-requests: write
   issues: write
 
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
 jobs:
   claude-review:
     if: |
@@ -28,21 +32,42 @@ jobs:
       ) ||
       (
         github.event_name == 'pull_request_review_comment' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
         contains(github.event.comment.body, '@claude') &&
         contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
       )
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
+      - name: Stop when the pull request comes from a fork
+        id: origin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          same_repo=true
+          if [ "$EVENT" = issue_comment ]; then
+            cross=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json isCrossRepository --jq .isCrossRepository || echo true)
+            [ "$cross" = false ] || same_repo=false
+          fi
+          [ "$same_repo" = true ] || echo "The pull request comes from a fork. The review stops."
+          echo "same_repo=$same_repo" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.origin.outputs.same_repo == 'true'
         with:
           fetch-depth: 0
-      - name: Fetch default branch for REVIEW.md
+          persist-credentials: false
+      - name: Check REVIEW.md on the default branch
+        if: steps.origin.outputs.same_repo == 'true'
         env:
           BASE_REF: ${{ github.event.repository.default_branch }}
         run: |
-          git fetch --no-tags origin "${BASE_REF}"
+          set -euo pipefail
           git cat-file -e "origin/${BASE_REF}:REVIEW.md" || { echo "Missing REVIEW.md on origin/${BASE_REF}" >&2; exit 1; }
       - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
+        if: steps.origin.outputs.same_repo == 'true'
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           claude_args: '--allowedTools "Read,Grep,Glob,Bash(git show:*),Bash(git diff:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"'

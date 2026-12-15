@@ -88,7 +88,7 @@ tools_2sigma=$(awk '
 
 printf '%s' "$metric" | grep -Eq '^[A-Za-z0-9_.-]+$' || { echo "The metric name in $bands_file is invalid." >&2; exit 1; }
 for num in "${CURRENT_VALUE:-}" "${MEAN:-}" "${STDDEV:-}"; do
-  printf '%s' "$num" | grep -Eq '^-?[0-9]+(\.[0-9]+)?$' || { echo "Set numeric values for CURRENT_VALUE, MEAN, and STDDEV." >&2; exit 1; }
+  printf '%s' "$num" | grep -Eq '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$' || { echo "Set numeric values for CURRENT_VALUE, MEAN, and STDDEV." >&2; exit 1; }
 done
 
 tier=$(awk -v cur="$CURRENT_VALUE" -v mean="$MEAN" -v sd="$STDDEV" -v rules="${rules:-western_electric}" -v min_s="${min_sigma:-1}" -v hist="${RECENT_Z_SCORES:-}" '
@@ -148,8 +148,15 @@ jq -nc \
 
 [ "$tier" = "1sigma" ] && exit 0
 
+tools_list=$(printf '%s' "$tools_2sigma" | tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | grep -v '^$' || true)
+[ -n "$tools_list" ] || { echo "The 2sigma tools in $bands_file are empty." >&2; exit 1; }
+bad_tools=$(printf '%s\n' "$tools_list" | grep -Ev '^(Read|Grep|Glob|Write\(intent/\*\)|Edit\(intent/\*\)|Bash\([A-Za-z0-9._/-]+( [A-Za-z0-9._/-]+)*:\*\))$' || true)
+bad_tools="$bad_tools$(printf '%s\n' "$tools_list" | grep -E '^Bash\((sh|bash|zsh|dash|ksh|env|eval|exec|xargs|sudo|curl|wget|nc|ssh|scp|python[0-9.]*|node|perl|ruby|php)[ :]' || true)"
+[ -z "$bad_tools" ] || { printf 'The 2sigma tools in %s allow a tool outside the allowlist:\n%s\n' "$bands_file" "$bad_tools" >&2; exit 1; }
+tools_2sigma=$(printf '%s\n' "$tools_list" | paste -sd, -)
+
 if git rev-parse --show-toplevel > /dev/null 2>&1; then
-  git switch -c "$record_id" > /dev/null 2>&1 || git switch "$record_id" > /dev/null 2>&1 || true
+  git switch -c "$record_id" > /dev/null 2>&1 || git switch "$record_id" > /dev/null 2>&1 || { echo "Could not switch to the branch $record_id. Stopping before the agent run." >&2; exit 1; }
 fi
 
 route_note=""
@@ -159,4 +166,6 @@ fi
 
 claude -p "Diagnose this $tier anomaly for metric $metric with record_id=$record_id, value=$CURRENT_VALUE, mean=$MEAN, and stddev=$STDDEV.${route_note} Draft intent/$record_id/intent.md only, then stop for human triage with /sdlc:triage." \
   --allowedTools "$tools_2sigma" \
+  --max-turns "${MAINTAIN_MAX_TURNS:-20}" \
+  --max-budget-usd "${MAINTAIN_BUDGET_USD:-2}" \
   --output-format json

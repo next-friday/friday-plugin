@@ -10,7 +10,13 @@
       "Write(./secrets/**)",
       "WebFetch",
       "Bash(curl *)",
-      "Bash(wget *)"
+      "Bash(wget *)",
+      "Bash(git diff --no-index *)",
+      "Bash(git diff * --no-index *)",
+      "Bash(git diff *.env*)",
+      "Bash(git diff *secrets/*)",
+      "Bash(git log *.env*)",
+      "Bash(git log *secrets/*)"
     ],
     "allow": [
       "Bash(git status)",

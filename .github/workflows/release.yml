@@ -26,10 +26,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Verify synced manifests and create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           pkg_ver=$(jq -r '.version' package.json)
           lock_ver=$(jq -r '.version' package-lock.json)
           lock_root_ver=$(jq -r '.packages[""].version // empty' package-lock.json)

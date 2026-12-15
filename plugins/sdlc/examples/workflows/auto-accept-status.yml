@@ -8,6 +8,10 @@ permissions:
   contents: write
   pull-requests: write
 
+concurrency:
+  group: auto-accept-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
   accept-artifact:
     if: >-
@@ -17,27 +21,45 @@ jobs:
       github.event.review.user.login != github.event.pull_request.user.login &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           token: ${{ secrets.SDLC_ACCEPT_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Update accepted status on approved intent or spec
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEAM_TOKEN: ${{ secrets.SDLC_ACCEPT_TOKEN || secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           SLUG: ${{ github.event.pull_request.head.ref }}
           REVIEWER: ${{ github.event.review.user.login }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          set -e
+          set -euo pipefail
           changed=$(gh pr diff "$PR_NUMBER" --name-only)
           base="origin/${BASE_REF}"
           git fetch --no-tags origin "${BASE_REF}"
           owners=$(git show "$base:.github/CODEOWNERS" 2> /dev/null || git show "$base:CODEOWNERS" 2> /dev/null || git show "$base:docs/CODEOWNERS" 2> /dev/null || true)
-          if ! printf '%s\n' "$owners" | grep -Eiq "(^|[[:space:]])@$REVIEWER([[:space:]]|$)"; then
+          owner_tokens=$(printf '%s\n' "$owners" | sed -E 's/[[:space:]]*#.*$//' | tr -s '[:space:]' '\n' | grep -E '^@' || true)
+          is_owner=no
+          if printf '%s\n' "$owner_tokens" | grep -Fixq "@$REVIEWER"; then
+            is_owner=yes
+          else
+            for team in $(printf '%s\n' "$owner_tokens" | grep -E '^@[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' | sort -u || true); do
+              org=${team#@}
+              org=${org%%/*}
+              team_slug=${team#*/}
+              state=$(GH_TOKEN="$TEAM_TOKEN" gh api "orgs/$org/teams/$team_slug/memberships/$REVIEWER" --jq .state 2> /dev/null || true)
+              if [ "$state" = active ]; then
+                is_owner=yes
+                break
+              fi
+            done
+          fi
+          if [ "$is_owner" != yes ]; then
             gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: CODEOWNERS on \`${BASE_REF}\` does not name \`@$REVIEWER\`. A code owner approves, or a person writes the acceptance line."
             exit 0
           fi

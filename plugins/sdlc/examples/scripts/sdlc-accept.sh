@@ -43,12 +43,19 @@ if [ -z "$approver" ]; then
   approver=$(git config user.name 2> /dev/null || true)
 fi
 [ -n "$approver" ] || { echo "Set git config user.name, sign in with gh auth login, or export SDLC_APPROVER." >&2; exit 1; }
+nl='
+'
+single_line() {
+  case "$1" in *"$nl"*) return 1 ;; esac
+  ! printf '%s' "$1" | grep -q '[[:cntrl:]]'
+}
+single_line "$approver" || { echo "Provide a real single-line name in SDLC_APPROVER." >&2; exit 1; }
 if printf '%s' "$approver" | grep -Eiq '^(tbd|tba|tbc|t[.]b[.][da]|todo|fixme|n/a|na|none|nobody|unknown|untitled|placeholder|pending|later|x+|<[^>]+>)$'; then
   echo "Set a real name in SDLC_APPROVER or git config user.name." >&2
   exit 1
 fi
 if [ -n "$extra" ]; then
-  if printf '%s' "$extra" | grep -Eiq '^(tbd|tba|tbc|t[.]b[.][da]|todo|fixme|n/a|na|none|nobody|unknown|untitled|placeholder|pending|later|x+|<[^>]+>)$' || printf '%s' "$extra" | grep -q '[[:cntrl:]]'; then
+  if printf '%s' "$extra" | grep -Eiq '^(tbd|tba|tbc|t[.]b[.][da]|todo|fixme|n/a|na|none|nobody|unknown|untitled|placeholder|pending|later|x+|<[^>]+>)$' || ! single_line "$extra"; then
     echo "Provide a real single-line name for the second approver." >&2
     exit 1
   fi
@@ -59,7 +66,7 @@ fi
 
 if [ "$no_push" = no ] && git remote get-url origin > /dev/null 2>&1; then
   if git ls-remote --exit-code --heads origin "$slug" > /dev/null 2>&1; then
-    git pull --ff-only origin "$slug"
+    git pull --ff-only origin -- "$slug"
   fi
 fi
 
@@ -105,5 +112,5 @@ git add -- "$file"
 git commit -m "$msg" -- "$file"
 
 if [ "$no_push" = no ] && git remote get-url origin > /dev/null 2>&1; then
-  git push -u origin "$slug"
+  git push -u origin -- "$slug"
 fi

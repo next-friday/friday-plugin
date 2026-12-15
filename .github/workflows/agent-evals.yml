@@ -25,6 +25,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
         run: |
+          set -euo pipefail
           run=true
           if [ "$EVENT" = pull_request ]; then
             run=false
@@ -48,15 +49,14 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y jq perl
       - name: Install Claude Code
         if: steps.scope.outputs.run == 'true'
-        run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.346
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        run: npm install -g @anthropic-ai/claude-code@2.1.346
       - name: Run behavioral eval suite
         if: steps.scope.outputs.run == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           FORK: ${{ github.event.pull_request.head.repo.fork || false }}
         run: |
+          set -euo pipefail
           if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
             if [ "$FORK" = true ]; then
               echo "A pull request from a fork gets no ANTHROPIC_API_KEY, so a maintainer runs the evals."

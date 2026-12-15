@@ -9,25 +9,32 @@ permissions:
   pull-requests: write
   checks: write
 
+concurrency:
+  group: review-tally-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   review:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
       - name: Install Claude Code
-        run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION:-stable}"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        run: npm install -g @anthropic-ai/claude-code@2.1.346
       - name: Run review passes
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.base_ref }}
         run: |
+          set -euo pipefail
           git fetch --no-tags origin "${BASE_REF}"
           review_policy=$(git show "origin/${BASE_REF}:REVIEW.md") || { echo "Missing REVIEW.md on origin/${BASE_REF}" >&2; exit 1; }
           claude -p "Follow this base-branch REVIEW.md policy verbatim:

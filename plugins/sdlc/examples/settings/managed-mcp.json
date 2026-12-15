@@ -9,7 +9,7 @@
     },
     "playwright": {
       "command": "npx",
-      "args": ["--no-install", "@playwright/mcp@latest"]
+      "args": ["--no-install", "@playwright/mcp@0.0.87"]
     },
     "issue-tracker": {
       "url": "https://mcp.example.internal/tracker"
