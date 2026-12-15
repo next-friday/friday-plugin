@@ -24,6 +24,8 @@ interface DiffResult {
   heatmap?: string | null;
 }
 
+const PNG_FORMAT_HINT = 'The diff reads only 8-bit non-interlaced RGB and RGBA PNG files. Convert the file first, for example with `magick in.png -depth 8 -interlace none PNG32:out.png` or `convert in.png -depth 8 -interlace none PNG32:out.png`, or take the screenshot with the capture command.';
+
 interface ParsedFlags {
   flags: Record<string, string>;
   pos: string[];
@@ -124,10 +126,10 @@ function decodePng(filePath: string): DecodedPng {
     throw new Error(`Invalid PNG dimensions (${width}x${height}) in ${filePath}`);
   }
   if (compression !== 0 || filterMethod !== 0 || interlace !== 0) {
-    throw new Error(`Unsupported PNG encoding (compression=${compression}, filter=${filterMethod}, interlace=${interlace})`);
+    throw new Error(`Unsupported PNG encoding in ${filePath} (compression=${compression}, filter=${filterMethod}, interlace=${interlace}). ${PNG_FORMAT_HINT}`);
   }
   if (bitDepth !== 8 || (colorType !== 2 && colorType !== 6)) {
-    throw new Error(`Unsupported PNG format (bitDepth=${bitDepth}, colorType=${colorType})`);
+    throw new Error(`Unsupported PNG format in ${filePath} (bitDepth=${bitDepth}, colorType=${colorType}). ${PNG_FORMAT_HINT}`);
   }
   const bpp = colorType === 6 ? 4 : 3;
   const stride = width * bpp;
@@ -239,8 +241,11 @@ function parseFlags(args: string[]): ParsedFlags {
       const eq = body.indexOf('=');
       if (eq >= 0) {
         flags[body.slice(0, eq)] = body.slice(eq + 1);
-      } else if (i + 1 < args.length) {
+      } else if (i + 1 < args.length && !args[i + 1].startsWith('--')) {
         flags[body] = args[++i];
+      } else {
+        process.stderr.write(`Missing value for --${body}.\n`);
+        process.exit(1);
       }
     } else {
       pos.push(a);
@@ -277,11 +282,11 @@ async function runCapture(args: string[]): Promise<void> {
     process.stderr.write('playwright is not installed. Run `npm install -D playwright && npx playwright install chromium` in your project first.\n');
     process.exit(1);
   }
-  const vpMatch = (flags.viewport || '1280x800').match(/^(\d+)x(\d+)$/i);
-  const vw = vpMatch ? Number(vpMatch[1]) : 1280;
-  const vh = vpMatch ? Number(vpMatch[2]) : 800;
+  const vpMatch = (flags.viewport === undefined ? '1280x800' : flags.viewport).match(/^(\d+)x(\d+)$/i);
+  const vw = vpMatch ? Number(vpMatch[1]) : 0;
+  const vh = vpMatch ? Number(vpMatch[2]) : 0;
   if (vw <= 0 || vh <= 0) {
-    process.stderr.write(`Invalid --viewport value: ${flags.viewport}\n`);
+    process.stderr.write(`Invalid --viewport value: ${flags.viewport}. Use <width>x<height>, for example 1280x800.\n`);
     process.exit(1);
   }
   fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });

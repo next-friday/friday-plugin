@@ -24,6 +24,7 @@ interface CopyStats {
 interface DoctorCheck {
   name: string;
   ok: boolean;
+  required: boolean;
   detail: string;
 }
 
@@ -254,34 +255,40 @@ function cmdDoctor(argv: string[]): number {
   const perlInfo = perlVersionAtLeast514(targetDir);
   const nodeOk = nodeSupportsNativeTs(process.versions.node);
 
-  const posixOk = bashVer.ok && jqVer.ok && perlInfo.ok;
   const tsEngineSelected = process.env.SDLC_HOOK_ENGINE === 'ts';
-  const hookRuntimeOk = posixOk || (tsEngineSelected && nodeOk && bashVer.ok && perlInfo.ok);
+  const hookRuntimeOk = bashVer.ok && perlInfo.ok && (jqVer.ok || (tsEngineSelected && nodeOk));
   const perlDetail = perlInfo.ok ? perlInfo.detail : `${perlInfo.detail} (need >= 5.14)`;
+  const jqDetail = jqVer.ok ? 'ok' : tsEngineSelected ? 'missing (not needed with SDLC_HOOK_ENGINE=ts)' : 'missing (needed unless SDLC_HOOK_ENGINE=ts)';
+  const runtimeDetail = `bash=${bashVer.ok ? 'ok' : 'missing'} perl=${perlDetail} jq=${jqDetail}; gate.sh, stop.sh and suppression.pl always run under bash and perl, also with SDLC_HOOK_ENGINE=ts`;
+  const exists = (rel: string): boolean => fs.existsSync(path.join(repoRoot, rel));
 
   const checks: DoctorCheck[] = [
-    { name: 'node >= 22.18', ok: nodeOk, detail: `v${process.versions.node}` },
-    { name: 'git', ok: gitVer.ok, detail: gitVer.stdout || 'missing' },
-    { name: 'gh', ok: ghVer.ok, detail: ghVer.ok ? 'installed' : 'missing' },
-    { name: 'hook runtime', ok: hookRuntimeOk, detail: `bash=${bashVer.ok ? 'ok' : 'missing'} jq=${jqVer.ok ? 'ok' : 'missing'} perl=${perlDetail}` },
-    { name: 'sdlc.yml', ok: fs.existsSync(path.join(repoRoot, 'sdlc.yml')), detail: 'deploy path declaration' },
-    { name: 'CLAUDE.md or AGENTS.md', ok: fs.existsSync(path.join(repoRoot, 'CLAUDE.md')) || fs.existsSync(path.join(repoRoot, 'AGENTS.md')), detail: 'project guide' },
-    { name: 'REVIEW.md', ok: fs.existsSync(path.join(repoRoot, 'REVIEW.md')), detail: 'review rubric' },
-    { name: 'bands.yaml', ok: fs.existsSync(path.join(repoRoot, 'bands.yaml')), detail: 'control bands and approved runbooks' },
-    { name: '.claude/protected-paths', ok: fs.existsSync(path.join(repoRoot, '.claude', 'protected-paths')), detail: 'protected and ticketed globs' },
-    { name: '.github/CODEOWNERS', ok: fs.existsSync(path.join(repoRoot, '.github', 'CODEOWNERS')) || fs.existsSync(path.join(repoRoot, 'CODEOWNERS')), detail: 'code owner review routing' }
+    { name: 'node >= 22.18', ok: nodeOk, required: true, detail: `v${process.versions.node}` },
+    { name: 'git', ok: gitVer.ok, required: true, detail: gitVer.stdout || 'missing' },
+    { name: 'hook runtime', ok: hookRuntimeOk, required: true, detail: runtimeDetail },
+    { name: 'gh', ok: ghVer.ok, required: false, detail: ghVer.ok ? 'installed' : 'missing; the deploy, pull request and release steps use it' },
+    { name: 'sdlc.yml', ok: exists('sdlc.yml'), required: false, detail: 'deploy path declaration; without it and without intent/, incidents/ or .claude/protected-paths the hooks stay inactive' },
+    { name: 'CLAUDE.md or AGENTS.md', ok: exists('CLAUDE.md') || exists('AGENTS.md'), required: false, detail: 'project guide; the Check command comes from it' },
+    { name: 'REVIEW.md', ok: exists('REVIEW.md'), required: false, detail: 'review rubric' },
+    { name: 'bands.yaml', ok: exists('bands.yaml'), required: false, detail: 'control bands and approved runbooks' },
+    { name: '.claude/protected-paths', ok: exists('.claude/protected-paths'), required: false, detail: 'protected and ticketed globs' },
+    { name: '.github/CODEOWNERS', ok: exists('.github/CODEOWNERS') || exists('CODEOWNERS'), required: false, detail: 'code owner review routing' }
   ];
+  const warnings = checks.filter((c) => !c.ok && !c.required);
   const passed = checks.filter((c) => c.ok).length;
   if (flags.json) {
-    process.stdout.write(`${JSON.stringify({ repoRoot, passed, total: checks.length, checks }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ repoRoot, passed, total: checks.length, warnings: warnings.map((c) => c.name), checks }, null, 2)}\n`);
   } else {
     process.stdout.write(`friday-sdlc doctor (${repoRoot})\n`);
     for (const c of checks) {
-      process.stdout.write(`  [${c.ok ? 'PASS' : 'MISS'}] ${c.name} - ${c.detail}\n`);
+      process.stdout.write(`  [${c.ok ? 'PASS' : c.required ? 'FAIL' : 'WARN'}] ${c.name} - ${c.detail}\n`);
     }
     process.stdout.write(`Score: ${passed}/${checks.length}\n`);
+    if (warnings.length > 0) {
+      process.stdout.write(`Warnings (${warnings.length}): ${warnings.map((c) => c.name).join(', ')}. Run /sdlc:install to create the repository controls. These warnings do not change the exit code.\n`);
+    }
   }
-  return nodeOk && gitVer.ok && hookRuntimeOk ? 0 : 1;
+  return checks.every((c) => c.ok || !c.required) ? 0 : 1;
 }
 
 function refuseClaudeSession(cmdName: string): boolean {
@@ -306,9 +313,7 @@ function parseUtcMinute(stamp: string): number {
 function buildAcceptHeader(kind: string, slug: string): string {
   if (kind === 'plan') return 'docs(plan): accept plan';
   const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9._-]/g, '-').replace(/[.-]+$/, '');
-  const full = `docs(${kind}): accept ${cleanSlug}`;
-  if (full.length <= 50) return full;
-  const maxSlug = Math.max(4, 50 - `docs(${kind}): accept `.length);
+  const maxSlug = Math.max(4, 50 - 'accept '.length);
   return `docs(${kind}): accept ${cleanSlug.slice(0, maxSlug).replace(/[.-]+$/, '')}`;
 }
 
@@ -418,6 +423,9 @@ function cmdAccept(argv: string[]): number {
     const pushRes = runCmd('git', ['push', '-u', 'origin', slug], top);
     if (!pushRes.ok) {
       process.stderr.write(`${pushRes.stderr || pushRes.stdout}\n`);
+      process.stderr.write(`The accept commit exists locally in ${top} but is not pushed.\n`);
+      process.stderr.write(`Retry the push: git -C "${top}" push -u origin ${slug}\n`);
+      process.stderr.write(`Undo the commit: git -C "${top}" reset --soft HEAD~1 && git -C "${top}" restore --staged --worktree -- ${rel}\n`);
       return 1;
     }
   }
@@ -442,8 +450,27 @@ function cmdGrant(argv: string[]): number {
   const grantFile = path.join(gitDir, 'sdlc-grant.json');
 
   if (action === 'revoke') {
-    if (fs.existsSync(grantFile)) fs.unlinkSync(grantFile);
-    process.stdout.write('Revoked active sdlc grants.\n');
+    const kindMap: Record<string, keyof GrantData> = { ticket: 'change_ticket', release: 'release_approval' };
+    const named = pos[1];
+    if (named !== undefined && !kindMap[named]) {
+      process.stderr.write('Usage: friday-sdlc grant revoke [ticket|release]\n');
+      return 1;
+    }
+    if (fs.existsSync(grantFile)) {
+      let kept: GrantData = {};
+      if (named !== undefined) {
+        try { kept = JSON.parse(fs.readFileSync(grantFile, 'utf8')) as GrantData; } catch { kept = {}; }
+        delete kept[kindMap[named]];
+      }
+      if (Object.keys(kept).length === 0) {
+        fs.unlinkSync(grantFile);
+      } else {
+        const tmpGrant = path.join(gitDir, `.sdlc-grant.${process.pid}.${Date.now()}.tmp`);
+        fs.writeFileSync(tmpGrant, `${JSON.stringify(kept, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+        fs.renameSync(tmpGrant, grantFile);
+      }
+    }
+    process.stdout.write(named === undefined ? 'Revoked active sdlc grants.\n' : `Revoked the ${named} grant.\n`);
     return 0;
   }
   if (action === 'status') {
@@ -456,7 +483,7 @@ function cmdGrant(argv: string[]): number {
     const nowSec = Math.floor(Date.now() / 1000);
     for (const key of Object.keys(live) as (keyof GrantData)[]) {
       const entry = live[key] as { expires?: number } | undefined;
-      if (!entry || typeof entry.expires !== 'number' || entry.expires <= nowSec) delete live[key];
+      if (!entry || typeof entry.expires !== 'number' || entry.expires < nowSec) delete live[key];
     }
     process.stdout.write(Object.keys(live).length ? `${JSON.stringify(live, null, 2)}\n` : 'No active sdlc grants.\n');
     return 0;
@@ -474,7 +501,7 @@ function cmdGrant(argv: string[]): number {
   if (action === 'ticket') {
     const id = pos[1];
     const mins = Number(pos[2] || 30);
-    if (!id || id.startsWith('-') || !Number.isFinite(mins) || mins <= 0 || mins > 1440) {
+    if (!id || id.startsWith('-') || !Number.isInteger(mins) || mins < 1 || mins > 1440) {
       process.stderr.write('Usage: friday-sdlc grant ticket <TICKET-ID> [minutes (1-1440)]\n');
       return 1;
     }
@@ -484,7 +511,7 @@ function cmdGrant(argv: string[]): number {
       return 1;
     }
     const branch = brRes.stdout;
-    data.change_ticket = { id, branch, expires: now + Math.round(mins * 60) };
+    data.change_ticket = { id, branch, expires: now + mins * 60 };
     writeGrantAtomic(data);
     process.stdout.write(`Granted ticket ${id} on branch ${branch} for ${mins} minutes.\n`);
     return 0;
@@ -492,7 +519,7 @@ function cmdGrant(argv: string[]): number {
   if (action === 'release') {
     const rawSha = pos[1] || 'HEAD';
     const mins = Number(pos[2] || 15);
-    if (rawSha.startsWith('-') || !Number.isFinite(mins) || mins <= 0 || mins > 1440) {
+    if (rawSha.startsWith('-') || !Number.isInteger(mins) || mins < 1 || mins > 1440) {
       process.stderr.write('Usage: friday-sdlc grant release <commit-sha> [minutes (1-1440)]\n');
       return 1;
     }
@@ -502,12 +529,12 @@ function cmdGrant(argv: string[]): number {
       return 1;
     }
     const sha = resolved.stdout.toLowerCase();
-    data.release_approval = { sha, expires: now + Math.round(mins * 60) };
+    data.release_approval = { sha, expires: now + mins * 60 };
     writeGrantAtomic(data);
     process.stdout.write(`Granted release approval for ${sha} for ${mins} minutes.\n`);
     return 0;
   }
-  process.stderr.write('Usage: friday-sdlc grant <ticket <id> [min] | release <sha> [min] | revoke | status>\n');
+  process.stderr.write('Usage: friday-sdlc grant <ticket <id> [min] | release <sha> [min] | revoke [ticket|release] | status>\n');
   return 1;
 }
 
@@ -680,7 +707,7 @@ function cmdVerifyBump(argv: string[]): number {
     return 1;
   }
   const changed = diffRes.stdout.split(/\r?\n/).filter(Boolean);
-  const runtimeRe = /^(plugins\/sdlc\/(skills|agents|hooks|references|package\.json|\.claude-plugin\/plugin\.json)|bin\/)/;
+  const runtimeRe = /^(plugins\/sdlc\/(skills|agents|hooks|references|examples|package\.json|\.claude-plugin\/plugin\.json)|bin\/|types\/|package\.json$|tsconfig[^/]*\.json$)/;
   const runtimeChanged = changed.filter((f) => runtimeRe.test(f));
   if (runtimeChanged.length === 0) {
     process.stdout.write('No runtime plugin files changed; version bump not required.\n');
@@ -753,7 +780,7 @@ if (!sub || sub === '--help' || sub === '-h' || rest.includes('--help') || rest.
     '  init        [--ide claude|cursor|windsurf|codex|copilot|all] [--dir <path>] [--workflows] [--force]',
     '  doctor      [--dir <path>] [--json]',
     '  accept      <intent|spec|plan> [second-approver] [--no-push] [--dir <path>]',
-    '  grant       <ticket <id> [min] | release <sha> [min] | revoke | status> [--dir <path>]',
+    '  grant       <ticket <id> [min] | release <sha> [min] | revoke [ticket|release] | status> [--dir <path>]',
     '  bump        <patch|minor|major|X.Y.Z> [--dir <path>] [--dry-run]',
     '  verify-bump [--base <ref>] [--dir <path>]',
     ''
