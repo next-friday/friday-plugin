@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: agent-evals-${{ github.head_ref || github.ref }}
+  group: agent-evals-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
             changed=$(git diff --name-only HEAD^1 HEAD)
             while IFS= read -r f; do
               case "$f" in
-                CLAUDE.md|AGENTS.md|.claude/*|bin/*|plugins/sdlc/skills/*|plugins/sdlc/agents/*|plugins/sdlc/references/*|plugins/sdlc/hooks/*|plugins/sdlc/evals/*) run=true ;;
+                CLAUDE.md|AGENTS.md|.claude/*|.claude-plugin/*|.github/workflows/agent-evals.yml|bin/*|plugins/sdlc/.claude-plugin/*|plugins/sdlc/skills/*|plugins/sdlc/agents/*|plugins/sdlc/references/*|plugins/sdlc/hooks/*|plugins/sdlc/evals/*) run=true ;;
               esac
             done <<EOF
           $changed
@@ -54,7 +54,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          FORK: ${{ github.event.pull_request.head.repo.fork || false }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           set -euo pipefail
           if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
