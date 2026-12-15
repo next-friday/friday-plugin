@@ -67,7 +67,7 @@ pg_repo plain
 pg_commit "$PG/plain"
 pg_expect 0 "A repository with no template was blocked" pg_bash "$PG/plain" 'gh pr create --title t --body x'
 pg_expect 0 "A push with no Check line was blocked" pg_bash "$PG/plain" 'git push -u origin feature'
-pg_expect 0 "An MCP push with no Check line was blocked" pg_mcp "$PG/plain" mcp__github__push_files '{"owner":"acme","repo":"plain"}'
+pg_expect 2 "An MCP push with no Check line passed" pg_mcp "$PG/plain" mcp__github__push_files '{"owner":"acme","repo":"plain"}'
 
 pg_repo chk
 C="$PG/chk"
@@ -80,8 +80,8 @@ if (cd "$C" && bash "$HOOKS/process/verify.sh") | grep -q "Running the Check com
 pg_expect 0 "A push after the Check passed was blocked" pg_bash "$C" 'git push -u origin feature'
 pg_expect 0 "A pull request after the Check passed was blocked" pg_bash "$C" 'gh pr create --title t --body x'
 pg_expect 2 "A commit chained to a push passed" pg_bash "$C" 'git commit -am x && git push origin feature'
-touch "$C/broken"
-if (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "verify.sh recorded a pass on uncommitted files"; fi
+touch "$C/broken" && git -C "$C" add broken
+if (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "verify.sh recorded a pass on staged files"; fi
 pg_commit "$C" "fix(eval): break"
 if (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "verify.sh recorded a failing Check"; fi
 pg_expect 2 "A push of a commit that fails the Check passed" pg_bash "$C" 'git push origin feature'

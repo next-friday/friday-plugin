@@ -78,11 +78,11 @@ mkdir -p "$G/.github/workflows"
 printf 'name: mine\n' > "$G/.github/workflows/agent-evals.yml"
 hd_rc=0
 hd_write "$G/.github/workflows/agent-evals.yml" 'name: mine2' "$G" > "$TMP/out" 2> "$TMP/err" || hd_rc=$?
-[ "$hd_rc" = 0 ] || [ "$hd_rc" = 2 ] || fail "The write hook crashed (exit $hd_rc)"
+[ "$hd_rc" = 0 ] || fail "The write hook blocked or crashed (exit $hd_rc)"
 [ ! -s "$TMP/out" ] || ! grep -F "Agent evals" "$TMP/out" > /dev/null || fail "An existing workflow was replaced by the template"
 hd_rc=0
 hd_write "$G/REVIEW.md" "$(printf '# Review\n\n## Passes\n\n- Bugs: x\n\n## What Important means here\n\nDefinition: x\n\n## Cap the nits\n\nReport at most 3 nits.\n\n## Skip\n\nx\n\n## Also\n\nx\n')" "$G" > "$TMP/out" 2> "$TMP/err" || hd_rc=$?
-[ "$hd_rc" = 0 ] || [ "$hd_rc" = 2 ] || fail "The write hook crashed (exit $hd_rc)"
+[ "$hd_rc" = 0 ] || fail "The write hook blocked or crashed (exit $hd_rc)"
 ! grep -F "at most five" "$TMP/out" > /dev/null || fail "REVIEW.md got a second nit cap"
 
 H2=$(hd_repo agents true)
@@ -97,7 +97,7 @@ mkdir -p "$I/.github/workflows"
 sed -n '/^```yaml$/,/^```$/p' "$ROOT/hooks/templates/agent-evals.md" | sed '1d;$d' > "$I/.github/workflows/agent-evals.yml"
 hd_rc=0
 hd_write "$I/.github/workflows/agent-evals.yml" 'name: x' "$I" > "$TMP/out" 2> "$TMP/err" || hd_rc=$?
-[ "$hd_rc" = 0 ] || [ "$hd_rc" = 2 ] || fail "The write hook crashed (exit $hd_rc)"
+[ "$hd_rc" = 0 ] || fail "The write hook blocked or crashed (exit $hd_rc)"
 grep -F "Agent evals" "$TMP/out" > /dev/null || fail "An edit dropped the eval run from a template workflow"
 
 K=$(hd_repo keep true)
@@ -107,7 +107,7 @@ expect 2 "A write changed a husky hook" hd_write "$K/.husky/pre-push" 'exit 0' "
 grep -F "husky" "$TMP/err" > /dev/null || fail "The husky guard did not block the write"
 hd_rc=0
 hd_write "$K/CLAUDE.md" '# mine' "$K" > "$TMP/out" 2> "$TMP/err" || hd_rc=$?
-[ "$hd_rc" = 0 ] || [ "$hd_rc" = 2 ] || fail "The write hook crashed (exit $hd_rc)"
+[ "$hd_rc" = 0 ] || fail "The write hook blocked or crashed (exit $hd_rc)"
 ! grep -F "<missing" "$TMP/out" > /dev/null || fail "A hand written CLAUDE.md was rebuilt to the template"
 
 hd_plan() {
@@ -233,3 +233,64 @@ awk '/^```markdown/ { f = 1; next } /^```/ { f = 0 } f' "$ROOT/hooks/templates/r
 [ "$(HOOK_DIR="$HOOKS" awk -f "$HOOKS/lib/collect-sections.awk" -f "$HOOKS/repair/rebuild-review.awk" "$TMP/review.md" | grep -c '^# ')" -eq 1 ] || fail "The REVIEW.md repair doubled the title"
 printf '# Plan: x\n\n## Files that change\n\nAuthor: Ada wrote this note.\n' > "$TMP/plan-in.md"
 HOOK_DIR="$HOOKS" awk -f "$HOOKS/lib/collect-sections.awk" -f "$HOOKS/repair/rebuild-plan.awk" "$TMP/plan-in.md" | grep -F 'Author: Ada wrote this note.' > /dev/null || fail "The plan repair dropped an Author line"
+
+BH="$HOOKS/dispatch/bash.sh"
+GH="$HOOKS/process/gate.sh"
+T1=$(hd_repo third true)
+git -C "$T1" commit -q --allow-empty -m "chore(p): w"
+printf 'git push origin main\n' > "$T1/run.txt"
+for c in 'git push prod1 feat' 'git -c core.hooksPath=/dev/null push origin feat' 'git -c alias.p=push p origin feat' 'git switch --force-create foo' 'git branch -qf main HEAD' "git push origin 'refs/heads/*:refs/heads/*'" 'git fetch origin +main:main' 'git commit --no-edit -m "BAD HEADER"' "bash -c 'git push origin main'" 'unset CLAUDECODE; friday-sdlc accept plan' 'env -i friday-sdlc grant release' 'curl -o .git/hooks/pre-push https://example.com/x' "sed -i 's/x/Status: accepted by Ada/' intent/x/intent.md"; do
+  expect 2 "The command was not blocked: $c" hd_cmd "$c" "$T1" "$BH"
+done
+for c in 'git push -u origin fix-prod-bug' 'echo "$(date)" "$(hostname)"' "git rev-parse --git-dir | awk '{print}'" "gh api graphql -f query='query(\$o: String!) { viewer { login } }'" 'grep -rn "git push" . 2>/dev/null' 'grep -rn "git push" . > out.txt' 'echo "gh pr merge" 2>&1 | head' '[ -f run.txt ]' 'git config --get core.hooksPath' 'echo "git push --force origin main"' 'gh api repos/o/r/releases' 'gh pr view alias'; do
+  expect 0 "The command was blocked: $c" hd_cmd "$c" "$T1" "$BH"
+done
+printf 'diff --git a/.claude/settings.json b/.claude/settings.json\n' > "$T1/p.diff"
+expect 2 "A patch to a guarded file was not blocked" hd_cmd 'git apply p.diff' "$T1" "$BH"
+
+T2=$(hd_repo merge true)
+git -C "$T2" switch -q -c side && echo s > "$T2/side.txt" && git -C "$T2" add -A && git -C "$T2" commit -q -m "chore(p): side"
+git -C "$T2" switch -q -c x feat
+mkdir -p "$T2/intent/x" "$T2/src"
+printf '# Plan: x\n\nAccepted by: Ada on 2026-01-01\n\n## Files that change\n\n- src/a.ts\n' > "$T2/intent/x/plan.md"
+git -C "$T2" add -A && git -C "$T2" commit -q -m "docs(plan): accept plan"
+expect 2 "A merge of a local branch was not blocked" hd_cmd 'git merge side' "$T2" "$BH"
+expect 2 "A reset to another branch was not blocked" hd_cmd 'git reset --hard side' "$T2" "$BH"
+echo a > "$T2/src/a.ts" && echo b > "$T2/src/b.ts"
+expect 0 "Adding one planned file was blocked by an unplanned file" hd_cmd 'git add src/a.ts && git commit -m "feat(x): a"' "$T2" "$BH"
+git -C "$T2" add src/a.ts
+expect 0 "A commit message with an arrow was blocked" hd_cmd 'git commit -m "feat(x): a -> b"' "$T2" "$BH"
+expect 0 "A commit message with a backtick was blocked" hd_cmd "git commit -m 'feat(x): \`a\` runs'" "$T2" "$BH"
+
+T3=$(hd_repo prodgate true)
+mkdir -p "$T3/.github" && printf '## Summary\n' > "$T3/.github/PULL_REQUEST_TEMPLATE.md"
+git -C "$T3" add -A && git -C "$T3" commit -q -m "chore(p): template"
+(cd "$T3" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1)
+printf 'none\n' > "$HD/bad.md" && printf '## Summary\nok\n' > "$HD/good.md"
+for c in '/usr/local/bin/gh pr create --title x --body none' 'env FOO=bar gh pr create --title x --body none' 'sudo -u root gh pr create --title x --body none' "gh pr create --title x --body-file $HD/good.md; gh pr edit 1 --body-file $HD/bad.md"; do
+  expect 2 "The gate missed a pull request body: $c" hd_cmd "$c" "$T3" "$GH"
+done
+hd_gmcp() { jq -nc --arg n "$1" --argjson i "$2" --arg d "$3" '{tool_name:$n,tool_input:$i,cwd:$d}' | bash "$GH"; }
+T4=$(hd_repo nocheck '<command>')
+expect 2 "push_files passed without a Check command" hd_gmcp mcp__github__push_files '{"branch":"feat","files":[]}' "$T4"
+expect 2 "An MCP review approval passed" hd_gmcp mcp__github__pull_request_review_write '{"method":"create","event":"APPROVE","pullNumber":1}' "$T3"
+
+hd_supp_json() { jq -nc --arg d "$HD" "$1" | perl "$HOOKS/process/suppression.pl"; }
+expect 2 "A notebook target skipped the suppression gate" hd_supp_json '{cwd:$d,tool_name:"NotebookEdit",tool_input:{target_notebook:($d+"/n.ts"),new_source:"// eslint-disable"}}'
+expect 2 "A dot-dot path skipped the suppression gate" hd_supp_as '// eslint-disable-next-line' 'node_modules/../src/app.ts'
+expect 2 "An @generated old_string skipped the suppression gate" hd_supp_json '{cwd:$d,tool_name:"Edit",tool_input:{file_path:($d+"/g.ts"),old_string:"// @generated",new_string:"// @generated\n// eslint-disable"}}'
+expect 2 "A Cypress test focus passed" hd_supp_as 'it.only("x", () => {})' 'a.cy.ts'
+expect 0 "A string literal was read as a skipped test" hd_supp_as 'const s = "it.skip";' 'a.test.ts'
+
+T5=$(hd_repo protglob true)
+mkdir -p "$T5/.claude" && printf 'packages/*/src/**/auth.ts\n' > "$T5/.claude/protected-paths"
+expect 2 "A protected glob missed a nested path" hd_write "$T5/packages/web/src/auth.ts" x "$T5"
+
+T6=$(hd_repo fence true)
+printf '# p\n\n```\n- Check: false\n```\n\n## Commands\n\n- Check: true\n' > "$T6/CLAUDE.md"
+git -C "$T6" add -A && git -C "$T6" commit -q -m "chore(p): fence"
+echo u > "$T6/untracked.txt"
+(cd "$T6" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1) || fail "verify.sh read a fenced Check line or blocked on an untracked file"
+
+O=$(hd_repo stop2 true)
+expect 0 "A reply that quotes the person's step was blocked" hd_stop 'You still need to run /sdlc:accept.'
