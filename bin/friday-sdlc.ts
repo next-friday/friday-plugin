@@ -99,19 +99,27 @@ function parseArgs(argv: string[]): ParsedArgs {
         const val = body.slice(eq + 1);
         if (BOOL_FLAGS.has(key)) {
           flags[key] = val !== 'false' && val !== '0';
+        } else if (val.trim() === '') {
+          process.stderr.write(`The flag --${key} needs a value.\n`);
+          process.exit(1);
         } else {
           flags[key] = val;
         }
       } else if (BOOL_FLAGS.has(body)) {
         flags[body] = true;
-      } else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
+      } else if (i + 1 < argv.length && !argv[i + 1].startsWith('-') && argv[i + 1].trim() !== '') {
         flags[body] = argv[++i];
       } else {
-        flags[body] = true;
+        process.stderr.write(`The flag --${body} needs a value.\n`);
+        process.exit(1);
       }
     } else {
       pos.push(a);
     }
+  }
+  if (typeof flags.dir === 'string' && !(fs.existsSync(flags.dir) && fs.statSync(flags.dir).isDirectory())) {
+    process.stderr.write(`The --dir folder does not exist: ${flags.dir}\n`);
+    process.exit(1);
   }
   return { flags, pos };
 }
@@ -177,7 +185,7 @@ function cmdInit(argv: string[]): number {
     return 1;
   }
   for (const ide of ides) {
-    if (!IDE_SKILL_DIRS[ide]) {
+    if (!Object.hasOwn(IDE_SKILL_DIRS, ide)) {
       process.stderr.write(`Unknown --ide "${ide}". Use: claude, cursor, windsurf, codex, copilot, or all.\n`);
       return 1;
     }
@@ -215,7 +223,7 @@ function cmdInit(argv: string[]): number {
     if (fs.existsSync(mrSrc)) {
       const mrDst = path.join(targetDir, '.github', 'scripts', 'metrics-report.sh');
       writeIfMissing(mrDst, fs.readFileSync(mrSrc, 'utf8'), force, stats);
-      try { fs.chmodSync(mrDst, 0o755); } catch {}
+      if (stats.created.includes(mrDst)) { try { fs.chmodSync(mrDst, 0o755); } catch {} }
     }
   }
   if (flags.json) {
@@ -240,6 +248,8 @@ function isPlaceholderName(name: string): boolean {
   const value = (key: string) => (lines.find((l) => l.startsWith(`${key}=`)) || '').slice(key.length + 1);
   const exact = value('exact');
   const accepted = value('accepted');
+  const prefix = value('prefix');
+  if (prefix !== '' && new RegExp(`^${prefix}`, 'i').test(text)) return true;
   return (exact !== '' && new RegExp(exact, 'i').test(text)) || (accepted !== '' && new RegExp(`^(${accepted})$`, 'i').test(text));
 }
 
@@ -255,10 +265,9 @@ function cmdDoctor(argv: string[]): number {
   const perlInfo = perlVersionAtLeast514(targetDir);
   const nodeOk = nodeSupportsNativeTs(process.versions.node);
 
-  const tsEngineSelected = process.env.SDLC_HOOK_ENGINE === 'ts';
-  const hookRuntimeOk = bashVer.ok && perlInfo.ok && (jqVer.ok || (tsEngineSelected && nodeOk));
+  const hookRuntimeOk = bashVer.ok && perlInfo.ok && jqVer.ok;
   const perlDetail = perlInfo.ok ? perlInfo.detail : `${perlInfo.detail} (need >= 5.14)`;
-  const jqDetail = jqVer.ok ? 'ok' : tsEngineSelected ? 'missing (not needed with SDLC_HOOK_ENGINE=ts)' : 'missing (needed unless SDLC_HOOK_ENGINE=ts)';
+  const jqDetail = jqVer.ok ? 'ok' : 'missing (gate.sh needs it under both engines)';
   const runtimeDetail = `bash=${bashVer.ok ? 'ok' : 'missing'} perl=${perlDetail} jq=${jqDetail}; gate.sh, stop.sh and suppression.pl always run under bash and perl, also with SDLC_HOOK_ENGINE=ts`;
   const exists = (rel: string): boolean => fs.existsSync(path.join(repoRoot, rel));
 
@@ -267,7 +276,7 @@ function cmdDoctor(argv: string[]): number {
     { name: 'git', ok: gitVer.ok, required: true, detail: gitVer.stdout || 'missing' },
     { name: 'hook runtime', ok: hookRuntimeOk, required: true, detail: runtimeDetail },
     { name: 'gh', ok: ghVer.ok, required: false, detail: ghVer.ok ? 'installed' : 'missing; the deploy, pull request and release steps use it' },
-    { name: 'sdlc.yml', ok: exists('sdlc.yml'), required: false, detail: 'deploy path declaration; without it and without intent/, incidents/ or .claude/protected-paths the hooks stay inactive' },
+    { name: 'sdlc.yml', ok: exists('sdlc.yml'), required: false, detail: 'deploy path declaration; with SDLC_HOOK_SCOPE=repo, the workflow hooks stay inactive without it, intent/, incidents/ and .claude/protected-paths' },
     { name: 'CLAUDE.md or AGENTS.md', ok: exists('CLAUDE.md') || exists('AGENTS.md'), required: false, detail: 'project guide; the Check command comes from it' },
     { name: 'REVIEW.md', ok: exists('REVIEW.md'), required: false, detail: 'review rubric' },
     { name: 'bands.yaml', ok: exists('bands.yaml'), required: false, detail: 'control bands and approved runbooks' },
@@ -314,7 +323,7 @@ function buildAcceptHeader(kind: string, slug: string): string {
   if (kind === 'plan') return 'docs(plan): accept plan';
   const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9._-]/g, '-').replace(/[.-]+$/, '');
   const maxSlug = Math.max(4, 50 - 'accept '.length);
-  return `docs(${kind}): accept ${cleanSlug.slice(0, maxSlug).replace(/[.-]+$/, '')}`;
+  return `docs(${kind}): accept ${cleanSlug.slice(0, maxSlug).replace(/[.-]+$/, '') || kind}`;
 }
 
 function cmdAccept(argv: string[]): number {
@@ -373,7 +382,8 @@ function cmdAccept(argv: string[]): number {
   const origText = fs.readFileSync(target, 'utf8');
   let text = origText;
   if (kind === 'intent' || kind === 'spec') {
-    if (/^(?:Author:|From:).*?\bStatus:\s*closed\b/im.test(text)) {
+    const statusLine = (text.match(/^(?:Author:|From:).*$/m) || [''])[0];
+    if (/\bStatus:\s*closed\b/i.test(statusLine)) {
       process.stderr.write(`Refused: ${rel} has Status: closed.\n`);
       return 1;
     }
@@ -425,7 +435,7 @@ function cmdAccept(argv: string[]): number {
       process.stderr.write(`${pushRes.stderr || pushRes.stdout}\n`);
       process.stderr.write(`The accept commit exists locally in ${top} but is not pushed.\n`);
       process.stderr.write(`Retry the push: git -C "${top}" push -u origin ${slug}\n`);
-      process.stderr.write(`Undo the commit: git -C "${top}" reset --soft HEAD~1 && git -C "${top}" restore --staged --worktree -- ${rel}\n`);
+      process.stderr.write(`Undo the commit: git -C "${top}" reset --soft HEAD~1 && git -C "${top}" restore --staged -- ${rel}, then remove the Accepted by: line from ${rel}\n`);
       return 1;
     }
   }
@@ -448,18 +458,26 @@ function cmdGrant(argv: string[]): number {
   const top = topRes.stdout;
   const gitDir = path.isAbsolute(gdRes.stdout) ? gdRes.stdout : path.resolve(cwd, gdRes.stdout);
   const grantFile = path.join(gitDir, 'sdlc-grant.json');
+  const readGrant = (): GrantData => {
+    try {
+      const value: unknown = JSON.parse(fs.readFileSync(grantFile, 'utf8'));
+      return value && typeof value === 'object' && !Array.isArray(value) ? (value as GrantData) : {};
+    } catch {
+      return {};
+    }
+  };
 
   if (action === 'revoke') {
     const kindMap: Record<string, keyof GrantData> = { ticket: 'change_ticket', release: 'release_approval' };
     const named = pos[1];
-    if (named !== undefined && !kindMap[named]) {
+    if (named !== undefined && !Object.hasOwn(kindMap, named)) {
       process.stderr.write('Usage: friday-sdlc grant revoke [ticket|release]\n');
       return 1;
     }
     if (fs.existsSync(grantFile)) {
       let kept: GrantData = {};
       if (named !== undefined) {
-        try { kept = JSON.parse(fs.readFileSync(grantFile, 'utf8')) as GrantData; } catch { kept = {}; }
+        kept = readGrant();
         delete kept[kindMap[named]];
       }
       if (Object.keys(kept).length === 0) {
@@ -478,8 +496,7 @@ function cmdGrant(argv: string[]): number {
       process.stdout.write('No active sdlc grants.\n');
       return 0;
     }
-    let live: GrantData = {};
-    try { live = JSON.parse(fs.readFileSync(grantFile, 'utf8')) as GrantData; } catch { live = {}; }
+    const live = readGrant();
     const nowSec = Math.floor(Date.now() / 1000);
     for (const key of Object.keys(live) as (keyof GrantData)[]) {
       const entry = live[key] as { expires?: number } | undefined;
@@ -490,7 +507,7 @@ function cmdGrant(argv: string[]): number {
   }
   let data: GrantData = {};
   if (fs.existsSync(grantFile)) {
-    try { data = JSON.parse(fs.readFileSync(grantFile, 'utf8')) as GrantData; } catch { data = {}; }
+    data = readGrant();
   }
   const writeGrantAtomic = (obj: GrantData): void => {
     const tmpGrant = path.join(gitDir, `.sdlc-grant.${process.pid}.${Date.now()}.tmp`);
@@ -499,8 +516,8 @@ function cmdGrant(argv: string[]): number {
   };
   const now = Math.floor(Date.now() / 1000);
   if (action === 'ticket') {
-    const id = pos[1];
-    const mins = Number(pos[2] || 30);
+    const id = (pos[1] || '').trim();
+    const mins = pos[2] === undefined ? 30 : /^[1-9][0-9]*$/.test(pos[2]) ? Number(pos[2]) : NaN;
     if (!id || id.startsWith('-') || !Number.isInteger(mins) || mins < 1 || mins > 1440) {
       process.stderr.write('Usage: friday-sdlc grant ticket <TICKET-ID> [minutes (1-1440)]\n');
       return 1;
@@ -517,9 +534,9 @@ function cmdGrant(argv: string[]): number {
     return 0;
   }
   if (action === 'release') {
-    const rawSha = pos[1] || 'HEAD';
-    const mins = Number(pos[2] || 15);
-    if (rawSha.startsWith('-') || !Number.isInteger(mins) || mins < 1 || mins > 1440) {
+    const rawSha = pos[1] === undefined ? 'HEAD' : pos[1].trim();
+    const mins = pos[2] === undefined ? 15 : /^[1-9][0-9]*$/.test(pos[2]) ? Number(pos[2]) : NaN;
+    if (!rawSha || rawSha.startsWith('-') || !Number.isInteger(mins) || mins < 1 || mins > 1440) {
       process.stderr.write('Usage: friday-sdlc grant release <commit-sha> [minutes (1-1440)]\n');
       return 1;
     }
@@ -546,7 +563,7 @@ interface SemVer {
 }
 
 function parseSemVer(v: string): SemVer | null {
-  const m = String(v || '').trim().match(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?$/);
+  const m = String(v || '').match(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?$/);
   if (!m) return null;
   return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), pre: m[4] || '' };
 }
@@ -661,6 +678,7 @@ function cmdBump(argv: string[]): number {
   });
   replaceText('.github/ISSUE_TEMPLATE/bug_report.yml', /(id:\s*version[\s\S]*?placeholder:\s*")[^"]+(")/, `$1${nextStr}$2`);
   replaceText('README.md', /This release is version [0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?\./, `This release is version ${nextStr}.`);
+  replaceText('plugins/sdlc/examples/workflows/agent-ci-workflow.yml', /(next-friday\/friday-plugin#v)[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?/, `$1${nextStr}`);
   replaceText('plugins/sdlc/README.md', /This release is version [0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?\./, `This release is version ${nextStr}.`);
   replaceText('plugins/sdlc/docs/install.md', /This release is version [0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?\./, `This release is version ${nextStr}.`);
 
@@ -772,7 +790,8 @@ if (sub === '--version' || sub === '-v') {
   process.stdout.write(`${PKG_JSON.version}\n`);
   process.exit(0);
 }
-if (!sub || sub === '--help' || sub === '-h' || rest.includes('--help') || rest.includes('-h')) {
+const flagArgs = rest.includes('--') ? rest.slice(0, rest.indexOf('--')) : rest;
+if (!sub || sub === '--help' || sub === '-h' || flagArgs.includes('--help') || flagArgs.includes('-h')) {
   process.stdout.write([
     `friday-sdlc v${PKG_JSON.version}`,
     '',
@@ -794,7 +813,14 @@ else if (sub === 'doctor') rc = cmdDoctor(rest);
 else if (sub === 'accept') rc = cmdAccept(rest);
 else if (sub === 'grant') rc = cmdGrant(rest);
 else if (sub === 'bump') rc = cmdBump(rest);
-else if (sub === 'verify-bump') rc = cmdVerifyBump(rest);
+else if (sub === 'verify-bump') {
+  try {
+    rc = cmdVerifyBump(rest);
+  } catch (err) {
+    process.stderr.write(`verify-bump could not read a committed JSON file: ${err instanceof Error ? err.message : String(err)}\n`);
+    rc = 1;
+  }
+}
 else {
   process.stderr.write(`Unknown command: ${sub}. Run \`friday-sdlc --help\`.\n`);
   rc = 1;

@@ -6,7 +6,7 @@ declare module 'playwright' {
   export interface PageLike {
     on(event: 'console', handler: (msg: ConsoleMessageLike) => void): void;
     on(event: 'pageerror', handler: (err: unknown) => void): void;
-    goto(url: string, options?: { waitUntil?: string }): Promise<void>;
+    goto(url: string, options?: { waitUntil?: string }): Promise<{ status(): number } | null>;
     evaluate<T>(fn: () => T): Promise<T>;
     screenshot(options: { path: string; fullPage?: boolean }): Promise<Buffer>;
   }
