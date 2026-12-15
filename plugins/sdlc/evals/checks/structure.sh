@@ -36,6 +36,18 @@ for ag in "$ROOT"/agents/*.md; do
 done
 [ -x "$HOOKS/process/stop.sh" ] || fail "$HOOKS/process/stop.sh is missing or not executable."
 jq -e '[.hooks.Stop[].hooks[].command | contains("hooks/scripts/process/stop.sh")] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/stop.sh as the one Stop hook."
+for pr in gate.sh:bash suppression.pl:perl; do
+  pr_cmd=$(jq -r '.hooks.PreToolUse[].hooks[].command' "$ROOT/hooks/hooks.json" | grep -c "^${pr#*:} \"\${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/${pr%%:*}\"$" || true)
+  [ "$pr_cmd" -eq 1 ] || fail "hooks.json runs process/${pr%%:*} with ${pr#*:} $pr_cmd times. It needs one PreToolUse entry."
+done
+for pr in gate.sh verify.sh; do
+  [ -f "$HOOKS/process/$pr" ] && bash -n "$HOOKS/process/$pr" || fail "$HOOKS/process/$pr is missing or fails bash -n."
+done
+for pr in suppression.pl template-gaps.pl; do
+  [ -f "$HOOKS/process/$pr" ] && perl -c "$HOOKS/process/$pr" > /dev/null 2>&1 || fail "$HOOKS/process/$pr is missing or fails perl -c."
+done
+grep -F 'process/template-gaps.pl' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer runs process/template-gaps.pl."
+grep -F 'process/verify.sh' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer names process/verify.sh."
 runner="$HOOKS/dispatch/run.ts"
 [ -x "$runner" ] || fail "$runner is missing or not executable."
 [ -f "$HOOKS/dispatch/hook-engine.ts" ] || fail "$HOOKS/dispatch/hook-engine.ts is missing."

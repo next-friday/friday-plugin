@@ -67,6 +67,19 @@ expect 2 "A new file kept a disable below a marker" hd_supp "$(printf 'a\nb\nc\n
 expect 2 "A new file written by the agent hid a disable under a generated marker" hd_supp "$(printf '// @generated\n// eslint-disable-next-line\n')"
 printf 'const a = 1\n' > "$HD/a.ts"
 expect 2 "A marker added to a real file hid a disable" hd_supp "$(printf '// @generated\n// eslint-disable-next-line\nconst a = 1\n')"
+hd_supp_file() { jq -nc --arg c "$1" --arg f "$2" --arg d "$HD" '{cwd:$d,tool_name:"Write",tool_input:{file_path:($d+"/"+$f),content:$c}}' | perl "$HOOKS/process/suppression.pl"; }
+expect 2 "A new code comment passed the comment gate" hd_supp 'const a = 2 // set a'
+expect 0 "A falls through comment was blocked" hd_supp "$(printf 'switch (a) {\n  case 1: f()\n  // falls through\n  case 2: g()\n}\n')"
+expect 0 "A comment in an empty catch was blocked" hd_supp 'try { f() } catch { /* empty */ }'
+expect 0 "A URL in a string was read as a comment" hd_supp 'const u = "https://example.com/a"'
+expect 2 "A JSDoc block passed without jsdoc/require-jsdoc" hd_supp '/** Adds. */ export function add() {}'
+expect 2 "A new Python comment passed the comment gate" hd_supp_file 'x = 1  # set x' 'a.py'
+expect 0 "A shebang and a heredoc heading were read as comments" hd_supp_file "$(printf '#!/bin/sh\ncat <<EOF\n# Title\nEOF\n')" 'a.sh'
+J=$(hd_repo jsdoc true)
+printf '{"rules":{"jsdoc/require-jsdoc":"error"}}\n' > "$J/.eslintrc.json"
+hd_supp_in() { jq -nc --arg c "$1" --arg d "$J" '{cwd:$d,tool_name:"Write",tool_input:{file_path:($d+"/b.ts"),content:$c}}' | perl "$HOOKS/process/suppression.pl"; }
+expect 0 "A JSDoc block was blocked under jsdoc/require-jsdoc" hd_supp_in '/** Adds. */ export function add() {}'
+expect 2 "A line comment passed under jsdoc/require-jsdoc" hd_supp_in '// plain'
 hd_bad() { printf 'NOT_JSON' | perl "$HOOKS/process/suppression.pl"; }
 expect 2 "Bad hook input passed the suppression gate" hd_bad
 
@@ -289,8 +302,9 @@ expect 2 "A protected glob missed a nested path" hd_write "$T5/packages/web/src/
 T6=$(hd_repo fence true)
 printf '# p\n\n```\n- Check: false\n```\n\n## Commands\n\n- Check: true\n' > "$T6/CLAUDE.md"
 git -C "$T6" add -A && git -C "$T6" commit -q -m "chore(p): fence"
+(cd "$T6" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1) || fail "verify.sh read a fenced Check line"
 echo u > "$T6/untracked.txt"
-(cd "$T6" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1) || fail "verify.sh read a fenced Check line or blocked on an untracked file"
+if (cd "$T6" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "verify.sh recorded a pass with an untracked file on disk"; fi
 
 O=$(hd_repo stop2 true)
-expect 0 "A reply that quotes the person's step was blocked" hd_stop 'You still need to run /sdlc:accept.'
+expect 0 "A reply that quotes the person's step was blocked" hd_stop 'You still need to run /sdlc:review.'

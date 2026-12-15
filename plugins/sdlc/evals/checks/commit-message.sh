@@ -47,7 +47,7 @@ cmsg_commit 2 "A second commit with a bad header passed" 'git add src/app.ts && 
 
 cmsg_commit 2 "A commit with no message passed" 'git commit'
 cmsg_commit 2 "A commit from a -F file passed" 'git commit -F msg.txt'
-cmsg_commit 2 "A -m with no space before a message passed" 'git commit -m"docs(plan): add pay plan"'
+cmsg_commit 0 "A -m with no space before a good message was blocked" 'git commit -m"docs(plan): add pay plan"'
 cmsg_commit 2 "A -m with no space before a bad message passed" 'git commit -m"add pay plan"'
 cmsg_commit 2 "git -C with a bad header passed" 'git -C src commit -m "add app"'
 

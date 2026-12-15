@@ -23,8 +23,10 @@ expect 0 "The eval workflow failed a passing case, or the judge did not see the 
 expect 1 "The eval workflow passed without an API key" et_run "" PASS 0
 expect 1 "The eval workflow passed when no case passed" et_run key FAIL 0
 printf '{"passed":2,"total":2}\n' > "$ET/repo/evals/results.jsonl"
+git -C "$ET/repo" add -A && git -C "$ET/repo" -c user.name=e -c user.email=e@example.com commit -q -m "chore(evals): record run"
 expect 0 "The eval workflow failed a rate that holds" et_run key PASS 0
 printf '{"prompt":"x","checks":["y"]}\n' > "$ET/repo/evals/b.json"
 printf '{"passed":2,"total":2}\n{"passed":3,"total":2}\n' > "$ET/repo/evals/results.jsonl"
+git -C "$ET/repo" add -A && git -C "$ET/repo" -c user.name=e -c user.email=e@example.com commit -q -m "chore(evals): record run"
 expect 1 "The eval workflow passed a fallen rate" et_run key PASS 0
 expect 0 "The eval workflow ignored EVAL_TOLERANCE" et_run key PASS 2
