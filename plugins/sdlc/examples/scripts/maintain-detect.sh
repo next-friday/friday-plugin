@@ -87,6 +87,8 @@ tools_2sigma=$(awk '
 [ -n "$tools_2sigma" ] || tools_2sigma="Read,Grep,Glob,Write(intent/*),Edit(intent/*)"
 
 printf '%s' "$metric" | grep -Eq '^[A-Za-z0-9_.-]+$' || { echo "The metric name in $bands_file is invalid." >&2; exit 1; }
+[ -z "${min_sigma:-}" ] || printf '%s' "$min_sigma" | grep -Eq '^[1-3]$' || { echo "The sigma value in $bands_file is $min_sigma. Set it to 1, 2, or 3." >&2; exit 1; }
+[ -z "${routes_3sigma:-}" ] || printf '%s' "$routes_3sigma" | grep -Eq '^\[?[A-Za-z0-9@#._/:-]+(,[[:space:]]*[A-Za-z0-9@#._/:-]+)*\]?$' || { echo "The 3sigma routes in $bands_file are not a list of single-word names, handles, and channels." >&2; exit 1; }
 for num in "${CURRENT_VALUE:-}" "${MEAN:-}" "${STDDEV:-}"; do
   printf '%s' "$num" | grep -Eq '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$' || { echo "Set numeric values for CURRENT_VALUE, MEAN, and STDDEV." >&2; exit 1; }
 done
@@ -148,10 +150,10 @@ jq -nc \
 
 [ "$tier" = "1sigma" ] && exit 0
 
-tools_list=$(printf '%s' "$tools_2sigma" | tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' | grep -v '^$' || true)
+tools_list=$(printf '%s' "$tools_2sigma" | tr ',' '\n' | sed -E "s/^[[:space:]]+//; s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//" | grep -v '^$' || true)
 [ -n "$tools_list" ] || { echo "The 2sigma tools in $bands_file are empty." >&2; exit 1; }
-bad_tools=$(printf '%s\n' "$tools_list" | grep -Ev '^(Read|Grep|Glob|Write\(intent/\*\)|Edit\(intent/\*\)|Bash\([A-Za-z0-9._/-]+( [A-Za-z0-9._/-]+)*:\*\))$' || true)
-bad_tools="$bad_tools$(printf '%s\n' "$tools_list" | grep -E '^Bash\((sh|bash|zsh|dash|ksh|env|eval|exec|xargs|sudo|curl|wget|nc|ssh|scp|python[0-9.]*|node|perl|ruby|php)[ :]' || true)"
+bad_tools=$(printf '%s\n' "$tools_list" | grep -Ev '^(Read|Grep|Glob|Write\(intent/\*\)|Edit\(intent/\*\)|Bash\([A-Za-z0-9._-]+( [A-Za-z0-9._/-]+)+(:\*| \*)\))$' || true)
+bad_tools="$bad_tools$(printf '%s\n' "$tools_list" | grep -E '^Bash\(((sh|bash|zsh|dash|ksh|fish|env|eval|exec|xargs|sudo|doas|curl|wget|nc|ncat|ssh|scp|python[0-9.]*|node|nodejs|deno|bun|perl[0-9.]*|ruby[0-9.]*|php[0-9.]*|awk|gawk|find|rm|rmdir|mv|cp|dd|chmod|chown|tee|truncate|ln|install)[ :]|(git|gh|sed|npm|npx|make)(:\*| \*)\))' || true)"
 [ -z "$bad_tools" ] || { printf 'The 2sigma tools in %s allow a tool outside the allowlist:\n%s\n' "$bands_file" "$bad_tools" >&2; exit 1; }
 tools_2sigma=$(printf '%s\n' "$tools_list" | paste -sd, -)
 

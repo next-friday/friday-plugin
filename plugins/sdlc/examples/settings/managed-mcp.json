@@ -2,14 +2,14 @@
   "mcpServers": {
     "deploy": {
       "command": "npx",
-      "args": ["--no-install", "@example/mcp-deploy@1.0.0", "--environment", "development"]
+      "args": ["--no", "--", "@example/mcp-deploy@1.0.0", "--environment", "development"]
     },
     "monitoring": {
       "url": "https://mcp.example.internal/monitoring"
     },
     "playwright": {
       "command": "npx",
-      "args": ["--no-install", "@playwright/mcp@0.0.87"]
+      "args": ["--no", "--", "@playwright/mcp@0.0.87"]
     },
     "issue-tracker": {
       "url": "https://mcp.example.internal/tracker"

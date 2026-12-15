@@ -29,6 +29,7 @@ case "$action" in
       echo "No active sdlc grants."
       exit 0
     fi
+    jq -e 'type == "object"' "$grant" > /dev/null 2>&1 || { echo "No active sdlc grants."; exit 0; }
     live=$(jq --argjson now "$(date +%s)" 'with_entries(select((.value.expires // 0) > $now))' "$grant" 2> /dev/null || echo '{}')
     if [ "$live" = '{}' ]; then echo "No active sdlc grants."; else printf '%s\n' "$live"; fi
     exit 0
@@ -46,6 +47,7 @@ case "$action" in
     ;;
 esac
 
+value=$(printf '%s' "$value" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
 [ -n "$value" ] || { echo "Missing value for $action." >&2; exit 1; }
 case "$value" in -*) echo "Invalid value for $action: $value" >&2; exit 1 ;; esac
 nl='
@@ -57,7 +59,7 @@ printf '%s' "$ttl" | grep -Eq '^[1-9][0-9]*$' && [ "$ttl" -le 1440 ] || { echo "
 now=$(date +%s)
 expires=$((now + ttl * 60))
 base='{}'
-[ -f "$grant" ] && jq -e . "$grant" > /dev/null 2>&1 && base=$(cat "$grant")
+[ -f "$grant" ] && jq -e 'type == "object"' "$grant" > /dev/null 2>&1 && base=$(cat "$grant")
 
 umask 077
 tmp_grant=$(mktemp "$gitdir/sdlc-grant.XXXXXX")

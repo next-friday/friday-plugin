@@ -37,7 +37,7 @@ trap 'rm -f "$lead_hours_file"' EXIT
 if [ -d intent ]; then
   for dir in intent/*/; do
     [ -d "$dir" ] || continue
-    dir_ts=$(git log --reverse --format=%ct -- "$dir" 2> /dev/null | head -n 1)
+    dir_ts=$(git log -1 --format=%ct -- "$dir" 2> /dev/null)
     [ -n "$dir_ts" ] && [ "$dir_ts" -lt "$cutoff_epoch" ] && continue
     intent_file="${dir}intent.md"
     spec_file="${dir}spec.md"
@@ -117,12 +117,13 @@ fi
 eval_pass_rate="null"
 eval_prev_rate="null"
 eval_delta="null"
-if [ -f evals/results.jsonl ] && [ -s evals/results.jsonl ]; then
-  last_line=$(tail -n 1 evals/results.jsonl)
+rates=$( [ -f evals/results.jsonl ] && grep -v '^[[:space:]]*$' evals/results.jsonl || true)
+if [ -n "$rates" ]; then
+  last_line=$(printf '%s\n' "$rates" | tail -n 1)
   eval_pass_rate=$(printf '%s' "$last_line" | jq -r 'if (.total // 0) > 0 then ((.passed / .total) * 10000 | round / 10000) else "null" end' 2> /dev/null || echo "null")
-  line_count=$(wc -l < evals/results.jsonl | tr -d ' ')
+  line_count=$(printf '%s\n' "$rates" | wc -l | tr -d ' ')
   if [ "${line_count:-0}" -ge 2 ]; then
-    prev_line=$(tail -n 2 evals/results.jsonl | head -n 1)
+    prev_line=$(printf '%s\n' "$rates" | tail -n 2 | head -n 1)
     eval_prev_rate=$(printf '%s' "$prev_line" | jq -r 'if (.total // 0) > 0 then ((.passed / .total) * 10000 | round / 10000) else "null" end' 2> /dev/null || echo "null")
   fi
   if [ "$eval_pass_rate" != "null" ] && [ "$eval_prev_rate" != "null" ]; then
@@ -159,7 +160,8 @@ pr_cycle_median_hours="null"
 review_useful=0
 review_noise=0
 if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
-  pr_json=$(gh pr list --state merged --limit 100 --json number,createdAt,mergedAt,comments 2> /dev/null || echo '[]')
+  since_day=$(jq -rn --argjson c "$cutoff_epoch" '$c | strftime("%Y-%m-%d")')
+  pr_json=$(gh pr list --state merged --search "merged:>=$since_day" --limit 1000 --json number,createdAt,mergedAt,comments 2> /dev/null || echo '[]')
   pr_stats=$(printf '%s' "$pr_json" | jq --argjson cut "$cutoff_epoch" '
     [ .[] | select(((.mergedAt // "" | fromdateiso8601?) // 0) >= $cut) ] as $recent |
     (
@@ -169,8 +171,8 @@ if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
       else (.[(length / 2) - 1] + .[length / 2]) / 2
       end
     ) as $med |
-    ( [ $recent[].comments[]?.body // "" | select((test("Tally:\\s*Important|rate each finding as useful or noise"; "i") | not) and test("\\buseful\\b"; "i")) ] | length ) as $u |
-    ( [ $recent[].comments[]?.body // "" | select((test("Tally:\\s*Important|rate each finding as useful or noise"; "i") | not) and test("\\bnoise\\b"; "i")) ] | length ) as $n |
+    ( [ $recent[].comments[]?.body // "" | select((test("Tally:\\s*Important|rate each finding as useful or noise"; "i") | not) and test("\\buseful\\b"; "i") and (test("\\bnot\\s+useful\\b"; "i") | not)) ] | length ) as $u |
+    ( [ $recent[].comments[]?.body // "" | select((test("Tally:\\s*Important|rate each finding as useful or noise"; "i") | not) and test("\\bnoise\\b"; "i") and (test("\\bnot\\s+noise\\b"; "i") | not)) ] | length ) as $n |
     {
       merged: ($recent | length),
       median_hours: (if $med == null then null else (($med * 100 | round) / 100) end),

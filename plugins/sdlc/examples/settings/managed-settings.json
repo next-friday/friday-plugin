@@ -2,12 +2,12 @@
   "permissions": {
     "disableBypassPermissionsMode": "disable",
     "deny": [
-      "Read(.env*)",
-      "Edit(.env*)",
-      "Write(.env*)",
-      "Read(./secrets/**)",
-      "Edit(./secrets/**)",
-      "Write(./secrets/**)",
+      "Read(**/.env*)",
+      "Edit(**/.env*)",
+      "Write(**/.env*)",
+      "Read(**/secrets/**)",
+      "Edit(**/secrets/**)",
+      "Write(**/secrets/**)",
       "WebFetch",
       "Bash(curl *)",
       "Bash(wget *)",
@@ -20,9 +20,6 @@
     ],
     "allow": [
       "Bash(git status)",
-      "Bash(git diff *)",
-      "Bash(git log *)",
-      "Bash(git fetch *)",
       "Bash(git switch *)",
       "Bash(git add *)",
       "Bash(git commit *)",
@@ -46,24 +43,45 @@
     },
     "credentials": {
       "files": [
-        { "path": "~/.ssh", "mode": "deny" },
-        { "path": "~/.aws/credentials", "mode": "deny" }
+        {
+          "path": "~/.ssh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.aws/credentials",
+          "mode": "deny"
+        }
       ],
       "envVars": [
-        { "name": "AWS_SECRET_ACCESS_KEY", "mode": "deny" },
-        { "name": "PROD_DEPLOY_TOKEN", "mode": "deny" },
-        { "name": "GITHUB_TOKEN", "mode": "deny" }
+        {
+          "name": "AWS_SECRET_ACCESS_KEY",
+          "mode": "deny"
+        },
+        {
+          "name": "PROD_DEPLOY_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "mode": "deny"
+        }
       ]
     }
   },
   "allowManagedHooksOnly": false,
   "useAutoModeDuringPlan": false,
   "strictKnownMarketplaces": [
-    { "source": "github", "repo": "your-org/friday-plugin" }
+    {
+      "source": "github",
+      "repo": "your-org/friday-plugin"
+    }
   ],
   "extraKnownMarketplaces": {
     "friday-plugins": {
-      "source": { "source": "github", "repo": "your-org/friday-plugin" },
+      "source": {
+        "source": "github",
+        "repo": "your-org/friday-plugin"
+      },
       "autoUpdate": false
     }
   },

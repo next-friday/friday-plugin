@@ -32,7 +32,7 @@ cd "$top"
 slug=$(git symbolic-ref --short HEAD 2> /dev/null || true)
 [ -n "$slug" ] || { echo "HEAD is detached. Run git switch <slug> first." >&2; exit 1; }
 case "$slug" in
-  main|master|trunk|*/*) echo "Switch to a flat <slug> change branch instead of $slug." >&2; exit 1 ;;
+  main|master|trunk|-*|*-|*[!a-z0-9-]*) echo "Switch to a flat lowercase <slug> change branch instead of $slug." >&2; exit 1 ;;
 esac
 
 approver="${SDLC_APPROVER:-}"
@@ -42,12 +42,15 @@ fi
 if [ -z "$approver" ]; then
   approver=$(git config user.name 2> /dev/null || true)
 fi
+trim() { printf '%s' "$1" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'; }
+approver=$(trim "$approver")
+extra=$(trim "$extra")
 [ -n "$approver" ] || { echo "Set git config user.name, sign in with gh auth login, or export SDLC_APPROVER." >&2; exit 1; }
 nl='
 '
 single_line() {
   case "$1" in *"$nl"*) return 1 ;; esac
-  ! printf '%s' "$1" | grep -q '[[:cntrl:]]'
+  ! printf '%s' "$1" | grep -q '[[:cntrl:]]' && printf '%s' "$1" | grep -q '[[:alnum:]]'
 }
 single_line "$approver" || { echo "Provide a real single-line name in SDLC_APPROVER." >&2; exit 1; }
 if printf '%s' "$approver" | grep -Eiq '^(tbd|tba|tbc|t[.]b[.][da]|todo|fixme|n/a|na|none|nobody|unknown|untitled|placeholder|pending|later|x+|<[^>]+>)$'; then

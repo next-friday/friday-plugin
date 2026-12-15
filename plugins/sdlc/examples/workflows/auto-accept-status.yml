@@ -39,33 +39,12 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
-          changed=$(gh pr diff "$PR_NUMBER" --name-only)
           base="origin/${BASE_REF}"
           git fetch --no-tags origin "${BASE_REF}"
-          owners=$(git show "$base:.github/CODEOWNERS" 2> /dev/null || git show "$base:CODEOWNERS" 2> /dev/null || git show "$base:docs/CODEOWNERS" 2> /dev/null || true)
-          owner_tokens=$(printf '%s\n' "$owners" | sed -E 's/[[:space:]]*#.*$//' | tr -s '[:space:]' '\n' | grep -E '^@' || true)
-          is_owner=no
-          if printf '%s\n' "$owner_tokens" | grep -Fixq "@$REVIEWER"; then
-            is_owner=yes
-          else
-            for team in $(printf '%s\n' "$owner_tokens" | grep -E '^@[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' | sort -u || true); do
-              org=${team#@}
-              org=${org%%/*}
-              team_slug=${team#*/}
-              state=$(GH_TOKEN="$TEAM_TOKEN" gh api "orgs/$org/teams/$team_slug/memberships/$REVIEWER" --jq .state 2> /dev/null || true)
-              if [ "$state" = active ]; then
-                is_owner=yes
-                break
-              fi
-            done
-          fi
-          if [ "$is_owner" != yes ]; then
-            gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: CODEOWNERS on \`${BASE_REF}\` does not name \`@$REVIEWER\`. A code owner approves, or a person writes the acceptance line."
-            exit 0
-          fi
+          changed=$(git diff --name-only "$base...HEAD")
           printf '%s\n' "$changed" | grep -Eq '^intent/' || exit 0
           case "$SLUG" in
-            main|master|trunk|*[!a-z0-9-]*|"")
+            main|master|trunk|-*|*-|*[!a-z0-9-]*|"")
               gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: branch \`$SLUG\` is not a flat lowercase change slug. Rename the branch to match \`intent/<slug>/\`."
               exit 0
               ;;
@@ -79,6 +58,49 @@ jobs:
             target="intent/$SLUG/intent.md"
             kind="intent"
           else
+            exit 0
+          fi
+          owners=$(git show "$base:.github/CODEOWNERS" 2> /dev/null || git show "$base:CODEOWNERS" 2> /dev/null || git show "$base:docs/CODEOWNERS" 2> /dev/null || true)
+          owner_tokens=$(printf '%s\n' "$owners" | TARGET="$target" perl -ne '
+            s/(^|\s)#.*//;
+            my ($pat, @who) = split " ";
+            next unless defined $pat;
+            my $re = $pat;
+            my $anchored = $re =~ s{^/}{} || $re =~ m{/.};
+            my $dir = $re =~ s{/$}{};
+            my $leaf = $re =~ m{\*[^/]*$} && $re !~ m{\*\*$};
+            $re = join "", map { $_ eq "**" ? ".*" : $_ eq "*" ? "[^/]*" : $_ eq "?" ? "[^/]" : quotemeta $_ } split /(\*\*|\*|\?)/, $re;
+            $re =~ s{^\.\*/}{(?:.*/)?};
+            $re = ($anchored ? "^" : "(?:^|/)") . $re . ($dir ? "/" : $leaf ? "\$" : "(?:/|\$)");
+            @last = @who if $ENV{TARGET} =~ /$re/;
+            END { print "$_\n" for grep { /^@/ } @last }
+          ' || true)
+          is_owner=no
+          team_error=
+          if printf '%s\n' "$owner_tokens" | grep -Fixq "@$REVIEWER"; then
+            is_owner=yes
+          else
+            for team in $(printf '%s\n' "$owner_tokens" | grep -E '^@[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' | sort -u || true); do
+              org=${team#@}
+              org=${org%%/*}
+              team_slug=${team#*/}
+              state=""
+              if ! state=$(GH_TOKEN="$TEAM_TOKEN" gh api "orgs/$org/teams/$team_slug/memberships/$REVIEWER" --jq .state 2>&1); then
+                case "$state" in *"Not Found"*) ;; *) team_error="$team_error $team" ;; esac
+                state=""
+              fi
+              if [ "$state" = active ]; then
+                is_owner=yes
+                break
+              fi
+            done
+          fi
+          if [ "$is_owner" != yes ] && [ -n "$team_error" ]; then
+            gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: the workflow could not read the membership of$team_error. Add an \`SDLC_ACCEPT_TOKEN\` secret that can read organization teams, or a person writes the acceptance line."
+            exit 0
+          fi
+          if [ "$is_owner" != yes ]; then
+            gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: CODEOWNERS on \`${BASE_REF}\` does not name \`@$REVIEWER\` for \`$target\`. A code owner approves, or a person writes the acceptance line."
             exit 0
           fi
           KIND="$kind" perl -0777 -i -pe '
@@ -98,5 +120,5 @@ jobs:
           git add -- "$target"
           short_slug=$(printf '%s' "$SLUG" | cut -c1-30 | sed 's/-*$//')
           git commit -m "docs($kind): accept $short_slug" -- "$target"
-          git push origin "HEAD:$SLUG"
+          git push origin "HEAD:refs/heads/$SLUG"
           gh pr comment "$PR_NUMBER" --body "Updated \`$target\` to \`Status: accepted by $REVIEWER.\`. Run \`git pull\` locally before the next \`/sdlc:\` command."

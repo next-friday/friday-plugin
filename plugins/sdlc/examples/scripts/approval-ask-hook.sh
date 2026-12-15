@@ -25,7 +25,40 @@ printf '%s' "$input" | jq -e . > /dev/null 2>&1 || emit_ask "The hook received i
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty')
 [ -n "$cmd" ] || exit 0
 
-norm=$(printf '%s' "$cmd" | sed -e ':a' -e '/\\$/{N;s/\\\n//;ba' -e '}' | tr -d "'\"\\\\")
-printf '%s' "$norm" | grep -Eqi '(^|[[:space:];&|(])([^[:space:]]*/)?(terraform([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+(apply|destroy|import|state[[:space:]]+rm)|kubectl([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+(apply|delete|patch|replace|rollout|scale|drain|cordon|taint|edit)|helm([[:space:]]+-[^[:space:]]+([[:space:]]+[^[:space:]]+)?)*[[:space:]]+(upgrade|install|uninstall|rollback)|prisma[[:space:]]+migrate[[:space:]]+(deploy|reset)|aws([[:space:]]+--?[a-z-]+(=[^[:space:]]+|[[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+[a-z0-9-]+[[:space:]]+(delete-|terminate-|update-|put-|remove-|destroy-|modify-|stop-|reboot-)[a-z-]*|aws([[:space:]]+--?[a-z-]+(=[^[:space:]]+|[[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+s3[[:space:]]+(rm|rb|mv|sync))([^A-Za-z0-9_-]|$)' || exit 0
+command -v perl > /dev/null 2>&1 || emit_ask "perl is not installed, so this hook cannot inspect the command. Confirm this command before you continue."
+printf '%s' "$cmd" | perl -0777 -ne '
+  s/\\\n//g;
+  tr/\x27"\\//d;
+  my $tools = qr/terraform|kubectl|helm|aws|prisma/;
+  exit 1 if /\$/ && /$tools/;
+  my %read = (
+    terraform => qr/^(plan|show|output|validate|fmt|version|providers|graph|init|get|state (list|show)|workspace (list|show))$/,
+    kubectl => qr/^(get|describe|logs|top|explain|api-resources|api-versions|version|cluster-info|diff|wait|auth can-i|config (view|get-contexts|current-context))$/,
+    helm => qr/^(list|ls|status|history|get|show|template|search|lint|version|env|verify)$/,
+  );
+  for my $seg (split /[;&|()`\n]+/) {
+    my @w = split " ", $seg;
+    shift @w while @w && ($w[0] =~ /^[A-Za-z_]\w*=/ || $w[0] =~ m{^(?:\S*/)?(?:sudo|env|command|exec|time|nohup|nice)$});
+    next unless @w;
+    (my $tool = shift @w) =~ s{.*/}{};
+    next unless $tool =~ /^(?:$tools)$/;
+    my @args;
+    while (@w) {
+      my $a = shift @w;
+      if ($a =~ /^-/) { shift @w if $a !~ /=/ && @w && $w[0] !~ /^-/ && $tool ne "terraform" && !@args; next }
+      push @args, $a;
+    }
+    if ($tool eq "prisma") { exit 1 if "@args" =~ /^migrate (deploy|reset)\b/; next }
+    if ($tool eq "aws") {
+      my ($svc, $act) = @args;
+      next if !defined $act || $act =~ /^(describe-|list-|get-|ls$|help$|wait$)/;
+      exit 1;
+    }
+    my $sub = join " ", grep { defined } @args[0, 1];
+    next if $sub =~ $read{$tool} || ($args[0] // "") =~ $read{$tool};
+    exit 1;
+  }
+  exit 0;
+' && exit 0
 
 emit_ask "This command modifies or deletes live infrastructure or schema. Confirm with the designated approver before you continue."
