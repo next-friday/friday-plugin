@@ -15,11 +15,14 @@ Name the actor.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 
-Before the first edit, run `git branch --show-current`. When that branch holds `intent/<slug>/` files, the change does not belong on it. Run `git switch <default-branch>` when the working tree is clean, and ask the engineer when it is not.
-
 The suite needs `CLAUDE.md` or `AGENTS.md` with a check command.
 When neither exists, name `/sdlc:project-guide`.
+Stop there when neither exists.
 The suite needs CI that runs `claude -p`, and an API key with budget for eval runs.
+Before the first edit, run `git branch --show-current`.
+When that branch holds `intent/<slug>/` files, the change does not belong on it.
+Run `git switch <default-branch>` when the working tree is clean, and ask the engineer when it is not.
+
 An eval is one real task plus the checks for an acceptable result.
 Each case has a prompt.
 The checks are these:
