@@ -128,6 +128,8 @@ END {
     print front_orig[key] ": " front_val[key]
     printf "%s", front_nest[key]
   }
+  if (!("disallowedtools" in front_orig) && ref_key_val["disallowedTools"] != "") print "disallowedTools: " ref_key_val["disallowedTools"]
+  if (!("maxturns" in front_orig) && ref_key_val["maxTurns"] != "") print "maxTurns: " ref_key_val["maxTurns"]
   print "---"
   if (nbody == 0) {
     for (i = 1; i <= ref_nbody; i++) print ref_body[i]

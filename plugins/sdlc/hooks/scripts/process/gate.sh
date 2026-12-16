@@ -80,7 +80,7 @@ gate_suppression() {
 
 gate_format() {
   while IFS= read -r gf_file; do
-    case "$gf_file" in
+    case "$(printf '%s' "$gf_file" | tr 'A-Z' 'a-z')" in
       intent/*/intent.md) gf_check=check-intent.sh ;;
       intent/*/spec.md) gf_check=check-spec.sh ;;
       intent/*/plan.md) gf_check=check-plan.sh ;;
@@ -90,11 +90,11 @@ gate_format() {
     command -v jq > /dev/null 2>&1 || block "$2" "jq is not installed, so the hook cannot check $gf_file." "Install jq, then run it again."
     gf_why=$(git -C "$1" show "HEAD:$gf_file" | jq -Rs --arg p "$1/$gf_file" '{tool_input:{file_path:$p,content:.}}' | RW_FORMAT_ONLY=1 sh "$root/write/$gf_check" 2>&1 > /dev/null) ||
       block "$2" "The committed $gf_file breaks its format. $(printf '%s\n' "$gf_why" | sed -n 's/^Problem: //p')" "$(printf '%s\n' "$gf_why" | sed -n 's/^Fix: //p') Then commit the file." "$(printf '%s\n' "$gf_why" | sed -n 's/^Retry: //p')"
-  done < <(git -C "$1" diff --name-only --diff-filter=AMR "$gb_base...HEAD" -- intent incidents 2> /dev/null)
+  done < <(git -C "$1" -c core.quotePath=false diff --name-only --diff-filter=AMR "$gb_base...HEAD" 2> /dev/null)
 }
 
 verified_push() {
-  for vp_run in "bash \"$root/process/verify.sh\"" "bash $root/process/verify.sh"; do
+  for vp_run in "bash \"$root/process/verify.sh\"" "bash '$root/process/verify.sh'" "bash $root/process/verify.sh"; do
     vp_rest=${cmd#"$vp_run && git push"}
     [ "$vp_rest" != "$cmd" ] && [[ $vp_rest =~ ^(\ +[A-Za-z0-9_./:=-]+)*(\ +2\>\&1)?$ ]] && return 0
   done
@@ -254,11 +254,11 @@ while IFS= read -r seg; do
     continue
   fi
   body=$(printf '%s' "$seg" | perl -0777 -ne 'while (/\bgh\b[^;&|\n]*?\b(?:pr|issue)\b[^;&|\n]*?\b(?:create|edit)\b([^;&|\n]*)/g) { my $t = $1; print(($t =~ /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/ ? ($1 // $2 // $3) : ""), "\n") }' | head -n 1)
-  if [ -n "$body" ]; then
+  if [ -n "$body" ] && [ ! -e "$(shell_resolve_dir "$body" "$dir")" ]; then
     while IFS= read -r gb_raw; do
-      case "$gb_raw" in "$body "*) [[ $seg == *"$gb_raw"* ]] && { body=$gb_raw; break; } ;; esac
+      { [ "$(printf "%s" "$gb_raw" | tr " " "_")" = "$body" ] || [ "${gb_raw%% *}" = "$body" ]; } && { body=$gb_raw; break; }
     done << RAWBODY
-$(printf '%s' "$cmd" | perl -ne 'print "$1$2\n" while /(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27)/g')
+$(printf '%s' "$input" | perl -MJSON::PP -0777 -ne 'my $d = eval { decode_json($_) } or exit; my $c = $d->{tool_input}{command} // ""; $c =~ s/^.*?\bgh\b[^;&|\n]*?\b(?:pr|issue)\b[^;&|\n]*?\b(?:create|edit)\b//s or exit; print "$1$2\n" while $c =~ /(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27)/g')
 RAWBODY
   fi
   [ -z "$body" ] || body=$(shell_resolve_dir "$body" "$dir")

@@ -145,7 +145,7 @@ function realpathNative(p: string): string {
 
 function runGit(dir: string, args: string[]): GitResult {
   if (!dir) return { ok: false, out: '' };
-  const res = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', windowsHide: true });
+  const res = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
   return { ok: !res.error && res.status === 0, out: (res.stdout || '').trim() };
 }
 
@@ -485,6 +485,26 @@ function acceptedPlanCommit(top: string, slug: string): AcceptedPlan | null {
   return { sha, text: content.out };
 }
 
+function planLists(planText: string, want: string): boolean {
+  let on = false;
+  for (const line of String(planText || '').split(/\r?\n/)) {
+    if (/^##\s+/.test(line)) {
+      on = /^##\s+files that change\s*$/i.test(line);
+      continue;
+    }
+    if (!on) continue;
+    let from = 0;
+    for (let i = line.indexOf(want, from); i >= 0; i = line.indexOf(want, from)) {
+      const before = i === 0 ? '' : line[i - 1];
+      let after = line[i + want.length] || '';
+      if (after === '.') after = line[i + want.length + 1] || '';
+      if (!/[A-Za-z0-9_.\/-]/.test(before) && !/[A-Za-z0-9_\/-]/.test(after)) return true;
+      from = i + 1;
+    }
+  }
+  return false;
+}
+
 function extractPlanFiles(planText: string): string[] {
   const lines = String(planText || '').split(/\r?\n/);
   let inSec = false;
@@ -554,7 +574,7 @@ function testChangeAllowed(top: string, slug: string, rel: string): boolean {
   if (!acc) return false;
   const listed = extractPlanFiles(acc.text);
   const norm = toPosix(rel).replace(/^\.\//, '');
-  if (!listed.some((f) => matchesPlanEntry(f, norm))) return false;
+  if (!listed.some((f) => matchesPlanEntry(f, norm)) && !planLists(acc.text, norm)) return false;
   const later = runGit(top, ['log', `${acc.sha}..HEAD`, '--format=%s', '--', norm]);
   return later.ok && !later.out.split(/\r?\n/).some((subject) => /^test(\(|:)/.test(subject));
 }
@@ -775,7 +795,7 @@ export function runWrite(raw: string): number {
           const accFiles = extractPlanFiles(acc.text);
           const allListed = [...new Set([...wtFiles, ...accFiles])];
           const normRel = toPosix(rel).replace(/^\.\//, '');
-          const inPlan = allListed.some((f) => matchesPlanEntry(f, normRel));
+          const inPlan = allListed.some((f) => matchesPlanEntry(f, normRel)) || planLists(acc.text, normRel) || (fs.existsSync(wtPlanPath) && planLists(fs.readFileSync(wtPlanPath, 'utf8'), normRel));
           if (!inPlan) {
             pendingDriftMsg = `Scope drift notice: ${rel} is not listed under ## Files that change in ${changeDir}/plan.md. Confirm with the engineer and add ${rel} to ${changeDir}/plan.md before committing, or keep edits within the listed files.`;
           }
@@ -948,7 +968,8 @@ export function runWrite(raw: string): number {
       }
     }
   }
-  if (/\/incidents\/[^/]+\.md$/i.test(canon)) {
+  const incTop = gitTop(existingDir(path.dirname(canon)) || path.dirname(canon));
+  if (incTop ? /^incidents\/[^/]+\.md$/i.test(toPosix(path.relative(incTop, canon))) : /\/incidents\/[^/]+\.md$/i.test(canon)) {
     const first = (applied.text.split(/\r?\n/)[0] || '').trim();
     if (!/^# Lessons: #?[A-Za-z0-9_.-]*[0-9][A-Za-z0-9_.-]*([ \t]+.*|\.)?$/.test(first)) {
       return blockWrite(canon, 'The incident file has no incident ID in its first line, so the hook cannot tie these lessons to an incident.', 'Write the first line as `# Lessons: <record ID>`.', 'Stop now. Show this message to the incident commander.');
@@ -1639,7 +1660,7 @@ export function runBash(raw: string): number {
 
   const rawUnquoted = unquoteToken(cmd);
   const acceptText = ACCEPT_LINE_RE.test(cmd) || ACCEPT_LINE_RE.test(rawUnquoted) || (/(^|[^a-z])accepted([^a-z]|$)/i.test(rawUnquoted) && /(^|[ /=])(intent|incidents)\//.test(rawUnquoted));
-  if (acceptText && (writeOpRe.test(cmd) || writeOpRe.test(rawUnquoted))) {
+  if (acceptText && (writeOpRe.test(dropNullRedirects(cmd)) || writeOpRe.test(dropNullRedirects(rawUnquoted)))) {
     return blockBash(cmd, 'The command writes an acceptance line, such as Accepted by or Status: accepted by. A person writes that line, not an agent.', 'Remove the line. Ask the person to write it and commit it outside this command.', 'Stop now. Tell the person that the acceptance line is theirs to write.');
   }
 
@@ -2032,7 +2053,7 @@ export function runBash(raw: string): number {
         const liveSub = /[$`]/.test(otherSeg) && hasLiveSubstitution(cmd);
         const runsCode = /`|\$\(/.test(otherSeg) && hasLiveSubstitution(cmd);
         if (og?.sub === 'commit' && runsCode) {
-          return blockBash(cmd, 'The commit command holds `$(...)` or a backtick outside single quotes, so the shell runs code before the hook can read the message.', 'Put the message in single quotes, or write it to a file and run `git commit -F <file>`.');
+          return blockBash(cmd, 'The commit command holds `$(...)` or a backtick outside single quotes, so the shell runs code before the hook can read the message.', 'Put the message in single quotes: `git commit -m \'<type>(<scope>): <subject>\'`.');
         }
         if (og && safeGit.has(og.sub) && (og.sub === 'commit' || !liveSub)) continue;
         return blockBash(cmd, 'The command chains another command with git commit, so files can change after the pre-tool check.', 'Run the other command first, then run `git commit` on its own.');
@@ -2238,7 +2259,7 @@ export function runBash(raw: string): number {
                 return blockBash(cmd, `${f} is a committed test not approved in the accepted plan.`, 'Restore the test and fix the code, not the test.');
               }
               const norm = toPosix(f).replace(/^\.\//, '');
-              if (!listed.some((l) => matchesPlanEntry(l, norm))) {
+              if (!listed.some((l) => matchesPlanEntry(l, norm)) && !planLists(acc.text, norm) && !(extraPlanText && planLists(extraPlanText, norm))) {
                 return blockBash(cmd, `${f} is not listed under ## Files that change in ${changeDir}/plan.md.`, `Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in ${changeDir}/plan.md and stage ${changeDir}/plan.md in the same commit.`);
               }
             }
@@ -2372,6 +2393,8 @@ export function runSessionStart(raw: string): number {
     } catch {}
   }
   const notes: string[] = [];
+  const missing = ['perl', 'bash'].filter((bin) => spawnSync(bin, ['--version'], { stdio: 'ignore', windowsHide: true }).error);
+  if (missing.length) notes.push(`SDLC prerequisite missing on PATH: ${missing.join(', ')} (the gate, the suppression gate, and the Stop hook need them)`);
   const top = gitTop(cwd);
   if (top && isSdlcRepo(top)) {
     const branch = runGit(top, ['symbolic-ref', '--short', 'HEAD']).out;
@@ -2396,7 +2419,11 @@ export function runSessionStart(raw: string): number {
     } else {
       notes.push(`SDLC repo on branch ${branch}: run /sdlc:intent <problem> to start a change or /sdlc:help for status`);
     }
-    if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].some((file) => /^- Check:[ \t]*[^<\s]/m.test(runGit(top, ['show', `HEAD:${file}`]).out))) {
+    const hasCheck = (text: string) => {
+      const fence = { mark: '' };
+      return text.split(/\r?\n/).some((l) => !fenceLine(fence, l) && !fence.mark && /^- Check:[ \t]*[^<\s]/.test(l));
+    };
+    if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].some((file) => hasCheck(runGit(top, ['show', `HEAD:${file}`]).out))) {
       notes.push(`SDLC push: commit first, then run bash "${path.join(HERE, '..', 'process', 'verify.sh')}" && git push`);
     }
     const tk = activeGrantTicket(top);

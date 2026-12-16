@@ -50,9 +50,15 @@ BEGIN { skill = ENVIRON["SKILL_NAME"]; in_front = 0; seen_front = 0; key = "" }
     }
     next
   }
-  if (line ~ /^(```|~~~)/) fence = !fence
-  else if (!fence && line ~ /^# / && title == "") { title = line; next }
-  else if (!fence && line ~ /^# /) { body[++nbody] = "#" line; next }
+  if (match(line, /^ ? ? ?(```+|~~~+)/)) {
+    fm = substr(line, RSTART, RLENGTH)
+    sub(/^ +/, "", fm)
+    rest = substr(line, RSTART + RLENGTH)
+    if (fence == "") { if (!(substr(fm, 1, 1) == "`" && index(rest, "`"))) fence = fm }
+    else if (substr(fence, 1, 1) == substr(fm, 1, 1) && length(fm) >= length(fence) && rest ~ /^[ \t]*$/) fence = ""
+  }
+  else if (fence == "" && line ~ /^# / && title == "") { title = line; next }
+  else if (fence == "" && line ~ /^# /) { body[++nbody] = "#" line; next }
   body[++nbody] = raw
 }
 END {

@@ -498,7 +498,7 @@ shell_accept_write() {
   if ! printf '%s' "$saw_clean" | grep -Eiq "$acceptance_line_re"; then
     printf '%s' "$saw_clean" | grep -Eiq '(^|[^a-z])accepted([^a-z]|$)' && printf '%s' "$saw_clean" | grep -Eq '(^|[ /=])(intent|incidents)/' || return 1
   fi
-  printf '%s' "$saw_clean" | grep -Eq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +([^;&|]* )?(-[a-zA-Z]*i|--in-place)|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) '
+  printf '%s' "$saw_clean" | sed -E 's#(&|[0-9]*)>>? */dev/null##g; s#[0-9]*>&[0-9-]##g' | grep -Eq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +([^;&|]* )?(-[a-zA-Z]*i|--in-place)|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) '
 }
 
 shell_self_auth() {

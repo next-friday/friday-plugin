@@ -24,10 +24,10 @@ case "$lbase" in
       intent/*/intent.md|intent/*/spec.md|intent/*/plan.md)
         read_write_load
         trap 'rm -f "${accepted:-}" "$text_file" "$fixed_file" "$plain_a" "$plain_b"' EXIT
-        acc_list=$(grep -Eai "$acceptance_line_re" "$text_file" || true)
+        acc_list=$(tr -d '\r' < "$text_file" | grep -Eai "$acceptance_line_re" || true)
         if [ -n "$acc_list" ]; then
           acc_old=$(mktemp)
-          [ -f "$path" ] && cat "$path" > "$acc_old"
+          [ -f "$path" ] && tr -d '\r' < "$path" > "$acc_old"
           acc_added=$(printf '%s\n' "$acc_list" | grep -vxFf "$acc_old" || true)
           rm -f "$acc_old"
           [ -z "$acc_added" ] || read_write_block "The edit adds an acceptance line to $lbase. A person writes that line, not an agent." "Remove the acceptance line from this edit. Ask the person to write it and commit it outside this command." "Stop now. Tell the person that the acceptance line is theirs to write."
@@ -55,7 +55,7 @@ if accepted_plan; then
     intent.md|spec.md|plan.md|claude.md|agents.md|skill.md|verifier.md|review.md|agent-evals.yml|bands.yaml) exit 0 ;;
   esac
   case "$lrel" in
-    incidents/*.md|*/incidents/*.md|"$change"/evidence/*) exit 0 ;;
+    incidents/*.md|*/incidents/*.md|"$(printf '%s' "$change" | tr 'A-Z' 'a-z')"/evidence/*) exit 0 ;;
   esac
   pf_plan="$top/$change/plan.md"
   [ -f "$pf_plan" ] || pf_plan=$accepted

@@ -1,4 +1,6 @@
 #!/bin/bash
+cps_lib="$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib"
+. "$cps_lib/sdlc-targets.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/plan-context.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/shell-command.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/commit-message.sh"
@@ -366,21 +368,8 @@ for i in "${!commits[@]}"; do
     case "$file" in
       bands.yaml)
         if git -C "$top" cat-file -e HEAD:bands.yaml 2> /dev/null; then
-          rb_awk='
-            /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
-            /^[[:space:]]*approved_runbooks[[:space:]]*:/ {
-              v = $0; sub(/^[^:]*:/, "", v); sub(/[[:space:]]+#.*$/, "", v); gsub(/[[:space:]]/, "", v); gsub(/^\[|\]$/, "", v)
-              n = split(v, part, ","); for (i = 1; i <= n; i++) { gsub(/^["\047]|["\047]$/, "", part[i]); if (part[i] != "") print part[i] }
-              inlist = 1; next
-            }
-            inlist && /^[[:space:]]*-/ {
-              item = $0; sub(/^[[:space:]]*-[[:space:]]*/, "", item); sub(/[[:space:]]+#.*$/, "", item); gsub(/^["\047]|["\047]$/, "", item)
-              if (item != "") print item; next
-            }
-            inlist { exit }
-          '
-          cps_head_rbs=$(git -C "$top" show HEAD:bands.yaml 2> /dev/null | awk "$rb_awk")
-          cps_new_rbs=$(git -C "$top" show :bands.yaml 2> /dev/null | awk "$rb_awk"; cat "$top/bands.yaml" 2> /dev/null | awk "$rb_awk")
+          cps_head_rbs=$(git -C "$top" show HEAD:bands.yaml 2> /dev/null | awk -f "$cps_lib/approved-runbooks.awk")
+          cps_new_rbs=$(git -C "$top" show :bands.yaml 2> /dev/null | awk -f "$cps_lib/approved-runbooks.awk"; awk -f "$cps_lib/approved-runbooks.awk" "$top/bands.yaml" 2> /dev/null)
           while IFS= read -r cps_rb; do
             [ -n "$cps_rb" ] || continue
             printf '%s\n' "$cps_head_rbs" | grep -Fxq -- "$cps_rb" || block "The commit adds '$cps_rb' to approved_runbooks in committed bands.yaml. An agent cannot self-approve runbooks." "Unstage bands.yaml and ask the service owner to commit the runbook approval outside this session." "Stop now. Show this message to the service owner."
@@ -395,23 +384,9 @@ EOF
         ;;
       sdlc.yml)
         if git -C "$top" cat-file -e HEAD:sdlc.yml 2> /dev/null; then
-          sy_awk='
-            /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
-            {
-              sub(/[[:space:]]+#.*$/, "")
-              ind = match($0, /[^ ]/) - 1
-              t = substr($0, ind + 1)
-              if (in_prod && ind <= p_ind) in_prod = 0
-              if (t ~ /^(prod|production)[[:space:]]*:/) { in_prod = 1; p_ind = ind; next }
-              if (in_prod && t ~ /^(command|workflow)[[:space:]]*:/) {
-                v = t; sub(/^[^:]*:[[:space:]]*/, "", v); gsub(/^["\047]|["\047]$/, "", v)
-                if (v != "" && substr(v, 1, 1) != "<") print tolower(v)
-              }
-            }
-          '
-          cps_head_prod=$(git -C "$top" show HEAD:sdlc.yml 2> /dev/null | awk "$sy_awk")
-          cps_idx_prod=$(git -C "$top" show :sdlc.yml 2> /dev/null | awk "$sy_awk")
-          cps_tree_prod=$(cat "$top/sdlc.yml" 2> /dev/null | awk "$sy_awk")
+          cps_head_prod=$(git -C "$top" show HEAD:sdlc.yml 2> /dev/null | sdlc_extract "$top" | grep -v '^SDLC_PARSE_ERROR$' | tr 'A-Z' 'a-z')
+          cps_idx_prod=$(git -C "$top" show :sdlc.yml 2> /dev/null | sdlc_extract "$top" | tr 'A-Z' 'a-z')
+          cps_tree_prod=$(cat "$top/sdlc.yml" 2> /dev/null | sdlc_extract "$top" | tr 'A-Z' 'a-z')
           while IFS= read -r cps_pt; do
             [ -n "$cps_pt" ] || continue
             { printf '%s\n' "$cps_idx_prod" | grep -Fxq -- "$cps_pt" && printf '%s\n' "$cps_tree_prod" | grep -Fxq -- "$cps_pt"; } || block "The commit removes declared production target '$cps_pt' from committed sdlc.yml." "Unstage sdlc.yml and ask the code owner or release manager to change deploy.prod." "Stop now. Show this message to the release manager."

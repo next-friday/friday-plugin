@@ -45,8 +45,10 @@ sub required_fields {
   my ($text) = @_;
   $text =~ s/\r//g;
   my @fields;
-  for my $item (split /^\s*-\s+type:\s*/m, $text) {
-    next if $item =~ /\Amarkdown\b/;
+  my ($indent) = $text =~ /^([ \t]*)-\s+(?:type|id|attributes|validations):/m;
+  return @fields unless defined $indent;
+  for my $item (split /^\Q$indent\E-\s+/m, $text) {
+    next if $item =~ /^\s*type:\s*["']?markdown\b/m;
     next unless $item =~ /^\s*required:\s*true\b/m;
     next unless $item =~ /^\s*label:\s*(.*?)\s*$/m;
     my $label = $1;

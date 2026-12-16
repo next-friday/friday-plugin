@@ -23,12 +23,6 @@ scan=$(shell_strip_messages "$cmd")
 scan_unq=$(printf '%s' "$scan" | tr -d "'\"\\\\")
 runbook_names=()
 
-while IFS= read -r rb_word; do
-  [ -n "$rb_word" ] && runbook_names+=("$rb_word")
-done << EOF
-$(printf '%s\n' "$scan_unq" | grep -oiE 'runbook:[A-Za-z0-9_.-]+' | sed -E 's/^[Rr][Uu][Nn][Bb][Oo][Oo][Kk]://' || true)
-EOF
-
 rb_read_only() {
   set -f
   set -- $1
@@ -38,7 +32,15 @@ rb_read_only() {
   case "$rb_cmd" in
     cat|head|tail|less|more|ls|stat|wc|file|grep|egrep|fgrep|rg|bat|chmod|shellcheck|shfmt) return 0 ;;
     git)
-      case "${2:-}" in
+      shift
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          -C|-c|--git-dir|--work-tree|--namespace) shift 2 ;;
+          -*) shift ;;
+          *) break ;;
+        esac
+      done
+      case "${1:-}" in
         diff|show|log|status|blame|add|stage|rm|mv|restore|commit) return 0 ;;
       esac
       ;;
@@ -50,6 +52,11 @@ while IFS= read -r rb_seg; do
   [ -n "$rb_seg" ] || continue
   rb_read_only "$rb_seg" && continue
   rb_seg_unq=$(printf '%s' "$rb_seg" | tr -d "'\"\\\\")
+  while IFS= read -r rb_word; do
+    [ -n "$rb_word" ] && runbook_names+=("$rb_word")
+  done << EOF
+$(printf '%s\n' "$rb_seg_unq" | grep -oiE 'runbook:[A-Za-z0-9_.-]+' | sed -E 's/^[Rr][Uu][Nn][Bb][Oo][Oo][Kk]://' || true)
+EOF
   while IFS= read -r rb_word; do
     [ -n "$rb_word" ] && runbook_names+=("$rb_word")
   done << EOF

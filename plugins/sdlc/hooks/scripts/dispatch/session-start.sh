@@ -45,6 +45,10 @@ if [ "$ss_is_sdlc" = yes ]; then
   elif [ -d "$ss_top/intent/$ss_branch" ] || git -C "$ss_top" cat-file -e "HEAD:intent/$ss_branch" 2> /dev/null; then
     ss_plan_sha=$(git -C "$ss_top" log -1 --format=%H -G '^Accepted by:' -- "intent/$ss_branch/plan.md" 2> /dev/null || true)
     if [ -n "$ss_plan_sha" ]; then
+      placeholders_load
+      git -C "$ss_top" show "$ss_plan_sha:intent/$ss_branch/plan.md" 2> /dev/null | tr -d '\r' | grep -Ei "^$accepted_by_re" | grep -Eivq "^Accepted by:[[:space:]]*$placeholder_all([[:space:]]+on[[:space:]].*|[[:space:].,;:]*)\$" || ss_plan_sha=
+    fi
+    if [ -n "$ss_plan_sha" ]; then
       ss_files=$(git -C "$ss_top" show "$ss_plan_sha:intent/$ss_branch/plan.md" 2> /dev/null | awk '
         /^##[[:space:]]+Files that change[[:space:]]*$/ { on = 1; next }
         /^##[[:space:]]+/ { on = 0 }

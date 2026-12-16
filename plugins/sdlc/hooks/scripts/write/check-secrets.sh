@@ -19,7 +19,7 @@ if [ -z "$content_key" ] && [ -f "$path" ]; then
     0|3) ;;
     *) read_write_block "The hook could not apply this edit to scan the file it leaves." "Write the whole file with the Write tool instead." ;;
   esac
-  diff -U0 "$path" "$result" 2> /dev/null | awk '/^\+[^+]/ { print substr($0, 2) }' > "$added_diff"
+  diff -U0 "$path" "$result" 2> /dev/null | awk '/^@@/ { h = 1; next } h && /^\+/ { print substr($0, 2) }' > "$added_diff"
   if [ -s "$added_diff" ] && secrets_scan "$added_diff"; then
     read_write_block "The file this edit leaves holds a new credential: $found." "Remove the value. Read it from an environment variable or a secret store instead, for example \`process.env.DB_PASSWORD\`." "Make the fix, then write the file again one time. Never paste the value in the chat."
   fi

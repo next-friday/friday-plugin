@@ -37,4 +37,5 @@ path=*/spec/*.[jt]s
 path=*/spec/*.[jt]sx
 path=*/specs/*.[jt]s
 path=*/specs/*.[jt]sx
+path=*/spec/*.py
 path=*/specs/*.py

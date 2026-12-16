@@ -367,3 +367,43 @@ expect 2 "An unlisted runbook with an interpreter flag passed" hd_cmd 'cd runboo
 printf 'const password = "Zq8vLm2Rt5Xw9Kp3";\n' > "$Z/k.ts"
 hd_edit() { jq -nc --arg f "$Z/k.ts" --arg d "$Z" '{tool_name:"Edit",tool_input:{file_path:$f,old_string:"Zq8vLm2Rt5Xw9Kp3",new_string:"Hn4cTy7Wb2Qe6Ms1"},cwd:$d}' | sh "$HOOKS/dispatch/write.sh"; }
 expect 2 "An edit that swapped one credential for another passed" hd_edit
+
+V=$(hd_repo medium true)
+expect 0 "A read with 2>/dev/null was blocked as an acceptance write" hd_cmd 'grep "Accepted by:" intent/x/plan.md 2>/dev/null' "$V" "$HOOKS/dispatch/bash.sh"
+expect 2 "An acceptance write to a file passed" hd_cmd 'echo "Accepted by: Ana" > intent/x/plan.md' "$V" "$HOOKS/dispatch/bash.sh"
+mkdir -p "$V/.github"
+printf '## Summary\n\n## Files\n' > "$V/.github/PULL_REQUEST_TEMPLATE.md"
+git -C "$V" add .github && git -C "$V" commit -q -m "chore(p): template"
+printf '## Summary\nx\n\n## Files\n- a\n' > "$V/my pr.md"
+expect 0 "A quoted body file with a space was not found" hd_cmd 'gh pr edit 1 --body-file="my pr.md"' "$V" "$HOOKS/process/gate.sh"
+printf 'name: Bug\nbody:\n  - type: input\n    attributes:\n      label: Version\n  - id: what\n    attributes:\n      label: What happened\n    validations:\n      required: true\n    type: textarea\n' > "$V/form.yml"
+printf '## What happened\nit broke\n' > "$V/b1.md"
+printf '## Version\n1\n' > "$V/b2.md"
+[ -z "$(perl "$HOOKS/process/template-gaps.pl" "$V/form.yml" "$V/b1.md")" ] || fail "An issue form with id before type marked an optional field required"
+perl "$HOOKS/process/template-gaps.pl" "$V/form.yml" "$V/b2.md" | grep -q "What happened" || fail "An issue form with id before type missed a required field"
+git -C "$V" switch -q -c pay
+mkdir -p "$V/intent/pay"
+printf '# Plan: pay\n\nAccepted by: TBD\n' > "$V/intent/pay/plan.md"
+git -C "$V" add intent && git -C "$V" commit -q -m "docs(plan): add pay"
+jq -nc --arg d "$V" '{cwd:$d}' | sh "$HOOKS/dispatch/session-start.sh" | grep -q "plan.md accepted" && fail "The session note called a placeholder plan accepted"
+git -C "$V" switch -q feat
+grep -qx 'path=\*/spec/\*\.py' "$HOOKS/../config/test-patterns.txt" || fail "test-patterns.txt does not read spec/*.py as a test"
+printf 'deploy:\n  prod: {method: ci, command: ./ship-live.sh}\n' > "$V/sdlc.yml"
+git -C "$V" add sdlc.yml && git -C "$V" commit -q -m "chore(sdlc): declare deploy path"
+printf 'deploy:\n  prod: {method: manual}\n' > "$V/sdlc.yml"
+git -C "$V" add sdlc.yml
+expect 2 "A commit removed a flow-map prod command" hd_cmd 'git commit -m "chore(sdlc): drop prod"' "$V" "$HOOKS/dispatch/bash.sh"
+git -C "$V" checkout -q HEAD -- sdlc.yml
+hd_write "$V/docs/incidents/overview.md" "$(printf '# Overview\n\ntext\n')" "$V" 2>&1 | grep -q "no incident ID" && fail "A docs/incidents page was gated as an incident"
+hd_write "$V/incidents/x.md" "$(printf '# Overview\n\ntext\n')" "$V" 2>&1 | grep -q "no incident ID" || fail "A root incident file with no ID was not gated"
+printf '## Summary\nx\n\n## Files\n- a\n' > "$V/a good.md"
+echo bad > "$V/a_bad.md"
+expect 2 "A body file named in an echo replaced the real body file" hd_cmd "echo '--body-file \"a good.md\"' && gh pr edit 1 --body-file a_bad.md" "$V" "$HOOKS/process/gate.sh"
+mkdir -p "$V/.claude/agents"
+hd_verifier() { jq -nc --arg f "$V/.claude/agents/verifier.md" --arg d "$V" '{tool_name:"Write",tool_input:{file_path:$f,content:"---\nname: verifier\ndescription: Runs the app.\ntools: Bash, Read\n---\n\nRun it.\n"},cwd:$d}' | sh "$HOOKS/dispatch/write.sh"; }
+if [ -z "${SDLC_HOOK_ENGINE:-}" ]; then
+  hd_verifier 2> /dev/null | grep -q 'disallowedTools' || fail "The verifier repair dropped disallowedTools"
+fi
+mkdir -p "$V/runbooks"
+echo echo > "$V/runbooks/x.sh"
+expect 0 "git -C diff of a runbook was read as a runbook run" hd_cmd "git -C $V diff runbooks/x.sh" "$V" "$HOOKS/dispatch/bash.sh"
