@@ -17,6 +17,8 @@ Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and foll
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 When the source is in another language, write the steps in English.
 
+Before the first edit, run `git branch --show-current`. When that branch holds `intent/<slug>/` files, the change does not belong on it. Run `git switch <default-branch>` when the working tree is clean, and ask the engineer when it is not.
+
 Use one folder for one policy.
 In a product repo the folder is `.claude/skills/<name>/`.
 In a plugin the folder is `skills/<name>/`.

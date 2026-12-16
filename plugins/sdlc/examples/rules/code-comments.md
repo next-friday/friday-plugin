@@ -1,3 +1,4 @@
 # Code comments
 
-Write a comment in two cases: a configured tool requires or reads it, or it gives a reason the code cannot show, such as a platform constraint or a workaround. Names, types, tests, ADRs, issues, and pull requests carry intent. When you touch a file, remove the comments that fit neither case.
+Write no new code comment unless a configured tool requires it, such as an ESLint rule in a JavaScript, TypeScript, Vue, Svelte, or Astro file. The comment gate in `docs/hooks.md` blocks every other new comment, including a comment that explains a platform constraint or a workaround.
+Put the reason that the code cannot show in the commit message, the pull request, an ADR, or an issue. Names, types, and tests carry intent. When you touch a file, remove the comments that no tool requires.

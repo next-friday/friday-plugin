@@ -41,7 +41,7 @@ The pull request carries that same output.
    When the file contains `Accepted by:` with a name and a date, continue.
    On any other plan, stop and name `/sdlc:plan`.
    Check `gh pr list --head <slug> --state open` before changing any file.
-   When an open pull request from the branch `<slug>` holds the intent or the spec, ask the engineer one decision before the first edit: merge or close that pull request. When the engineer chooses close, run `gh pr close <number>` yourself. When the engineer chooses merge, the engineer merges. Then continue.
+   When an open pull request from the branch `<slug>` holds the intent or the spec, ask the engineer one decision before the first edit: merge or close that pull request. When the engineer chooses close, run `gh pr close <number>` yourself. When the engineer chooses merge, the engineer merges. After the merge, run `git fetch origin` and `git merge origin/<default-branch>` on the branch `<slug>`, so the branch holds the merged intent or spec. Then continue.
    Read each name on that acceptance line as an approver.
    When the line names a tech lead or an architect, stop and ask that person to confirm acceptance in the chat.
    Wait until every named approver confirms before changing any file.
@@ -87,7 +87,7 @@ The pull request carries that same output.
 7. Stop.
    Leave approval and merging to the code owner.
    Put the pull request URL in the chat.
-   When the team uses `/sdlc:review`, name it as the next command and say to run it in a new session, because review needs a session other than the one that wrote the diff.
+   When the team uses `/sdlc:review`, name it as the next command and say to run it in a new session, because review needs a session other than the one that writes the diff.
    Done when the pull request URL is in the chat, and `/sdlc:review` is named if the team uses it.
 
 - **Role:** engineer.

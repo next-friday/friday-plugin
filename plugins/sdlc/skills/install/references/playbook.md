@@ -42,7 +42,7 @@ The agent states the mode in its first reply.
 
 3. **Find the deploy path and repo values.** Read the jobs under `.github/workflows/` for a deploy, a `workflow_dispatch` trigger, or a deploy command. Run `gh run list --workflow <file> --limit 5` for each deploy workflow. Scan the repo for generated, migration, and infra folders, such as `src/gen/`, `migrations/`, `infra/`, and `terraform/`.
    Ask the engineer, one question at a time, for the method of dev and of prod: `manual`, `ci`, or `platform`. Ask for the gate of each environment. When `.github/CODEOWNERS` is missing or incomplete, ask for the code owner GitHub handle, such as `@org/team` or `@user`. Ask for the GitHub `<owner>/<repo>` that hosts `friday-plugins` when the organization deploys managed settings, or skip when it does not. Read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` before you ask. When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time and wait for the answer.
-   Ask which optional rules from `examples/rules/` in the plugin root the repo adds, as one question that allows several answers. Name each file with its first heading, or with the first heading after its YAML frontmatter when the file starts with `---`. The engineer may pick none.
+   Ask which optional rules from `examples/rules/` in the plugin root the repo adds, as one single-choice question with the labels `none` and `all`, as `${CLAUDE_PLUGIN_ROOT}/references/ask.md` says. List each file with its first heading in the question, or with the first heading after its YAML frontmatter when the file starts with `---`. The engineer types the chosen file names in Other to pick some.
    In `check` mode, the agent names the deploy path as unknown and skips the questions.
    Done when each environment has one method and one gate, or the path is named unknown, and the engineer has picked the optional rules or none.
 
@@ -74,7 +74,7 @@ The agent states the mode in its first reply.
 
 5. **Write `sdlc.yml`.** Only in `setup` mode.
    Write the file in the shape above. A manual method names its command. A ci method names its workflow file. A platform method names the platform in its gate.
-   Commit `sdlc.yml` and each rules file that step 4 wrote, with the header `chore(sdlc): declare deploy path`. Push nothing yet.
+   Commit `sdlc.yml` and each rules file that step 4 writes, with the header `chore(sdlc): declare deploy path`. Push nothing yet.
    Done when `sdlc.yml` and the rules files are committed on the branch `sdlc-install`.
 
 6. **Route, print, and report the rest.** Each missing row of the inventory gets one action. Fill every printed block with the repo's real paths and handles, so the owner never edits an example file by hand.
@@ -109,7 +109,7 @@ The agent states the mode in its first reply.
 
 Write the reply in this order.
 
-1. Mode, repository, default branch, and the commit SHA of `sdlc.yml` when the agent wrote it.
+1. Mode, repository, default branch, and the commit SHA of `sdlc.yml` when the agent writes it.
 2. The inventory table with the status of each row: present, missing, written, printed, reported, or unknown. Each row names its owner or command.
 3. The pull request URL as `https://github.com/<owner>/<repo>/pull/<number>`, or `none`.
 4. The code owner approves the pull request and applies each printed block. The repo admin sets each reported setting.

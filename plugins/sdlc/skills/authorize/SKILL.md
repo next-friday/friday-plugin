@@ -62,7 +62,10 @@ Author: <originator>. Status: draft.
    Stop until that person writes go for that action.
    The action waits until then.
    Ask that person for the exact commit SHA that the action releases.
-   Tell that person to issue a short-lived release grant in their own terminal (`npx github:next-friday/friday-plugin grant release <exact SHA>`, or, when `${CLAUDE_PLUGIN_ROOT}` is set, `sh "${CLAUDE_PLUGIN_ROOT}/examples/scripts/sdlc-grant.sh" release <exact SHA>`), export `RELEASE_APPROVAL=<exact SHA>` in their own shell, or run the action in their own terminal.
+   Tell that person to do one of three things.
+   - Issue a short-lived release grant in their own terminal with `npx github:next-friday/friday-plugin grant release <exact SHA>`, or, when `${CLAUDE_PLUGIN_ROOT}` is set, with `sh "${CLAUDE_PLUGIN_ROOT}/examples/scripts/sdlc-grant.sh" release <exact SHA>`.
+   - Export `RELEASE_APPROVAL=<exact SHA>` in their own shell.
+   - Run the action in their own terminal.
    Record both approvals in the channel before you run the action: the go, and that person's confirmation of the export or their own run.
    Done when the person who authorizes has written go for that action, named the SHA, and confirmed the export or their own run.
 3. After that person writes go, names the exact commit SHA, and confirms the export or their own run, run only the named action.
@@ -94,7 +97,7 @@ Author: <originator>. Status: draft.
    Ask the product owner to review and correct that draft.
    Write the corrections the product owner states, and commit the file after that review with the header `docs(intent): <subject>`.
    Name `/sdlc:intent` as the next command for that follow-up.
-   Done when you have named one next command, and a pull request is green.
+   Done when you have named one next command. On the small-change path, a green pull request is also required.
 6. Name the eval owner as the team that owns the configuration.
    Ask that team to run `/sdlc:evals` with the incident record at `incidents/<slug>.md`.
    That command writes `evals/<slug>.json` with `"source": "incident"` from that record.

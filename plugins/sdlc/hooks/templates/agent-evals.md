@@ -72,7 +72,7 @@ jobs:
           [ "${EVENT:-}" != pull_request ] || trusted=HEAD^1
           check_cmd=
           for guide in CLAUDE.md AGENTS.md; do
-            line=$(git show "$trusted:$guide" 2> /dev/null | tr -d '\r' | sed -n 's/^- Check:[[:space:]]*//p' | head -n 1 || true)
+            line=$(git show "$trusted:$guide" 2> /dev/null | tr -d '\r' | awk '/^ {0,3}(```|~~~)/ { f = !f; next } !f && sub(/^- Check:[ \t]*/, "") { print; exit }' || true)
             case "$line" in
               '' | '<'*) continue ;;
               *'`'*'`'*)
@@ -101,7 +101,8 @@ jobs:
           fi
           chmod +x "$out/check.sh"
           total=0
-          for eval in $(git ls-tree --name-only "$trusted" evals/); do
+          cases=$(git ls-tree --name-only "$trusted" evals/ || true)
+          while IFS= read -r eval <&3; do
             case "$eval" in evals/*/*) continue ;; evals/*.json) ;; *) continue ;; esac
             total=$((total + 1))
             git show "$trusted:$eval" > "$out/case-$total.json"
@@ -121,7 +122,9 @@ jobs:
               fi
             ) &
             if [ $((total % EVAL_JOBS)) -eq 0 ]; then wait; fi
-          done
+          done 3<<EOF
+          $cases
+          EOF
           wait
           passed=$(find "$out" -maxdepth 1 -name '*.pass' | wc -l | tr -d ' ')
           echo "Eval pass rate: $passed/$total"

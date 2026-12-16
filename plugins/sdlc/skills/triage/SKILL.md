@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Presents a metric, alert, or scan that started with no person and stops for the service owner.
+description: Presents a metric, alert, or scan that no person starts and stops for the service owner.
 argument-hint: "<alert-or-metric>"
 disable-model-invocation: true
 ---
@@ -92,14 +92,16 @@ Run only a runbook that `approved_runbooks` lists.
    Ask the product owner to review and correct `intent.md`.
    Write the corrections the product owner states.
    Commit `intent.md` after that review with the header `docs(intent): add <slug>`.
+   Push the branch `<slug>`. When no open pull request exists for that branch, open a draft pull request for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
    When the product owner accepts the file, the product owner writes `Status: accepted by <product owner>.` and commits it with the header `docs(intent): accept <slug>`. This command never writes that line.
-   Done when `intent.md` holds the decision and is committed after the product owner's review.
+   Done when `intent.md` holds the decision, is committed after the product owner's review, and has a pushed branch with a pull request.
 5. On a dismissal, propose the band change in `bands.yaml` that the reason implies, for the service owner to accept.
    Put the dismissal reason in a `rationale:` key on that change.
    When the service owner accepts that change, write it in `bands.yaml` with the `rationale:` key and commit it with the header `chore(bands): <subject>`.
    On schedule, or on fix now at `2sigma`, change no code.
    Say that the product owner must accept `intent.md` first, and name `/sdlc:spec` as the next command after that acceptance.
    On fix now at `3sigma` with the runbook route, run that runbook only when `approved_runbooks` in `bands.yaml` lists it, and show its output.
+   When the production hook blocks that runbook, ask the release manager for the exact commit SHA. Tell the release manager to issue a short-lived release grant in their own terminal (`npx github:next-friday/friday-plugin grant release <exact SHA>`, or, when `${CLAUDE_PLUGIN_ROOT}` is set, `sh "${CLAUDE_PLUGIN_ROOT}/examples/scripts/sdlc-grant.sh" release <exact SHA>`), or to export `RELEASE_APPROVAL=<exact SHA>` in their own shell. Never set `RELEASE_APPROVAL` yourself.
    On fix now at `3sigma` with the pull request route, change no code before an accepted plan exists on the branch `<slug>`.
    For a small, single-file fix, say that the product owner must accept `intent.md` first, and name `/sdlc:plan` as the next command after that acceptance.
    For a larger fix or a fix that changes a committed test, such as a flaky-test quarantine, require product owner acceptance of `intent.md` first. Name `/sdlc:spec` as the next command after that acceptance.
@@ -109,7 +111,7 @@ Run only a runbook that `approved_runbooks` lists.
    Name `/sdlc:review` as the next command for that pull request.
    Done when that file's last step is done, you have stopped where it says to stop, or no pull request exists.
 7. When the fix ships, name the eval owner as the team that owns the configuration.
-   Ask that team to run `/sdlc:evals` with the triage record at `intent/<slug>/intent.md`, or `incidents/<slug>.md` when the finding escalated to `/sdlc:authorize`.
+   Ask that team to run `/sdlc:evals` with the triage record at `intent/<slug>/intent.md`, or `incidents/<slug>.md` when the finding escalates to `/sdlc:authorize`.
    That command writes `evals/<slug>.json` with `"source": "incident"` from that record.
    Stop.
    Done when you have named the eval owner and the record path, and stopped.

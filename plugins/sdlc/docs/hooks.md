@@ -49,7 +49,9 @@ The repairs work as follows:
 - The skill repair turns a second `# ` title into a `## ` heading, and it keeps blank lines inside a code fence.
 
 The bands hook blocks a `bands.yaml` that names no metric, so the service owner writes that file.
-It also blocks a `bands.yaml` that lacks a key, the `tools` key on `2sigma`, or the `routes` key on `3sigma`.
+It also blocks a `bands.yaml` that lacks `baseline`, `rules`, `approved_runbooks`, a tier, the `log` action on `1sigma`, the `diagnose` action and the `tools` key on `2sigma`, or the `propose` action and the `routes` key on `3sigma`.
+It blocks an invalid `window`, `sigma`, or `rules` value, and a `2sigma` `tools` entry that can write outside `intent/*`.
+It blocks a write that adds a runbook to `approved_runbooks` that committed `HEAD:bands.yaml` does not list, so an agent cannot approve its own runbook.
 
 ## The other write hooks
 
@@ -280,7 +282,7 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
   The hooks block a command that writes the words `Status: accepted` to any file, even when the file is not `intent.md`, `spec.md`, or `plan.md`.
   The production hook blocks a `sed` or `pytest` command that names production beside a word such as deploy or apply.
   The production hook acts when the command names prod or production, names the command or workflow declared in `sdlc.yml`, or names a deploy tool.
-  The deploy tools are: `deploy`, `release`, `rollout`, `promote`, `publish`, `sync`, `apply`, `upgrade`, `kubectl`, `helm`, `terraform`, `pulumi`, `ansible`, `serverless`, `cdk`, `fly`, `vercel`, `netlify`, `heroku`, `gcloud`, `aws`, `az` followed by a space, `ship`, `compose`, `docker`, `argocd`, `wrangler`, `skaffold`, `kustomize`, `eksctl`, `nomad`, `railway`, and `git push`.
+  The deploy tools are: `deploy`, `release`, `rollout`, `promote`, `publish`, `sync`, `apply`, `upgrade`, `kubectl`, `helm`, `terraform`, `pulumi`, `ansible`, `serverless`, `cdk`, `fly`, `vercel`, `netlify`, `heroku`, `gcloud`, `aws`, `az` followed by a space, `ship`, `compose`, `docker`, `argocd`, `wrangler`, `skaffold`, `kustomize`, `eksctl`, `nomad`, `railway`, `gh workflow run`, and `git push`.
   The hook compares those words in lower case.
   A deploy through a tool outside that list passes when the command never says prod and `sdlc.yml` does not declare the deploy.
   The hook cannot tell what an unfamiliar tool deploys.
@@ -298,7 +300,6 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 
 - A secret value that holds a space, `#`, or `$` passes the secrets hook.
 - A password value that holds only letters passes the secrets hook.
-- A multi-edit that removes one credential and joins the parts of another in the same call passes the secrets hook.
 - Without `perl`, the secrets hook cannot check any write, so it blocks every write, also a write that holds no credential.
 - Claude Code before 2.1.295 lets the action through when a hook times out or crashes, because it ignores `onFailure: block`.
   The plugin sets a 15-second timeout on each of the five `PreToolUse` entries, so a normal check finishes first.
@@ -316,7 +317,6 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 - The plan hook checks that Order of work holds a numbered step.
   It does not check that the steps are right or that they cover the files.
 - The skill hook blocks a skill folder whose name is not lower-case words joined by hyphens.
-- The bands hook accepts a tier action that sits inside a longer word or a note on the same line.
 - The bands hook checks the keys of `bands.yaml`, including `approved_runbooks`.
   It does not check that the service owner chose the thresholds or listed the right runbooks.
 - The artifact repairs can move a heading before `## Commands`, or a list in another bullet style.

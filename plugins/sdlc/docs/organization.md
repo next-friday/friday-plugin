@@ -78,7 +78,7 @@ The gates in this file hold before the pipeline writes, because the pipeline run
 [examples/workflows/agent-ci-workflow.yml](../examples/workflows/agent-ci-workflow.yml) starts a spec draft when an intent pull request merges.
 The platform engineer sets the marketplace owner, the secrets, and the branch rule before use.
 The runner installs `jq`, `perl`, Claude Code, and the sdlc plugin.
-`/sdlc:spec` pushes the branch `<slug>` and opens the draft pull request for the product owner.
+The agent runs `/sdlc:spec` and commits only `spec.md`. The workflow pushes the branch `<slug>` and opens the pull request for the product owner, and the confidence gate comments there when it escalates. The workflow opens a regular pull request, not a draft.
 
 ### Incident channel outside the plugin
 
@@ -174,7 +174,7 @@ The sections below hold the full list from the playbook.
 - The eval owner runs the suite on each model swap.
 - A metrics store, such as Prometheus or the CI system's API, that the detection script queries.
 - The detection script, versioned and unit tested, and the schedule, webhook, or cron that starts `/sdlc:triage`.
-  [examples/scripts/maintain-detect.sh](../examples/scripts/maintain-detect.sh) shows a script that reads `bands.yaml`, logs `1sigma`, and invokes `/sdlc:triage` on `2sigma` and `3sigma`.
+  [examples/scripts/maintain-detect.sh](../examples/scripts/maintain-detect.sh) shows a script that reads `bands.yaml`, logs `1sigma`, and on `2sigma` and `3sigma` runs a read-only diagnosis that drafts `intent/<id>/intent.md` for `/sdlc:triage`.
   Claude runs stateless, on a CI runner or as an Agent SDK service in a sandboxed container.
 - A confidence gate between headless stages, using a deterministic check or an adversarial reviewer, that passes output on or escalates to a person.
 - Claude Tag in the incident channel and on tickets over MCP, under its own identity.
@@ -233,6 +233,7 @@ The gate owner records each decision in the `Decision` column.
 | Check gate with a recorded pass | A push sends a commit that fails Check | `process/gate.sh`, `process/verify.sh` | `process-gates.sh` | Pending |
 | No second Check run on a passed tree | The same files run through Check again | `process/verify.sh` | `process-gates.sh` | Pending |
 | Suppression gate | An agent disables a lint rule or skips a test | `process/suppression.pl` | `process-gates.sh` | Pending |
+| Comment gate | An agent adds a code comment that the next agent reads as an instruction | `process/suppression.pl` | `hardening.sh` | Pending |
 | Artifact format check before a push | A shell write skips the write-time format check | `process/gate.sh` | `process-gates.sh` | Pending |
 | Check line guard | An agent weakens the Check command that gates a push | Commit hook | `hardening.sh` | Pending |
 | Stop gate | A turn ends with work left for the person | `process/stop.sh`, matches English phrases | `process-gates.sh` | Pending |
