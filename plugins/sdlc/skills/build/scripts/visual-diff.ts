@@ -343,7 +343,7 @@ async function runCapture(args: string[]): Promise<void> {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
     page.on('pageerror', (err) => pageErrors.push(String(err)));
-    const response = await page.goto(target.href, { waitUntil: 'networkidle' });
+    const response = await page.goto(target.href, { waitUntil: 'load' });
     httpStatus = response ? response.status() : null;
     dom = await page.evaluate(() => {
       const horizontalOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
@@ -361,7 +361,7 @@ async function runCapture(args: string[]): Promise<void> {
         if (style.display === 'none' || style.visibility === 'hidden') continue;
         if (style.textOverflow === 'ellipsis') continue;
         const rect = el.getBoundingClientRect();
-        if (rect.width <= 1 && rect.height <= 1) continue;
+        if (rect.width <= 1 || rect.height <= 1) continue;
         const text = (el.textContent || '').trim();
         if (!text || el.children.length > 0) continue;
         if ((style.overflowX === 'hidden' || style.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2) {
