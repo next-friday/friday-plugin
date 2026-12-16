@@ -28,7 +28,7 @@ my $eslint_files = qr{\.(?:[cm]?[jt]sx?|vue|svelte|astro)$};
 my $markup_files = qr{\.(?:vue|svelte|astro)$};
 
 sub comments {
-  my ($text, $hash, $markup, $shell, $python) = @_;
+  my ($text, $hash, $markup, $shell, $python, $rust, $js) = @_;
   my @found;
   pos($text) = 0;
   my $len = length $text;
@@ -51,10 +51,14 @@ sub comments {
     }
     elsif ($hash && !$python && ($shell ? $text =~ m{\G<<[-~]?[ \t]*(['"]?)([A-Za-z_]\w*)\1}gc : $text =~ m{\G<<[-~]?(['"]?)([A-Z_][A-Z0-9_]*)\1(?!\w)}gc)) {
       my $tag = $2;
-      $text =~ m{\G.*?\n[ \t]*\Q$tag\E[ \t]*(?:\n|\z)}gcs or pos($text) = $len;
+      my $after = pos($text);
+      $text =~ m{\G.*?\n[ \t]*\Q$tag\E[ \t]*(?:\n|\z)}gcs or pos($text) = $after;
       next;
     }
     elsif ($text =~ m{\G\\.}gcs) { next }
+    elsif ($rust && $text =~ m{\G'(?:[^'\\\n]|\\[^\n]{1,10}?)'}gc) { next }
+    elsif ($rust && $text =~ m{\G'[A-Za-z_]\w*}gc) { next }
+    elsif ($js && substr($text, $start > 200 ? $start - 200 : 0, $start > 200 ? 200 : $start) =~ /(?:^|[(,=:\[!&|?{};])\s*\z/ && $text =~ m{\G/(?![/*])(?:[^/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/[A-Za-z]*}gc) { next }
     elsif (!$hash && $text =~ m{\G"(?:[^"\\\n]|\\.)*(?:"|(?=\n)|\z)}gcs) { next }
     elsif ($hash && $text =~ m{\G"(?:[^"\\]|\\.)*(?:"|\z)}gcs) { next }
     elsif ($hash && $text =~ m{\G'(?:[^'\\]|\\.)*(?:'|\z)}gcs) { next }
@@ -90,13 +94,15 @@ sub new_comments {
   my $markup = $path =~ $markup_files;
   my $shell = $path =~ m{\.(?:sh|bash|zsh)$};
   my $python = $path =~ m{\.py$};
+  my $rust = $path =~ m{\.rs$};
+  my $js = $path =~ m{\.(?:[cm]?[jt]sx?)$};
   my $eslint = $path =~ $eslint_files;
   my $jsdoc = $config =~ m{require-jsdoc['"]?\s*[:,]\s*\[?\s*(?!['"]?off\b|0\b)} || $config =~ m{plugin:jsdoc/|jsdoc\.configs\b|jsdoc[^\n]{0,40}recommended};
   my $header = $config =~ m{header/header|headers/header-format|notice/notice|license-header/};
   my %seen;
-  $seen{ join ' ', split ' ', $_->{body} }++ for comments($old, $hash, $markup, $shell, $python);
+  $seen{ join ' ', split ' ', $_->{body} }++ for comments($old, $hash, $markup, $shell, $python, $rust, $js);
   my @found;
-  for my $note (comments($new, $hash, $markup, $shell, $python)) {
+  for my $note (comments($new, $hash, $markup, $shell, $python, $rust, $js)) {
     my $key = join ' ', split ' ', $note->{body};
     if ($seen{$key}) { $seen{$key}--; next }
     my $inner = $note->{body};

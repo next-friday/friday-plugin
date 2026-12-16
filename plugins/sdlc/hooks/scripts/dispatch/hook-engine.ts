@@ -660,7 +660,13 @@ export function runWrite(raw: string): number {
     return blockWrite(canon, 'The hook could not apply this edit, so it cannot check the file it leaves.', 'Write the whole file with the Write tool instead.');
   }
   if (typeof ti.content !== 'string' && typeof ti.new_source !== 'string' && fs.existsSync(canon)) {
-    const before = scanSecrets(fs.readFileSync(canon, 'utf8')).count;
+    const oldText = fs.readFileSync(canon, 'utf8');
+    const oldLines = new Set(oldText.split(/\r?\n/));
+    const addedLines = scanSecrets(applied.text.split(/\r?\n/).filter((l) => !oldLines.has(l)).join('\n'));
+    if (addedLines.found) {
+      return blockWrite(canon, `The file this edit leaves holds a new credential: ${addedLines.found}.`, 'Remove the value. Read it from an environment variable or a secret store instead, for example `process.env.DB_PASSWORD`.', 'Make the fix, then write the file again one time. Never paste the value in the chat.');
+    }
+    const before = scanSecrets(oldText).count;
     const after = scanSecrets(applied.text);
     if (after.found && after.count > before) {
       return blockWrite(canon, `The file this edit leaves holds a new credential: ${after.found}.`, 'Remove the value. Read it from an environment variable or a secret store instead, for example `process.env.DB_PASSWORD`.', 'Make the fix, then write the file again one time. Never paste the value in the chat.');
@@ -1320,11 +1326,20 @@ function parseGitSubcommand(toks: string[]): { sub: string; subIdx: number; glob
   return null;
 }
 
-function extractSdlcProdTargetsFromText(src: string): string[] {
+function extractSdlcProdTargetsFromText(src: string, top = ''): string[] {
   const targets: string[] = [];
   const add = (key: string, value: string) => {
     let v = value.trim().replace(/^["']|["']$/g, '');
-    if (key.toLowerCase() === 'workflow') v = path.posix.basename(toPosix(v));
+    if (key.toLowerCase() === 'workflow') {
+      const parts = toPosix(v).split('/');
+      const wf = top && parts.length > 2 && parts[0] === '.github' && parts[1] === 'workflows' ? path.join(top, '.github', 'workflows', parts[parts.length - 1]) : '';
+      if (wf && fs.existsSync(wf)) {
+        const nameLine = fs.readFileSync(wf, 'utf8').split(/\r?\n/).find((l) => /^\s*name:\s*/i.test(l));
+        const wfName = nameLine ? nameLine.replace(/^\s*name:\s*/i, '').replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '') : '';
+        if (wfName) targets.push(wfName.toLowerCase());
+      }
+      v = parts[parts.length - 1];
+    }
     if (v && !v.startsWith('<') && !/^[>|][+-]?$/.test(v)) targets.push(v.toLowerCase());
   };
   const lines = String(src || '').split(/\r?\n/);
@@ -1352,7 +1367,7 @@ function extractSdlcProdTargetsFromText(src: string): string[] {
     if (prod) {
       const flow = prod[2].match(/^\{(.*)\}$/);
       if (flow) {
-        for (const part of flow[1].split(',')) {
+        for (const part of flow[1].match(/(?:[^,"']|"[^"]*"|'[^']*')+/g) || []) {
           const kv = part.match(/^\s*(command|workflow)\s*:\s*(.+)$/i);
           if (kv) add(kv[1], kv[2]);
         }
@@ -1381,9 +1396,9 @@ function extractSdlcProdTargetsFromText(src: string): string[] {
 function extractSdlcProdTargets(top: string): string[] {
   const targets: string[] = [];
   const headYml = runGit(top, ['show', 'HEAD:sdlc.yml']);
-  if (headYml.ok && headYml.out) targets.push(...extractSdlcProdTargetsFromText(headYml.out));
+  if (headYml.ok && headYml.out) targets.push(...extractSdlcProdTargetsFromText(headYml.out, top));
   const wtPath = path.join(top, 'sdlc.yml');
-  if (fs.existsSync(wtPath)) targets.push(...extractSdlcProdTargetsFromText(fs.readFileSync(wtPath, 'utf8')));
+  if (fs.existsSync(wtPath)) targets.push(...extractSdlcProdTargetsFromText(fs.readFileSync(wtPath, 'utf8'), top));
   return targets;
 }
 
@@ -1464,12 +1479,17 @@ function validateCommitSegment(rawSeg: string, args: string[], types: string[]):
 
 function expandGitAliases(rawCmd: string, cwd: string): { cmd: string; blocked?: string } {
   if (!/g["'\\]*i["'\\]*t/i.test(rawCmd)) return { cmd: rawCmd };
-  const aliasRes = runGit(cwd, ['config', '--get-regexp', '^alias\\.']);
-  if (!aliasRes.ok || !aliasRes.out) return { cmd: rawCmd };
+  const dirs = [cwd];
+  for (const m of rawCmd.matchAll(/(?:^|[\s;&|(])(?:cd|-C)\s+(["']?)([^\s"';&|)]+)\1/g)) dirs.push(path.resolve(cwd, m[2]));
+  const builtins = new Set(runGit(cwd, ['--list-cmds=builtins']).out.split(/\r?\n/).filter(Boolean));
   const aliases = new Map<string, string>();
-  for (const line of aliasRes.out.split(/\r?\n/)) {
-    const m = line.match(/^alias\.([^\s]+)\s+(.+)$/);
-    if (m) aliases.set(m[1].toLowerCase(), m[2].trim());
+  for (const dir of dirs) {
+    const aliasRes = runGit(dir, ['config', '--get-regexp', '^alias\\.']);
+    if (!aliasRes.ok) continue;
+    for (const line of aliasRes.out.split(/\r?\n/)) {
+      const m = line.match(/^alias\.([^\s]+)\s+(.+)$/);
+      if (m && !builtins.has(m[1].toLowerCase()) && !aliases.has(m[1].toLowerCase())) aliases.set(m[1].toLowerCase(), m[2].trim());
+    }
   }
   if (aliases.size === 0) return { cmd: rawCmd };
   let cur = rawCmd;
@@ -2253,8 +2273,9 @@ export function runBash(raw: string): number {
             const t = toks[ti2];
             if (/^\.[\\/]/.test(t) || /\.(sh|ts|py|bash|js|rb|pl)$/i.test(t)) {
               names.add(path.posix.basename(toPosix(t)).replace(/\.[A-Za-z0-9]+$/, ''));
-            } else if (['sh', 'bash', 'zsh', 'dash', 'ksh', 'source', '.', 'python', 'python3', 'python3.11', 'python3.12', 'python3.13', 'bun', 'deno', 'tsx', 'node', 'perl', 'ruby'].includes(path.posix.basename(toPosix(t)).toLowerCase()) && toks[ti2 + 1] && !toks[ti2 + 1].startsWith('-')) {
-              names.add(path.posix.basename(toPosix(toks[ti2 + 1])).replace(/\.[A-Za-z0-9]+$/, ''));
+            } else if (['sh', 'bash', 'zsh', 'dash', 'ksh', 'source', '.', 'python', 'python3', 'python3.11', 'python3.12', 'python3.13', 'bun', 'deno', 'tsx', 'node', 'perl', 'ruby'].includes(path.posix.basename(toPosix(t)).toLowerCase()) && toks.slice(ti2 + 1).some((x) => !x.startsWith('-'))) {
+              const script = toks.slice(ti2 + 1).find((x) => !x.startsWith('-')) as string;
+              names.add(path.posix.basename(toPosix(script)).replace(/\.[A-Za-z0-9]+$/, ''));
             }
           }
         }

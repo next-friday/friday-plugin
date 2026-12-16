@@ -119,6 +119,9 @@ canon_lex() {
 }
 
 canon_path() {
+  case "$1" in
+    [A-Za-z]:[/\\]*) set -- "/$(printf '%s' "${1%%:*}" | tr 'A-Z' 'a-z')$(printf '%s' "${1#?:}" | tr '\\' '/')" ;;
+  esac
   if command -v perl > /dev/null 2>&1; then
     cn_out=$(perl -e '
       use strict;
