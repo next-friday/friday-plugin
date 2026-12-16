@@ -30,6 +30,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
   s/\\\n//g;
   tr/\x27"\\//d;
   my $tools = qr/terraform|kubectl|helm|aws|prisma/;
+  my $write = qr/^(?:apply|create|delete|replace|patch|edit|scale|rollout|set|label|annotate|exec|cp|drain|cordon|uncordon|taint|run|expose|autoscale|install|upgrade|uninstall|rollback|push|pull|repo|plugin|registry|dependency|package)$/;
   exit 1 if /\$/ && /$tools/;
   my %read = (
     terraform => qr/^(plan|show|output|validate|fmt|version|providers|graph|init|get|state (list|show)|workspace (list|show))$/,
@@ -41,6 +42,13 @@ printf '%s' "$cmd" | perl -0777 -ne '
     my @w = split " ", $seg;
     while (@w) {
       if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
+      if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun)$} && @w > 1 && $w[1] =~ /^(?:exec|dlx|x|run)$/) { splice @w, 0, 2; next }
+      if ($w[0] =~ m{^(?:\S*/)?timeout$}) {
+        shift @w;
+        while (@w && $w[0] =~ /^-/) { my $f = shift @w; shift @w if @w && $f =~ /^-[sk]$/ }
+        shift @w if @w && $w[0] =~ /^[0-9.]+[smhd]?$/;
+        next;
+      }
       if ($w[0] =~ m{^(?:\S*/)?(sudo|env|command|exec|time|nohup|nice|npx|bunx|pnpx|eval)$}) {
         my $wrap = $1;
         shift @w;
@@ -53,7 +61,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
       if ($w[0] =~ m{^(?:\S*/)?(?:ba|z|da|k)?sh$}) {
         shift @w;
         my $inline = 0;
-        while (@w && $w[0] =~ /^-/) { my $f = shift @w; if ($f =~ /^-[a-z]*c[a-z]*$/) { $inline = 1; last } }
+        while (@w && $w[0] =~ /^[-+]/) { my $f = shift @w; if ($f =~ /^-[a-z]*c[a-z]*$/) { $inline = 1; last } shift @w if @w && $f =~ /^[-+][oO]$/ }
         if ($inline) { unshift @segs, join " ", @w; @w = () }
       }
       last;
@@ -64,10 +72,10 @@ printf '%s' "$cmd" | perl -0777 -ne '
     my @args;
     while (@w) {
       my $a = shift @w;
-      if ($a =~ /^-/) { shift @w if $a !~ /=/ && @w && $w[0] !~ /^-/ && $tool ne "terraform" && !@args && !($tool eq "aws" && $a =~ /^--(?:no-.*|debug|cli-auto-prompt)$/); next }
+      if ($a =~ /^-/) { shift @w if $a !~ /=/ && @w && $w[0] !~ /^-/ && $tool ne "terraform" && !@args && !($tool eq "aws" && $a =~ /^--(?:no-.*|debug|cli-auto-prompt)$/) && !($tool =~ /^(?:helm|kubectl)$/ && ($w[0] =~ $read{$tool} || $w[0] =~ $write)); next }
       push @args, $a;
     }
-    if ($tool eq "prisma") { exit 1 if "@args" =~ /^(?:migrate (?:deploy|reset)|db push)\b/; next }
+    if ($tool eq "prisma") { exit 1 if "@args" =~ /^(?:migrate (?:deploy|reset)|db (?:push|execute))\b/; next }
     if ($tool eq "aws") {
       my ($svc, $act) = @args;
       next if !defined $act || $act =~ /^(describe-|list-|get-|ls$|help$|wait$)/;
