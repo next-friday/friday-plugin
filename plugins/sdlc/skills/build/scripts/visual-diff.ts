@@ -362,21 +362,30 @@ async function runCapture(args: string[]): Promise<void> {
       const horizontalOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
       const clipped: Array<{ tag: string; text: string; axis: string }> = [];
       const brokenImages: string[] = [];
-      for (const img of document.querySelectorAll('img')) {
+      const all: Element[] = [];
+      const walk = (root: Document | ShadowRoot): void => {
+        for (const el of root.querySelectorAll('*')) {
+          all.push(el);
+          if (el.shadowRoot) walk(el.shadowRoot);
+        }
+      };
+      walk(document);
+      for (const img of all.filter((el): el is HTMLImageElement => el instanceof HTMLImageElement)) {
         const style = window.getComputedStyle(img);
         if (style.display === 'none' || style.visibility === 'hidden') continue;
         if (img.complete && img.naturalWidth === 0) {
           brokenImages.push(img.getAttribute('src') || img.alt || 'img');
         }
       }
-      for (const el of document.querySelectorAll('*')) {
+      for (const el of all) {
         const style = window.getComputedStyle(el);
         if (style.display === 'none' || style.visibility === 'hidden') continue;
         if (style.textOverflow === 'ellipsis') continue;
+        if (style.webkitLineClamp && style.webkitLineClamp !== 'none') continue;
         const rect = el.getBoundingClientRect();
         if (rect.width <= 1 || rect.height <= 1) continue;
-        const text = (el.textContent || '').trim();
-        if (!text || el.children.length > 0) continue;
+        const text = Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent || '').join(' ').trim();
+        if (!text) continue;
         if ((style.overflowX === 'hidden' || style.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2) {
           clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });
         }

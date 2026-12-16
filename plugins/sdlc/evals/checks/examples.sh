@@ -344,6 +344,17 @@ if command -v node > /dev/null 2>&1; then
   [ "$vd_flag_swallow" -eq 1 ] || fail "visual-diff.ts took a flag as the value of the flag before it"
   [ "$vd_flag_unknown" -eq 1 ] || fail "visual-diff.ts accepted an unknown flag"
   [ "$vd_flag_short" -eq 1 ] || fail "visual-diff.ts accepted an unknown short flag"
+  VD_CJS="$VD_DIR/cjs"
+  mkdir -p "$VD_CJS/.claude/skills/build"
+  printf '{"name":"c","type":"commonjs"}\n' > "$VD_CJS/package.json"
+  cp -R "$ROOT/skills/build/scripts" "$VD_CJS/.claude/skills/build/"
+  (cd "$VD_CJS" && node .claude/skills/build/scripts/visual-diff.ts --help > /dev/null 2>&1) || fail "visual-diff.ts did not run in a CommonJS repository"
+  if [ -n "${SDLC_PLAYWRIGHT_DIR:-}" ]; then
+    vd_page() { printf '<!doctype html><html><body>%s</body></html>' "$2" > "$VD_DIR/$1.html"; (cd "$SDLC_PLAYWRIGHT_DIR" && node "$VD_SCRIPT" capture "file://$VD_DIR/$1.html" "$VD_DIR/$1.png" 2> /dev/null) | jq -r .severity; }
+    [ "$(vd_page clamp '<p style="width:120px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">Long text long text long text long text long text long text long text</p>')" = PASS ] || fail "visual-diff.ts flagged line-clamp text as clipped"
+    [ "$(vd_page inline '<p style="width:60px;height:18px;overflow:hidden;white-space:nowrap">Long hidden text goes here <b>bold</b></p>')" = P0 ] || fail "visual-diff.ts missed clipped text with an inline child"
+    [ "$(vd_page shadow '<div id=h></div><script>document.getElementById("h").attachShadow({mode:"open"}).innerHTML="<p style=\\"width:60px;overflow:hidden;white-space:nowrap\\">Long hidden shadow text here</p>"</script>')" = P0 ] || fail "visual-diff.ts missed clipped text in a shadow root"
+  fi
 
   RUN_TS="$HOOKS/dispatch/run.ts"
   expect 2 "run.ts (ts engine) let a secret through" env SDLC_HOOK_ENGINE=ts sh -c 'printf "%s" "$3" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | node "$2" write' _ "$DP_PLAIN/src/k.js" "$RUN_TS" "const k = \"$AWS_KEY\""
