@@ -42,7 +42,15 @@ printf '%s' "$cmd" | perl -0777 -ne '
     my @w = split " ", $seg;
     while (@w) {
       if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
-      if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun)$} && @w > 1 && $w[1] =~ /^(?:exec|dlx|x|run)$/) { splice @w, 0, 2; next }
+      if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun)$} && @w > 1 && $w[1] =~ /^(?:exec|dlx|x|run)$/) {
+        splice @w, 0, 2;
+        while (@w && $w[0] =~ /^-/) {
+          my $f = shift @w;
+          last if $f eq "--";
+          shift @w if @w && $f =~ /^(?:-[pw]|--(?:package|workspace|registry|cache))$/;
+        }
+        next;
+      }
       if ($w[0] =~ m{^(?:\S*/)?timeout$}) {
         shift @w;
         while (@w && $w[0] =~ /^-/) { my $f = shift @w; shift @w if @w && $f =~ /^-[sk]$/ }

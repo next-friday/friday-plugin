@@ -20,8 +20,32 @@ ttl="${3:-}"
 
 case "$action" in
   revoke)
-    rm -f "$grant"
-    echo "Revoked local sdlc grants."
+    case "$value" in
+      "")
+        rm -f "$grant"
+        echo "Revoked local sdlc grants."
+        ;;
+      ticket|release)
+        if [ -f "$grant" ]; then
+          key=change_ticket
+          [ "$value" = release ] && key=release_approval
+          kept=$(jq --arg k "$key" 'if type == "object" then del(.[$k]) else {} end' "$grant" 2> /dev/null || echo '{}')
+          if [ "$kept" = '{}' ]; then
+            rm -f "$grant"
+          else
+            umask 077
+            tmp_grant=$(mktemp "$gitdir/sdlc-grant.XXXXXX")
+            printf '%s\n' "$kept" > "$tmp_grant"
+            mv -f "$tmp_grant" "$grant"
+          fi
+        fi
+        echo "Revoked the $value grant."
+        ;;
+      *)
+        echo "Usage: sdlc-grant.sh revoke [ticket|release]" >&2
+        exit 1
+        ;;
+    esac
     exit 0
     ;;
   status)
@@ -42,7 +66,7 @@ case "$action" in
     [ -n "$ttl" ] || ttl="30"
     ;;
   *)
-    echo "Usage: sdlc-grant.sh <release [sha] [min]|ticket <id> [min]|status|revoke>" >&2
+    echo "Usage: sdlc-grant.sh <release [sha] [min]|ticket <id> [min]|status|revoke [ticket|release]>" >&2
     exit 1
     ;;
 esac

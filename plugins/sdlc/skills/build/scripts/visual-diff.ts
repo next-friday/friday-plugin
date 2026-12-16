@@ -31,6 +31,8 @@ interface ParsedFlags {
   pos: string[];
 }
 
+const MAX_PIXELS = 50_000_000;
+
 const PNG_SIG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 function crc32(buf: Buffer): number {
@@ -136,6 +138,9 @@ function decodePng(filePath: string): DecodedPng {
   if (!hasIhdr || width === 0 || height === 0 || width > 16384 || height > 16384) {
     throw new Error(`Invalid PNG dimensions (${width}x${height}) in ${filePath}`);
   }
+  if (width * height > MAX_PIXELS) {
+    throw new Error(`The PNG ${filePath} is ${width}x${height}, which is more than ${MAX_PIXELS} pixels. Capture a smaller viewport or crop the image first.`);
+  }
   if (compression !== 0 || filterMethod !== 0 || interlace !== 0) {
     throw new Error(`Unsupported PNG encoding in ${filePath} (compression=${compression}, filter=${filterMethod}, interlace=${interlace}). ${PNG_FORMAT_HINT}`);
   }
@@ -196,6 +201,9 @@ function diffPngFiles(baselinePath: string, actualPath: string, heatmapPath?: st
   const width = Math.max(base.width, act.width);
   const height = Math.max(base.height, act.height);
   const totalPixels = width * height;
+  if (totalPixels > MAX_PIXELS) {
+    throw new Error(`The compared area ${width}x${height} is more than ${MAX_PIXELS} pixels. Capture a smaller viewport or crop the images first.`);
+  }
   const heat = heatmapPath ? Buffer.alloc(totalPixels * 4) : null;
   let diffPixels = 0;
   for (let i = 0; i < totalPixels * 4; i += 4) {
@@ -263,6 +271,10 @@ function parseFlags(args: string[], usage: string, known: string[]): ParsedFlags
       process.stdout.write(usage);
       process.exit(0);
     }
+    if (a.startsWith('-') && a.length > 1 && !a.startsWith('--')) {
+      process.stderr.write(`Unknown flag ${a}.\n${usage}`);
+      process.exit(1);
+    }
     if (!a.startsWith('--')) {
       pos.push(a);
       continue;
@@ -274,8 +286,9 @@ function parseFlags(args: string[], usage: string, known: string[]): ParsedFlags
       process.stderr.write(`Unknown flag --${name}.\n${usage}`);
       process.exit(1);
     }
-    const value = eq >= 0 ? body.slice(eq + 1) : args[++i];
-    if (!value) {
+    const value = eq >= 0 ? body.slice(eq + 1) : args[i + 1];
+    if (eq < 0 && value !== undefined && !value.startsWith('--')) i++;
+    if (!value || (eq < 0 && value.startsWith('--'))) {
       process.stderr.write(`Missing value for --${name}.\n`);
       process.exit(1);
     }
@@ -320,8 +333,8 @@ async function runCapture(args: string[]): Promise<void> {
   const vpMatch = (flags.viewport === undefined ? '1280x800' : flags.viewport).match(/^(\d+)x(\d+)$/i);
   const vw = vpMatch ? Number(vpMatch[1]) : 0;
   const vh = vpMatch ? Number(vpMatch[2]) : 0;
-  if (vw <= 0 || vh <= 0 || vw > 16384 || vh > 16384) {
-    process.stderr.write(`Invalid --viewport value: ${flags.viewport}. Use <width>x<height> from 1x1 to 16384x16384, for example 1280x800.\n`);
+  if (vw <= 0 || vh <= 0 || vw > 16384 || vh > 16384 || vw * vh > MAX_PIXELS) {
+    process.stderr.write(`Invalid --viewport value: ${flags.viewport}. Use <width>x<height> from 1x1 to 16384x16384 with at most ${MAX_PIXELS} pixels, for example 1280x800.\n`);
     process.exit(1);
   }
   let playwright: typeof import('playwright');

@@ -104,11 +104,16 @@ esac
 while IFS= read -r cmd; do
   [ -n "$cmd" ] || continue
   found=0
-  for file in "$root"/plugins/sdlc/evals/"$cmd"-*/prompt.md; do
-    [ -f "$file" ] && found=1
+  for dir in "$root"/plugins/sdlc/evals/"$cmd"-*/; do
+    [ -s "${dir}prompt.md" ] || continue
+    graders=0
+    for grader in "${dir}"graders/*.md; do
+      [ -s "$grader" ] && graders=$((graders + 1))
+    done
+    [ "$graders" -ge 2 ] && found=1
   done
   if [ "$found" -eq 0 ]; then
-    printf '%s\n' "an eval case plugins/sdlc/evals/$cmd-*/prompt.md" >> "$stale"
+    printf '%s\n' "an eval case plugins/sdlc/evals/$cmd-*/ with a prompt.md and at least two graders/*.md" >> "$stale"
   fi
 done < "$cmds"
 

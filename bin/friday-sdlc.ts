@@ -129,6 +129,7 @@ function copyTree(src: string, dst: string, force: boolean, stats: CopyStats): v
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
     const s = path.join(src, entry.name);
     const d = path.join(dst, entry.name);
+    if (entry.name === '.DS_Store') continue;
     if (entry.isDirectory()) {
       copyTree(s, d, force, stats);
     } else if (entry.isFile()) {
@@ -352,6 +353,10 @@ function cmdAccept(argv: string[]): number {
     process.stderr.write(`Refused: switch to a flat <slug> change branch instead of "${slug}".\n`);
     return 1;
   }
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+    process.stderr.write(`Refused: the branch "${slug}" is not a slug of lowercase words joined by single hyphens.\n`);
+    return 1;
+  }
   const hasOrigin = runCmd('git', ['remote', 'get-url', 'origin'], top).ok;
   if (!flags['no-push'] && hasOrigin) {
     const remoteExists = runCmd('git', ['ls-remote', '--exit-code', '--heads', 'origin', slug], top).ok;
@@ -382,12 +387,12 @@ function cmdAccept(argv: string[]): number {
   const origText = fs.readFileSync(target, 'utf8');
   let text = origText;
   if (kind === 'intent' || kind === 'spec') {
-    const statusLine = (text.match(/^(?:Author:|From:).*$/m) || [''])[0];
+    const prefix = kind === 'intent' ? 'Author:' : 'From:';
+    const statusLine = (text.match(new RegExp(`^${prefix}.*$`, 'im')) || [''])[0];
     if (/\bStatus:\s*closed\b/i.test(statusLine)) {
       process.stderr.write(`Refused: ${rel} has Status: closed.\n`);
       return 1;
     }
-    const prefix = kind === 'intent' ? 'Author:' : 'From:';
     const re = new RegExp(`^(${prefix}[^\\r\\n]*?\\bStatus:\\s*)[^\\r\\n]*$`, 'im');
     if (!re.test(text)) {
       process.stderr.write(`Could not find ${prefix} ... Status: line in ${rel}.\n`);
@@ -435,7 +440,8 @@ function cmdAccept(argv: string[]): number {
       process.stderr.write(`${pushRes.stderr || pushRes.stdout}\n`);
       process.stderr.write(`The accept commit exists locally in ${top} but is not pushed.\n`);
       process.stderr.write(`Retry the push: git -C "${top}" push -u origin ${slug}\n`);
-      process.stderr.write(`Undo the commit: git -C "${top}" reset --soft HEAD~1 && git -C "${top}" restore --staged -- ${rel}, then remove the Accepted by: line from ${rel}\n`);
+      const undoNote = kind === 'plan' ? `remove the Accepted by: line from ${rel}` : `set the Status: line in ${rel} back to its earlier value`;
+      process.stderr.write(`Undo the commit: git -C "${top}" reset --soft HEAD~1 && git -C "${top}" restore --staged -- ${rel}, then ${undoNote}\n`);
       return 1;
     }
   }
@@ -518,7 +524,7 @@ function cmdGrant(argv: string[]): number {
   if (action === 'ticket') {
     const id = (pos[1] || '').trim();
     const mins = pos[2] === undefined ? 30 : /^[1-9][0-9]*$/.test(pos[2]) ? Number(pos[2]) : NaN;
-    if (!id || id.startsWith('-') || !Number.isInteger(mins) || mins < 1 || mins > 1440) {
+    if (!id || id.startsWith('-') || /[\x00-\x1f\x7f]/.test(id) || !Number.isInteger(mins) || mins < 1 || mins > 1440) {
       process.stderr.write('Usage: friday-sdlc grant ticket <TICKET-ID> [minutes (1-1440)]\n');
       return 1;
     }
@@ -537,7 +543,7 @@ function cmdGrant(argv: string[]): number {
     const rawSha = pos[1] === undefined ? 'HEAD' : pos[1].trim();
     const mins = pos[2] === undefined ? 15 : /^[1-9][0-9]*$/.test(pos[2]) ? Number(pos[2]) : NaN;
     if (!rawSha || rawSha.startsWith('-') || !Number.isInteger(mins) || mins < 1 || mins > 1440) {
-      process.stderr.write('Usage: friday-sdlc grant release <commit-sha> [minutes (1-1440)]\n');
+      process.stderr.write('Usage: friday-sdlc grant release [commit-sha] [minutes (1-1440)]\n');
       return 1;
     }
     const resolved = runCmd('git', ['rev-parse', '--verify', `${rawSha}^{commit}`], top);
@@ -551,7 +557,7 @@ function cmdGrant(argv: string[]): number {
     process.stdout.write(`Granted release approval for ${sha} for ${mins} minutes.\n`);
     return 0;
   }
-  process.stderr.write('Usage: friday-sdlc grant <ticket <id> [min] | release <sha> [min] | revoke [ticket|release] | status>\n');
+  process.stderr.write('Usage: friday-sdlc grant <ticket <id> [min] | release [sha] [min] | revoke [ticket|release] | status>\n');
   return 1;
 }
 
@@ -781,6 +787,14 @@ function cmdVerifyBump(argv: string[]): number {
       return 1;
     }
   }
+  const headWf = runCmd('git', ['show', 'HEAD:plugins/sdlc/examples/workflows/agent-ci-workflow.yml'], top);
+  if (headWf.ok) {
+    const pin = headWf.stdout.match(/next-friday\/friday-plugin#v([0-9A-Za-z.+-]+)/);
+    if (pin && pin[1] !== headVerStr) {
+      process.stderr.write(`Committed HEAD agent-ci-workflow.yml pins plugin v${pin[1]}, which does not match plugin.json (${headVerStr}).\n`);
+      return 1;
+    }
+  }
   process.stdout.write(`Version bump verified: ${baseVerStr} -> ${headVerStr} (${runtimeChanged.length} runtime file(s) changed).\n`);
   return 0;
 }
@@ -796,10 +810,10 @@ if (!sub || sub === '--help' || sub === '-h' || flagArgs.includes('--help') || f
     `friday-sdlc v${PKG_JSON.version}`,
     '',
     'Commands:',
-    '  init        [--ide claude|cursor|windsurf|codex|copilot|all] [--dir <path>] [--workflows] [--force]',
+    '  init        [--ide claude|cursor|windsurf|codex|copilot|all] [--dir <path>] [--workflows] [--force] [--json]',
     '  doctor      [--dir <path>] [--json]',
     '  accept      <intent|spec|plan> [second-approver] [--no-push] [--dir <path>]',
-    '  grant       <ticket <id> [min] | release <sha> [min] | revoke [ticket|release] | status> [--dir <path>]',
+    '  grant       <ticket <id> [min] | release [sha] [min] | revoke [ticket|release] | status> [--dir <path>]',
     '  bump        <patch|minor|major|X.Y.Z> [--dir <path>] [--dry-run]',
     '  verify-bump [--base <ref>] [--dir <path>]',
     ''

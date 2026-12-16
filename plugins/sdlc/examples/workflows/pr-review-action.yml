@@ -8,10 +8,7 @@ on:
   pull_request:
     types: [opened, ready_for_review]
 
-permissions:
-  contents: read
-  pull-requests: write
-  issues: write
+permissions: {}
 
 concurrency:
   group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
@@ -38,6 +35,10 @@ jobs:
       )
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     steps:
       - name: Stop when the pull request comes from a fork
         id: origin

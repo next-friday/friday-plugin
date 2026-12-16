@@ -12,6 +12,10 @@ min_eval_pass_rate="${MIN_EVAL_PASS_RATE:-0.90}"
 max_pr_cycle_hours="${MAX_PR_CYCLE_HOURS:-72}"
 max_triage_3sigma="${MAX_TRIAGE_3SIGMA:-3}"
 
+for threshold in "$max_rework_rate" "$min_eval_pass_rate" "$max_pr_cycle_hours" "$max_triage_3sigma"; do
+  printf '%s' "$threshold" | grep -Eq '^[0-9]+([.][0-9]+)?$' || { echo "A threshold must be a non-negative number: $threshold" >&2; exit 1; }
+done
+
 top=$(git rev-parse --show-toplevel 2> /dev/null) || { echo "Run this script inside a git repository." >&2; exit 1; }
 cd "$top"
 
@@ -161,8 +165,14 @@ review_useful=0
 review_noise=0
 if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
   since_day=$(jq -rn --argjson c "$cutoff_epoch" '$c | strftime("%Y-%m-%d")')
-  pr_json=$(gh pr list --state merged --search "merged:>=$since_day" --limit 1000 --json number,createdAt,mergedAt,comments 2> /dev/null || echo '[]')
-  pr_stats=$(printf '%s' "$pr_json" | jq --argjson cut "$cutoff_epoch" '
+  pr_json=$(gh pr list --state merged --search "merged:>=$since_day" --limit 1000 --json number,createdAt,mergedAt,comments,reviews 2> /dev/null || echo '[]')
+  pr_numbers=$(printf '%s' "$pr_json" | jq -r --argjson cut "$cutoff_epoch" '.[] | select(((.mergedAt // "" | fromdateiso8601?) // 0) >= $cut) | .number' 2> /dev/null || true)
+  inline_json='[]'
+  for pr_number in $pr_numbers; do
+    inline_page=$(gh api "repos/{owner}/{repo}/pulls/$pr_number/comments" --paginate 2> /dev/null | jq -s 'add // [] | map({body: (.body // "")})' 2> /dev/null || echo '[]')
+    inline_json=$(printf '%s\n%s\n' "$inline_json" "$inline_page" | jq -s 'add' 2> /dev/null || echo "$inline_json")
+  done
+  pr_stats=$(printf '%s' "$pr_json" | jq --argjson cut "$cutoff_epoch" --argjson inline "$inline_json" '
     [ .[] | select(((.mergedAt // "" | fromdateiso8601?) // 0) >= $cut) ] as $recent |
     (
       [ $recent[] | ((.mergedAt // "" | fromdateiso8601?) as $m | (.createdAt // "" | fromdateiso8601?) as $c | select($m != null and $c != null) | (($m - $c) / 3600)) ] | sort |
@@ -171,8 +181,9 @@ if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
       else (.[(length / 2) - 1] + .[length / 2]) / 2
       end
     ) as $med |
-    ( [ $recent[].comments[]?.body // "" | select((test("Tally:\\s*Important|rate each finding as useful or noise"; "i") | not) and test("\\buseful\\b"; "i") and (test("\\bnot\\s+useful\\b"; "i") | not)) ] | length ) as $u |
-    ( [ $recent[].comments[]?.body // "" | select((test("Tally:\\s*Important|rate each finding as useful or noise"; "i") | not) and test("\\bnoise\\b"; "i") and (test("\\bnot\\s+noise\\b"; "i") | not)) ] | length ) as $n |
+    ( [ $recent[] | (.comments[]?, .reviews[]?) | .body // "" ] + [ $inline[] | .body // "" ] | map(select(test("Tally:\\s*Important|rate each finding as useful or noise"; "i") | not))) as $bodies |
+    ( [ $bodies[] | split("\n")[] | select(test("^\\s*(?:[-*>]\\s*)?(?:[0-9]+[.)]\\s*)?[*_]*useful[*_]*\\s*(?:[.!:,;-]|$)"; "i")) ] | length ) as $u |
+    ( [ $bodies[] | split("\n")[] | select(test("^\\s*(?:[-*>]\\s*)?(?:[0-9]+[.)]\\s*)?[*_]*noise[*_]*\\s*(?:[.!:,;-]|$)"; "i")) ] | length ) as $n |
     {
       merged: ($recent | length),
       median_hours: (if $med == null then null else (($med * 100 | round) / 100) end),

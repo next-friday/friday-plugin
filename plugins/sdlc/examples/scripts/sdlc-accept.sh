@@ -42,6 +42,9 @@ fi
 if [ -z "$approver" ]; then
   approver=$(git config user.name 2> /dev/null || true)
 fi
+ph_prefix='(tbd|tba|tbc|t[.]b[.]d|todo|fixme|n/a)([^a-z]|$)'
+ph_exact='^(tbd|tba|tbc|t[.]b[.]d|t[.]b[.]a|todo|fixme|n/a|na|unknown|untitled|placeholder|xxx|pending|later|to be (determined|decided|confirmed)|-+|=+|~+|#+|[?]+|…|[.]+)$'
+ph_accepted='none|nobody|x+'
 trim() { printf '%s' "$1" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'; }
 approver=$(trim "$approver")
 extra=$(trim "$extra")
@@ -53,12 +56,15 @@ single_line() {
   ! printf '%s' "$1" | grep -q '[[:cntrl:]]' && printf '%s' "$1" | grep -q '[[:alnum:]]'
 }
 single_line "$approver" || { echo "Provide a real single-line name in SDLC_APPROVER." >&2; exit 1; }
-if printf '%s' "$approver" | grep -Eiq '^(tbd|tba|tbc|t[.]b[.][da]|todo|fixme|n/a|na|none|nobody|unknown|untitled|placeholder|pending|later|x+|<[^>]+>)$'; then
+is_placeholder() {
+  printf '%s' "$1" | grep -Eiq "^$ph_prefix|$ph_exact|^($ph_accepted)\$|^<[^>]+>\$"
+}
+if is_placeholder "$approver"; then
   echo "Set a real name in SDLC_APPROVER or git config user.name." >&2
   exit 1
 fi
 if [ -n "$extra" ]; then
-  if printf '%s' "$extra" | grep -Eiq '^(tbd|tba|tbc|t[.]b[.][da]|todo|fixme|n/a|na|none|nobody|unknown|untitled|placeholder|pending|later|x+|<[^>]+>)$' || ! single_line "$extra"; then
+  if is_placeholder "$extra" || ! single_line "$extra"; then
     echo "Provide a real single-line name for the second approver." >&2
     exit 1
   fi
@@ -75,6 +81,10 @@ fi
 
 file="intent/$slug/$kind.md"
 [ -f "$file" ] || { echo "Missing file: $file" >&2; exit 1; }
+
+orig=$(mktemp)
+trap 'rm -f "$orig"' EXIT
+cp "$file" "$orig"
 
 if [ "$kind" = intent ] || [ "$kind" = spec ]; then
   PREFIX="Author:"
@@ -104,6 +114,8 @@ else
         $ts = strftime("%Y-%m-%d %H:%M", gmtime($epoch));
       }
       s/^Accepted by:[^\n]*/Accepted by: $n on $ts./m;
+    } elsif (/^Accepted by:/m) {
+      s/^Accepted by:[^\n]*/Accepted by: $n on $ts./m;
     } else {
       s/\s*\z/\n\nAccepted by: $n on $ts.\n/;
     }
@@ -111,8 +123,12 @@ else
   msg="docs(plan): accept plan"
 fi
 
-git add -- "$file"
-git commit -m "$msg" -- "$file"
+if ! { git add -- "$file" && git commit -m "$msg" -- "$file"; }; then
+  cp "$orig" "$file"
+  git reset -q HEAD -- "$file" > /dev/null 2>&1 || true
+  echo "The commit failed. $file is restored to its earlier text." >&2
+  exit 1
+fi
 
 if [ "$no_push" = no ] && git remote get-url origin > /dev/null 2>&1; then
   git push -u origin -- "$slug"

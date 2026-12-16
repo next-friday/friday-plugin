@@ -10,7 +10,7 @@ for sf in "$ROOT"/examples/scripts/*.sh; do
 done
 
 ASK_HOOK="$ROOT/examples/scripts/approval-ask-hook.sh"
-for cmd in 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b' 'npx prisma migrate deploy' 'sudo -u root terraform apply' 'sh -c "terraform destroy"' 'aws --no-verify-ssl ec2 terminate-instances' 'prisma db push --force-reset' 'prisma db execute --stdin' 'timeout 30 terraform apply' 'pnpm exec prisma migrate deploy' 'bash -o errexit -c "terraform destroy"' 'helm --debug upgrade list'; do
+for cmd in 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b' 'npx prisma migrate deploy' 'sudo -u root terraform apply' 'sh -c "terraform destroy"' 'aws --no-verify-ssl ec2 terminate-instances' 'prisma db push --force-reset' 'prisma db execute --stdin' 'timeout 30 terraform apply' 'pnpm exec prisma migrate deploy' 'bash -o errexit -c "terraform destroy"' 'helm --debug upgrade list' 'npm exec -- prisma migrate deploy' 'pnpm exec -- terraform apply' 'npm exec -y -- prisma migrate deploy' 'npm exec --package x -- terraform destroy' 'npx -y terraform apply' 'yarn dlx -q -- kubectl delete pod x'; do
   out=$(bash_input "$cmd" "$TMP" | sh "$ASK_HOOK")
   printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' > /dev/null || fail "approval-ask-hook did not return ask for: $cmd"
 done
@@ -18,7 +18,7 @@ for bad in '' '{not json'; do
   out=$(printf '%s' "$bad" | sh "$ASK_HOOK")
   printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' > /dev/null || fail "approval-ask-hook failed open on malformed input"
 done
-for safe in 'git status' 'npm test' 'terraform plan' 'kubectl -n prod get pods' 'aws s3 ls s3://b' 'sudo -u root terraform plan' 'aws --no-verify-ssl ec2 describe-instances' 'npx prisma generate' 'helm --namespace x list' 'timeout 30 terraform plan' 'bash -o errexit -c "terraform plan"'; do
+for safe in 'git status' 'npm test' 'terraform plan' 'kubectl -n prod get pods' 'aws s3 ls s3://b' 'sudo -u root terraform plan' 'aws --no-verify-ssl ec2 describe-instances' 'npx prisma generate' 'helm --namespace x list' 'timeout 30 terraform plan' 'bash -o errexit -c "terraform plan"' 'npm exec -- prisma generate' 'pnpm exec -y -- terraform plan'; do
   out=$(bash_input "$safe" "$TMP" | sh "$ASK_HOOK")
   [ -z "$out" ] || fail "approval-ask-hook interrupted safe command: $safe"
 done
@@ -58,6 +58,28 @@ printf '# Lessons: INC-1\n' > "$MR_DIR/incidents/inc-1.md"
 git -C "$MR_DIR" add -A && git -C "$MR_DIR" commit -q -m "chore(repo): seed"
 (cd "$MR_DIR" && METRICS_OUT="$MR_DIR/out.json" METRICS_MD="$MR_DIR/out.md" sh "$ROOT/examples/scripts/metrics-report.sh" 30)
 jq -e '.plan.intents_total == 1 and .plan.survival_rate_into_design == 1 and .build.policy_skills_count == 1 and .test.eval_cases_incident == 1 and .test.latest_pass_rate == 0.8 and .maintain.triage_3sigma == 1 and (.drift_alerts | length) == 1' "$MR_DIR/out.json" > /dev/null || fail "scripts/metrics-report.sh produced unexpected JSON"
+MR_GH="$TMP/metrics-gh"
+mkdir -p "$MR_GH"
+cat > "$MR_GH/gh" <<'GHEOF'
+#!/bin/sh
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "pr list")
+    now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    printf '[{"number":7,"createdAt":"%s","mergedAt":"%s","comments":[{"body":"Tally: Important 1. Nit 0. Please rate each finding as useful or noise"},{"body":"This is a useful change and not noise at all, thanks."}],"reviews":[{"body":"useful\\nnoise"}]}]\n' "$now" "$now"
+    ;;
+  "api repos/{owner}/{repo}/pulls/7/comments") printf '[{"body":"- noise: nit"},{"body":"Useful."}]\n' ;;
+  *) exit 1 ;;
+esac
+GHEOF
+chmod +x "$MR_GH/gh"
+(cd "$MR_DIR" && PATH="$MR_GH:$PATH" METRICS_OUT="$MR_DIR/gh-out.json" METRICS_MD="$MR_DIR/gh-out.md" sh "$ROOT/examples/scripts/metrics-report.sh" 30) > /dev/null
+jq -e '.deploy.review_ratings_useful == 2 and .deploy.review_ratings_noise == 2' "$MR_DIR/gh-out.json" > /dev/null || fail "scripts/metrics-report.sh miscounted review ratings: $(jq -c '.deploy' "$MR_DIR/gh-out.json")"
+set +e
+(cd "$MR_DIR" && MAX_REWORK_RATE='0.3;x' sh "$ROOT/examples/scripts/metrics-report.sh" 30) > /dev/null 2>&1
+rc=$?
+set -e
+[ "$rc" -ne 0 ] || fail "scripts/metrics-report.sh accepted a non-numeric threshold"
 grep -F "eval_pass_rate_below_threshold" "$MR_DIR/out.md" > /dev/null || fail "scripts/metrics-report.sh Markdown missing drift alert"
 
 AA_YML="$ROOT/examples/workflows/auto-accept-status.yml"
@@ -66,6 +88,21 @@ grep -F "pull_request_review:" "$AA_YML" > /dev/null || fail "workflows/auto-acc
 grep -F "github.event.review.state == 'approved'" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing approved guard"
 grep -F "review.user.login != github.event.pull_request.user.login" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing non-author guard"
 grep -F "author_association" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing author_association guard"
+
+for wf in "$ROOT"/examples/workflows/*.yml "$ROOT"/../../.github/workflows/*.yml; do
+  [ -f "$wf" ] || continue
+  wf_write=$(awk '/^permissions:/ { f = 1; next } /^[^ #]/ { f = 0 } f && /write/ { print }' "$wf")
+  [ -z "$wf_write" ] || fail "$wf grants write permissions at the workflow level"
+done
+for ex_use in $(grep -hoE '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}' "$ROOT"/examples/workflows/*.yml | sort -u); do
+  ex_action=${ex_use%@*}
+  live_use=$(grep -hoE "$ex_action@[0-9a-f]{40}" "$ROOT"/../../.github/workflows/*.yml | sort -u | head -n 1)
+  [ -z "$live_use" ] || [ "$live_use" = "$ex_use" ] || fail "examples/workflows pins $ex_use, but .github/workflows (kept current by dependabot) pins $live_use"
+done
+ACI_YML="$ROOT/examples/workflows/agent-ci-workflow.yml"
+grep -F 'x-access-token' "$ACI_YML" > /dev/null && fail "workflows/agent-ci-workflow.yml embeds the token in a remote URL" || true
+grep -F 'gh pr create --draft' "$ACI_YML" > /dev/null || fail "workflows/agent-ci-workflow.yml opens a ready pull request"
+grep -F 'git status --porcelain' "$ACI_YML" > /dev/null && fail "workflows/agent-ci-workflow.yml parses non-NUL porcelain output" || true
 
 AC_DIR="$TMP/accept-test"
 mkdir -p "$AC_DIR/intent/pay" "$AC_DIR/test"
@@ -106,6 +143,38 @@ rc=$?
 set -e
 [ "$rc" -ne 0 ] || fail "scripts/sdlc-accept.sh overwrote a closed intent"
 
+for ph_name in 'TBD' 'todo: fix' 'N/A' 'none' 'xxx' '<name>'; do
+  set +e
+  (cd "$AC_DIR" && SDLC_APPROVER="$ph_name" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push plan) > /dev/null 2>&1
+  rc=$?
+  set -e
+  [ "$rc" -ne 0 ] || fail "scripts/sdlc-accept.sh accepted the placeholder approver: $ph_name"
+done
+for ph_key in prefix exact accepted; do
+  ph_val=$(sed -n "s/^$ph_key=//p" "$ROOT/hooks/config/placeholders.txt")
+  grep -F -- "$ph_val" "$ROOT/examples/scripts/sdlc-accept.sh" > /dev/null || fail "scripts/sdlc-accept.sh drifted from hooks/config/placeholders.txt ($ph_key)"
+done
+
+AR_DIR="$TMP/accept-redo"
+mkdir -p "$AR_DIR/intent/pay"
+git init -q -b pay "$AR_DIR"
+printf '# Plan: pay\n\nAccepted by: Ada.\n' > "$AR_DIR/intent/pay/plan.md"
+git -C "$AR_DIR" add -A && git -C "$AR_DIR" commit -q -m "docs(plan): add plan"
+(cd "$AR_DIR" && SDLC_APPROVER="Eng Mia" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push plan) > /dev/null
+[ "$(grep -c '^Accepted by:' "$AR_DIR/intent/pay/plan.md")" -eq 1 ] || fail "scripts/sdlc-accept.sh appended a second Accepted by line"
+grep -E '^Accepted by: Eng Mia on [0-9-]+ [0-9:]+\.$' "$AR_DIR/intent/pay/plan.md" > /dev/null || fail "scripts/sdlc-accept.sh did not stamp the Accepted by line without a timestamp"
+printf '# Plan: pay\n\nAccepted by: Ada.\n' > "$AR_DIR/intent/pay/plan.md"
+git -C "$AR_DIR" commit -q -am "docs(plan): reset plan"
+printf '#!/bin/sh\nexit 1\n' > "$AR_DIR/.git/hooks/pre-commit"
+chmod +x "$AR_DIR/.git/hooks/pre-commit"
+set +e
+(cd "$AR_DIR" && SDLC_APPROVER="Eng Mia" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push plan) > /dev/null 2>&1
+rc=$?
+set -e
+[ "$rc" -ne 0 ] || fail "scripts/sdlc-accept.sh ignored a failed commit"
+[ "$(cat "$AR_DIR/intent/pay/plan.md")" = "$(printf '# Plan: pay\n\nAccepted by: Ada.')" ] || fail "scripts/sdlc-accept.sh left the accept edit in place after a failed commit"
+[ -z "$(git -C "$AR_DIR" status --porcelain)" ] || fail "scripts/sdlc-accept.sh left a dirty tree after a failed commit"
+
 PK_DIR="$TMP/poka-yoke-test"
 mkdir -p "$PK_DIR/.claude" "$PK_DIR/intent/feat/pay" "$PK_DIR/migrations" "$PK_DIR/incidents" "$PK_DIR/runbooks" "$PK_DIR/src"
 git init -q -b pay "$PK_DIR"
@@ -134,6 +203,17 @@ expect 2 "sdlc.yml production: alias was ignored by block-production" run_bash_h
 pk_sha=$(git -C "$PK_DIR" rev-parse HEAD)
 (cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" release "$pk_sha" 15) > /dev/null
 expect 0 "Scoped sdlc-grant release approval did not unlock HEAD deploy" run_bash_hook block-production.sh './scripts/ship-live.sh' "$PK_DIR"
+(cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" revoke ticket) > /dev/null
+jq -e '(.change_ticket == null) and (.release_approval.sha == "'"$pk_sha"'")' "$PK_DIR/.git/sdlc-grant.json" > /dev/null || fail "scripts/sdlc-grant.sh revoke ticket did not keep the release grant"
+expect 0 "sdlc-grant revoke ticket removed the release approval" run_bash_hook block-production.sh './scripts/ship-live.sh' "$PK_DIR"
+set +e
+(cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" revoke bogus) > /dev/null 2>&1
+rc=$?
+set -e
+[ "$rc" -ne 0 ] || fail "scripts/sdlc-grant.sh revoke accepted an unknown grant name"
+(cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" revoke release) > /dev/null
+[ ! -f "$PK_DIR/.git/sdlc-grant.json" ] || fail "scripts/sdlc-grant.sh revoke release left an empty grant file"
+(cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" release "$pk_sha" 15) > /dev/null
 (cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" revoke) > /dev/null
 expect 2 "Revoked sdlc-grant still unlocked prod deploy" run_bash_hook block-production.sh './scripts/ship-live.sh' "$PK_DIR"
 
@@ -160,13 +240,13 @@ printf '#!/bin/sh\nprintf "CALLED: %%s\\n" "$*" > "%s/claude.args"\n' "$MD_BLOCK
 chmod +x "$MD_BLOCK/bin/claude"
 (cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml)
 grep -F -- "--allowedTools Read,Grep" "$MD_BLOCK/claude.args" > /dev/null || fail "scripts/maintain-detect.sh failed to parse block-YAML 2sigma.tools"
-for md_tools in '"Read,Grep,Bash(gh run view *),Write(intent/*),Edit(intent/*)"' '["Read", "Grep", "Glob"]'; do
+for md_tools in '"Read,Grep,Bash(gh run view *),Write(intent/*),Edit(intent/*)"' '["Read", "Grep", "Glob"]' '"Bash(git log *),Bash(git diff *)"' '"Bash(gh pr view *)"'; do
   rm -f "$MD_BLOCK/claude.args"
   printf 'metric: err_rate\ntiers:\n  2sigma: { action: diagnose, tools: %s }\n' "$md_tools" > "$MD_BLOCK/bands.yaml"
   (cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml) > /dev/null 2>&1 || true
   [ -f "$MD_BLOCK/claude.args" ] || fail "scripts/maintain-detect.sh refused the 2sigma tools: $md_tools"
 done
-for md_tools in 'Bash(rm *)' 'Bash(/bin/sh:*)' 'Bash(git:*)' 'Bash(awk:*)'; do
+for md_tools in 'Bash(rm *)' 'Bash(/bin/sh:*)' 'Bash(git:*)' 'Bash(awk:*)' 'Bash(git push *)' 'Bash(npm run *)' 'Bash(sed -i *)' 'Bash(make deploy *)' 'Bash(gh pr merge *)' 'Bash(npx tsc *)' 'Bash(bash -c *)' 'Bash(env FOO=1 *)' 'Bash(curl -s *)'; do
   rm -f "$MD_BLOCK/claude.args"
   printf 'metric: err_rate\ntiers:\n  2sigma: { action: diagnose, tools: "%s" }\n' "$md_tools" > "$MD_BLOCK/bands.yaml"
   (cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml) > /dev/null 2>&1 || true
@@ -240,6 +320,30 @@ if command -v node > /dev/null 2>&1; then
   [ "$vd_rc1" -eq 2 ] && printf '%s' "$vd_p1" | jq -e '.severity == "P1" and .diffPixels == 16' > /dev/null || fail "visual-diff.ts did not flag P1 drift"
   [ -s "$VD_DIR/heat.png" ] || fail "visual-diff.ts did not write heatmap PNG"
   [ "$vd_rc0" -eq 2 ] && printf '%s' "$vd_p0" | jq -e '.severity == "P0"' > /dev/null || fail "visual-diff.ts did not flag P0 dimension mismatch"
+  perl -MCompress::Zlib -e '
+    my $SIG = "\x89PNG\r\n\x1a\n";
+    sub ck { my ($t,$d)=@_; my $b=$t.$d; pack("N",length($d)).$b.pack("N",Compress::Zlib::crc32($b)); }
+    open my $fh, ">:raw", $ARGV[0] or die $!;
+    print $fh $SIG . ck("IHDR", pack("NNCCCCC",16000,16000,8,6,0,0,0)) . ck("IDAT", Compress::Zlib::compress("x")) . ck("IEND","");
+    close $fh;
+  ' "$VD_DIR/huge.png"
+  set +e
+  vd_huge=$(node "$VD_SCRIPT" diff "$VD_DIR/huge.png" "$VD_DIR/same.png" 2>&1)
+  vd_huge_rc=$?
+  node "$VD_SCRIPT" diff "$VD_DIR/base.png" "$VD_DIR/same.png" --heatmap > /dev/null 2>&1
+  vd_flag_end=$?
+  node "$VD_SCRIPT" diff "$VD_DIR/base.png" "$VD_DIR/same.png" --heatmap --bogus > /dev/null 2>&1
+  vd_flag_swallow=$?
+  node "$VD_SCRIPT" diff "$VD_DIR/base.png" "$VD_DIR/same.png" --bogus x > /dev/null 2>&1
+  vd_flag_unknown=$?
+  node "$VD_SCRIPT" diff "$VD_DIR/base.png" "$VD_DIR/same.png" -x > /dev/null 2>&1
+  vd_flag_short=$?
+  set -e
+  [ "$vd_huge_rc" -eq 1 ] && printf '%s' "$vd_huge" | grep -F "more than" > /dev/null || fail "visual-diff.ts did not refuse an oversized PNG"
+  [ "$vd_flag_end" -eq 1 ] || fail "visual-diff.ts accepted a value flag with no value at the end"
+  [ "$vd_flag_swallow" -eq 1 ] || fail "visual-diff.ts took a flag as the value of the flag before it"
+  [ "$vd_flag_unknown" -eq 1 ] || fail "visual-diff.ts accepted an unknown flag"
+  [ "$vd_flag_short" -eq 1 ] || fail "visual-diff.ts accepted an unknown short flag"
 
   RUN_TS="$HOOKS/dispatch/run.ts"
   expect 2 "run.ts (ts engine) let a secret through" env SDLC_HOOK_ENGINE=ts sh -c 'printf "%s" "$3" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | node "$2" write' _ "$DP_PLAIN/src/k.js" "$RUN_TS" "const k = \"$AWS_KEY\""
@@ -344,7 +448,7 @@ if command -v node > /dev/null 2>&1; then
   expect 2 "check-plan-sync.sh allowed stripping deploy.prod target from sdlc.yml" run_bash_hook check-plan-sync.sh 'git commit -m "chore(sdlc): weaken prod"' "$TA_DIR"
   expect 2 "TS engine allowed stripping deploy.prod target from sdlc.yml" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git commit -m "chore(sdlc): weaken prod"' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
   rewrites "rebuild-verifier.awk allowed capital Tools: Write" "tools: Bash, Read" send "$HOOKS/write/check-verifier.sh" "$TA_DIR/.claude/agents/verifier.md" "$(printf -- "---\nname: verifier\nTools: Bash, Read, Write\n---\nRun the app.")"
-  ! jq -r '.hookSpecificOutput.updatedInput.content' "$TMP/out" | grep -Eiq 'Tools:.*Write' || fail "rebuild-verifier.awk leaked capital Tools: Write"
+  ! jq -r '.hookSpecificOutput.updatedInput.content' "$TMP/out" | grep -Eiq '^tools:.*write' || fail "rebuild-verifier.awk leaked capital Tools: Write"
   ss_ts_out=$(jq -n --arg d "$DP_SDLC" '{cwd:$d, source:"compact"}' | SDLC_HOOK_ENGINE=ts sh "$HOOKS/dispatch/session-start.sh")
   printf '%s' "$ss_ts_out" | jq -e '.hookSpecificOutput.hookEventName == "SessionStart" and (.hookSpecificOutput.additionalContext | contains("SDLC branch pay"))' > /dev/null || fail "TS engine session-start did not emit SessionStart context"
   expect 2 "TS engine allowed invalid skill without when trigger" env SDLC_HOOK_ENGINE=ts sh -c 'printf "%s" "$3" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$TA_DIR/.claude/skills/bad-skill/SKILL.md" "$HOOKS/dispatch/write.sh" "$(printf -- '---\nname: bad-skill\ndescription: Does stuff.\n---\n# Bad\nStep 1.\n')"
@@ -385,6 +489,69 @@ if command -v node > /dev/null 2>&1; then
   printf '**/migrations/* TICKET\n' > "$CLI_TMP/.claude/protected-paths"
   expect 0 "friday-sdlc.ts grant ticket did not unlock POSIX check-protected.sh" send "$HOOKS/write/check-protected.sh" "$CLI_TMP/migrations/001.sql" "SELECT 1;"
   node "$CLI_TS" grant revoke --dir "$CLI_TMP" > /dev/null
+  node "$CLI_TS" grant release HEAD 10 --dir "$CLI_TMP" > /dev/null
+  node "$CLI_TS" grant ticket CHG-778 10 --dir "$CLI_TMP" > /dev/null
+  node "$CLI_TS" grant revoke ticket --dir "$CLI_TMP" > /dev/null
+  node "$CLI_TS" grant status --dir "$CLI_TMP" | jq -e '(.change_ticket == null) and (.release_approval.sha | length) == 40' > /dev/null || fail "friday-sdlc.ts grant revoke ticket did not keep the release grant"
+  node "$CLI_TS" grant revoke --dir "$CLI_TMP" > /dev/null
+  set +e
+  node "$CLI_TS" grant ticket "$(printf 'CHG-1\001x')" --dir "$CLI_TMP" > /dev/null 2>&1
+  cli_ctrl=$?
+  set -e
+  [ "$cli_ctrl" -eq 1 ] || fail "friday-sdlc.ts grant ticket accepted a control character"
+  node "$CLI_TS" --help | grep -F -- 'init        [--ide' | grep -F -- '[--json]' > /dev/null || fail "friday-sdlc.ts --help omits init --json"
+  node "$CLI_TS" --help | grep -F 'release [sha] [min]' > /dev/null || fail "friday-sdlc.ts --help marks release sha as required"
+
+  CLI_SLUG="$TMP/cli-slug"
+  mkdir -p "$CLI_SLUG/intent/Pay.v2"
+  git init -q -b Pay.v2 "$CLI_SLUG"
+  printf '# Intent: pay\nAuthor: Ada. Status: draft.\n' > "$CLI_SLUG/intent/Pay.v2/intent.md"
+  git -C "$CLI_SLUG" add -A && git -C "$CLI_SLUG" commit -q -m "docs(intent): add pay"
+  set +e
+  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept intent --no-push --dir "$CLI_SLUG" > /dev/null 2>&1
+  cli_slug_rc=$?
+  set -e
+  [ "$cli_slug_rc" -eq 1 ] || fail "friday-sdlc.ts accept took a branch that is not a lowercase hyphen slug"
+  grep -F "Status: draft." "$CLI_SLUG/intent/Pay.v2/intent.md" > /dev/null || fail "friday-sdlc.ts accept changed the file of a refused slug"
+
+  CLI_PKG="$TMP/cli-pkg"
+  mkdir -p "$CLI_PKG/bin" "$CLI_PKG/plugins/sdlc/.claude-plugin" "$CLI_PKG/plugins/sdlc/skills/demo"
+  cp "$CLI_TS" "$CLI_PKG/bin/friday-sdlc.ts"
+  cp "$ROOT/../../package.json" "$CLI_PKG/package.json"
+  printf '{"name":"sdlc","version":"1.0.0"}\n' > "$CLI_PKG/plugins/sdlc/.claude-plugin/plugin.json"
+  printf '# Demo\n' > "$CLI_PKG/plugins/sdlc/skills/demo/SKILL.md"
+  : > "$CLI_PKG/plugins/sdlc/skills/demo/.DS_Store"
+  CLI_DS="$TMP/cli-ds"
+  mkdir -p "$CLI_DS"
+  node "$CLI_PKG/bin/friday-sdlc.ts" init --dir "$CLI_DS" > /dev/null
+  [ -f "$CLI_DS/.claude/skills/demo/SKILL.md" ] || fail "friday-sdlc.ts init did not copy the demo skill"
+  [ ! -e "$CLI_DS/.claude/skills/demo/.DS_Store" ] || fail "friday-sdlc.ts init copied .DS_Store"
+
+  CLI_SP="$TMP/cli-spec"
+  mkdir -p "$CLI_SP/intent/pay"
+  git init -q -b pay "$CLI_SP"
+  printf '# Spec: pay\nFrom: intent.md (Ada). Status: closed.\n' > "$CLI_SP/intent/pay/spec.md"
+  git -C "$CLI_SP" add -A && git -C "$CLI_SP" commit -q -m "docs(spec): add pay"
+  set +e
+  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept spec --no-push --dir "$CLI_SP" > /dev/null 2>&1
+  cli_closed_rc=$?
+  set -e
+  [ "$cli_closed_rc" -eq 1 ] || fail "friday-sdlc.ts accept reopened a closed spec"
+  printf '# Spec: pay\nfrom: intent.md (Ada). status: closed.\n' > "$CLI_SP/intent/pay/spec.md"
+  git -C "$CLI_SP" commit -q -am "docs(spec): lower"
+  set +e
+  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept spec --no-push --dir "$CLI_SP" > /dev/null 2>&1
+  cli_closed_lc=$?
+  set -e
+  [ "$cli_closed_lc" -eq 1 ] || fail "friday-sdlc.ts accept reopened a closed spec with a lowercase status line"
+  printf '# Spec: pay\nFrom: intent.md (Ada). Status: ready for product owner review.\n' > "$CLI_SP/intent/pay/spec.md"
+  git -C "$CLI_SP" commit -q -am "docs(spec): ready"
+  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept spec --no-push --dir "$CLI_SP" > /dev/null || fail "friday-sdlc.ts accept refused a ready spec"
+  grep -F "Status: accepted by PM Bob." "$CLI_SP/intent/pay/spec.md" > /dev/null || fail "friday-sdlc.ts accept did not update spec.md"
+  if [ -f "$ROOT/../../dist/bin/friday-sdlc.js" ]; then
+    node "$ROOT/../../dist/bin/friday-sdlc.js" --help > /dev/null || fail "dist/bin/friday-sdlc.js --help failed"
+    [ "$(node "$ROOT/../../dist/bin/friday-sdlc.js" --version)" = "$EXPECTED_VER" ] || fail "dist/bin/friday-sdlc.js --version mismatch"
+  fi
 
   BUMP_TMP="$TMP/bump-test"
   mkdir -p "$BUMP_TMP/.claude-plugin" "$BUMP_TMP/.github/ISSUE_TEMPLATE" "$BUMP_TMP/plugins/sdlc/.claude-plugin" "$BUMP_TMP/plugins/sdlc/docs" "$BUMP_TMP/plugins/sdlc/skills/demo"
@@ -429,7 +596,36 @@ if command -v node > /dev/null 2>&1; then
   grep -F 'This release is version 1.0.1.' "$BUMP_TMP/plugins/sdlc/docs/install.md" > /dev/null || fail "bump patch did not update install.md"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "chore(release): bump to 1.0.1"
   node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump rejected valid bumped branch"
+  printf '      - run: claude plugin marketplace add "next-friday/friday-plugin#v1.0.0"\n' > "$BUMP_TMP/plugins/sdlc/examples/workflows/agent-ci-workflow.yml"
+  git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "ci(examples): stale pin"
+  set +e
+  node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null 2>&1
+  vb_pin=$?
+  set -e
+  [ "$vb_pin" -ne 0 ] || fail "verify-bump allowed a stale agent-ci-workflow.yml plugin pin"
 fi
+
+REPO_ROOT_HOOKS="$ROOT/../../.claude/hooks"
+RE_DIR="$TMP/require-evals"
+mkdir -p "$RE_DIR/.claude/hooks" "$RE_DIR/plugins/sdlc/skills/demo" "$RE_DIR/plugins/sdlc/evals/demo-stops/graders"
+RE_DIR=$(CDPATH= cd "$RE_DIR" && pwd -P)
+cp "$REPO_ROOT_HOOKS/require-evals.sh" "$RE_DIR/.claude/hooks/require-evals.sh"
+: > "$RE_DIR/plugins/sdlc/skills/demo/SKILL.md"
+re_run() { jq -n --arg p "$RE_DIR/plugins/sdlc/skills/demo/SKILL.md" '{tool_input:{file_path:$p}}' | sh "$RE_DIR/.claude/hooks/require-evals.sh" > /dev/null 2>&1; }
+set +e
+re_run; re_none=$?
+printf 'Ask.\n' > "$RE_DIR/plugins/sdlc/evals/demo-stops/prompt.md"
+printf 'PASS if x.\n' > "$RE_DIR/plugins/sdlc/evals/demo-stops/graders/one.md"
+re_run; re_one=$?
+printf 'PASS if y.\n' > "$RE_DIR/plugins/sdlc/evals/demo-stops/graders/two.md"
+re_run; re_two=$?
+: > "$RE_DIR/plugins/sdlc/evals/demo-stops/graders/two.md"
+re_run; re_empty=$?
+set -e
+[ "$re_none" -eq 2 ] || fail "require-evals.sh passed a skill edit with no eval case"
+[ "$re_one" -eq 2 ] || fail "require-evals.sh passed a skill edit with one grader"
+[ "$re_two" -eq 0 ] || fail "require-evals.sh blocked a skill edit with a complete eval case"
+[ "$re_empty" -eq 2 ] || fail "require-evals.sh passed a skill edit with an empty grader"
 
 SEC_AGENT="$ROOT/agents/security-reviewer.md"
 [ -f "$SEC_AGENT" ] || fail "plugins/sdlc/agents/security-reviewer.md is missing"

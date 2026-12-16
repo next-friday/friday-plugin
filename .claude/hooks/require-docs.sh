@@ -59,6 +59,7 @@ if [ "$mode" = hook ]; then
     .claude-plugin/marketplace.json) ;;
     .github/ISSUE_TEMPLATE/bug_report.yml) ;;
     plugins/sdlc/README.md|plugins/sdlc/docs/*|plugins/sdlc/.claude-plugin/plugin.json) ;;
+    plugins/sdlc/examples/workflows/agent-ci-workflow.yml) ;;
     plugins/sdlc/skills/*|plugins/sdlc/references/*|plugins/sdlc/hooks/*) ;;
     *) exit 0 ;;
   esac
@@ -72,10 +73,11 @@ listed=
 dropdown=
 notices=$(mktemp) || { rm -rf "$work" "$errs"; echo "require-docs.sh could not create notice buffer." >&2; exit 2; }
 trap 'rm -rf "$work" "$errs" "$notices" "$editsf" "$names" "$listed" "$dropdown"' EXIT
-mkdir -p "$work/.claude-plugin" "$work/.github/ISSUE_TEMPLATE" "$work/plugins/sdlc/.claude-plugin" "$work/plugins/sdlc/docs" "$work/plugins/sdlc/skills" "$work/plugins/sdlc/references"
+mkdir -p "$work/.claude-plugin" "$work/.github/ISSUE_TEMPLATE" "$work/plugins/sdlc/.claude-plugin" "$work/plugins/sdlc/docs" "$work/plugins/sdlc/skills" "$work/plugins/sdlc/references" "$work/plugins/sdlc/examples/workflows"
 cp "$root/README.md" "$root/CLAUDE.md" "$root/CHANGELOG.md" "$root/package.json" "$root/package-lock.json" "$work/"
 cp "$root/.claude-plugin/marketplace.json" "$work/.claude-plugin/"
 cp "$root/.github/ISSUE_TEMPLATE/bug_report.yml" "$work/.github/ISSUE_TEMPLATE/"
+cp "$root/plugins/sdlc/examples/workflows/agent-ci-workflow.yml" "$work/plugins/sdlc/examples/workflows/"
 cp "$root/plugins/sdlc/README.md" "$work/plugins/sdlc/"
 cp "$root/plugins/sdlc/docs/install.md" "$work/plugins/sdlc/docs/"
 cp "$root/plugins/sdlc/.claude-plugin/plugin.json" "$work/plugins/sdlc/.claude-plugin/"
@@ -155,6 +157,7 @@ lock_root_version=$(jq -r '.packages[""].version // empty' "$work/package-lock.j
 claude_version=$(jq -r '.version // empty' "$work/plugins/sdlc/.claude-plugin/plugin.json" 2>/dev/null)
 [ "$claude_version" = "$version" ] || notice "plugins/sdlc/.claude-plugin/plugin.json ($claude_version) does not match package.json version $version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\` to update all synced files atomically."
 grep -F "placeholder: \"$version\"" "$work/.github/ISSUE_TEMPLATE/bug_report.yml" > /dev/null || notice ".github/ISSUE_TEMPLATE/bug_report.yml does not carry version $version."
+grep -F "next-friday/friday-plugin#v$version\"" "$work/plugins/sdlc/examples/workflows/agent-ci-workflow.yml" > /dev/null || notice "plugins/sdlc/examples/workflows/agent-ci-workflow.yml does not pin the plugin to v$version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\`."
 grep -F "## [$version]" "$work/CHANGELOG.md" > /dev/null || notice "CHANGELOG.md does not have a heading for version $version."
 
 jq -e --arg s ./plugins/sdlc --arg v "$version" '.name == "friday-plugins" and (.plugins[] | select(.name == "sdlc") | .source == $s and .version == $v)' "$work/.claude-plugin/marketplace.json" > /dev/null 2>&1 || notice ".claude-plugin/marketplace.json does not list sdlc@friday-plugins version $version from ./plugins/sdlc."

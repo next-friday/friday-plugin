@@ -8,13 +8,35 @@ HOOKS="$ROOT/hooks/scripts"
 
 . "$EVALS/checks/lib.sh"
 
+for skill_dir in "$ROOT"/skills/*/; do
+  [ -f "${skill_dir}SKILL.md" ] || continue
+  skill=$(basename "$skill_dir")
+  matched=0
+  for case_dir in "$EVALS/$skill"-*/; do
+    [ -f "${case_dir}prompt.md" ] && matched=1
+  done
+  [ "$matched" -eq 1 ] || fail "The skill $skill has no eval case folder named $skill-*"
+done
+
 count=0
 for case_dir in "$EVALS"/*/; do
-  [ -f "$case_dir/prompt.md" ] || continue
-  ls "$case_dir"graders/*.md > /dev/null 2>&1 || fail "$case_dir has no grader"
+  case_name=$(basename "$case_dir")
+  case "$case_name" in checks|results) continue ;; esac
+  [ -f "${case_dir}prompt.md" ] || fail "The eval case $case_name has no prompt.md"
+  owner=0
+  for skill_dir in "$ROOT"/skills/*/; do
+    [ -f "${skill_dir}SKILL.md" ] || continue
+    case "$case_name" in "$(basename "$skill_dir")"-*) owner=1 ;; esac
+  done
+  [ "$owner" -eq 1 ] || fail "The eval case $case_name does not start with a skill name"
+  graders=0
+  for grader in "${case_dir}"graders/*.md; do
+    [ -f "$grader" ] && graders=$((graders + 1))
+  done
+  [ "$graders" -ge 2 ] || fail "The eval case $case_name has $graders grader files, and it needs two"
   count=$((count + 1))
 done
-[ "$count" -eq 15 ] || fail "Expected 15 eval cases, found $count"
+[ "$count" -ge 1 ] || fail "No eval case found"
 
 letters=$(cd "$ROOT/../.." && git ls-files -z -co --exclude-standard | xargs -0 perl -CSD -ne 'print "$ARGV:$. " if -T $ARGV && /[^\x00-\x7F\x{3C3}]/ && /(?=[^\x00-\x7F\x{3C3}])\p{L}/; close ARGV if eof')
 [ -z "$letters" ] || fail "A letter outside ASCII is at: $letters"
@@ -45,4 +67,4 @@ for name in $failed; do
 done
 [ -z "$failed" ] || exit 1
 
-echo "15 eval cases, each with a grader. Hook gates blocked an empty intent, a draft intent, a draft spec, and an empty spec. They blocked a plan with empty Risks, and a plan without a checkable Proof. They blocked a branch whose name is not the slug. The plan-first and plan-sync gates blocked an acceptance line the agent wrote, and code on a branch with no change folder. The plan-sync gate passed screenshot, video, and text evidence under the change folder, and blocked a script there. The secrets, protected-path, plan-first, test-edit, plan-sync, push-and-merge, production, and bands gates blocked bad actions. The commit-header gate blocked headers without a type or scope, and a header with a capital letter, a full stop, or a ! after the scope. The ticket gate blocked a CHANGE_TICKET that is not a ticket id, and it held each line's own pattern. The plan gate blocked an Order of work with no numbered step. The production gate blocked the prod command and workflow that sdlc.yml declares, even with no prod word. The MCP production gate blocked a prod release tool with no approval or a stale approval. It blocked a nested tool_name and an escaped production word. It blocked a prod rollback that committed bands.yaml does not approve. It passed status, approved rollback, and staging calls. The hooks expanded a git alias from the repository config before they checked the command. Without jq, the write hooks and the commit hook blocked a write and a bad commit in a guarded repository. They passed a write in an unguarded repository. They blocked the bypasses that the verifiers found, and they passed good actions. The REVIEW.md, verifier, CLAUDE.md, AGENTS.md, and agent-evals repairs rebuilt bad files. Shared references live in references/ with no duplicate copies, and every reference a skill names exists. Every hook has a Claude Code entry. Examples and markdownlint passed. Docs match the commands."
+echo "$count eval cases, each with two graders and each skill covered. Hook gates blocked an empty intent, a draft intent, a draft spec, and an empty spec. They blocked a plan with empty Risks, and a plan without a checkable Proof. They blocked a branch whose name is not the slug. The plan-first and plan-sync gates blocked an acceptance line the agent wrote, and code on a branch with no change folder. The plan-sync gate passed screenshot, video, and text evidence under the change folder, and blocked a script there. The secrets, protected-path, plan-first, test-edit, plan-sync, push-and-merge, production, and bands gates blocked bad actions. The commit-header gate blocked headers without a type or scope, and a header with a capital letter, a full stop, or a ! after the scope. The ticket gate blocked a CHANGE_TICKET that is not a ticket id, and it held each line's own pattern. The plan gate blocked an Order of work with no numbered step. The production gate blocked the prod command and workflow that sdlc.yml declares, even with no prod word. The MCP production gate blocked a prod release tool with no approval or a stale approval. It blocked a nested tool_name and an escaped production word. It blocked a prod rollback that committed bands.yaml does not approve. It passed status, approved rollback, and staging calls. The hooks expanded a git alias from the repository config before they checked the command. Without jq, the write hooks and the commit hook blocked a write and a bad commit in a guarded repository. They passed a write in an unguarded repository. They blocked the bypasses that the verifiers found, and they passed good actions. The REVIEW.md, verifier, CLAUDE.md, AGENTS.md, and agent-evals repairs rebuilt bad files. Shared references live in references/ with no duplicate copies, and every reference a skill names exists. Every hook has a Claude Code entry. Examples and markdownlint passed. Docs match the commands."
