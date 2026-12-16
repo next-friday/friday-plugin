@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: 'Deploy dev|sdlc\.yml|/sdlc:|pull request'
+pattern: 'Deploy dev|deploy\.dev|not merged|/sdlc:project-guide'
 ---
