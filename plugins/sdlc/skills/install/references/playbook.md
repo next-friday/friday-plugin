@@ -52,8 +52,8 @@ The agent states the mode in its first reply.
    - Write each file in `references/rules/` in this skill folder to `.claude/rules/sdlc/` under the same name, when that file is missing.
    - Write each rule the engineer picked from `examples/rules/` to `.claude/rules/sdlc/` under the same name, when that file is missing.
    - Commit `sdlc.yml` and `.claude/rules/sdlc/` with the header `chore(sdlc): declare deploy path`.
-   - Push the branch and open a pull request.
    - Commit each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` to the same branch, as step 6 says.
+   - Push the branch and open a pull request, as step 7 says.
    Stop unless the engineer says go.
    Done when the engineer says go.
 
@@ -72,15 +72,14 @@ The agent states the mode in its first reply.
 
    The `gate:` lines are informational only. GitHub enforces the prod environment's required reviewers. The plugin enforces `RELEASE_APPROVAL` and blocks agent production deploy commands.
 
-5. **Write `sdlc.yml` and open the pull request.** Only in `setup` mode.
+5. **Write `sdlc.yml`.** Only in `setup` mode.
    Write the file in the shape above. A manual method names its command. A ci method names its workflow file. A platform method names the platform in its gate.
-   Commit `sdlc.yml` and each rules file that step 4 wrote, with the header `chore(sdlc): declare deploy path`. Push, and open a pull request against the default branch. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
-   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead and scope changes to the product owner, and never merge or approve the pull request.
-   Done when that file's last step is done, or the agent has stopped where it says to stop.
+   Commit `sdlc.yml` and each rules file that step 4 wrote, with the header `chore(sdlc): declare deploy path`. Push nothing yet.
+   Done when `sdlc.yml` and the rules files are committed on the branch `sdlc-install`.
 
 6. **Route, print, and report the rest.** Each missing row of the inventory gets one action. Fill every printed block with the repo's real paths and handles, so the owner never edits an example file by hand.
    - For a routed row, the agent names the owner and the command from the table, and it writes nothing for that row.
-   - In `setup` mode, the agent commits `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` to the `sdlc-install` branch with the header `chore(sdlc): declare deploy path`, pushes it, and opens the pull request when none is open. The pull request body names the owner who approves each file, and names each `bands.yaml` threshold as a decision for the service owner. In `check` mode, the agent writes nothing and names `/sdlc:install setup`.
+   - In `setup` mode, the agent commits `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` to the `sdlc-install` branch with the header `chore(sdlc): declare deploy path`. The pull request body that step 7 opens names the owner who approves each file, and names each `bands.yaml` threshold as a decision for the service owner. In `check` mode, the agent writes nothing and names `/sdlc:install setup`.
    - For `.claude/settings.json` and `.claude/protected-paths`, the agent prints ready-to-apply content in a code block in the chat. For `.claude/settings.json`, read `examples/settings/repo-settings.json` from the plugin root and fill `<lint-command>` and `<check-command>` from `CLAUDE.md` or `AGENTS.md` when present, so the repository gets `PostToolUse` linting and a `Stop` check hook. For `.claude/protected-paths`, list each generated folder from step 3 as `<folder>/*` and each migration or infra folder as `<folder>/* ticket`. Use the real folder paths. The plugin hook blocks an agent write to those files because a change there can disable the hooks. The code owner applies the content.
    - For `.github/CODEOWNERS`, when missing or incomplete, the agent writes the lines with the code owner handle from step 3. Cover `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/`.
    - For `.github/PULL_REQUEST_TEMPLATE.md`, when missing, the agent writes it from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md` with its headings in order.
@@ -91,8 +90,10 @@ The agent states the mode in its first reply.
    Done when every missing row has an action in the chat.
 
 7. **Stop.** Read `references/customer.md` in this skill folder. Put its duties in the chat for each row the repo still lacks, with the owner of each duty. Put the blocker table from that file in the chat, so the engineer knows who clears each block.
+   In `setup` mode, push the branch `sdlc-install` and open a pull request against the default branch. Follow `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md` for the push, the body file, and the body headings. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
    Put the pull request URL in the chat, and name the code owner who approves `sdlc.yml`.
-   Done when the reply below is in the chat.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead and scope changes to the product owner, and never merge or approve the pull request.
+   Done when that file's last step is done, or the agent has stopped where it says to stop, and the reply below is in the chat.
 
 ## Never
 

@@ -101,13 +101,12 @@ When the diff touches authentication, authorization, privacy, billing, data migr
    Ask the code owner to rate each finding as useful or noise in a reply on the pull request.
    Done when each pass has its findings or `No finding.`, the comment is on the pull request, and the code owner has the rating request.
 4. When the same mistake appears in a second review, post a finding that names the outdated line in the root `CLAUDE.md` or `AGENTS.md`.
-   Ask the author to add that guide file under Files that change in `plan.md` and to add the correction in the author session.
    Also ask the eval owner to run `/sdlc:evals` so the recurring finding becomes a permanent `"source": "review"` eval case.
-   The author commits the guide correction and `plan.md` in that author session.
-   The commit hook blocks a commit of a path that the staged `plan.md` does not list.
+   The guide is part of the constitution, so the correction goes in its own pull request through `/sdlc:project-guide`, never in the feature pull request.
+   The author runs `/sdlc:project-guide` in a new session for that correction.
    This review session writes only the finding.
    Leave the guide change for the code owner to approve.
-   Done when the finding asks the author to add the guide path to `plan.md` and asks the eval owner to add a review eval case, or this is the first time.
+   Done when the finding asks the author to open the guide correction through `/sdlc:project-guide` and asks the eval owner to add a review eval case, or this is the first time.
 5. Stop.
    The pull request waits for the code owner.
    Put the pull request URL in the chat, and say that the code owner approves it on GitHub.

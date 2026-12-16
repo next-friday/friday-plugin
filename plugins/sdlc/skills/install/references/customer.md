@@ -77,6 +77,14 @@ Do the step in the table. Then run the command again.
 | `The commit has no -m message` | Engineer or agent | Add `-m "<type>(<scope>): <subject>"` to the commit. |
 | `The header does not have the form`, `The type is not one of`, `The subject`, or `The scope` | Engineer or agent | Rewrite the header as `type(scope): subject`. Use a type from the list in `docs/hooks.md`. Keep the subject lower case, short, and without a full stop. |
 | `The push targets the default branch`, or `The refspec ... force-pushes` | Engineer | Push a branch with `git push -u origin <slug>`, then open a pull request. The code owner merges it. |
+| `The Check command` and `has not passed on the commit you are sending` | Agent, with the engineer | The agent commits the work, then runs `bash "<plugin>/hooks/scripts/process/verify.sh" && git push <arguments>`. When the check also fails without the change, the agent stops and tells the engineer. The engineer fixes it first or pushes from their own terminal. |
+| `The command changes commits and sends them in one call` | Agent | Run the git commands first. Then run the push or the pull request command on its own. |
+| `The hook cannot read the default branch of origin` | Agent | Run `git fetch origin`, then run the command again. |
+| `has a template, and the hook found no body file`, or `The body does not follow the repository template` | Agent | Read the template, write the body to a new file with the Write tool, keep the headings of one template, fill each one, and pass the file as `--body-file <path>`. Write `none` under a section that does not apply. |
+| `This branch adds a suppression or skips a test` | Agent, then engineer | The agent fixes the code that the tool reports, keeps every test running, and commits. When the suppression is right, the engineer pushes with `git push -u origin <branch>` in their own terminal. |
+| `breaks its format` | Agent | Fix the committed intent, spec, plan, or incident file as the `Fix:` line says, and commit it. |
+| `commits on GitHub, so the commit hooks and the Check command never run` | Agent | Commit in the local repository, run `bash "<plugin>/hooks/scripts/process/verify.sh"`, and use `git push`. |
+| `blocked this stop one time` | Agent | Finish every step the agent can do in the turn, and commit the planned files. When a step belongs to a person, or a file stays uncommitted on purpose, name it in one line and stop. |
 | `gh pr merge`, `gh pr review --approve`, or `The gh api call approves` | Code owner | The code owner merges or approves the pull request on GitHub. |
 | `The command runs git or gh with a subcommand from a variable`, `pipes text into a shell`, or `defines a git alias` | Engineer | Run the command yourself as its own command, with the git subcommand written out. |
 | `It adds a code comment` | Agent | Remove the comment. Keep it only when ESLint requires it, as `docs/hooks.md` lists. |

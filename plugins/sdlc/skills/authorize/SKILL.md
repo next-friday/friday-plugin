@@ -71,6 +71,7 @@ Author: <originator>. Status: draft.
    Write the lessons to `incidents/<slug>.md` on the branch `<slug>`.
    This file is the incident record that the playbook calls the lessons file.
    Write the first line as `# Lessons: <record ID>`, where `<record ID>` holds at least one digit (for example `# Lessons: INC-1042`). The incident hook blocks a lessons file whose first line lacks a record ID with a digit.
+   Use these headings in this order: `## What happened`, `## Diagnosis`, `## Go and action`, `## Result`, `## Follow-up`.
    The lessons file records three facts: the person who says go, the time of the go, and the action that runs.
    Commit that file with the header `docs(incident): add lessons`, and push the branch `<slug>`.
    Done when the named action has run, the metric is inside the band, and the lessons file is committed.
