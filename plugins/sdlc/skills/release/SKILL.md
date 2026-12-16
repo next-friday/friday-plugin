@@ -54,7 +54,7 @@ Show the diff, the check, and the rollback command in the chat.
    Write the comment to a new file outside the repository with the Write tool, then run `gh pr comment <number> --body-file <path>`.
    The hooks read a heredoc body as commands.
    Show the verified commit SHA in the chat.
-   Tell the release manager to grant that commit in their own terminal without restarting Claude Code (`npx github:next-friday/friday-plugin grant release <sha>` or `sh "${CLAUDE_PLUGIN_ROOT}/examples/scripts/sdlc-grant.sh" release <sha>`), or export `RELEASE_APPROVAL=<sha>` in the shell that starts the editor.
+   Tell the release manager to grant that commit in their own terminal without restarting Claude Code (`npx github:next-friday/friday-plugin grant release <sha>`, or, when `${CLAUDE_PLUGIN_ROOT}` is set, `sh "${CLAUDE_PLUGIN_ROOT}/examples/scripts/sdlc-grant.sh" release <sha>`), or export `RELEASE_APPROVAL=<sha>` in the shell that starts the editor.
    Otherwise, tell the release manager to run the production deploy in their own terminal.
    Leave `RELEASE_APPROVAL` for the release manager to set, and never set it yourself.
    The production hook blocks any command containing `prod`, `production`, or the prod command or workflow declared in `sdlc.yml` until `RELEASE_APPROVAL` matches that commit.

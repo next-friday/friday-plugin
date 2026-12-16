@@ -15,9 +15,10 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    - The base branch from `git symbolic-ref --short refs/remotes/origin/HEAD`, without the `origin/` prefix. When that ref is absent, use `git config init.defaultBranch`. When that value is absent, use `main`, `master`, or `trunk`, whichever exists on the remote.
    - The paths of `plan.md`, and of `spec.md` or `intent.md`.
    - The run command under Commands in `CLAUDE.md` or `AGENTS.md`.
+   - The absolute path of `visual-diff.ts`: `${CLAUDE_PLUGIN_ROOT}/skills/build/scripts/visual-diff.ts`, or `scripts/visual-diff.ts` in this skill folder when `${CLAUDE_PLUGIN_ROOT}` is not set. Write the resolved path, not the variable.
 
    Do not give it your summary of the change or your belief about what works.
-   Give it this task, with the slug and the base branch filled in:
+   Give it this task, with the slug, the base branch, and the `visual-diff.ts` path filled in:
 
    ```text
    Review and run the change on the branch <slug> against the base branch <base>.
@@ -29,7 +30,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    5. Save evidence in intent/<slug>/evidence/.
       For a change that a person sees on a screen, save one PNG screenshot of each changed screen state, named NN-<what>.png, and one video of the main flow, named flow.webm, of at most 30 seconds.
       Use Playwright with its screenshot command and a script that sets recordVideo, or an already configured Playwright/Chrome DevTools MCP browser tool when available.
-      Run `node "${CLAUDE_PLUGIN_ROOT}/skills/build/scripts/visual-diff.ts" capture <url> intent/<slug>/evidence/NN-<what>.png --baseline <base.png> --heatmap intent/<slug>/evidence/NN-diff.png` (or `node scripts/visual-diff.ts` from this skill folder when `${CLAUDE_PLUGIN_ROOT}` is not set) to check DOM overflow, clipped text, broken images, console errors, and pixel drift automatically.
+      From the repository root, run `node <visual-diff> capture <url> intent/<slug>/evidence/NN-<what>.png` to check DOM overflow, clipped text, broken images, and console errors. When a baseline image exists, add `--baseline <base.png> --heatmap intent/<slug>/evidence/NN-diff.png` to check pixel drift.
       When a mock, baseline image, or Figma reference exists, compare each screenshot against it and tag visual drift by severity:
       - P0: broken interaction, wrong state, clipped text, or layout overflow.
       - P1: spacing, alignment, color, or typography drift from the mock.

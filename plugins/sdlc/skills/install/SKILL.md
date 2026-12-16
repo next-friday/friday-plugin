@@ -12,6 +12,7 @@ The reply lists what the customer must do, and who does each duty, from `referen
 The reply also says which person clears each hook block, so an engineer does not stop on a block.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
+When `${CLAUDE_PLUGIN_ROOT}` is not set, the plugin-root folders `examples/` and `hooks/templates/` are absent. Skip the optional-rules question. For each file that needs one of those folders, report the file as missing and tell the engineer to install the `sdlc@friday-plugins` plugin and run `/sdlc:install setup` again.
 
 Write every artifact in English.
 Put one fact in each sentence.
