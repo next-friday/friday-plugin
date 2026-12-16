@@ -168,8 +168,8 @@ for form in y-crlf y-tab y-fold y-literal y-flow y-case y-quoted; do
 done
 expect 2 "The prod command with doubled spaces ran with no approval" run_bash_hook block-production.sh './scripts/ship-it.sh    --live' "$PRD/decl"
 expect 2 "The prod command with quoted arguments ran with no approval" run_bash_hook block-production.sh './scripts/ship-it.sh "--live"' "$PRD/decl"
-expect 0 "A redirect was blocked because the prod command is a block scalar" run_bash_hook block-production.sh "echo hello > $PRD/out.txt" "$PRD/y-fold"
-expect 0 "A pipe was blocked because the prod command is a block scalar" run_bash_hook block-production.sh "npm test | tee $PRD/out.txt" "$PRD/y-literal"
+expect 0 "A redirect was blocked because the prod command is a block scalar" run_bash_hook block-production.sh "echo hello > out.txt" "$PRD/y-fold"
+expect 0 "A pipe was blocked because the prod command is a block scalar" run_bash_hook block-production.sh "npm test | tee out.txt" "$PRD/y-literal"
 expect 0 "A command that is not the declared prod command was blocked" run_bash_hook block-production.sh './scripts/ship-it.sh --live' "$PRD/y-other"
 expect 2 "A cd into the repo that declares prod ran with no approval" run_bash_hook block-production.sh "cd $PRD/decl && ./scripts/ship-it.sh --live" "$PRD/y-other"
 expect 2 "A git -C into the repo that declares prod ran with no approval" run_bash_hook block-production.sh "git -C $PRD/decl status && ./scripts/ship-it.sh --live" "$PRD/y-other"
