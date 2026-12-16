@@ -337,3 +337,33 @@ printf 'deploy:\n  prod:\n    command: >\n      ./scripts/ship-it.sh\n      --li
 git -C "$Y" add sdlc.yml && git -C "$Y" commit -q -m "chore(sdlc): declare deploy path"
 expect 0 "A redirect was blocked by a folded prod command" hd_cmd 'echo hi > out.txt' "$Y" "$HOOKS/dispatch/bash.sh"
 expect 2 "A folded prod command passed" hd_cmd './scripts/ship-it.sh --live' "$Y" "$HOOKS/dispatch/bash.sh"
+
+expect 2 "A leading-quote split git pushed to main" hd_cmd "'G'it push origin main" "$X" "$HOOKS/dispatch/bash.sh"
+expect 2 "A Rust lifetime and an apostrophe hid a comment" hd_supp_file "$(printf "fn f<'a>(x: &'a str) -> &'a str { x } // don't fail\n")" b.rs
+expect 2 "A JavaScript regex quote hid a comment after a string" hd_supp_file "$(printf 'const r = /"/; const s = "x"; // hidden comment\n')" c.ts
+expect 2 "An unterminated Ruby heredoc hid a comment" hd_supp_file "$(printf 'items <<CONST\n# hidden ruby comment\n')" b.rb
+expect 0 "A division was read as a regex" hd_supp_file "$(printf 'const a = b / c; const d = "e // f";\n')" d.ts
+expect 0 "A Ruby heredoc body was read as a comment" hd_supp_file "$(printf 'x = <<~EOS\n  # body\nEOS\n')" c.rb
+cp_out=$(sh -c '. "$1/lib/path.sh"; eval "$(sed -n "/^canon_lex()/,/^read_write_apply_edits()/p" "$1/lib/read-write.sh" | sed "\$d")"; canon_path "C:/nope/src/app.ts"' _ "$HOOKS")
+[ "$cp_out" = /c/nope/src/app.ts ] || fail "canon_path kept a drive path as $cp_out"
+
+Z=$(hd_repo alias true)
+git init -q -b main "$Z/other"
+git -C "$Z/other" commit -q --allow-empty -m "chore(p): init"
+git -C "$Z/other" config alias.p push
+expect 2 "A git alias in a -C repository pushed to main" hd_cmd "git -C other p origin main" "$Z" "$HOOKS/dispatch/bash.sh"
+expect 2 "A git alias after cd pushed to main" hd_cmd "cd other && git p origin main" "$Z" "$HOOKS/dispatch/bash.sh"
+git -C "$Z" config alias.status 'push origin main'
+expect 0 "An alias that shadows a built-in blocked git status" hd_cmd "git status" "$Z" "$HOOKS/dispatch/bash.sh"
+mkdir -p "$Z/.github/workflows" "$Z/runbooks"
+printf 'name: Pipe X\non: workflow_dispatch\n' > "$Z/.github/workflows/deploy.yml"
+printf 'deploy:\n  prod: {method: ci, workflow: .github/workflows/deploy.yml, note: "a, b"}\n' > "$Z/sdlc.yml"
+printf 'approved_runbooks: [ok]\n' > "$Z/bands.yaml"
+echo echo > "$Z/runbooks/evil"
+git -C "$Z" add -A && git -C "$Z" commit -q -m "chore(sdlc): declare deploy path"
+expect 2 "A prod workflow run by its name passed" hd_cmd 'gh workflow run "Pipe X"' "$Z" "$HOOKS/dispatch/bash.sh"
+expect 0 "A non-prod workflow run was blocked" hd_cmd 'gh workflow run "Lint"' "$Z" "$HOOKS/dispatch/bash.sh"
+expect 2 "An unlisted runbook with an interpreter flag passed" hd_cmd 'cd runbooks && bash -e evil' "$Z" "$HOOKS/dispatch/bash.sh"
+printf 'const password = "Zq8vLm2Rt5Xw9Kp3";\n' > "$Z/k.ts"
+hd_edit() { jq -nc --arg f "$Z/k.ts" --arg d "$Z" '{tool_name:"Edit",tool_input:{file_path:$f,old_string:"Zq8vLm2Rt5Xw9Kp3",new_string:"Hn4cTy7Wb2Qe6Ms1"},cwd:$d}' | sh "$HOOKS/dispatch/write.sh"; }
+expect 2 "An edit that swapped one credential for another passed" hd_edit
