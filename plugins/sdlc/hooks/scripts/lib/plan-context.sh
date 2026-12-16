@@ -20,6 +20,8 @@ incident_context() {
 
 accepted_plan() {
   accepted_commit=$(git -C "$top" log -1 --format=%H -G '^Accepted by:' -- "$change/plan.md" 2> /dev/null)
+  [ -n "${accepted:-}" ] && rm -f "$accepted"
+  accepted=
   [ -n "$accepted_commit" ] || return 1
   accepted=$(mktemp)
   git -C "$top" show "$accepted_commit:$change/plan.md" > "$accepted" 2> /dev/null || { rm -f "$accepted"; return 1; }
@@ -27,6 +29,8 @@ accepted_plan() {
   if grep -Ei "^$accepted_by_re" "$accepted" | grep -Eivq "^Accepted by:[[:space:]]*$placeholder_all([[:space:]]+on[[:space:]].*|[[:space:].,;:]*)\$"; then
     return 0
   fi
+  rm -f "$accepted"
+  accepted=
   return 1
 }
 
@@ -100,7 +104,7 @@ read_write_raw_check() {
   fi
   rwc_path=$(printf '%s' "$rwc_path" | tr '\\' '/')
   case "$rwc_path" in
-    /*) ;;
+    /*|[A-Za-z]:/*) ;;
     *) rwc_path="${rwc_cwd:-${CLAUDE_PROJECT_DIR:-$PWD}}/$rwc_path" ;;
   esac
   rwc_hops=0

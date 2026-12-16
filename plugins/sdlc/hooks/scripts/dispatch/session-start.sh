@@ -76,7 +76,7 @@ if [ "$ss_is_sdlc" = yes ]; then
 
   if command -v jq > /dev/null 2>&1; then
     ss_gdir=$(git -C "$ss_top" rev-parse --git-common-dir 2> /dev/null || git -C "$ss_top" rev-parse --git-dir 2> /dev/null || true)
-    case "$ss_gdir" in /*) ;; ?*) ss_gdir="$ss_top/$ss_gdir" ;; esac
+    case "$ss_gdir" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; ?*) ss_gdir="$ss_top/$ss_gdir" ;; esac
     if [ -n "$ss_gdir" ] && [ -f "$ss_gdir/sdlc-grant.json" ]; then
       ss_now=$(date +%s 2> /dev/null) || ss_now=
       if [ -n "$ss_now" ]; then

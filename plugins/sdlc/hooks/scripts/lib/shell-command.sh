@@ -56,7 +56,7 @@ shell_command_read() {
   cmd=${cmd//\`\`/}
   cmd=${cmd//\'\'/}
   cmd=${cmd//\"\"/}
-  cmd=$(printf '%s' "$cmd" | perl -pe 's{(^|[\s;&|(`{/])(["\x27]?)(git|gh)\2(?=[\s;&|)}]|$)}{$1\L$3}gi')
+  cmd=$(printf '%s' "$cmd" | perl -pe 's{(^|[\s;&|(`{/])(["\x27]?)(git|gh)\2(?=[\s;&|)}]|$)}{$1\L$3}gi; s{(^|[\s;&|(`{/])g(["\x27\\]*)i(["\x27\\]*)t(?=[\s;&|)}]|$)}{length($2.$3) ? "$1git" : $&}gie; s{(^|[\s;&|(`{/])g(["\x27\\]+)h(?=[\s;&|)}]|$)}{$1gh}gi')
   [ -d "$cwd" ] || cwd=$(pwd)
   cmd=$(shell_expand_aliases "$cmd" "$cwd")
   case "$cmd" in
@@ -316,7 +316,7 @@ shell_is_sdlc_repo_dir() {
 
 shell_resolve_dir() {
   case "$1" in
-    /*) printf '%s' "$1" ;;
+    /*|[A-Za-z]:/*|[A-Za-z]:\\*) printf '%s' "$1" ;;
     '~'*) printf '%s' "$HOME${1#\~}" ;;
     *) printf '%s' "$2/$1" ;;
   esac
@@ -443,7 +443,7 @@ EOF
     [ "$srt_make" = yes ] && case "$srt_w" in --file=*|--makefile=*) srt_w=${srt_w#*=}; srt_is_script=yes ;; esac
     case "$srt_prev" in ''|*\;|*\&|*\||*\(|\{|*=*|env|sudo|time|nohup|exec|command|nice|xargs|then|do|else|!) case "$srt_w" in ./*|../*|/*) srt_is_script=yes ;; esac ;; esac
     if [ "$srt_is_script" = yes ]; then
-      case "$srt_w" in /*) srt_path=$srt_w ;; *) srt_path=$srt_dir/$srt_w ;; esac
+      case "$srt_w" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) srt_path=$srt_w ;; *) srt_path=$srt_dir/$srt_w ;; esac
       if [ -f "$srt_path" ] && [ "$(wc -c < "$srt_path" 2> /dev/null || echo 0)" -lt 500000 ]; then shell_makefile_text "$srt_path" 0; fi
     fi
     srt_prev=$srt_w
@@ -481,7 +481,7 @@ shell_guard_write() {
   if printf '%s' "$sgw_clean" | grep -Eq '(^|[ ;&|(])(git +([^ ]+ +)*(apply|am)|patch)( |$)'; then
     set -f
     for sgw_w in $sgw_clean; do
-      case "$sgw_w" in /*) sgw_p=$sgw_w ;; *) sgw_p=${cwd:-.}/$sgw_w ;; esac
+      case "$sgw_w" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) sgw_p=$sgw_w ;; *) sgw_p=${cwd:-.}/$sgw_w ;; esac
       [ -f "$sgw_p" ] || continue
       sgw_clean="$sgw_clean $(grep -E '^(diff --git|\+\+\+|---|rename to|copy to) ' "$sgw_p" 2> /dev/null | head -n 200 | tr '\n' ' ')"
     done

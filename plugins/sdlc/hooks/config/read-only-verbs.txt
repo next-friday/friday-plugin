@@ -4,7 +4,7 @@ bat_flag=--pager
 kubectl_read= (get|describe|diff|logs|top|explain|api-resources|api-versions|version|cluster-info|events|view|get-contexts|current-context) 
 kubectl_write= (apply|create|delete|patch|replace|scale|rollout|set|edit|label|annotate|exec|run|cp|drain|cordon|uncordon|taint|expose|autoscale|debug|attach|port-forward|proxy|use-context|set-context) 
 helm_read= (list|ls|status|history|get|show|template|search|lint|version|env|verify) 
-helm_write= (install|upgrade|uninstall|rollback|delete|push|plugin|repo|registry|test|--post-renderer) 
+helm_write= (install|upgrade|uninstall|rollback|delete|push|plugin|repo|registry|test|--post-renderer(=[^ ]*)?) 
 docker_read= (ps|logs|images|inspect|version|info|top|stats|port|history) 
 docker_write= (run|push|exec|rm|rmi|stop|kill|compose|service|stack|deploy|build|tag|start|restart|cp|update|context) 
 terraform_read= (plan|show|output|validate|fmt|version|providers|graph) 

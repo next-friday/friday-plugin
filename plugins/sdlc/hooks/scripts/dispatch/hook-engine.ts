@@ -1225,7 +1225,7 @@ function isSegmentReadOnly(seg: string): boolean {
   }
   const checkCli = (readSet: Set<string>, writeSet: Set<string>): boolean => {
     const lowerArgs = rest.map((t) => t.toLowerCase());
-    if (lowerArgs.some((t) => writeSet.has(t))) return false;
+    if (lowerArgs.some((t) => writeSet.has(t) || (writeSet.has('--post-renderer') && t.startsWith('--post-renderer=')))) return false;
     let skip = false;
     let sub = '';
     for (const a of lowerArgs) {
@@ -1322,15 +1322,42 @@ function parseGitSubcommand(toks: string[]): { sub: string; subIdx: number; glob
 
 function extractSdlcProdTargetsFromText(src: string): string[] {
   const targets: string[] = [];
+  const add = (key: string, value: string) => {
+    let v = value.trim().replace(/^["']|["']$/g, '');
+    if (key.toLowerCase() === 'workflow') v = path.posix.basename(toPosix(v));
+    if (v && !v.startsWith('<') && !/^[>|][+-]?$/.test(v)) targets.push(v.toLowerCase());
+  };
   const lines = String(src || '').split(/\r?\n/);
   let inProd = false;
   let pIndent = 0;
-  for (const raw of lines) {
+  let blockKey = '';
+  let blockIndent = 0;
+  let held: string[] = [];
+  const flush = () => {
+    if (blockKey && held.length) add(blockKey, held.join(' '));
+    blockKey = '';
+    held = [];
+  };
+  for (const line of lines) {
+    const raw = line.replace(/\t/g, '  ');
     if (!raw.trim() || /^\s*#/.test(raw)) continue;
     const ind = raw.search(/\S/);
+    if (blockKey) {
+      if (ind > blockIndent) { held.push(raw.trim()); continue; }
+      flush();
+    }
     const trimmed = raw.trim().replace(/\s+#.*$/, '');
     if (inProd && ind <= pIndent) inProd = false;
-    if (/^(prod|production)\s*:/i.test(trimmed)) {
+    const prod = trimmed.match(/^(prod|production)\s*:\s*(.*)$/i);
+    if (prod) {
+      const flow = prod[2].match(/^\{(.*)\}$/);
+      if (flow) {
+        for (const part of flow[1].split(',')) {
+          const kv = part.match(/^\s*(command|workflow)\s*:\s*(.+)$/i);
+          if (kv) add(kv[1], kv[2]);
+        }
+        continue;
+      }
       inProd = true;
       pIndent = ind;
       continue;
@@ -1338,11 +1365,16 @@ function extractSdlcProdTargetsFromText(src: string): string[] {
     if (!inProd) continue;
     const m = trimmed.match(/^(command|workflow)\s*:\s*(.+)$/i);
     if (m) {
-      let v = m[2].trim().replace(/^["']|["']$/g, '');
-      if (m[1].toLowerCase() === 'workflow') v = path.posix.basename(toPosix(v));
-      if (v && !v.startsWith('<')) targets.push(v.toLowerCase());
+      if (/^[>|][+-]?$/.test(m[2].trim())) {
+        blockKey = m[1];
+        blockIndent = ind;
+        held = [];
+        continue;
+      }
+      add(m[1], m[2]);
     }
   }
+  flush();
   return targets;
 }
 
@@ -1363,7 +1395,7 @@ function extractApprovedRunbooks(text: string): string[] {
     if (/^\s*#/.test(raw)) continue;
     const m = raw.match(/^\s*approved_runbooks\s*:\s*(.*)$/);
     if (m) {
-      const rest = m[1].replace(/^\s*\[|\]\s*$/g, '').trim();
+      const rest = m[1].replace(/\s+#.*$/, '').replace(/^\s*\[|\]\s*$/g, '').trim();
       if (rest) {
         for (const item of rest.split(',')) {
           const clean = item.trim().replace(/^["']|["']$/g, '');
@@ -1756,10 +1788,10 @@ export function runBash(raw: string): number {
     if (/(^|[^a-z0-9_.-])gh\s+alias(\s|$)/i.test(cleanSeg)) {
       return blockBash(cmd, 'gh alias can hide a merge or an approval.', 'Run the gh command by its own name.');
     }
-    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*(\/merge|merges|git\/refs)/i.test(cleanSeg) || (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*(\/contents\/|\/branches\/|\/rulesets|\/deployments|\/releases|\/dispatches)/i.test(cleanSeg) && /\s(--input|-[fF]\S*|--field|--raw-field|-X|--method)(\s|=|$)/.test(cleanSeg))) {
+    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*(\/merge|merges|git\/refs)/i.test(cleanSeg) || (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*(\/contents\/|\/branches\/|\/rulesets|\/deployments|\/releases|\/dispatches)/i.test(cleanSeg) && /\s(--input|-[fF]\S*|--field|--raw-field|-X\S*|--method)(\s|=|$)/.test(cleanSeg))) {
       return blockBash(cmd, 'The gh api call modifies protected GitHub resources or merges/approves a pull request.', 'Leave merges, reviews, releases, and rulesets to the code owner or release manager.', RETRY_PERSON);
     }
-    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/reviews/i.test(cleanSeg) && /(--input|-[fF]\S*|--field|--raw-field|-X|--method|\bapprove\b)/i.test(cleanSeg)) {
+    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/reviews/i.test(cleanSeg) && /(--input|-[fF]\S*|--field|--raw-field|-X\S*|--method|\bapprove\b)/i.test(cleanSeg)) {
       return blockBash(cmd, 'The gh api call writes or approves a pull request review.', 'Leave the review to the code owner. Post findings with `gh pr comment`.', RETRY_PERSON);
     }
     if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\bgraphql\b/i.test(cleanSeg)) {
@@ -1767,11 +1799,14 @@ export function runBash(raw: string): number {
         return blockBash(cmd, 'The gh api graphql call reads its query from a file or variable, so the hook cannot check what it changes.', 'Write the query inline. The code owner merges and approves.');
       }
       if (/\bmutation\b/i.test(cleanSeg)) {
-        const mutMatch = cleanSeg.match(/mutation(?:\s+\w+)?(?:\s*\([^)]*\))?\s*\{([\s\S]*)/i);
         const calls: string[] = [];
+        const mutations = [...cleanSeg.matchAll(/mutation(?:\s+\w+)?(?:\s*\([^)]*\))?\s*\{/gi)];
+        if (mutations.length === 0) calls.push('');
+        for (const mut of mutations) {
+        const before = calls.length;
         let depth = 1;
         let paren = 0;
-        for (const m of (mutMatch ? mutMatch[1] : '').matchAll(/("(?:\\.|[^"\\])*")|(\()|(\))|(\{)|(\})|(\.\.\.)|([A-Za-z_]\w*)(?:\s*:\s*([A-Za-z_]\w*))?|[\s\S]/g)) {
+        for (const m of cleanSeg.slice((mut.index ?? 0) + mut[0].length).matchAll(/("(?:\\.|[^"\\])*")|(\()|(\))|(\{)|(\})|(\.\.\.)|([A-Za-z_]\w*)(?:\s*:\s*([A-Za-z_]\w*))?|[\s\S]/g)) {
           if (m[2]) paren++;
           else if (m[3]) paren--;
           else if (paren > 0 || m[1]) continue;
@@ -1779,6 +1814,8 @@ export function runBash(raw: string): number {
           else if (m[5]) { depth--; if (depth === 0) break; }
           else if (m[6] && depth === 1) calls.push('...');
           else if (m[7] && depth === 1) calls.push((m[8] || m[7]).toLowerCase());
+        }
+        if (calls.length === before) calls.push('');
         }
         if (calls.length === 0 || calls.some((c) => c !== 'resolvereviewthread')) {
           return blockBash(cmd, 'The gh api call runs a GraphQL mutation other than resolveReviewThread.', 'Run only resolveReviewThread as the mutation, or leave the step to the code owner.');
@@ -1875,6 +1912,11 @@ export function runBash(raw: string): number {
       if (refspecs.length === 0 && !g.args.includes('--tags')) {
         if (!curBranch || defaultSet.has(curBranch.toLowerCase())) {
           return blockBash(cmd, `The push targets the default branch ${curBranch || 'HEAD'}.`, 'Run `git push -u origin <slug>` from a feature branch.');
+        }
+        const pushTo = segTop ? runGit(segTop, ['rev-parse', '--abbrev-ref', '@{push}']).out.trim() : '';
+        const pushBranch = pushTo.includes('/') ? pushTo.slice(pushTo.indexOf('/') + 1) : pushTo;
+        if (pushBranch && defaultSet.has(pushBranch.toLowerCase())) {
+          return blockBash(cmd, `The push targets the default branch ${pushBranch}.`, 'Run `git push -u origin <slug>` from a feature branch.');
         }
       }
       for (const spec of refspecs) {
@@ -1989,6 +2031,15 @@ export function runBash(raw: string): number {
         const hasAddAll = g.args.some((a) => a === '-a' || a === '--all' || /^-[a-zA-Z]*a[a-zA-Z]*$/.test(a)) || scanSegs.some((s) => /\bgit\b.*\b(add|stage|mv|rm)\b/.test(unquoteToken(s)) && /\s(-[A-Za-z]*[Au][A-Za-z]*|--all|--update|\.|:\/|\*\S*)(\s|$)/.test(unquoteToken(s)));
         for (const s of scanSegs) {
           const ag = parseGitSubcommand(tokenizeSimple(s));
+          if (ag && ['rm', 'mv'].includes(ag.sub)) {
+            for (const a of ag.args) {
+              if (a.startsWith('-')) continue;
+              const listed = runGit(segTop, ['-c', 'core.quotePath=false', 'ls-files', '--full-name', '--', a]).out.split(/\r?\n/).filter(Boolean);
+              if (listed.length) for (const f of listed) pathSet.add(f);
+              else pathSet.add(toPosix(a).replace(/^\.\//, ''));
+            }
+            continue;
+          }
           if (!ag || !['add', 'stage'].includes(ag.sub)) continue;
           for (const a of ag.args) if (!a.startsWith('-')) for (const f of runGit(segTop, ['-c', 'core.quotePath=false', 'ls-files', '--full-name', '-m', '-o', '-d', '--', a]).out.split(/\r?\n/).filter(Boolean)) pathSet.add(f);
         }
@@ -2076,7 +2127,7 @@ export function runBash(raw: string): number {
                 const line = read(name).split(/\r?\n/).find((l) => {
                   return !fenceLine(fence, l) && !fence.mark && l.startsWith('- Check:');
                 });
-                if (line && !line.includes('<')) return line;
+                if (line && !line.replace(/^- Check:\s*/, '').startsWith('<')) return line;
               }
               return '';
             };
@@ -2152,7 +2203,8 @@ export function runBash(raw: string): number {
             const planInCommit = files.some((f) => f.toLowerCase() === planRel.toLowerCase());
             const stagedPlan = planInCommit ? runGit(segTop, ['show', `:${planRel}`]).out : '';
             const wtPlan = path.join(segTop, changeDir, 'plan.md');
-            const extraPlanText = planInCommit ? (stagedPlan || (fs.existsSync(wtPlan) ? fs.readFileSync(wtPlan, 'utf8') : '')) : '';
+            const planUnstaged = planInCommit && runGit(segTop, ['diff', '--cached', '--quiet', '--', planRel]).ok && fs.existsSync(wtPlan);
+            const extraPlanText = planInCommit ? (planUnstaged ? fs.readFileSync(wtPlan, 'utf8') : (stagedPlan || (fs.existsSync(wtPlan) ? fs.readFileSync(wtPlan, 'utf8') : ''))) : '';
             const listed = [...new Set([...extractPlanFiles(acc.text), ...(extraPlanText ? extractPlanFiles(extraPlanText) : [])])];
             for (const f of files) {
               if (f.startsWith(`${changeDir}/`) && f.toLowerCase().endsWith('.md')) continue;
@@ -2256,7 +2308,7 @@ export function runMcp(raw: string): number {
   const tool = String(payload.tool_name || '');
   if (!/^mcp__.+__.+/.test(tool)) return 0;
   const camel = (t: string) => t.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
-  const action = camel(tool.slice(tool.lastIndexOf('__') + 2));
+  const action = camel(tool.slice(tool.lastIndexOf('__') + 2)).replace(/-/g, '_');
   if (/^(list|get|describe|read|search|show|fetch|view)([^a-z]|$)/.test(action) && !/_(release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch|sync|run|trigger|execute|migrate|invoke|terminate|rollback|runbook)(s|ed)?(_|$)/.test(action)) return 0;
   const isRunbook = /rollback|runbook/.test(action);
   const isRelease = !isRunbook && /release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch|sync|run|trigger|execute|migrate|invoke|terminate/.test(action);

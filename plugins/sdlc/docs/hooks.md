@@ -7,6 +7,7 @@ One `SessionStart` hook (`dispatch/session-start.sh` on `startup|resume|compact`
 Those two dispatchers route each tool event through all eighteen checks with no Node.js dependency.
 `dispatch/mcp.sh` matches `mcp__.*` and runs the production gate on those tool calls.
 When `SDLC_HOOK_ENGINE=ts` is set, those dispatchers delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts` (requiring Node.js >= 22.18, with no `jq` required).
+The TypeScript engine checks fewer file formats than the shell engine. It does not check the `Skills applied:` line, and it checks fewer `bands.yaml` keys, such as `sigma` and `window`. The shell engine is the default and the reference for those format checks.
 The gate (`process/gate.sh`), the suppression gate (`process/suppression.pl`), and the `Stop` hook still run under `bash` and `perl`, so every engine needs them.
 On native Windows without Git Bash, Claude Code runs hooks in PowerShell.
 The `sh`, `bash`, and `perl` commands in `hooks.json` cannot start there, so the hooks with `onFailure: block` block every `Bash`, `mcp__.*`, and file-write call until Git Bash and `perl` are on `PATH`.

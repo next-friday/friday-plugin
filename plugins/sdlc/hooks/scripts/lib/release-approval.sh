@@ -2,7 +2,7 @@ release_approval() {
   ra=$(printf '%s' "${RELEASE_APPROVAL:-}" | tr 'A-F' 'a-f')
   if [ -z "$ra" ] && command -v jq > /dev/null 2>&1; then
     ra_gitdir=$(git -C "$1" rev-parse --git-common-dir 2> /dev/null || git -C "$1" rev-parse --git-dir 2> /dev/null || true)
-    case "$ra_gitdir" in /*) ;; ?*) ra_gitdir="$1/$ra_gitdir" ;; esac
+    case "$ra_gitdir" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; ?*) ra_gitdir="$1/$ra_gitdir" ;; esac
     if [ -n "$ra_gitdir" ] && [ -f "$ra_gitdir/sdlc-grant.json" ]; then
       ra_now=$(date +%s 2> /dev/null) || ra_now=
       if [ -n "$ra_now" ]; then

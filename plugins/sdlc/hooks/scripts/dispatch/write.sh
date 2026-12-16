@@ -50,7 +50,7 @@ EOF
 
 path=$(printf '%s' "$given_path" | tr '\\' '/')
 case "$path" in
-  /*) ;;
+  /*|[A-Za-z]:/*) ;;
   *) path="${base_dir:-${CLAUDE_PROJECT_DIR:-$PWD}}/$path" ;;
 esac
 path=$(canon_path "$path")

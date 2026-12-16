@@ -34,11 +34,17 @@ other_repo() {
 }
 
 default_base() {
-  git -C "$1" symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null || printf 'origin/main'
+  git -C "$1" symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null && return 0
+  for db_name in "$(git -C "$1" config init.defaultBranch 2> /dev/null)" main master trunk; do
+    [ -n "$db_name" ] || continue
+    git -C "$1" rev-parse -q --verify "refs/remotes/origin/$db_name^{commit}" > /dev/null 2>&1 && { printf 'origin/%s' "$db_name"; return 0; }
+  done
+  return 1
 }
 
 remote_commit() {
-  rc_sha=$(GIT_TERMINAL_PROMPT=0 git -C "$1" ls-remote origin "$2" 2> /dev/null | awk 'NR == 1 { print $1 }')
+  rc_out=$(GIT_TERMINAL_PROMPT=0 git -C "$1" ls-remote origin "$2" 2> /dev/null) || return 3
+  rc_sha=$(printf '%s\n' "$rc_out" | awk 'NR == 1 { print $1 }')
   [ -n "$rc_sha" ] || return 1
   git -C "$1" cat-file -e "$rc_sha^{commit}" 2> /dev/null || GIT_TERMINAL_PROMPT=0 git -C "$1" fetch -q origin "$2" 2> /dev/null
   git -C "$1" cat-file -e "$rc_sha^{commit}" 2> /dev/null || return 2
@@ -48,10 +54,19 @@ remote_commit() {
 send_base() {
   gb_base=$(remote_commit "$1" HEAD)
   gb_rc=$?
-  [ "$gb_rc" -ne 1 ] || gb_base=$(default_base "$1")
+  if [ "$gb_rc" -eq 1 ] || [ "$gb_rc" -eq 3 ]; then
+    if gb_base=$(default_base "$1"); then
+      gb_rc=1
+    elif [ "$gb_rc" -eq 1 ]; then
+      gb_rc=4
+    else
+      gb_rc=2
+    fi
+  fi
 }
 gate_suppression() {
   [ "$gb_rc" -ne 2 ] || block "$2" "The hook cannot read the default branch of origin." "Run \`git fetch origin\`, then run the command again."
+  [ "$gb_rc" -ne 4 ] || return 0
   gp_found=$(perl "$root/process/suppression.pl" --diff "$gb_base" "$1" 2> /dev/null)
   gp_status=$?
   gp_branch=$(git -C "$1" symbolic-ref -q --short HEAD 2> /dev/null)
@@ -59,6 +74,7 @@ gate_suppression() {
     gp_found=$(perl "$root/process/suppression.pl" --diff "$gp_sent" "$1" 2> /dev/null)
     gp_status=$?
   fi
+  [ $gp_status -eq 0 ] || [ $gp_status -eq 1 ] || block "$2" "The suppression check could not run (exit $gp_status)." "Make sure perl and git work in this repository, run \`git fetch origin\`, then run the command again."
   [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "When the suppression is right, stop and tell the person why. Give the person one command, \`git push -u origin $gp_branch\`. After that push, this gate passes."
 }
 

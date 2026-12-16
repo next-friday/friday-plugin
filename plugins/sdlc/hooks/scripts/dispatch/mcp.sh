@@ -31,7 +31,7 @@ if command -v jq > /dev/null 2>&1 && printf '%s' "$input" | jq -e 'type == "obje
     mcp__*__*) ;;
     *) exit 0 ;;
   esac
-  action=$(printf '%s' "${tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr 'A-Z' 'a-z')
+  action=$(printf '%s' "${tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr 'A-Z-' 'a-z_')
   printf '%s' "$action" | grep -Eq '^(list|get|describe|read|search|show|fetch|view)([^a-z]|$)' && ! printf '%s' "$action" | grep -Eq "_($md_verbs)(s|ed)?(_|$)" && exit 0
   hay=$(printf '%s' "$input" | jq -r '[.tool_name // "", (.tool_input // {} | tostring)] | join(" ")' 2> /dev/null)
   cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2> /dev/null)

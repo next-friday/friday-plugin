@@ -78,7 +78,7 @@ EOF
   [ -n "$given_path" ] || exit 0
   path=$(printf '%s' "$given_path" | tr '\\' '/')
   case "$path" in
-    /*) ;;
+    /*|[A-Za-z]:/*) ;;
     *) path="${base_dir:-${CLAUDE_PROJECT_DIR:-$PWD}}/$path" ;;
   esac
   if [ -n "${RW_ONLY_BASE:-}" ] && [ ! -L "$path" ]; then
@@ -167,7 +167,7 @@ canon_path() {
     cn_hops=0
     while [ -L "$cn_path" ] && [ "$cn_hops" -lt 10 ]; do
       cn_target=$(readlink "$cn_path")
-      case "$cn_target" in /*) ;; *) cn_target="$(dirname "$cn_path")/$cn_target" ;; esac
+      case "$cn_target" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; *) cn_target="$(dirname "$cn_path")/$cn_target" ;; esac
       cn_path=$(canon_lex "$cn_target")
       cn_hops=$((cn_hops + 1))
     done

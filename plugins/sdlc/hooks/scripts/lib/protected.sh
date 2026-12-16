@@ -62,7 +62,7 @@ EOF
   pm_id=$(printf '%s' "${CHANGE_TICKET:-}" | tr '\n\r\t' '   ' | sed -E 's/^ +//; s/ +$//')
   if [ -z "$pm_id" ] && command -v jq > /dev/null 2>&1; then
     pm_gitdir=$(git -C "$pm_top" rev-parse --git-common-dir 2> /dev/null || git -C "$pm_top" rev-parse --git-dir 2> /dev/null || true)
-    case "$pm_gitdir" in /*) ;; ?*) pm_gitdir="$pm_top/$pm_gitdir" ;; esac
+    case "$pm_gitdir" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; ?*) pm_gitdir="$pm_top/$pm_gitdir" ;; esac
     if [ -n "$pm_gitdir" ] && [ -f "$pm_gitdir/sdlc-grant.json" ]; then
       pm_branch=$(git -C "$pm_top" symbolic-ref --short HEAD 2> /dev/null || true)
       pm_now=$(date +%s 2> /dev/null) || pm_now=

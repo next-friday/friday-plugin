@@ -44,8 +44,8 @@ if seg_has '(gh|push|merge|review|alias|remote|config|branch|send-pack|receive-p
   if seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*mutation'; then
     printf '%s' "$scan" | perl -0777 -ne '
       my $ok = 0;
-      while (/mutation(?:\s+\w+)?(?:\s*\([^)]*\))?\s*\{(.*)/gsi) {
-        my $rest = $1;
+      while (/mutation(?:\s+\w+)?(?:\s*\([^)]*\))?\s*\{/gsi) {
+        my $rest = substr($_, pos());
         my @calls;
         my ($d, $p) = (1, 0);
         while ($rest =~ /\G(?:("(?:\\.|[^"\\])*")|(\()|(\))|(\{)|(\})|(\.\.\.)|([A-Za-z_]\w*)(?:\s*:\s*([A-Za-z_]\w*))?|.)/gcs) {
@@ -58,10 +58,10 @@ if seg_has '(gh|push|merge|review|alias|remote|config|branch|send-pack|receive-p
       exit($ok ? 0 : 1);
     ' || block "The gh api call runs a GraphQL mutation other than resolveReviewThread, and the mutation can merge, approve, or move a branch. The code owner decides those." "Run only resolveReviewThread as the mutation, or leave the step to the code owner." "$retry_person"
   fi
-  seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*reviews.* (--input|-[fF][^ ]*|--field|--raw-field|-x|--method)( |=|$)|(^|[^a-z0-9_.-])gh( +[^ ]+)* +api( .*)? (--input|-[fF][^ ]*|--field|--raw-field|-x|--method)( |=).*reviews' && block "The gh api call writes a pull request review. Only the code owner approves pull requests." "Leave the review to the code owner. Post findings with \`gh pr comment\`." "$retry_person"
+  seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*reviews.* (--input|-[fF][^ ]*|--field|--raw-field|-x[^ ]*|--method)( |=|$)|(^|[^a-z0-9_.-])gh( +[^ ]+)* +api( .*)? (--input|-[fF][^ ]*|--field|--raw-field|-x[^ ]*|--method)( |=).*reviews' && block "The gh api call writes a pull request review. Only the code owner approves pull requests." "Leave the review to the code owner. Post findings with \`gh pr comment\`." "$retry_person"
   seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*(reviews.*approve|approve.*reviews)' && block "The gh api call approves a pull request. The code owner approves." "Leave the review to the code owner." "$retry_person"
   printf '%s\n' "$scan" | tr 'A-Z' 'a-z' | sed -E "s/'[^']*'/Q/g" | grep -Eq '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api [^;&|]*graphql[^;&|]*([$`@]|--input)|(^|[^a-z0-9_.-])gh( +[^ ]+)* +api [^;&|]*([$`@]|--input)[^;&|]*graphql' && block "The gh api graphql call reads its query from a file, so the hook cannot check what it changes." "Write the query inline. The code owner merges and approves."
-  seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*(/contents/|/branches/|/rulesets|/deployments|/releases|/actions/workflows/[^ ]+/dispatches).* (--input|-[fF][^ ]*|--field|--raw-field|-x|--method)( |=|$)|(^|[^a-z0-9_.-])gh( +[^ ]+)* +api( .*)? (--input|-[fF][^ ]*|--field|--raw-field|-x|--method)( |=).*(/contents/|/branches/|/rulesets|/deployments|/releases|/actions/workflows/[^ ]+/dispatches)' && block "The gh api call writes a file, a branch rule, a deployment, a release, or a workflow dispatch through the GitHub API." "Commit with git on the branch <slug>, and push with \`git push -u origin <slug>\`. Leave releases and rulesets to the engineer or the release manager." "$retry_person"
+  seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*(/contents/|/branches/|/rulesets|/deployments|/releases|/actions/workflows/[^ ]+/dispatches).* (--input|-[fF][^ ]*|--field|--raw-field|-x[^ ]*|--method)( |=|$)|(^|[^a-z0-9_.-])gh( +[^ ]+)* +api( .*)? (--input|-[fF][^ ]*|--field|--raw-field|-x[^ ]*|--method)( |=).*(/contents/|/branches/|/rulesets|/deployments|/releases|/actions/workflows/[^ ]+/dispatches)' && block "The gh api call writes a file, a branch rule, a deployment, a release, or a workflow dispatch through the GitHub API." "Commit with git on the branch <slug>, and push with \`git push -u origin <slug>\`. Leave releases and rulesets to the engineer or the release manager." "$retry_person"
   printf '%s\n' "$scan" | tr -d "'\"\\\\" | tr 'A-Z' 'a-z' | grep -Eq '(^|[^a-z0-9_.-])(curl|wget|http|https|node|python3?|ruby|perl|php)([^;&|\n]*)api\.github\.com[^;&|\n]*(merge|git/refs|reviews|graphql|/contents/|/branches/|/rulesets|/deployments|/releases|/actions/workflows/[^ ]+/dispatches)' && block "The request merges, approves, deploys, or moves a branch through the GitHub API. The code owner merges." "" "$retry_person"
   seg_has '(^|[^a-z0-9_.-])git( +[^ ]+)* +(send-pack|http-push)( |$)' && block "git send-pack and git http-push update remote branches without the push checks."
   seg_has '(^|[^a-z0-9_.-])git( +[^ ]+)* +subtree( +[^ ]+)* +push( |$)' && block "git subtree push updates a remote branch without the push checks."

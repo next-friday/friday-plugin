@@ -28,7 +28,7 @@ my $eslint_files = qr{\.(?:[cm]?[jt]sx?|vue|svelte|astro)$};
 my $markup_files = qr{\.(?:vue|svelte|astro)$};
 
 sub comments {
-  my ($text, $hash, $markup) = @_;
+  my ($text, $hash, $markup, $shell, $python) = @_;
   my @found;
   pos($text) = 0;
   my $len = length $text;
@@ -39,7 +39,7 @@ sub comments {
     elsif ($markup && $text =~ m{\G(<!--.*?(?:-->|\z))}gcs) { $body = $1 }
     elsif ($hash && $text =~ m{\G#}gc) {
       my $before = $start ? substr($text, $start - 1, 1) : "\n";
-      next unless $before =~ /[\s;&|]/;
+      next if $shell && $before !~ /[\s;&|]/;
       $text =~ m{\G([^\n]*)}gc;
       next if $start == 0 && substr($1, 0, 1) eq '!';
       $body = "#$1";
@@ -49,15 +49,16 @@ sub comments {
       $text =~ m{\G.*?(?:\Q$quote\E|\z)}gcs;
       next;
     }
-    elsif ($hash && $text =~ m{\G<<[-~]?[ \t]*(['"]?)([A-Za-z_]\w*)\1}gc) {
+    elsif ($hash && !$python && ($shell ? $text =~ m{\G<<[-~]?[ \t]*(['"]?)([A-Za-z_]\w*)\1}gc : $text =~ m{\G<<[-~]?(['"]?)([A-Z_][A-Z0-9_]*)\1(?!\w)}gc)) {
       my $tag = $2;
       $text =~ m{\G.*?\n[ \t]*\Q$tag\E[ \t]*(?:\n|\z)}gcs or pos($text) = $len;
       next;
     }
     elsif ($text =~ m{\G\\.}gcs) { next }
-    elsif ($text =~ m{\G"(?:[^"\\]|\\.)*(?:"|\z)}gcs) { next }
+    elsif (!$hash && $text =~ m{\G"(?:[^"\\\n]|\\.)*(?:"|(?=\n)|\z)}gcs) { next }
+    elsif ($hash && $text =~ m{\G"(?:[^"\\]|\\.)*(?:"|\z)}gcs) { next }
     elsif ($hash && $text =~ m{\G'(?:[^'\\]|\\.)*(?:'|\z)}gcs) { next }
-    elsif ($text =~ m{\G'(?:[^'\\\n]|\\.)*(?:'|(?=\n)|\z)}gcs) { next }
+    elsif ($text =~ m{\G'(?:[^'\\\n]|\\.)*'}gcs) { next }
     elsif (!$hash && $text =~ m{\G`(?:[^`\\]|\\.)*(?:`|\z)}gcs) { next }
     elsif ($text =~ m{\G[^/#"'`<\\]+}gc) { next }
     else { $text =~ m{\G.}gcs; next }
@@ -87,13 +88,15 @@ sub new_comments {
   my $hash = $path =~ $hash_files;
   return () unless $hash || $path =~ $slash_files;
   my $markup = $path =~ $markup_files;
+  my $shell = $path =~ m{\.(?:sh|bash|zsh)$};
+  my $python = $path =~ m{\.py$};
   my $eslint = $path =~ $eslint_files;
   my $jsdoc = $config =~ m{require-jsdoc['"]?\s*[:,]\s*\[?\s*(?!['"]?off\b|0\b)} || $config =~ m{plugin:jsdoc/|jsdoc\.configs\b|jsdoc[^\n]{0,40}recommended};
   my $header = $config =~ m{header/header|headers/header-format|notice/notice|license-header/};
   my %seen;
-  $seen{ join ' ', split ' ', $_->{body} }++ for comments($old, $hash, $markup);
+  $seen{ join ' ', split ' ', $_->{body} }++ for comments($old, $hash, $markup, $shell, $python);
   my @found;
-  for my $note (comments($new, $hash, $markup)) {
+  for my $note (comments($new, $hash, $markup, $shell, $python)) {
     my $key = join ' ', split ' ', $note->{body};
     if ($seen{$key}) { $seen{$key}--; next }
     my $inner = $note->{body};
@@ -148,7 +151,7 @@ if (@ARGV && $ARGV[0] eq '--diff') {
   my (undef, $base, $top) = @ARGV;
   open my $list, '-|', 'git', '-C', $top, '-c', 'core.quotepath=false', 'diff', '--name-status', '--diff-filter=AMR', '-M', "$base...HEAD" or exit 0;
   my @changes = <$list>;
-  close $list;
+  close $list or exit 3;
   exit 0 unless @changes;
   open my $ancestor, '-|', 'git', '-C', $top, 'merge-base', $base, 'HEAD' or exit 0;
   chomp(my $from = <$ancestor> // '');
@@ -180,6 +183,8 @@ exit 0 unless ref($data->{tool_input}) eq 'HASH';
 my $tool = $data->{tool_input};
 my $path = $tool->{file_path} // $tool->{notebook_path} // $tool->{target_notebook} // '';
 exit 0 unless length $path;
+$path =~ s{\\}{/}g;
+$data->{cwd} =~ s{\\}{/}g if defined $data->{cwd};
 $path = ($data->{cwd} // '.') . "/$path" unless $path =~ m{^(?:/|[A-Za-z]:)};
 $path =~ s{/\.(?=/)}{}g;
 1 while $path =~ s{/(?!\.\.(?:/|$))[^/]+/\.\.(?=/|$)}{};

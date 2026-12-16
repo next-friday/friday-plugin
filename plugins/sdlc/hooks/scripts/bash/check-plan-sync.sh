@@ -483,6 +483,7 @@ EOF
   outside=
   tests=
   test_outside=
+  [ -n "${plan_file:-}" ] && [ "$plan_file" != "${accepted:-}" ] && rm -f "$plan_file"
   plan_file=
   if ! accepted_plan; then
     plan_file=$accepted
