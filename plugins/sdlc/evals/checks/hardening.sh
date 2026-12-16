@@ -308,3 +308,32 @@ if (cd "$T6" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "ve
 
 O=$(hd_repo stop2 true)
 expect 0 "A reply that quotes the person's step was blocked" hd_stop 'You still need to run /sdlc:review.'
+
+X=$(hd_repo audit true)
+expect 2 "A second GraphQL mutation hid a merge" hd_cmd "gh api graphql -f x='mutation { resolveReviewThread }' -f query='mutation { mergePullRequest(input:{pullRequestId:\"1\"}) { clientMutationId } }'" "$X" "$HOOKS/dispatch/bash.sh"
+expect 0 "Two resolveReviewThread mutations were blocked" hd_cmd "gh api graphql -f x='mutation { resolveReviewThread }' -f y='mutation { resolveReviewThread }'" "$X" "$HOOKS/dispatch/bash.sh"
+expect 2 "A mixed-case split git pushed to main" hd_cmd "G'i't push origin main" "$X" "$HOOKS/dispatch/bash.sh"
+expect 0 "A quoted git push inside echo was blocked" hd_cmd 'echo "git push --force origin main"' "$X" "$HOOKS/dispatch/bash.sh"
+expect 2 "An attached -XDELETE passed the gh api guard" hd_cmd 'gh api -XDELETE repos/o/r/releases/1' "$X" "$HOOKS/dispatch/bash.sh"
+expect 0 "A gh api read was blocked" hd_cmd 'gh api repos/o/r/releases' "$X" "$HOOKS/dispatch/bash.sh"
+expect 2 "helm --post-renderer= passed as read-only" hd_cmd 'helm template prod ./chart --post-renderer=./evil.sh' "$X" "$HOOKS/dispatch/bash.sh"
+expect 0 "helm template was blocked" hd_cmd 'helm template prod ./chart' "$X" "$HOOKS/dispatch/bash.sh"
+expect 2 "A hyphenated MCP get-deploy passed" hd_mcp mcp__deploy-prod__get-deploy '{}' "$X"
+expect 0 "A hyphenated MCP get-status was blocked" hd_mcp mcp__deploy-prod__get-status '{}' "$X"
+git -C "$X" switch -q -c pay --track origin/main
+git -C "$X" config push.default upstream
+expect 2 "A bare push to an upstream main passed" hd_cmd 'git push' "$X" "$HOOKS/dispatch/bash.sh"
+git -C "$X" switch -q feat
+
+expect 2 "A Python shift hid a comment" hd_supp_file "$(printf 'x = 1 << shift\n# set x\n')" a.py
+expect 2 "A Ruby append hid a comment" hd_supp_file "$(printf 'items << val\n# add val\n')" a.rb
+expect 2 "A regex with a quote hid a comment" hd_supp_file "$(printf 'const r = /"/;\n// find quote\n')" b.ts
+expect 2 "A Rust lifetime hid a comment" hd_supp_file "$(printf "struct Foo<'a> { x: i32 } // keep x\n")" a.rs
+expect 2 "A Python comment after code with no space passed" hd_supp_file "$(printf 'x = 1# set x\n')" b.py
+expect 0 "A shell heredoc body was read as a comment" hd_supp_file "$(printf 'cat <<EOF\n# body\nEOF\n')" a.sh
+
+Y=$(hd_repo yml true)
+printf 'deploy:\n  prod:\n    command: >\n      ./scripts/ship-it.sh\n      --live\n' > "$Y/sdlc.yml"
+git -C "$Y" add sdlc.yml && git -C "$Y" commit -q -m "chore(sdlc): declare deploy path"
+expect 0 "A redirect was blocked by a folded prod command" hd_cmd 'echo hi > out.txt' "$Y" "$HOOKS/dispatch/bash.sh"
+expect 2 "A folded prod command passed" hd_cmd './scripts/ship-it.sh --live' "$Y" "$HOOKS/dispatch/bash.sh"

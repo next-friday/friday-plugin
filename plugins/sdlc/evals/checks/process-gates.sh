@@ -8,7 +8,10 @@ pg_repo() {
   git -C "$PG/$1" remote add origin https://github.com/acme/$1.git
   echo seed > "$PG/$1/README.md"
 }
-pg_commit() { git -C "$1" add -A && git -C "$1" -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false commit -qm "${2:-chore(eval): seed}"; }
+pg_commit() {
+  git -C "$1" add -A && git -C "$1" -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false commit -qm "${2:-chore(eval): seed}"
+  git -C "$1" rev-parse -q --verify refs/remotes/origin/main > /dev/null || git -C "$1" update-ref refs/remotes/origin/main HEAD
+}
 pg_bash() {
   jq -nc --arg c "$2" --arg d "$1" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/process/gate.sh" > /dev/null 2> "$PG/err"
 }
@@ -41,6 +44,13 @@ pg_expect 2 "A pull request with an inline body passed" pg_bash "$T" 'gh pr crea
 pg_expect 2 "A pull request with --fill passed" pg_bash "$T" 'gh pr create --fill'
 pg_expect 2 "A pull request with --web passed" pg_bash "$T" 'gh pr create --web'
 pg_expect 0 "A pull request that follows the template was blocked" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
+git -C "$T" update-ref -d refs/remotes/origin/main
+pg_expect 2 "A pull request passed when origin was unreachable and no default branch was known" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
+git init -q --bare "$PG/empty-remote.git"
+git -C "$T" remote set-url origin "$PG/empty-remote.git"
+pg_expect 0 "A pull request to an empty origin was blocked" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
+git -C "$T" remote set-url origin https://github.com/acme/tpl.git
+git -C "$T" update-ref refs/remotes/origin/main HEAD
 pg_expect 2 "A pull request with a missing section passed" pg_bash "$T" "gh pr create --title t -F $PG/missing.md"
 pg_expect 2 "A pull request with an empty section passed" pg_bash "$T" "gh pr create --title t --body-file \"$PG/empty.md\""
 pg_expect 2 "A pull request with untouched template text passed" pg_bash "$T" "gh pr create --title t --body-file=$PG/unchanged.md"
