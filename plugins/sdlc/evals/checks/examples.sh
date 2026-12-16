@@ -10,7 +10,7 @@ for sf in "$ROOT"/examples/scripts/*.sh; do
 done
 
 ASK_HOOK="$ROOT/examples/scripts/approval-ask-hook.sh"
-for cmd in 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b'; do
+for cmd in 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b' 'npx prisma migrate deploy' 'sudo -u root terraform apply' 'sh -c "terraform destroy"' 'aws --no-verify-ssl ec2 terminate-instances' 'prisma db push --force-reset'; do
   out=$(bash_input "$cmd" "$TMP" | sh "$ASK_HOOK")
   printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' > /dev/null || fail "approval-ask-hook did not return ask for: $cmd"
 done
@@ -18,7 +18,7 @@ for bad in '' '{not json'; do
   out=$(printf '%s' "$bad" | sh "$ASK_HOOK")
   printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' > /dev/null || fail "approval-ask-hook failed open on malformed input"
 done
-for safe in 'git status' 'npm test' 'terraform plan' 'kubectl -n prod get pods' 'aws s3 ls s3://b'; do
+for safe in 'git status' 'npm test' 'terraform plan' 'kubectl -n prod get pods' 'aws s3 ls s3://b' 'sudo -u root terraform plan' 'aws --no-verify-ssl ec2 describe-instances' 'npx prisma generate'; do
   out=$(bash_input "$safe" "$TMP" | sh "$ASK_HOOK")
   [ -z "$out" ] || fail "approval-ask-hook interrupted safe command: $safe"
 done

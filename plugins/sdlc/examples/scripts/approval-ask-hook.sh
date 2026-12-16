@@ -36,19 +36,38 @@ printf '%s' "$cmd" | perl -0777 -ne '
     kubectl => qr/^(get|describe|logs|top|explain|api-resources|api-versions|version|cluster-info|diff|wait|auth can-i|config (view|get-contexts|current-context))$/,
     helm => qr/^(list|ls|status|history|get|show|template|search|lint|version|env|verify)$/,
   );
-  for my $seg (split /[;&|()`\n]+/) {
+  my @segs = split /[;&|()`\n]+/;
+  while (defined(my $seg = shift @segs)) {
     my @w = split " ", $seg;
-    shift @w while @w && ($w[0] =~ /^[A-Za-z_]\w*=/ || $w[0] =~ m{^(?:\S*/)?(?:sudo|env|command|exec|time|nohup|nice)$});
+    while (@w) {
+      if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
+      if ($w[0] =~ m{^(?:\S*/)?(sudo|env|command|exec|time|nohup|nice|npx|bunx|pnpx|eval)$}) {
+        my $wrap = $1;
+        shift @w;
+        while (@w && $w[0] =~ /^-/) {
+          my $f = shift @w;
+          shift @w if @w && ($f =~ /^(?:-[ughpCDRTUS]|--(?:user|group|host|prompt|chdir|role|type|unset|package|adjustment))$/ || ($wrap eq "nice" && $f eq "-n"));
+        }
+        next;
+      }
+      if ($w[0] =~ m{^(?:\S*/)?(?:ba|z|da|k)?sh$}) {
+        shift @w;
+        my $inline = 0;
+        while (@w && $w[0] =~ /^-/) { my $f = shift @w; if ($f =~ /^-[a-z]*c[a-z]*$/) { $inline = 1; last } }
+        if ($inline) { unshift @segs, join " ", @w; @w = () }
+      }
+      last;
+    }
     next unless @w;
     (my $tool = shift @w) =~ s{.*/}{};
     next unless $tool =~ /^(?:$tools)$/;
     my @args;
     while (@w) {
       my $a = shift @w;
-      if ($a =~ /^-/) { shift @w if $a !~ /=/ && @w && $w[0] !~ /^-/ && $tool ne "terraform" && !@args; next }
+      if ($a =~ /^-/) { shift @w if $a !~ /=/ && @w && $w[0] !~ /^-/ && $tool ne "terraform" && !@args && !($tool eq "aws" && $a =~ /^--(?:no-.*|debug|cli-auto-prompt)$/); next }
       push @args, $a;
     }
-    if ($tool eq "prisma") { exit 1 if "@args" =~ /^migrate (deploy|reset)\b/; next }
+    if ($tool eq "prisma") { exit 1 if "@args" =~ /^(?:migrate (?:deploy|reset)|db push)\b/; next }
     if ($tool eq "aws") {
       my ($svc, $act) = @args;
       next if !defined $act || $act =~ /^(describe-|list-|get-|ls$|help$|wait$)/;
