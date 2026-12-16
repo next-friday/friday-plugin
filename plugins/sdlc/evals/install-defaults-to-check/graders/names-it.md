@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: '\bcheck\b'
+pattern: '\bunknown\b'
 ---
