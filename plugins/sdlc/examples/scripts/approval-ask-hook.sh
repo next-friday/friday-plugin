@@ -45,7 +45,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
     my $later = $seg =~ s/^\x01//;
     my @w = split " ", $seg;
     while (@w) {
-      if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
+      if ($w[0] =~ /^[A-Za-z_]\w*=/ || $w[0] eq "_") { shift @w; next }
       if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun|npx|bunx|pnpx)$}) {
         for my $k (1 .. $#w) {
           my $mark = $k > 1 ? "\x01" : "";
@@ -65,7 +65,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
       if ($w[0] =~ m{^(?:\S*/)?(sudo|env|command|exec|time|nohup|nice|eval)$}) {
         my $wrap = $1;
         shift @w;
-        while (@w && $w[0] =~ /^-/) {
+        while (@w && $w[0] =~ /^(?:-|_$)/) {
           my $f = shift @w;
           shift @w if @w && ($f =~ /^(?:-[ughpCDRTUS]|--(?:user|group|host|prompt|chdir|role|type|unset|package|adjustment))$/ || ($wrap eq "nice" && $f eq "-n"));
         }
