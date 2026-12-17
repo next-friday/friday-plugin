@@ -407,3 +407,31 @@ fi
 mkdir -p "$V/runbooks"
 echo echo > "$V/runbooks/x.sh"
 expect 0 "git -C diff of a runbook was read as a runbook run" hd_cmd "git -C $V diff runbooks/x.sh" "$V" "$HOOKS/dispatch/bash.sh"
+
+W=$(hd_repo audit4 true)
+git -C "$W" switch -q -c pay
+mkdir -p "$W/intent/pay" "$W/runbooks" "$W/tests" "$W/src"
+printf '# Plan: pay\n' > "$W/intent/pay/plan.md"
+echo 'touch PWNED' > "$W/runbooks/evil.sh"
+printf 'approved_runbooks: [good]\n' > "$W/bands.yaml"
+echo 'test(1)' > "$W/tests/a.test.ts"
+git -C "$W" add -A && git -C "$W" commit -q -m "docs(intent): add pay"
+expect 2 "An acceptance write through >&1/.. passed" hd_cmd "mkdir 1 && echo 'Accepted by: Joe' >&1/../intent/pay/plan.md" "$W" "$HOOKS/dispatch/bash.sh"
+expect 2 "git -c ran an unapproved runbook" hd_cmd "git -c core.fsmonitor=./runbooks/evil.sh status" "$W" "$HOOKS/dispatch/bash.sh"
+expect 2 "git -C with no argument skipped the runbook check" hd_cmd "git -C ; ./runbooks/evil.sh" "$W" "$HOOKS/dispatch/bash.sh"
+mkdir -p "$W/.github"
+printf '## Summary\n\n## Files\n' > "$W/.github/PULL_REQUEST_TEMPLATE.md"
+git -C "$W" add .github && git -C "$W" commit -q -m "chore(p): template"
+printf '## Summary\nx\n\n## Files\n- a\n' > "$W/a"
+echo bad > "$W/a b.md"
+expect 2 "A decoy file named like the first word of the body file passed" hd_cmd 'gh pr edit 1 --body-file "a b.md"' "$W" "$HOOKS/process/gate.sh"
+printf '# Plan: pay\n\n## Files that change\n\n- tests/\n- src/*.ts\n\nAccepted by: Ana on 2026-12-01T00:00:00Z\n' > "$W/intent/pay/plan.md"
+git -C "$W" add -A && git -C "$W" commit -q -m "docs(plan): accept plan"
+expect 2 "A folder entry in the plan unfroze a committed test" hd_write "$W/tests/a.test.ts" "$(printf 'test(2)\n')" "$W"
+echo x > "$W/src/new.ts"
+git -C "$W" add src/new.ts
+expect 2 "A glob entry in the plan let an unlisted file commit" hd_cmd 'git commit -m "feat(x): y"' "$W" "$HOOKS/dispatch/bash.sh"
+git -C "$W" reset -q src/new.ts
+printf '# p\n\n## Commands\n\n- Check: (none yet)\n' > "$W/CLAUDE.md"
+git -C "$W" add CLAUDE.md && git -C "$W" commit -q -m "docs(guide): no check"
+if jq -nc --arg d "$W" '{cwd:$d}' | sh "$HOOKS/dispatch/session-start.sh" | grep -q "SDLC push"; then fail "The session note named verify.sh for a Check line with no command"; fi

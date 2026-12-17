@@ -35,7 +35,8 @@ rb_read_only() {
       shift
       while [ $# -gt 0 ]; do
         case "$1" in
-          -C|-c|--git-dir|--work-tree|--namespace) shift 2 ;;
+          -c|-c*|--config-env|--config-env=*|--exec-path|--exec-path=*) return 1 ;;
+          -C|--git-dir|--work-tree|--namespace) [ $# -ge 2 ] || return 1; shift 2 ;;
           -*) shift ;;
           *) break ;;
         esac

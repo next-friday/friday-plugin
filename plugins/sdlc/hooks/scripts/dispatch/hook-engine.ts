@@ -539,14 +539,6 @@ function extractPlanFiles(planText: string): string[] {
   return [...new Set(files)];
 }
 
-function matchesPlanEntry(entry: string, rel: string): boolean {
-  const norm = toPosix(rel).replace(/^\.\//, '');
-  if (entry === norm) return true;
-  if (entry.endsWith('/')) return norm.startsWith(entry);
-  if (entry.includes('*') || entry.includes('?')) return globToRegex(entry).test(norm);
-  return false;
-}
-
 function hasLiveSubstitution(cmd: string): boolean {
   let quote = '';
   for (let i = 0; i < cmd.length; i++) {
@@ -572,9 +564,8 @@ function hasLiveSubstitution(cmd: string): boolean {
 function testChangeAllowed(top: string, slug: string, rel: string): boolean {
   const acc = acceptedPlanCommit(top, slug);
   if (!acc) return false;
-  const listed = extractPlanFiles(acc.text);
   const norm = toPosix(rel).replace(/^\.\//, '');
-  if (!listed.some((f) => matchesPlanEntry(f, norm)) && !planLists(acc.text, norm)) return false;
+  if (!planLists(acc.text, norm)) return false;
   const later = runGit(top, ['log', `${acc.sha}..HEAD`, '--format=%s', '--', norm]);
   return later.ok && !later.out.split(/\r?\n/).some((subject) => /^test(\(|:)/.test(subject));
 }
@@ -791,11 +782,8 @@ export function runWrite(raw: string): number {
         const skipDriftNames = new Set(['intent.md', 'spec.md', 'plan.md', 'claude.md', 'agents.md', 'skill.md', 'verifier.md', 'review.md', 'agent-evals.yml', 'bands.yaml']);
         if (!skipDriftNames.has(lbase) && !/(^|\/)incidents\/[^/]+\.md$/i.test(rel) && !rel.startsWith(`${changeDir}/evidence/`)) {
           const wtPlanPath = path.join(top, changeDir, 'plan.md');
-          const wtFiles = fs.existsSync(wtPlanPath) ? extractPlanFiles(fs.readFileSync(wtPlanPath, 'utf8')) : [];
-          const accFiles = extractPlanFiles(acc.text);
-          const allListed = [...new Set([...wtFiles, ...accFiles])];
           const normRel = toPosix(rel).replace(/^\.\//, '');
-          const inPlan = allListed.some((f) => matchesPlanEntry(f, normRel)) || planLists(acc.text, normRel) || (fs.existsSync(wtPlanPath) && planLists(fs.readFileSync(wtPlanPath, 'utf8'), normRel));
+          const inPlan = planLists(acc.text, normRel) || (fs.existsSync(wtPlanPath) && planLists(fs.readFileSync(wtPlanPath, 'utf8'), normRel));
           if (!inPlan) {
             pendingDriftMsg = `Scope drift notice: ${rel} is not listed under ## Files that change in ${changeDir}/plan.md. Confirm with the engineer and add ${rel} to ${changeDir}/plan.md before committing, or keep edits within the listed files.`;
           }
@@ -2246,7 +2234,6 @@ export function runBash(raw: string): number {
             const wtPlan = path.join(segTop, changeDir, 'plan.md');
             const planUnstaged = planInCommit && runGit(segTop, ['diff', '--cached', '--quiet', '--', planRel]).ok && fs.existsSync(wtPlan);
             const extraPlanText = planInCommit ? (planUnstaged ? fs.readFileSync(wtPlan, 'utf8') : (stagedPlan || (fs.existsSync(wtPlan) ? fs.readFileSync(wtPlan, 'utf8') : ''))) : '';
-            const listed = [...new Set([...extractPlanFiles(acc.text), ...(extraPlanText ? extractPlanFiles(extraPlanText) : [])])];
             for (const f of files) {
               if (f.startsWith(`${changeDir}/`) && f.toLowerCase().endsWith('.md')) continue;
               if (f.startsWith(`${changeDir}/evidence/`)) {
@@ -2259,7 +2246,7 @@ export function runBash(raw: string): number {
                 return blockBash(cmd, `${f} is a committed test not approved in the accepted plan.`, 'Restore the test and fix the code, not the test.');
               }
               const norm = toPosix(f).replace(/^\.\//, '');
-              if (!listed.some((l) => matchesPlanEntry(l, norm)) && !planLists(acc.text, norm) && !(extraPlanText && planLists(extraPlanText, norm))) {
+              if (!planLists(acc.text, norm) && !(extraPlanText && planLists(extraPlanText, norm))) {
                 return blockBash(cmd, `${f} is not listed under ## Files that change in ${changeDir}/plan.md.`, `Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in ${changeDir}/plan.md and stage ${changeDir}/plan.md in the same commit.`);
               }
             }
@@ -2393,7 +2380,7 @@ export function runSessionStart(raw: string): number {
     } catch {}
   }
   const notes: string[] = [];
-  const missing = ['perl', 'bash'].filter((bin) => spawnSync(bin, ['--version'], { stdio: 'ignore', windowsHide: true }).error);
+  const missing = ['perl', 'bash', 'jq'].filter((bin) => spawnSync(bin, ['--version'], { stdio: 'ignore', windowsHide: true }).error);
   if (missing.length) notes.push(`SDLC prerequisite missing on PATH: ${missing.join(', ')} (the gate, the suppression gate, and the Stop hook need them)`);
   const top = gitTop(cwd);
   if (top && isSdlcRepo(top)) {
@@ -2421,9 +2408,18 @@ export function runSessionStart(raw: string): number {
     }
     const hasCheck = (text: string) => {
       const fence = { mark: '' };
-      return text.split(/\r?\n/).some((l) => !fenceLine(fence, l) && !fence.mark && /^- Check:[ \t]*[^<\s]/.test(l));
+      const line = text.split(/\r?\n/).find((l) => !fenceLine(fence, l) && !fence.mark && l.startsWith('- Check:'));
+      let cmd = line ? line.replace(/^- Check:\s*/, '') : '';
+      if (!cmd || cmd.startsWith('<')) return false;
+      const tick = cmd.match(/`([^`]*)`/);
+      cmd = tick ? tick[1] : cmd.replace(/\s*\(.*$/, '');
+      return cmd !== '' && !cmd.startsWith('<');
     };
-    if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].some((file) => hasCheck(runGit(top, ['show', `HEAD:${file}`]).out))) {
+    const showRaw = (file: string) => {
+      const res = spawnSync('git', ['-C', top, 'show', `HEAD:${file}`], { encoding: 'utf8', windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+      return !res.error && res.status === 0 ? res.stdout || '' : '';
+    };
+    if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].some((file) => hasCheck(showRaw(file)))) {
       notes.push(`SDLC push: commit first, then run bash "${path.join(HERE, '..', 'process', 'verify.sh')}" && git push`);
     }
     const tk = activeGrantTicket(top);
