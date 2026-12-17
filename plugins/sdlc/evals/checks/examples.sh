@@ -10,7 +10,7 @@ for sf in "$ROOT"/examples/scripts/*.sh; do
 done
 
 ASK_HOOK="$ROOT/examples/scripts/approval-ask-hook.sh"
-for cmd in 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b' 'npx prisma migrate deploy' 'sudo -u root terraform apply' 'sh -c "terraform destroy"' 'aws --no-verify-ssl ec2 terminate-instances' 'prisma db push --force-reset' 'prisma db execute --stdin' 'timeout 30 terraform apply' 'pnpm exec prisma migrate deploy' 'bash -o errexit -c "terraform destroy"' 'helm --debug upgrade list' 'npm exec -- prisma migrate deploy' 'pnpm exec -- terraform apply' 'npm exec -y -- prisma migrate deploy' 'npm exec --package x -- terraform destroy' 'npx -y terraform apply' 'yarn dlx -q -- kubectl delete pod x'; do
+for cmd in 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b' 'npx prisma migrate deploy' 'sudo -u root terraform apply' 'sh -c "terraform destroy"' 'aws --no-verify-ssl ec2 terminate-instances' 'prisma db push --force-reset' 'prisma db execute --stdin' 'timeout 30 terraform apply' 'pnpm exec prisma migrate deploy' 'bash -o errexit -c "terraform destroy"' 'helm --debug upgrade list' 'npm exec -- prisma migrate deploy' 'pnpm exec -- terraform apply' 'npm exec -y -- prisma migrate deploy' 'npm exec --package x -- terraform destroy' 'npx -y terraform apply' 'yarn dlx -q -- kubectl delete pod x' 'npm exec --loglevel silent terraform apply' 'pnpm exec --reporter silent terraform apply' 'pnpm --filter x exec terraform apply'; do
   out=$(bash_input "$cmd" "$TMP" | sh "$ASK_HOOK")
   printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' > /dev/null || fail "approval-ask-hook did not return ask for: $cmd"
 done
@@ -58,6 +58,9 @@ printf '# Lessons: INC-1\n' > "$MR_DIR/incidents/inc-1.md"
 git -C "$MR_DIR" add -A && git -C "$MR_DIR" commit -q -m "chore(repo): seed"
 (cd "$MR_DIR" && METRICS_OUT="$MR_DIR/out.json" METRICS_MD="$MR_DIR/out.md" sh "$ROOT/examples/scripts/metrics-report.sh" 30)
 jq -e '.plan.intents_total == 1 and .plan.survival_rate_into_design == 1 and .build.policy_skills_count == 1 and .test.eval_cases_incident == 1 and .test.latest_pass_rate == 0.8 and .maintain.triage_3sigma == 1 and (.drift_alerts | length) == 1' "$MR_DIR/out.json" > /dev/null || fail "scripts/metrics-report.sh produced unexpected JSON"
+(cd "$MR_DIR" && MAX_TRIAGE_3SIGMA=0.5 METRICS_OUT="$MR_DIR/dec.json" METRICS_MD="$MR_DIR/dec.md" sh "$ROOT/examples/scripts/metrics-report.sh" 30) 2> "$MR_DIR/dec.err"
+jq -e '[.drift_alerts[] | select(.rule == "triage_3sigma_spike")] | length == 1' "$MR_DIR/dec.json" > /dev/null || fail "scripts/metrics-report.sh dropped the 3sigma alert for a decimal threshold"
+[ ! -s "$MR_DIR/dec.err" ] || fail "scripts/metrics-report.sh printed an error for a decimal threshold"
 MR_GH="$TMP/metrics-gh"
 mkdir -p "$MR_GH"
 cat > "$MR_GH/gh" <<'GHEOF'
@@ -240,18 +243,22 @@ printf '#!/bin/sh\nprintf "CALLED: %%s\\n" "$*" > "%s/claude.args"\n' "$MD_BLOCK
 chmod +x "$MD_BLOCK/bin/claude"
 (cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml)
 grep -F -- "--allowedTools Read,Grep" "$MD_BLOCK/claude.args" > /dev/null || fail "scripts/maintain-detect.sh failed to parse block-YAML 2sigma.tools"
-for md_tools in '"Read,Grep,Bash(gh run view *),Write(intent/*),Edit(intent/*)"' '["Read", "Grep", "Glob"]' '"Bash(git log *),Bash(git diff *)"' '"Bash(gh pr view *)"'; do
+for md_tools in '"Read,Grep,Bash(gh run view *),Write(intent/*),Edit(intent/*)"' '["Read", "Grep", "Glob"]' '"Bash(git status *),Bash(git blame *)"' '"Bash(gh pr view *)"' '"Read,Bash(npm test *)"' '"Bash(npm run lint:*)"' '"Bash(make test *)"'; do
   rm -f "$MD_BLOCK/claude.args"
   printf 'metric: err_rate\ntiers:\n  2sigma: { action: diagnose, tools: %s }\n' "$md_tools" > "$MD_BLOCK/bands.yaml"
   (cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml) > /dev/null 2>&1 || true
   [ -f "$MD_BLOCK/claude.args" ] || fail "scripts/maintain-detect.sh refused the 2sigma tools: $md_tools"
 done
-for md_tools in 'Bash(rm *)' 'Bash(/bin/sh:*)' 'Bash(git:*)' 'Bash(awk:*)' 'Bash(git push *)' 'Bash(npm run *)' 'Bash(sed -i *)' 'Bash(make deploy *)' 'Bash(gh pr merge *)' 'Bash(npx tsc *)' 'Bash(bash -c *)' 'Bash(env FOO=1 *)' 'Bash(curl -s *)'; do
+for md_tools in 'Bash(rm *)' 'Bash(/bin/sh:*)' 'Bash(git:*)' 'Bash(awk:*)' 'Bash(git push *)' 'Bash(npm run *)' 'Bash(sed -i *)' 'Bash(make deploy *)' 'Bash(gh pr merge *)' 'Bash(npx tsc *)' 'Bash(bash -c *)' 'Bash(env FOO=1 *)' 'Bash(curl -s *)' 'Bash(git diff *)' 'Bash(git log *)' 'Bash(git grep *)'; do
   rm -f "$MD_BLOCK/claude.args"
   printf 'metric: err_rate\ntiers:\n  2sigma: { action: diagnose, tools: "%s" }\n' "$md_tools" > "$MD_BLOCK/bands.yaml"
   (cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml) > /dev/null 2>&1 || true
   [ ! -f "$MD_BLOCK/claude.args" ] || fail "scripts/maintain-detect.sh allowed the 2sigma tools: $md_tools"
 done
+rm -f "$MD_BLOCK/triage-log.jsonl"
+printf 'metric: err_rate\ntiers:\n  2sigma: { action: diagnose, tools: "Bash(rm *)" }\n' > "$MD_BLOCK/bands.yaml"
+(cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml) > /dev/null 2>&1 || true
+[ ! -s "$MD_BLOCK/triage-log.jsonl" ] || fail "scripts/maintain-detect.sh logged a record before it refused the 2sigma tools"
 
 rm -f "$MD_BLOCK/claude.args"
 awk '/^```yaml/{f=1;next} /^```/{f=0} f' "$ROOT/hooks/templates/bands.md" > "$MD_BLOCK/bands.yaml"
@@ -353,6 +360,7 @@ if command -v node > /dev/null 2>&1; then
     vd_page() { printf '<!doctype html><html><body>%s</body></html>' "$2" > "$VD_DIR/$1.html"; (cd "$SDLC_PLAYWRIGHT_DIR" && node "$VD_SCRIPT" capture "file://$VD_DIR/$1.html" "$VD_DIR/$1.png" 2> /dev/null) | jq -r .severity; }
     [ "$(vd_page clamp '<p style="width:120px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">Long text long text long text long text long text long text long text</p>')" = PASS ] || fail "visual-diff.ts flagged line-clamp text as clipped"
     [ "$(vd_page inline '<p style="width:60px;height:18px;overflow:hidden;white-space:nowrap">Long hidden text goes here <b>bold</b></p>')" = P0 ] || fail "visual-diff.ts missed clipped text with an inline child"
+    [ "$(vd_page childover '<div style="width:200px;overflow:hidden">Caption<div style="width:600px;height:10px;background:red"></div></div>')" = PASS ] || fail "visual-diff.ts flagged own text as clipped when only a child overflowed"
     [ "$(vd_page shadow '<div id=h></div><script>document.getElementById("h").attachShadow({mode:"open"}).innerHTML="<p style=\\"width:60px;overflow:hidden;white-space:nowrap\\">Long hidden shadow text here</p>"</script>')" = P0 ] || fail "visual-diff.ts missed clipped text in a shadow root"
   fi
 
@@ -477,7 +485,8 @@ if command -v node > /dev/null 2>&1; then
   CLI_TMP="$TMP/cli-init"
   mkdir -p "$CLI_TMP"
   git init -q -b pay "$CLI_TMP"
-  node "$CLI_TS" init --ide cursor,copilot --workflows --dir "$CLI_TMP" --json | jq -e '.created > 15' > /dev/null || fail "friday-sdlc.ts init failed"
+  node "$CLI_TS" init --ide cursor,copilot --workflows --dir "$CLI_TMP" --json | jq -e '.created > 15 and .skipped == 0' > /dev/null || fail "friday-sdlc.ts init failed or skipped a file in a new directory"
+  [ -f "$CLI_TMP/.cursor/skills/build/scripts/package.json" ] || fail "friday-sdlc.ts init did not copy the build scripts package.json"
   [ -f "$CLI_TMP/.cursor/skills/doubt/SKILL.md" ] || fail "friday-sdlc.ts init did not install doubt skill for cursor"
   [ -f "$CLI_TMP/.cursor/skills/build/scripts/visual-diff.ts" ] || fail "friday-sdlc.ts init did not copy visual-diff.ts"
   [ -f "$CLI_TMP/.github/skills/intent/SKILL.md" ] || fail "friday-sdlc.ts init did not install intent skill for copilot"

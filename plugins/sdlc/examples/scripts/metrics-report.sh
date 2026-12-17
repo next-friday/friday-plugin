@@ -172,7 +172,8 @@ if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
     inline_page=$(gh api "repos/{owner}/{repo}/pulls/$pr_number/comments" --paginate 2> /dev/null | jq -s 'add // [] | map({body: (.body // "")})' 2> /dev/null || echo '[]')
     inline_json=$(printf '%s\n%s\n' "$inline_json" "$inline_page" | jq -s 'add' 2> /dev/null || echo "$inline_json")
   done
-  pr_stats=$(printf '%s' "$pr_json" | jq --argjson cut "$cutoff_epoch" --argjson inline "$inline_json" '
+  pr_stats=$(printf '%s\n%s\n' "$pr_json" "$inline_json" | jq -s --argjson cut "$cutoff_epoch" '
+    .[1] as $inline | .[0] |
     [ .[] | select(((.mergedAt // "" | fromdateiso8601?) // 0) >= $cut) ] as $recent |
     (
       [ $recent[] | ((.mergedAt // "" | fromdateiso8601?) as $m | (.createdAt // "" | fromdateiso8601?) as $c | select($m != null and $c != null) | (($m - $c) / 3600)) ] | sort |
@@ -211,7 +212,7 @@ fi
 if [ "$pr_cycle_median_hours" != "null" ] && awk -v v="$pr_cycle_median_hours" -v max="$max_pr_cycle_hours" 'BEGIN { exit !(v > max) }'; then
   add_alert "pr_cycle_time_above_threshold" "Median pull request cycle time of ${pr_cycle_median_hours} hours exceeds ${max_pr_cycle_hours} hours."
 fi
-if [ "$triage_3sigma" -gt "$max_triage_3sigma" ]; then
+if awk -v v="$triage_3sigma" -v max="$max_triage_3sigma" 'BEGIN { exit !(v > max) }'; then
   add_alert "triage_3sigma_spike" "The $triage_3sigma triage findings at 3sigma exceed the threshold of $max_triage_3sigma."
 fi
 

@@ -175,6 +175,8 @@ The sections below hold the full list from the playbook.
 - A metrics store, such as Prometheus or the CI system's API, that the detection script queries.
 - The detection script, versioned and unit tested, and the schedule, webhook, or cron that starts `/sdlc:triage`.
   [examples/scripts/maintain-detect.sh](../examples/scripts/maintain-detect.sh) shows a script that reads `bands.yaml`, logs `1sigma`, and on `2sigma` and `3sigma` runs a read-only diagnosis that drafts `intent/<id>/intent.md` for `/sdlc:triage`.
+  The script accepts `Read`, `Grep`, `Glob`, `Write(intent/*)`, `Edit(intent/*)`, and read-only `Bash` entries such as `gh run view *`, `git status *`, `npm test *`, and `make test *`.
+  The script refuses any other 2sigma tool before it writes the triage record.
   Claude runs stateless, on a CI runner or as an Agent SDK service in a sandboxed container.
 - A confidence gate between headless stages, using a deterministic check or an adversarial reviewer, that passes output on or escalates to a person.
 - Claude Tag in the incident channel and on tickets over MCP, under its own identity.

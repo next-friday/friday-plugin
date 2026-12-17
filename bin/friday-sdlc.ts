@@ -197,10 +197,6 @@ function cmdInit(argv: string[]): number {
   for (const ide of ides) {
     const destSkills = path.join(targetDir, IDE_SKILL_DIRS[ide]);
     copyTree(skillsSrc, destSkills, force, stats);
-    const buildScriptsDir = path.join(destSkills, 'build', 'scripts');
-    if (fs.existsSync(buildScriptsDir)) {
-      writeIfMissing(path.join(buildScriptsDir, 'package.json'), '{\n  "type": "module"\n}\n', force, stats);
-    }
   }
   if (ides.includes('claude')) {
     const agentsSrc = path.join(PLUGIN_ROOT, 'agents');

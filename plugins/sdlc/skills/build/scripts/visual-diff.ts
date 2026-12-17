@@ -384,14 +384,29 @@ async function runCapture(args: string[]): Promise<void> {
         if (style.webkitLineClamp && style.webkitLineClamp !== 'none') continue;
         const rect = el.getBoundingClientRect();
         if (rect.width <= 1 || rect.height <= 1) continue;
-        const text = Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent || '').join(' ').trim();
+        const textNodes = Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE && (n.textContent || '').trim());
+        const text = textNodes.map((n) => n.textContent || '').join(' ').trim();
         if (!text) continue;
-        if ((style.overflowX === 'hidden' || style.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2) {
-          clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });
+        const clipX = style.overflowX === 'hidden' || style.overflowX === 'clip';
+        const clipY = style.overflowY === 'hidden' || style.overflowY === 'clip';
+        if (!clipX && !clipY) continue;
+        const left = rect.left + el.clientLeft;
+        const top = rect.top + el.clientTop;
+        const right = left + el.clientWidth;
+        const bottom = top + el.clientHeight;
+        let outX = false;
+        let outY = false;
+        const range = document.createRange();
+        for (const node of textNodes) {
+          range.selectNodeContents(node);
+          for (const r of range.getClientRects()) {
+            if (r.width === 0 && r.height === 0) continue;
+            if (r.right > right + 2 || r.left < left - 2) outX = true;
+            if (r.bottom > bottom + 2 || r.top < top - 2) outY = true;
+          }
         }
-        if ((style.overflowY === 'hidden' || style.overflowY === 'clip') && el.scrollHeight > el.clientHeight + 2) {
-          clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'y' });
-        }
+        if (clipX && outX) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });
+        if (clipY && outY) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'y' });
       }
       return {
         horizontalOverflow,

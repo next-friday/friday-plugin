@@ -42,14 +42,20 @@ printf '%s' "$cmd" | perl -0777 -ne '
     my @w = split " ", $seg;
     while (@w) {
       if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
-      if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun)$} && @w > 1 && $w[1] =~ /^(?:exec|dlx|x|run)$/) {
-        splice @w, 0, 2;
-        while (@w && $w[0] =~ /^-/) {
-          my $f = shift @w;
-          last if $f eq "--";
-          shift @w if @w && $f =~ /^(?:-[pw]|--(?:package|workspace|registry|cache))$/;
+      if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun)$}) {
+        my $vf = qr/^(?:-[pwcCF]|--(?:package|workspace|registry|cache|loglevel|prefix|userconfig|globalconfig|reporter|dir|filter|cwd|call|workspace-dir|node-options))$/;
+        my @r = @w[1 .. $#w];
+        while (@r && $r[0] =~ /^-/) { my $f = shift @r; shift @r if @r && $f =~ $vf }
+        if (@r && $r[0] =~ /^(?:exec|dlx|x|run)$/) {
+          shift @r;
+          while (@r && $r[0] =~ /^-/) {
+            my $f = shift @r;
+            last if $f eq "--";
+            shift @r if @r && $f =~ $vf;
+          }
+          @w = @r;
+          next;
         }
-        next;
       }
       if ($w[0] =~ m{^(?:\S*/)?timeout$}) {
         shift @w;
