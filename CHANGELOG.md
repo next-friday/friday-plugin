@@ -15,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `/sdlc:intent` makes approval in GitHub the main way to accept an intent when `auto-accept-status.yml` is installed. The `accept` command and the GitHub web editor stay for a product owner who opened the pull request, for a higher-risk change, and for a closed intent. The agent reads the status line on the branch itself.
 - `auto-accept-status.yml` starts `artifact-status.yml` on the accept commit, because a push with `GITHUB_TOKEN` starts no other workflow.
 
+### Fixed
+
+- `claude-review.yml` and the `pr-review-action.yml` example grant `id-token: write`. `claude-code-action` needs it to fetch its GitHub App token, and without it every review run failed.
+
 ## [1.0.7] - 2026-12-18
 
 ### Added

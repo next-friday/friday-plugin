@@ -40,6 +40,7 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
+      id-token: write
     steps:
       - name: Stop when the pull request comes from a fork
         id: origin
