@@ -8,6 +8,7 @@ Each case is `evals/*.json`.
 `evals/check.sh` scores the result.
 On a pull request, the workflow reads the Check command for `--allowedTools`, the `evals/check.sh` copy, the cases in `evals/*.json`, and the last rate in `evals/results.jsonl` from the base branch.
 A pull request from a fork gets no `ANTHROPIC_API_KEY`, so the workflow passes it without a run, and a maintainer runs the evals.
+The job skips a Dependabot pull request, and GitHub counts a skipped required check as passed.
 When the workflow lacks the required triggers or eval loop markers, the hook rewrites it with this file.
 
 ```yaml
@@ -20,10 +21,11 @@ permissions:
   contents: read
 jobs:
   evals:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
