@@ -1,6 +1,6 @@
 {
   "name": "friday-plugin",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "type": "module",
   "description": "Friday Plugins. The sdlc agent plugin runs an AI-native software development lifecycle in Claude Code.",
   "homepage": "https://github.com/next-friday/friday-plugin#readme",
@@ -51,7 +51,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "husky": "^9.1.7",
     "typescript": "^7.0.2"
   }

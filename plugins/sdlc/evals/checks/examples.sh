@@ -622,6 +622,17 @@ if command -v node > /dev/null 2>&1; then
   printf 'Updated docs.\n' >> "$BUMP_TMP/README.md"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "docs(readme): tweak text"
   node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump failed on docs-only branch"
+  git -C "$BUMP_TMP" switch -q -c dev-dep main
+  jq '.devDependencies = {"@types/node": "1.0.1"}' "$BUMP_TMP/package.json" > "$BUMP_TMP/pkg.tmp" && mv "$BUMP_TMP/pkg.tmp" "$BUMP_TMP/package.json"
+  git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "chore(deps): bump types"
+  node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump required a bump for a devDependencies-only package.json change"
+  jq '.dependencies = {"left-pad": "1.0.0"}' "$BUMP_TMP/package.json" > "$BUMP_TMP/pkg.tmp" && mv "$BUMP_TMP/pkg.tmp" "$BUMP_TMP/package.json"
+  git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "chore(deps): add dep"
+  set +e
+  node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null 2>&1
+  vb_dep=$?
+  set -e
+  [ "$vb_dep" -ne 0 ] || fail "verify-bump allowed a dependencies change without a version bump"
   git -C "$BUMP_TMP" switch -q -c feat-no-bump main
   printf 'Changed skill.\n' >> "$BUMP_TMP/plugins/sdlc/skills/demo/SKILL.md"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "feat(demo): change skill"
