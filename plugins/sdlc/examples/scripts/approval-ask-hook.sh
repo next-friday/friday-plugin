@@ -44,11 +44,18 @@ printf '%s' "$cmd" | perl -0777 -ne '
       if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
       if ($w[0] =~ m{^(?:\S*/)?(pnpm|npm|yarn|bun)$}) {
         my $pm = $1;
-        my $pre = $pm eq "npm" ? qr/^(?:-[wC]|--(?:workspace|prefix|userconfig|globalconfig|registry|cache|loglevel|node-options))$/ : qr/^(?:-[CF]|--(?:dir|prefix|filter|cwd|reporter|workspace-dir|loglevel|registry|cache|config))$/;
-        $pre = qr/^-c$|$pre/ if $pm eq "bun";
-        my $post = qr/^(?:-p|--package)$|$pre/;
         my @r = @w[1 .. $#w];
-        while (@r && $r[0] =~ /^-/) { my $f = shift @r; shift @r if @r && $f =~ $pre }
+        my $pmcmd = qr/^(?:install|i|add|remove|rm|uninstall|un|ci|test|t|build|publish|init|create|update|up|upgrade|outdated|list|ls|why|info|view|audit|link|pack|version|config|cache|store|import|fetch|dedupe|prune|rebuild|start|stop|restart|login|logout|whoami|help|set|get|bin|root|prefix|env|plugin|patch|setup|server|completion|doctor)$/;
+        my $sub = qr/^(?:exec|dlx|x|run|workspace|workspaces|recursive|multi|m)$/;
+        my $pf = 0;
+        while (@r) {
+          if ($r[0] =~ /^-/) { $pf = $r[0] !~ /=/; shift @r; next }
+          last if $r[0] =~ $sub && !($pf && @r > 1 && $r[1] =~ $sub);
+          last if $pm ne "npm" && $r[0] =~ /^(?:$tools)(?:\@.*)?$/;
+          last if !$pf && $r[0] =~ $pmcmd;
+          shift @r;
+          $pf = 0;
+        }
         if ($pm eq "yarn" && @r >= 2 && $r[0] eq "workspace") { splice @r, 0, 2; @w = ($w[0], @r); next }
         if ($pm eq "yarn" && @r && $r[0] eq "workspaces") {
           shift @r;
@@ -61,12 +68,15 @@ printf '%s' "$cmd" | perl -0777 -ne '
         if (@r && $r[0] =~ /^(?:exec|dlx|x|run)$/) {
           shift @r;
           my $inline = 0;
-          while (@r && $r[0] =~ /^-/) {
-            my $f = shift @r;
-            last if $f eq "--";
-            if ($f =~ /^(?:-c|--call)$/) { $inline = 1; last }
-            if ($f =~ /^(?:-c|--call)=(.*)$/) { unshift @r, $1; $inline = 1; last }
-            shift @r if @r && $f =~ $post;
+          my $pf = 0;
+          while (@r) {
+            if ($r[0] eq "--") { shift @r; last }
+            if ($r[0] =~ /^(?:-c|--call)$/) { shift @r; $inline = 1; last }
+            if ($r[0] =~ /^(?:-c|--call)=(.*)$/) { shift @r; unshift @r, $1; $inline = 1; last }
+            if ($r[0] =~ /^-/) { my $f = shift @r; $pf = $f !~ /=/; next }
+            last if !$pf || $r[0] =~ /^(?:$tools)(?:\@.*)?$/;
+            shift @r;
+            $pf = 0;
           }
           if ($inline) { unshift @segs, join " ", @r; @w = (); last }
           @w = @r;
