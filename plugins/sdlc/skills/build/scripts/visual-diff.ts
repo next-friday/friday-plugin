@@ -378,6 +378,15 @@ async function runCapture(args: string[]): Promise<void> {
           brokenImages.push(img.getAttribute('src') || img.alt || 'img');
         }
       }
+      const ctx = document.createElement('canvas').getContext('2d');
+      const inkOf = (node: Node) => {
+        const parent = node.parentElement;
+        if (!ctx || !parent) return null;
+        const ps = window.getComputedStyle(parent);
+        ctx.font = `${ps.fontStyle} ${ps.fontWeight} ${ps.fontSize} ${ps.fontFamily}`;
+        const m = ctx.measureText((node.textContent || '').trim());
+        return { fontAscent: m.fontBoundingBoxAscent, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent };
+      };
       for (const el of all) {
         const style = window.getComputedStyle(el);
         if (style.display === 'none' || style.visibility === 'hidden') continue;
@@ -398,16 +407,19 @@ async function runCapture(args: string[]): Promise<void> {
         const top = scaled ? rect.top : rect.top + el.clientTop;
         const right = scaled ? rect.right : left + el.clientWidth;
         const bottom = scaled ? rect.bottom : top + el.clientHeight;
-        const tolY = Math.max(2, 0.15 * parseFloat(style.fontSize || '0'));
+        const zoomY = el2.offsetHeight > 0 ? rect.height / el2.offsetHeight : 1;
         let outX = false;
         let outY = false;
         const range = document.createRange();
         for (const node of textNodes) {
           range.selectNodeContents(node);
+          const ink = inkOf(node);
           for (const r of range.getClientRects()) {
+            const inkTop = ink ? r.top + (ink.fontAscent - ink.ascent) * zoomY : r.top;
+            const inkBottom = ink ? r.top + (ink.fontAscent + ink.descent) * zoomY : r.bottom;
             if (r.width === 0 && r.height === 0) continue;
             if (r.right > right + 2 || r.left < left - 2) outX = true;
-            if (r.bottom > bottom + tolY || r.top < top - tolY) outY = true;
+            if (inkBottom > bottom + 1 || inkTop < top - 1) outY = true;
           }
         }
         if (clipX && outX) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });
