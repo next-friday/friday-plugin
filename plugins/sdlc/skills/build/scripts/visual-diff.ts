@@ -379,13 +379,34 @@ async function runCapture(args: string[]): Promise<void> {
         }
       }
       const ctx = document.createElement('canvas').getContext('2d');
-      const inkOf = (node: Node) => {
-        const parent = node.parentElement;
-        if (!ctx || !parent) return null;
-        const ps = window.getComputedStyle(parent);
+      const cased = (t: string, tt: string) => (tt === 'uppercase' ? t.toUpperCase() : tt === 'lowercase' ? t.toLowerCase() : tt === 'capitalize' ? t.replace(/(^|\s)(\S)/g, (_m, a, c) => a + c.toUpperCase()) : t);
+      const inkOf = (text: string, ps: CSSStyleDeclaration) => {
+        if (!ctx) return null;
         ctx.font = `${ps.fontStyle} ${ps.fontWeight} ${ps.fontSize} ${ps.fontFamily}`;
-        const m = ctx.measureText((node.textContent || '').trim());
+        ctx.fontVariantCaps = ps.fontVariantCaps as CanvasFontVariantCaps;
+        const m = ctx.measureText(cased(text.trim(), ps.textTransform));
         return { fontAscent: m.fontBoundingBoxAscent, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent };
+      };
+      const lineRuns = (node: Node) => {
+        const t = node.textContent || '';
+        const rg = document.createRange();
+        const runs: Array<{ top: number; text: string; rect: { top: number; left: number; right: number; width: number; height: number } }> = [];
+        let cur: { top: number; text: string; rect: { top: number; left: number; right: number; width: number; height: number } } | null = null;
+        for (let i = 0; i < t.length; i++) {
+          rg.setStart(node, i);
+          rg.setEnd(node, i + 1);
+          const rs = rg.getClientRects();
+          if (!rs.length) continue;
+          const top = Math.round(rs[0].top);
+          if (!cur || cur.top !== top) {
+            cur = { top, text: '', rect: { top: rs[0].top, left: rs[0].left, right: rs[0].right, width: 1, height: 1 } };
+            runs.push(cur);
+          }
+          cur.rect.left = Math.min(cur.rect.left, rs[0].left);
+          cur.rect.right = Math.max(cur.rect.right, rs[0].right);
+          cur.text += t[i];
+        }
+        return runs;
       };
       for (const el of all) {
         const style = window.getComputedStyle(el);
@@ -394,7 +415,19 @@ async function runCapture(args: string[]): Promise<void> {
         if (style.webkitLineClamp && style.webkitLineClamp !== 'none') continue;
         const rect = el.getBoundingClientRect();
         if (rect.width <= 1 || rect.height <= 1) continue;
-        const textNodes = Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE && (n.textContent || '').trim());
+        const textNodes: Text[] = [];
+        const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+          if (!(n.textContent || '').trim()) continue;
+          let owner = n.parentElement;
+          let inner = false;
+          while (owner && owner !== el) {
+            const os = window.getComputedStyle(owner);
+            if (os.overflow !== 'visible' || os.position === 'absolute' || os.position === 'fixed') { inner = true; break; }
+            owner = owner.parentElement;
+          }
+          if (!inner) textNodes.push(n as Text);
+        }
         const text = textNodes.map((n) => n.textContent || '').join(' ').trim();
         if (!text) continue;
         const clipX = style.overflowX === 'hidden' || style.overflowX === 'clip';
@@ -408,18 +441,31 @@ async function runCapture(args: string[]): Promise<void> {
         const right = scaled ? rect.right : left + el.clientWidth;
         const bottom = scaled ? rect.bottom : top + el.clientHeight;
         const zoomY = el2.offsetHeight > 0 ? rect.height / el2.offsetHeight : 1;
+        const simple = style.writingMode === 'horizontal-tb' && (style.transform === 'none' || /^matrix\(([-\d.e]+), 0, 0, ([-\d.e]+),/.test(style.transform)) && ['', '1', 'normal'].includes(style.getPropertyValue('zoom'));
+        const tolY = Math.max(2, 0.15 * parseFloat(style.fontSize || '0'));
         let outX = false;
         let outY = false;
-        const range = document.createRange();
         for (const node of textNodes) {
-          range.selectNodeContents(node);
-          const ink = inkOf(node);
-          for (const r of range.getClientRects()) {
-            const inkTop = ink ? r.top + (ink.fontAscent - ink.ascent) * zoomY : r.top;
-            const inkBottom = ink ? r.top + (ink.fontAscent + ink.descent) * zoomY : r.bottom;
-            if (r.width === 0 && r.height === 0) continue;
-            if (r.right > right + 2 || r.left < left - 2) outX = true;
-            if (inkBottom > bottom + 1 || inkTop < top - 1) outY = true;
+          if (simple) {
+            for (const run of lineRuns(node)) {
+              const r = run.rect;
+              if (r.width === 0 && r.height === 0) continue;
+              const ink = inkOf(run.text, window.getComputedStyle(node.parentElement || el));
+              if (r.right > right + 2 || r.left < left - 2) outX = true;
+              if (ink) {
+                const inkTop = r.top + (ink.fontAscent - ink.ascent) * zoomY;
+                const inkBottom = r.top + (ink.fontAscent + ink.descent) * zoomY;
+                if (inkBottom > bottom + 1 || inkTop < top - 1) outY = true;
+              }
+            }
+          } else {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const r of range.getClientRects()) {
+              if (r.width === 0 && r.height === 0) continue;
+              if (r.right > right + 2 || r.left < left - 2) outX = true;
+              if (r.bottom > bottom + tolY || r.top < top - tolY) outY = true;
+            }
           }
         }
         if (clipX && outX) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });

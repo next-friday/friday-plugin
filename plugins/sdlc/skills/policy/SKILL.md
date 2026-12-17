@@ -68,7 +68,7 @@ When you <the task>:
    Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
    Request review from the policy owner, and from the tech lead when `REVIEW.md` changed.
    Done when the pull request is open with those reviewers.
-7. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner even when tagged `Important`, a finding on security and also on policy or an area of concern to the tech lead, and scope changes to the product owner, and never merge or approve the pull request.
+7. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner even when tagged `Important`, a security, privacy, auth, billing, data, migration, or high-severity finding that is also on policy or an area of concern to the tech lead, and scope changes to the product owner, and never merge or approve the pull request.
    Done when that file's last step is done, or you have stopped where it says to stop.
 8. Stop.
    Put the pull request URL in the chat, and name the policy owner who signs off.
