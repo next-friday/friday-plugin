@@ -55,7 +55,7 @@ jobs:
           fi
           [ "$same_repo" = true ] || echo "The pull request comes from a fork. The review stops."
           echo "same_repo=$same_repo" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.origin.outputs.same_repo == 'true'
         with:
           fetch-depth: 0

@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -107,14 +107,14 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           EVENT: ${{ github.event_name }}
-          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          FORK: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]') }}
           EVAL_JOBS: 4
           EVAL_BUDGET_USD: 1
           EVAL_TOLERANCE: 1
         run: |
           set -euo pipefail
           if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
-            [ "$FORK" != true ] || { echo "A pull request from a fork gets no ANTHROPIC_API_KEY, so a maintainer runs the evals."; exit 0; }
+            [ "$FORK" != true ] || { echo "A pull request from a fork or Dependabot gets no ANTHROPIC_API_KEY, so a maintainer runs the evals."; exit 0; }
             echo "Set the ANTHROPIC_API_KEY repository secret." >&2
             exit 1
           fi
@@ -193,7 +193,7 @@ The workflow calls `evals/check.sh` to score each case.
 That scorer belongs to the product repo.
 The scorer runs the Check command that the workflow reads from the trusted branch and passes in `SDLC_CHECK_CMD`, without exposing `ANTHROPIC_API_KEY`, then scores the result with `--tools ""`.
 On a pull request, the workflow reads the Check command for `--allowedTools`, the `evals/check.sh` copy, the cases in `evals/*.json`, and the last rate in `evals/results.jsonl` from the base branch.
-A pull request from a fork gets no `ANTHROPIC_API_KEY`, so the workflow passes it without a run, and a maintainer runs the evals.
+A pull request from a fork or Dependabot gets no `ANTHROPIC_API_KEY`, so the workflow passes it without a run, and a maintainer runs the evals.
 The scorer escapes `<` and `>` in the case, the reply, and the diff before it builds the judge prompt.
 
 ```sh
