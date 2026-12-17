@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.4] - 2026-12-17
+
+### Fixed
+
+- `friday-sdlc verify-bump` ignores a `package.json` change that touches only `devDependencies`, so a Dependabot pull request for a dev tool needs no version bump.
+
 ## [1.0.3] - 2026-12-18
 
 ### Changed
