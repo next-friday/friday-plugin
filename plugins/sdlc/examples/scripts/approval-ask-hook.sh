@@ -28,6 +28,7 @@ cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty')
 command -v perl > /dev/null 2>&1 || emit_ask "perl is not installed, so this hook cannot inspect the command. Confirm this command before you continue."
 printf '%s' "$cmd" | perl -0777 -ne '
   s/\\\n//g;
+  s/(^|[\s=])(?:""|\x27\x27)(?=\s|$)/$1_/g;
   tr/\x27"\\//d;
   my $tools = qr/terraform|kubectl|helm|aws|prisma/;
   my $write = qr/^(?:apply|create|delete|replace|patch|edit|scale|rollout|set|label|annotate|exec|cp|drain|cordon|uncordon|taint|run|expose|autoscale|install|upgrade|uninstall|rollback|push|pull|repo|plugin|registry|dependency|package|dep|del|un|secrets|login|logout|debug|certificate|attach|port-forward|auth|config)$/;
@@ -92,7 +93,6 @@ printf '%s' "$cmd" | perl -0777 -ne '
     }
     if ($later) {
       next if $raw =~ /^\@/ || !@args;
-      next if $tool eq "aws" && $raw =~ m{/} && $raw !~ m{^(?:/|\./|\.\./|~/)|(?:^|/)\.?bin/[^/]+$};
       my %cmds = (
         terraform => qr/^(?:apply|console|destroy|env|fmt|force-unlock|get|graph|import|init|login|logout|metadata|output|plan|providers|refresh|show|state|taint|test|untaint|validate|version|workspace)$/,
         kubectl => qr/^(?:create|get|run|expose|delete|apply|annotate|autoscale|certificate|cluster-info|top|cordon|uncordon|drain|taint|describe|logs|attach|exec|port-forward|proxy|cp|auth|debug|events|diff|patch|replace|wait|rollout|scale|set|label|edit|kustomize|config|plugin|version|api-resources|api-versions|explain|alpha)$/,
@@ -101,12 +101,11 @@ printf '%s' "$cmd" | perl -0777 -ne '
         aws => qr/^(?!(?:run|build|test|dev|lint|start|install|exec|add|watch|ci|serve|preview|typecheck|type-check)$)[a-z][a-z0-9-]*$/,
       );
       next if $args[0] !~ $cmds{$tool};
-      next if $tool eq "aws" && (!defined $args[1] || $args[1] !~ /^[a-z][a-z0-9-]*$/);
     }
     if ($tool eq "prisma") { shift @args while @args && $args[0] =~ /^prisma(?:\@.*)?$/; next if "@args" =~ /^(?:generate|format|validate|studio|version|init|debug|-v|migrate (?:status|diff)|db pull)\b/ || !@args; exit 1 }
     if ($tool eq "aws") {
       my ($svc, $act) = @args;
-      next if !defined $act || $act =~ /^(describe-|list-|get-|ls$|help$|wait$|tail$)/;
+      next if !defined $act || $act =~ /^(describe-|list-|get-|ls$|help$|wait$)/ || ($svc eq "logs" && $act eq "tail" && !grep { /^(?:delete|put|create|tag|untag|associate|disassociate|cancel|start|stop)-/ } @args);
       exit 1;
     }
     next unless @args;
