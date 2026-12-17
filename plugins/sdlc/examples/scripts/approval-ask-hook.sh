@@ -38,18 +38,20 @@ printf '%s' "$cmd" | perl -0777 -ne '
     helm => qr/^(list|ls|status|history|get|show|template|search|lint|version|env|verify)$/,
   );
   my @segs = split /[;&|()`\n]+/;
+  my %seen;
   while (defined(my $seg = shift @segs)) {
+    next if $seen{$seg}++;
     my @w = split " ", $seg;
     while (@w) {
       if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
       if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun|npx|bunx|pnpx)$}) {
-        my $mut = qr/^(?:install|i|add|remove|rm|uninstall|un|ci|update|up|upgrade|link|unlink|unplug|rebuild|patch|pm|dedupe|prune|import|publish|pack)$/;
+        my $mut = qr/^(?:install|i|add|remove|rm|uninstall|un|ci|update|up|upgrade|link|unlink|unplug|rebuild|patch|pm|dedupe|prune|import|publish|pack|view|info|show|search|ls|list|why|explain|outdated|audit|docs|home|repo|bugs|fund|doctor|dist-tag|owner|help)$/;
         for my $k (1 .. $#w) {
-          last if $w[$k] =~ $mut;
-          if ($w[$k] =~ /^-[^=]*=(.+)$/) { push @segs, join " ", $1, @w[$k + 1 .. $#w]; next }
+          last if $w[$k] =~ $mut && ($w[$k + 1] // "") !~ /^(?:exec|dlx|x|run)$/;
+          if ($w[$k] =~ /^-[^=]*=(.+)$/) { push @segs, join " ", $1, @w[$k + 1 .. $#w] unless ($w[$k + 1] // "") =~ /^(?:install|i|ci|run|build|test|exec|dlx|x)$/; next }
           next if $w[$k] =~ /^-/;
-          next if $w[$k] =~ m{/} && $w[$k] !~ m{(?:^|/)\.?bin/[^/]+$};
-          next if $k > 1 && $w[$k - 1] =~ /^-[^=]*$/ && $w[$k] !~ /helm|kubectl/ && ($w[$k + 1] // "") =~ /^(?:install|i|ci|run|build|test|exec|dlx|x)$/;
+          next if $w[$k] =~ m{/} && $w[$k] !~ m{(?:^|/)\.?bin/[^/]+$} && !($w[$k] =~ m{/(?:$tools)$} && ($k == 1 || $w[$k - 1] =~ /^(?:exec|dlx|x|run|--|-y|--yes)$/));
+          next if $k > 1 && $w[$k - 1] =~ /^(?:-[^=]*|workspace)$/ && ("$w[$k] " . ($w[$k + 1] // "")) !~ /^(?:\S*\/)?(?:helm install|kubectl run|terraform test)$/ && ($w[$k + 1] // "") =~ /^(?:install|i|ci|run|build|test|exec|dlx|x|dev|lint|start)$/;
           push @segs, join " ", @w[$k .. $#w];
         }
         @w = ();
@@ -94,6 +96,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
       next if !defined $act || $act =~ /^(describe-|list-|get-|ls$|help$|wait$)/;
       exit 1;
     }
+    next unless @args;
     my $sub = join " ", grep { defined } @args[0, 1];
     next if $sub =~ $read{$tool} || ($args[0] // "") =~ $read{$tool};
     exit 1;
