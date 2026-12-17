@@ -61,7 +61,7 @@ EOF
   while IFS= read -r rb_word; do
     [ -n "$rb_word" ] && runbook_names+=("$rb_word")
   done << EOF
-$(printf '%s\n' "$rb_seg_unq" | grep -oiE '(^|[[:space:];&|(/])runbooks/[A-Za-z0-9_./-]+' | sed -E 's#^.*/##; s/\.[A-Za-z0-9]+$//' || true)
+$(printf '%s\n' "$rb_seg_unq" | grep -oiE '(^|[[:space:];&|(/=])runbooks/[A-Za-z0-9_./-]+' | sed -E 's#^.*/##; s/\.[A-Za-z0-9]+$//' || true)
 EOF
 done << EOF
 $(shell_segments "$scan")

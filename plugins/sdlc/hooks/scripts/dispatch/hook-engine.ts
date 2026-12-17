@@ -1229,7 +1229,7 @@ function isSegmentReadOnly(seg: string): boolean {
     return true;
   }
   if (bin === 'git') {
-    if (rest.some((t) => /^-c/.test(t) || /^(--open-files-in-pager|--ext-diff|--exec|-O)(=|$)/.test(t))) return false;
+    if (rest.some((t) => /^-c/.test(t) || /^(--open-files-in-pager|--ext-diff|--exec|--exec-path|--config-env|-O)(=|$)/.test(t))) return false;
     const g = parseGitSubcommand(toks);
     if (!g) return false;
     if (g.sub === 'branch') {

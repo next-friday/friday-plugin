@@ -256,7 +256,7 @@ while IFS= read -r seg; do
   body=$(printf '%s' "$seg" | perl -0777 -ne 'while (/\bgh\b[^;&|\n]*?\b(?:pr|issue)\b[^;&|\n]*?\b(?:create|edit)\b([^;&|\n]*)/g) { my $t = $1; print(($t =~ /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/ ? ($1 // $2 // $3) : ""), "\n") }' | head -n 1)
   if [ -n "$body" ]; then
     while IFS= read -r gb_raw; do
-      { [ "$(printf "%s" "$gb_raw" | tr " " "_")" = "$body" ] || { [ "${gb_raw%% *}" = "$body" ] && [[ $seg == *"$gb_raw"* ]]; }; } && { body=$gb_raw; break; }
+      { { [ "$(printf "%s" "$gb_raw" | tr " " "_")" = "$body" ] && [ ! -e "$(shell_resolve_dir "$body" "$dir")" ]; } || { [ "${gb_raw%% *}" = "$body" ] && [[ $seg == *"$gb_raw"* ]]; }; } && { body=$gb_raw; break; }
     done << RAWBODY
 $(printf '%s' "$input" | perl -MJSON::PP -0777 -ne 'my $d = eval { decode_json($_) } or exit; my $c = $d->{tool_input}{command} // ""; while ($c =~ /\bgh\b[^;&|\n]*?\b(?:pr|issue)\b[^;&|\n]*?\b(?:create|edit)\b((?:[^;&|\n"\x27]|"[^"]*"|\x27[^\x27]*\x27)*)/g) { my $s = $1; print "$1$2\n" while $s =~ /(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27)/g }')
 RAWBODY
