@@ -755,7 +755,24 @@ function cmdVerifyBump(argv: string[]): number {
   }
   const changed = diffRes.stdout.split(/\r?\n/).filter(Boolean);
   const runtimeRe = /^(plugins\/sdlc\/(skills|agents|hooks|references|examples|package\.json|\.claude-plugin\/plugin\.json)|bin\/|types\/|package\.json$|tsconfig[^/]*\.json$)/;
-  const runtimeChanged = changed.filter((f) => runtimeRe.test(f));
+  const mergeBase = runCmd('git', ['merge-base', baseRef, 'HEAD'], top);
+  const withoutDev = (rev: string, f: string): string | null => {
+    const r = runCmd('git', ['show', `${rev}:${f}`], top);
+    if (!r.ok) return null;
+    try {
+      const obj = JSON.parse(r.stdout) as Record<string, unknown>;
+      delete obj.devDependencies;
+      return JSON.stringify(obj);
+    } catch {
+      return null;
+    }
+  };
+  const devOnly = (f: string): boolean => {
+    if (!/(^|\/)package\.json$/.test(f) || !mergeBase.ok) return false;
+    const before = withoutDev(mergeBase.stdout, f);
+    return before !== null && before === withoutDev('HEAD', f);
+  };
+  const runtimeChanged = changed.filter((f) => runtimeRe.test(f) && !devOnly(f));
   if (runtimeChanged.length === 0) {
     process.stdout.write('No runtime plugin files changed; version bump not required.\n');
     return 0;
