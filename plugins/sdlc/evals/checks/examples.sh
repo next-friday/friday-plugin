@@ -345,6 +345,8 @@ if command -v node > /dev/null 2>&1; then
   vd_flag_unknown=$?
   node "$VD_SCRIPT" diff "$VD_DIR/base.png" "$VD_DIR/same.png" -x > /dev/null 2>&1
   vd_flag_short=$?
+  node "$VD_SCRIPT" diff "$VD_DIR/base.png" "$VD_DIR/same.png" --heatmap -v > /dev/null 2>&1
+  [ $? -eq 1 ] || fail "visual-diff.ts took a short flag as the value of --heatmap"
   set -e
   [ "$vd_huge_rc" -eq 1 ] && printf '%s' "$vd_huge" | grep -F "more than" > /dev/null || fail "visual-diff.ts did not refuse an oversized PNG"
   [ "$vd_flag_end" -eq 1 ] || fail "visual-diff.ts accepted a value flag with no value at the end"

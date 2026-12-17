@@ -287,8 +287,9 @@ function parseFlags(args: string[], usage: string, known: string[]): ParsedFlags
       process.exit(1);
     }
     const value = eq >= 0 ? body.slice(eq + 1) : args[i + 1];
-    if (eq < 0 && value !== undefined && !value.startsWith('--')) i++;
-    if (!value || (eq < 0 && value.startsWith('--'))) {
+    const isFlag = value !== undefined && /^-./.test(value);
+    if (eq < 0 && value !== undefined && !isFlag) i++;
+    if (!value || (eq < 0 && isFlag)) {
       process.stderr.write(`Missing value for --${name}.\n`);
       process.exit(1);
     }
