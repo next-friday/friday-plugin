@@ -98,15 +98,16 @@ When the diff touches authentication, authorization, privacy, billing, data migr
    Write the findings to a new file outside the repository with the Write tool.
    Post that file as one comment with `gh pr comment <pr> --body-file <path>`.
    The hooks read a heredoc body as commands.
-   Ask the code owner to rate each finding as useful or noise in a reply on the pull request.
-   Done when each pass has its findings or `No finding.`, the comment is on the pull request, and the code owner has the rating request.
-4. When the same mistake appears in a second review, post a finding that names the outdated line in the root `CLAUDE.md` or `AGENTS.md`.
+   Ask no person to rate the findings.
+   The tech lead rates findings once a month in replies on the pull requests, and caps the nits in `REVIEW.md`.
+   Done when each pass has its findings or `No finding.`, and the comment is on the pull request.
+4. When the same mistake appears in a second review, post a finding that gives the exact line to add under `## Things Claude gets wrong` in the root `CLAUDE.md` or `AGENTS.md`.
+   The correction goes into the guide as part of this review, in this pull request.
+   The author adds that line to this pull request, and the code owner approves it with the rest of the change.
+   The review reads the guide, so it catches the mistake from the next pull request onward.
    Also ask the eval owner to run `/sdlc:evals` so the recurring finding becomes a permanent `"source": "review"` eval case.
-   The guide is part of the constitution, so the correction goes in its own pull request through `/sdlc:project-guide`, never in the feature pull request.
-   The author runs `/sdlc:project-guide` in a new session for that correction.
    This review session writes only the finding.
-   Leave the guide change for the code owner to approve.
-   Done when the finding asks the author to open the guide correction through `/sdlc:project-guide` and asks the eval owner to add a review eval case, or this is the first time.
+   Done when the finding gives the line for the author to add in this pull request and asks the eval owner to add a review eval case, or this is the first time.
 5. Stop.
    The pull request waits for the code owner.
    Put the pull request URL in the chat, and say that the code owner approves it on GitHub.
