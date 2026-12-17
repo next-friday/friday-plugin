@@ -82,7 +82,7 @@ The pull request carries that same output.
    Add the verifier's evidence under the `## Review` heading, as `references/verify.md` says.
    Post the pull request URL in the chat.
    Done when the pull request URL is in the chat and its body has the pass output and the evidence lines.
-6. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner even when tagged `Important`, a security, privacy, auth, billing, data, migration, or high-severity finding that is also on policy or an area of concern to the tech lead, and scope changes to the product owner, and never merge or approve the pull request.
+6. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner even when tagged `Important`, a security, privacy, auth, billing, data, or migration finding that is also on policy or an area of concern to the tech lead, and scope changes to the product owner, and never merge or approve the pull request.
    Done when that file's last step is done, or you have stopped where it says to stop.
 7. Stop.
    Leave approval and merging to the code owner.

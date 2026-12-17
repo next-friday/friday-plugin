@@ -415,10 +415,15 @@ async function runCapture(args: string[]): Promise<void> {
         if (style.webkitLineClamp && style.webkitLineClamp !== 'none') continue;
         const rect = el.getBoundingClientRect();
         if (rect.width <= 1 || rect.height <= 1) continue;
+        const clipX = style.overflowX === 'hidden' || style.overflowX === 'clip';
+        const clipY = style.overflowY === 'hidden' || style.overflowY === 'clip';
+        if (!clipX && !clipY) continue;
+        if (el.clientWidth === 0 || el.clientHeight === 0) continue;
         const textNodes: Text[] = [];
         const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         for (let n = tw.nextNode(); n; n = tw.nextNode()) {
           if (!(n.textContent || '').trim()) continue;
+          if (n.parentElement && !n.parentElement.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true })) continue;
           let owner = n.parentElement;
           let inner = false;
           while (owner && owner !== el) {
@@ -430,10 +435,6 @@ async function runCapture(args: string[]): Promise<void> {
         }
         const text = textNodes.map((n) => n.textContent || '').join(' ').trim();
         if (!text) continue;
-        const clipX = style.overflowX === 'hidden' || style.overflowX === 'clip';
-        const clipY = style.overflowY === 'hidden' || style.overflowY === 'clip';
-        if (!clipX && !clipY) continue;
-        if (el.clientWidth === 0 || el.clientHeight === 0) continue;
         const el2 = el as HTMLElement;
         const scaled = Math.abs(rect.width - el2.offsetWidth) > 1 || Math.abs(rect.height - el2.offsetHeight) > 1 || (style.transform !== 'none' && !/^matrix\(1, 0, 0, 1,/.test(style.transform));
         const left = scaled ? rect.left : rect.left + el.clientLeft;
@@ -446,6 +447,14 @@ async function runCapture(args: string[]): Promise<void> {
         let outX = false;
         let outY = false;
         for (const node of textNodes) {
+          const whole = document.createRange();
+          whole.selectNodeContents(node);
+          const rects = Array.from(whole.getClientRects()).filter((r) => r.width > 0 || r.height > 0);
+          if (!rects.length) continue;
+          for (const r of rects) if (r.right > right + 2 || r.left < left - 2) outX = true;
+          const nb = whole.getBoundingClientRect();
+          const lineH = rects[0].height;
+          if (!clipY || (nb.top > top + lineH && nb.bottom < bottom - lineH)) continue;
           if (simple) {
             for (const run of lineRuns(node)) {
               const r = run.rect;
