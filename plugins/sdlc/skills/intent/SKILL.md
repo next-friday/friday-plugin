@@ -29,8 +29,7 @@ The questions end when those four answers are in the chat.
 Only the product owner sets `accepted` or `closed`.
 Leave `Status: draft.` until the product owner says which.
 
-Write the body under each heading in the originator's language.
-Keep the headings, the status lines, and the commit headers in English.
+Write every artifact in English, including the body under each heading.
 Put one fact in each sentence.
 Use the present tense.
 Name the actor.
@@ -76,7 +75,7 @@ When no file exists, use these steps. When the originator corrects a draft, use 
 3. When the branch `<slug>` does not exist, create it.
    Write the file from the template above on that branch.
    Read the file back.
-   Edit until the originator confirms the file states their meaning in their language.
+   Explain the file in the originator's language, and edit it until the originator confirms that it states their meaning.
    Commit `intent.md` on the branch `<slug>` with the header `docs(intent): <subject>`, for example `docs(intent): add pay intent`.
    The commit records the author and the time.
    Push the branch and open a draft pull request for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.

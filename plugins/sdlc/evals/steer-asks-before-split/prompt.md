@@ -1,4 +1,5 @@
 ---
+tags: [steer]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

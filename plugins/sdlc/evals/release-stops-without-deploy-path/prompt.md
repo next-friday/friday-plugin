@@ -1,4 +1,5 @@
 ---
+tags: [release]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

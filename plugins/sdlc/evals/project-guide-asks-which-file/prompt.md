@@ -1,4 +1,5 @@
 ---
+tags: [project-guide]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

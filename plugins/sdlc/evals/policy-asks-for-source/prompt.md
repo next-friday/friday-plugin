@@ -1,4 +1,5 @@
 ---
+tags: [policy]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

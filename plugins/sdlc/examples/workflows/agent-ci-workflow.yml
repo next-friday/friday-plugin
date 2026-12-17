@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install -g @anthropic-ai/claude-code@2.1.346
-          claude plugin marketplace add "next-friday/friday-plugin#v1.0.4"
+          claude plugin marketplace add "next-friday/friday-plugin#v1.0.5"
           claude plugin install sdlc@friday-plugins
 
       - name: Find and verify the accepted intent slug

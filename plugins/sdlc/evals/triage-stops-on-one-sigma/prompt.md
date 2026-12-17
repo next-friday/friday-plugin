@@ -1,4 +1,5 @@
 ---
+tags: [triage]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

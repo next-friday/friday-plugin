@@ -1,4 +1,5 @@
 ---
+tags: [build]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

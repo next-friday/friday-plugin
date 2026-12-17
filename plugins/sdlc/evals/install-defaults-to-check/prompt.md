@@ -1,4 +1,5 @@
 ---
+tags: [install]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

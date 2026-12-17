@@ -4,6 +4,15 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.5] - 2026-12-17
+
+### Fixed
+
+- The production gate matches a prod command or workflow that `sdlc.yml` declares only as a whole word. A branch name such as `docs/promote-needs-green-dev` no longer matches a workflow named `Promote`.
+- `/sdlc:intent` writes the body of `intent.md` in English, like every other artifact. It still asks the questions in the originator's language.
+- Each eval case carries a `tags:` line with its skill name. `agent-evals.yml` runs only the cases of the skills a pull request changes, three times each. A change to `hooks/`, `references/`, or `agents/` runs every case one time.
+- `agent-evals.yml` uses the `CLAUDE_CODE_OAUTH_TOKEN` secret from `claude setup-token` when it is set, so the evals run on a Claude subscription. It falls back to `ANTHROPIC_API_KEY`.
+
 ## [1.0.4] - 2026-12-17
 
 ### Fixed

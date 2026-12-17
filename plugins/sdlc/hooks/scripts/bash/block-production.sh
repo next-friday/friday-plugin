@@ -42,7 +42,7 @@ while IFS= read -r sdlc_dir; do
     fi
     declared=$(printf '%s' "$declared" | tr 'A-Z' 'a-z' | tr -d "'\"\\\\" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//')
     [ -n "$declared" ] || continue
-    if printf '%s' "$sdlc_hay" | grep -Fq -- "$declared"; then
+    if printf '%s' "$sdlc_hay" | SDLC_DECLARED="$declared" perl -0777 -ne 'exit(/(?:^|[^a-z0-9_.-])\Q$ENV{SDLC_DECLARED}\E(?![a-z0-9_.\/-])/ ? 0 : 1)'; then
       sdlc_hit=yes
       break
     fi
