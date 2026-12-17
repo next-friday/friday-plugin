@@ -393,11 +393,12 @@ async function runCapture(args: string[]): Promise<void> {
         if (!clipX && !clipY) continue;
         if (el.clientWidth === 0 || el.clientHeight === 0) continue;
         const el2 = el as HTMLElement;
-        const scaled = style.transform !== 'none' || Math.abs(rect.width - el2.offsetWidth) > 1 || Math.abs(rect.height - el2.offsetHeight) > 1;
+        const scaled = Math.abs(rect.width - el2.offsetWidth) > 1 || Math.abs(rect.height - el2.offsetHeight) > 1 || (style.transform !== 'none' && !/^matrix\(1, 0, 0, 1,/.test(style.transform));
         const left = scaled ? rect.left : rect.left + el.clientLeft;
         const top = scaled ? rect.top : rect.top + el.clientTop;
         const right = scaled ? rect.right : left + el.clientWidth;
         const bottom = scaled ? rect.bottom : top + el.clientHeight;
+        const tolY = Math.max(2, 0.15 * parseFloat(style.fontSize || '0'));
         let outX = false;
         let outY = false;
         const range = document.createRange();
@@ -406,7 +407,7 @@ async function runCapture(args: string[]): Promise<void> {
           for (const r of range.getClientRects()) {
             if (r.width === 0 && r.height === 0) continue;
             if (r.right > right + 2 || r.left < left - 2) outX = true;
-            if (r.bottom > bottom + 2 || r.top < top - 2) outY = true;
+            if (r.bottom > bottom + tolY || r.top < top - tolY) outY = true;
           }
         }
         if (clipX && outX) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });
