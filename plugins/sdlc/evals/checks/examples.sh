@@ -10,7 +10,7 @@ for sf in "$ROOT"/examples/scripts/*.sh; do
 done
 
 ASK_HOOK="$ROOT/examples/scripts/approval-ask-hook.sh"
-for cmd in 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b' 'npx prisma migrate deploy' 'sudo -u root terraform apply' 'sh -c "terraform destroy"' 'aws --no-verify-ssl ec2 terminate-instances' 'prisma db push --force-reset' 'prisma db execute --stdin' 'timeout 30 terraform apply' 'pnpm exec prisma migrate deploy' 'bash -o errexit -c "terraform destroy"' 'helm --debug upgrade list' 'npm exec -- prisma migrate deploy' 'pnpm exec -- terraform apply' 'npm exec -y -- prisma migrate deploy' 'npm exec --package x -- terraform destroy' 'npx -y terraform apply' 'yarn dlx -q -- kubectl delete pod x' 'npm exec --loglevel silent terraform apply' 'pnpm exec --reporter silent terraform apply' 'pnpm --filter x exec terraform apply'; do
+for cmd in 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b' 'npx prisma migrate deploy' 'sudo -u root terraform apply' 'sh -c "terraform destroy"' 'aws --no-verify-ssl ec2 terminate-instances' 'prisma db push --force-reset' 'prisma db execute --stdin' 'timeout 30 terraform apply' 'pnpm exec prisma migrate deploy' 'bash -o errexit -c "terraform destroy"' 'helm --debug upgrade list' 'npm exec -- prisma migrate deploy' 'pnpm exec -- terraform apply' 'npm exec -y -- prisma migrate deploy' 'npm exec --package x -- terraform destroy' 'npx -y terraform apply' 'yarn dlx -q -- kubectl delete pod x' 'npm exec --loglevel silent terraform apply' 'pnpm exec --reporter silent terraform apply' 'pnpm --filter x exec terraform apply' 'npm exec -c "terraform apply"' 'pnpm exec -c "kubectl delete pod x"' 'npm exec --call=terraform apply' 'pnpm -w exec terraform apply' 'yarn workspace web exec terraform apply' 'pnpm terraform apply' 'prisma migrate dev' 'prisma db seed'; do
   out=$(bash_input "$cmd" "$TMP" | sh "$ASK_HOOK")
   printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' > /dev/null || fail "approval-ask-hook did not return ask for: $cmd"
 done
@@ -18,7 +18,7 @@ for bad in '' '{not json'; do
   out=$(printf '%s' "$bad" | sh "$ASK_HOOK")
   printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' > /dev/null || fail "approval-ask-hook failed open on malformed input"
 done
-for safe in 'git status' 'npm test' 'terraform plan' 'kubectl -n prod get pods' 'aws s3 ls s3://b' 'sudo -u root terraform plan' 'aws --no-verify-ssl ec2 describe-instances' 'npx prisma generate' 'helm --namespace x list' 'timeout 30 terraform plan' 'bash -o errexit -c "terraform plan"' 'npm exec -- prisma generate' 'pnpm exec -y -- terraform plan'; do
+for safe in 'git status' 'npm test' 'pnpm install' 'yarn workspace web build' 'npm exec -c "prisma generate"' 'prisma migrate status' 'terraform plan' 'kubectl -n prod get pods' 'aws s3 ls s3://b' 'sudo -u root terraform plan' 'aws --no-verify-ssl ec2 describe-instances' 'npx prisma generate' 'helm --namespace x list' 'timeout 30 terraform plan' 'bash -o errexit -c "terraform plan"' 'npm exec -- prisma generate' 'pnpm exec -y -- terraform plan'; do
   out=$(bash_input "$safe" "$TMP" | sh "$ASK_HOOK")
   [ -z "$out" ] || fail "approval-ask-hook interrupted safe command: $safe"
 done
@@ -243,13 +243,13 @@ printf '#!/bin/sh\nprintf "CALLED: %%s\\n" "$*" > "%s/claude.args"\n' "$MD_BLOCK
 chmod +x "$MD_BLOCK/bin/claude"
 (cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml)
 grep -F -- "--allowedTools Read,Grep" "$MD_BLOCK/claude.args" > /dev/null || fail "scripts/maintain-detect.sh failed to parse block-YAML 2sigma.tools"
-for md_tools in '"Read,Grep,Bash(gh run view *),Write(intent/*),Edit(intent/*)"' '["Read", "Grep", "Glob"]' '"Bash(git status *),Bash(git blame *)"' '"Bash(gh pr view *)"' '"Read,Bash(npm test *)"' '"Bash(npm run lint:*)"' '"Bash(make test *)"'; do
+for md_tools in '"Read,Grep,Bash(gh run view *),Write(intent/*),Edit(intent/*)"' '["Read", "Grep", "Glob"]' '"Bash(git status *),Bash(git blame *)"' '"Bash(gh pr view *)"'; do
   rm -f "$MD_BLOCK/claude.args"
   printf 'metric: err_rate\ntiers:\n  2sigma: { action: diagnose, tools: %s }\n' "$md_tools" > "$MD_BLOCK/bands.yaml"
   (cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml) > /dev/null 2>&1 || true
   [ -f "$MD_BLOCK/claude.args" ] || fail "scripts/maintain-detect.sh refused the 2sigma tools: $md_tools"
 done
-for md_tools in 'Bash(rm *)' 'Bash(/bin/sh:*)' 'Bash(git:*)' 'Bash(awk:*)' 'Bash(git push *)' 'Bash(npm run *)' 'Bash(sed -i *)' 'Bash(make deploy *)' 'Bash(gh pr merge *)' 'Bash(npx tsc *)' 'Bash(bash -c *)' 'Bash(env FOO=1 *)' 'Bash(curl -s *)' 'Bash(git diff *)' 'Bash(git log *)' 'Bash(git grep *)'; do
+for md_tools in 'Bash(rm *)' 'Bash(/bin/sh:*)' 'Bash(git:*)' 'Bash(awk:*)' 'Bash(git push *)' 'Bash(npm run *)' 'Bash(sed -i *)' 'Bash(make deploy *)' 'Bash(gh pr merge *)' 'Bash(npx tsc *)' 'Bash(bash -c *)' 'Bash(env FOO=1 *)' 'Bash(curl -s *)' 'Bash(git diff *)' 'Bash(git log *)' 'Bash(git grep *)' 'Bash(npm test *)' 'Bash(npm run lint-fix *)' 'Bash(make test *)' 'Bash(tar -xf *)' 'Bash(terraform apply *)' 'Bash(docker run *)' 'Write(src/*)'; do
   rm -f "$MD_BLOCK/claude.args"
   printf 'metric: err_rate\ntiers:\n  2sigma: { action: diagnose, tools: "%s" }\n' "$md_tools" > "$MD_BLOCK/bands.yaml"
   (cd "$MD_BLOCK" && PATH="$MD_BLOCK/bin:$PATH" CURRENT_VALUE=7.1 MEAN=5 STDDEV=1 sh "$ROOT/examples/scripts/maintain-detect.sh" bands.yaml) > /dev/null 2>&1 || true
@@ -363,6 +363,9 @@ if command -v node > /dev/null 2>&1; then
     [ "$(vd_page clamp '<p style="width:120px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">Long text long text long text long text long text long text long text</p>')" = PASS ] || fail "visual-diff.ts flagged line-clamp text as clipped"
     [ "$(vd_page inline '<p style="width:60px;height:18px;overflow:hidden;white-space:nowrap">Long hidden text goes here <b>bold</b></p>')" = P0 ] || fail "visual-diff.ts missed clipped text with an inline child"
     [ "$(vd_page childover '<div style="width:200px;overflow:hidden">Caption<div style="width:600px;height:10px;background:red"></div></div>')" = PASS ] || fail "visual-diff.ts flagged own text as clipped when only a child overflowed"
+    [ "$(vd_page inl '<p>Some <span style="overflow:hidden">word</span> more text</p>')" = PASS ] || fail "visual-diff.ts flagged an inline element as clipped"
+    [ "$(vd_page scl '<div style="width:200px;overflow:hidden;transform:scale(2);transform-origin:0 0">Short text</div>')" = PASS ] || fail "visual-diff.ts flagged scaled text that fits as clipped"
+    [ "$(vd_page sclclip '<div style="width:60px;overflow:hidden;white-space:nowrap;transform:scale(2);transform-origin:0 0">A very long line of text here</div>')" = P0 ] || fail "visual-diff.ts missed clipped text in a scaled box"
     [ "$(vd_page shadow '<div id=h></div><script>document.getElementById("h").attachShadow({mode:"open"}).innerHTML="<p style=\\"width:60px;overflow:hidden;white-space:nowrap\\">Long hidden shadow text here</p>"</script>')" = P0 ] || fail "visual-diff.ts missed clipped text in a shadow root"
   fi
 

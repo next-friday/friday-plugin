@@ -144,22 +144,8 @@ if [ "$tier" != "1sigma" ]; then
     [ "$tools_rc" -le 1 ] || { echo "The tool check in maintain-detect.sh failed with grep exit $tools_rc." >&2; exit 1; }
     printf '%s' "$tools_out"
   }
-  shell_tools='^Bash\(((sh|bash|zsh|dash|ksh|fish|env|eval|exec|xargs|sudo|doas|curl|wget|nc|ncat|ssh|scp|python[0-9.]*|node|nodejs|deno|bun|perl[0-9.]*|ruby[0-9.]*|php[0-9.]*|awk|gawk|find|rm|rmdir|mv|cp|dd|chmod|chown|tee|truncate|ln|install)[ :])'
-  safe_tools='^Bash\((git (status|blame|ls-files|rev-parse|shortlog|describe)|gh (run (view|list)|pr (view|list|diff|checks|status)|issue (view|list)|workflow (view|list))|npm (ls|view|outdated|test)|(npm|pnpm|yarn) run (test|lint)[A-Za-z0-9:_-]*|(pnpm|yarn) (test|lint)|make (test|lint|check)[A-Za-z0-9:_-]*)( [A-Za-z0-9._/-]+)*(:\*| \*)\)$'
-  risky_tools='^Bash\((git|gh|sed|npm|npx|pnpm|yarn|make)[ :]'
-  allowed_shape='^(Read|Grep|Glob|Write\(intent/\*\)|Edit\(intent/\*\)|Bash\([A-Za-z0-9._-]+( [A-Za-z0-9._/-]+)+(:\*| \*)\))$'
-  bad_shape=$(tools_grep -Ev "$allowed_shape")
-  bad_shell=$(tools_grep -E "$shell_tools")
-  risky=$(tools_grep -E "$risky_tools")
-  bad_risky=""
-  if [ -n "$risky" ]; then
-    set +e
-    bad_risky=$(printf '%s\n' "$risky" | grep -Ev "$safe_tools")
-    risky_rc=$?
-    set -e
-    [ "$risky_rc" -le 1 ] || { echo "The tool check in maintain-detect.sh failed with grep exit $risky_rc." >&2; exit 1; }
-  fi
-  bad_tools=$(printf '%s\n%s\n%s\n' "$bad_shape" "$bad_shell" "$bad_risky" | grep -v '^$' || true)
+  safe_tools='^(Read|Grep|Glob|Write\(intent/\*\)|Edit\(intent/\*\)|Bash\((git (status|blame|ls-files|rev-parse|shortlog|describe)|gh (run (view|list)|pr (view|list|diff|checks|status)|issue (view|list)|workflow (view|list))|npm (ls|view|outdated))( [A-Za-z0-9._/-]+)*(:\*| \*)\))$'
+  bad_tools=$(tools_grep -Ev "$safe_tools")
   [ -z "$bad_tools" ] || { printf 'The 2sigma tools in %s allow a tool outside the allowlist:\n%s\n' "$bands_file" "$bad_tools" >&2; exit 1; }
   tools_2sigma=$(printf '%s\n' "$tools_list" | paste -sd, -)
 fi
