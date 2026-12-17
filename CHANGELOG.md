@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The example workflows and the evals templates pin `actions/setup-node` v7.2.0.
+- `friday-sdlc bump` copies each action pin from `.github/workflows/` into the example workflows and the agent evals templates. The examples check requires a full commit SHA pin instead of the same pin as `.github/workflows/`, so a Dependabot pull request passes without a plugin change.
 
 ## [1.0.1] - 2026-12-18
 
