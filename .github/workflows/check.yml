@@ -41,7 +41,17 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y jq perl
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code@2.1.346
+      - name: Install Playwright and Chromium for the visual-diff DOM cases
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pw"
+          cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.66.0
+          npx playwright install --with-deps chromium
       - name: Check eval files, hook gates, examples, and markdownlint
+        env:
+          SDLC_PLAYWRIGHT_DIR: ${{ runner.temp }}/pw
         run: sh plugins/sdlc/evals/check.sh
       - name: Validate the sdlc plugin and marketplace
         run: |
