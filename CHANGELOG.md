@@ -4,7 +4,7 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.6] - 2026-12-18
+## [1.0.7] - 2026-12-18
 
 ### Added
 
@@ -13,6 +13,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - The `pr-review-action.yml` example skips the review and passes when the default branch has no `REVIEW.md`, so the pull request that adds `REVIEW.md` is not red.
+
+## [1.0.6] - 2026-12-17
+
+### Changed
+
+- `/sdlc:review` follows the review play of the playbook on a recurring mistake. Its finding gives the line for `## Things Claude gets wrong`, and the author adds that line to the pull request under review. `keep-pr-green.md` and the `constitution-changes` rule allow that one guide line in the pull request.
+- `/sdlc:review` no longer asks the code owner to rate each finding on every pull request. The tech lead rates findings once a month and caps the nits in `REVIEW.md`, as the playbook says.
 
 ## [1.0.5] - 2026-12-17
 
