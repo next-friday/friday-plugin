@@ -4,6 +4,13 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.3] - 2026-12-18
+
+### Changed
+
+- `friday-sdlc bump` copies each action pin from `.github/workflows/` into the example workflows and the agent evals templates. The examples check requires a full commit SHA pin instead of the same pin as `.github/workflows/`, so a Dependabot pull request passes without a plugin change.
+- `agent-evals.yml` runs the live suite only when a skill, agent, reference, hook, or eval case changes. A change to `bin/`, the shell checks, a manifest, or this repository's `CLAUDE.md` passes without a run.
+
 ## [1.0.2] - 2026-12-18
 
 ### Changed

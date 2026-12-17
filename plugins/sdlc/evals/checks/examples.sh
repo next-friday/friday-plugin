@@ -97,11 +97,8 @@ for wf in "$ROOT"/examples/workflows/*.yml "$ROOT"/../../.github/workflows/*.yml
   wf_write=$(awk '/^permissions:/ { f = 1; next } /^[^ #]/ { f = 0 } f && /write/ { print }' "$wf")
   [ -z "$wf_write" ] || fail "$wf grants write permissions at the workflow level"
 done
-for ex_use in $(grep -hoE '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}' "$ROOT"/examples/workflows/*.yml | sort -u); do
-  ex_action=${ex_use%@*}
-  live_use=$(grep -hoE "$ex_action@[0-9a-f]{40}" "$ROOT"/../../.github/workflows/*.yml | sort -u | head -n 1)
-  [ -z "$live_use" ] || [ "$live_use" = "$ex_use" ] || fail "examples/workflows pins $ex_use, but .github/workflows (kept current by dependabot) pins $live_use"
-done
+unpinned=$(grep -hE '^[[:space:]-]*uses:' "$ROOT"/examples/workflows/*.yml "$ROOT"/hooks/templates/agent-evals.md "$ROOT"/skills/evals/SKILL.md | grep -vE '@[0-9a-f]{40}( |$)' || true)
+[ -z "$unpinned" ] || fail "examples pin an action without a full commit SHA: $unpinned"
 ACI_YML="$ROOT/examples/workflows/agent-ci-workflow.yml"
 grep -F 'x-access-token' "$ACI_YML" > /dev/null && fail "workflows/agent-ci-workflow.yml embeds the token in a remote URL" || true
 grep -F 'gh pr create --draft' "$ACI_YML" > /dev/null || fail "workflows/agent-ci-workflow.yml opens a ready pull request"
@@ -638,7 +635,11 @@ if command -v node > /dev/null 2>&1; then
   vb_same=$?
   set -e
   [ "$vb_same" -ne 0 ] || fail "bump allowed non-increasing version"
+  mkdir -p "$BUMP_TMP/.github/workflows"
+  printf '      - uses: actions/checkout@%s # v7.0.1\n' 3d3c42e5aac5ba805825da76410c181273ba90b1 > "$BUMP_TMP/.github/workflows/ci.yml"
+  printf '      - uses: actions/checkout@%s # v4\n' 11d5960a326750d5838078e36cf38b85af677262 > "$BUMP_TMP/plugins/sdlc/examples/workflows/pin.yml"
   node "$CLI_TS" bump patch --dir "$BUMP_TMP" > /dev/null
+  grep -F 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1' "$BUMP_TMP/plugins/sdlc/examples/workflows/pin.yml" > /dev/null || fail "bump patch did not copy the .github/workflows pin into the examples"
   [ "$(jq -r '.version' "$BUMP_TMP/package.json")" = "1.0.1" ] || fail "bump patch did not update package.json"
   [ "$(jq -r '.version' "$BUMP_TMP/plugins/sdlc/.claude-plugin/plugin.json")" = "1.0.1" ] || fail "bump patch did not update plugin.json"
   [ "$(jq -r '.version + " " + .packages[""].version' "$BUMP_TMP/package-lock.json")" = "1.0.1 1.0.1" ] || fail "bump patch did not update package-lock.json"

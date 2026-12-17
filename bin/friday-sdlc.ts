@@ -684,6 +684,33 @@ function cmdBump(argv: string[]): number {
   replaceText('plugins/sdlc/README.md', /This release is version [0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?\./, `This release is version ${nextStr}.`);
   replaceText('plugins/sdlc/docs/install.md', /This release is version [0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?\./, `This release is version ${nextStr}.`);
 
+  const pinRe = /([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)@[0-9a-f]{40}(?: # v[0-9A-Za-z.-]+)?/g;
+  const livePins = new Map<string, string>();
+  const wfDir = path.join(root, '.github', 'workflows');
+  if (fs.existsSync(wfDir)) {
+    for (const f of fs.readdirSync(wfDir).filter((n) => /\.ya?ml$/.test(n))) {
+      for (const m of fs.readFileSync(path.join(wfDir, f), 'utf8').matchAll(pinRe)) {
+        if (!livePins.has(m[1])) livePins.set(m[1], m[0]);
+      }
+    }
+  }
+  const exDir = 'plugins/sdlc/examples/workflows';
+  const pinTargets = [
+    ...(fs.existsSync(path.join(root, exDir)) ? fs.readdirSync(path.join(root, exDir)).filter((n) => /\.ya?ml$/.test(n)).map((n) => `${exDir}/${n}`) : []),
+    'plugins/sdlc/hooks/templates/agent-evals.md',
+    'plugins/sdlc/skills/evals/SKILL.md',
+  ];
+  for (const rel of pinTargets) {
+    const p = path.join(root, rel);
+    if (!fs.existsSync(p)) continue;
+    const before = fs.readFileSync(p, 'utf8');
+    const after = before.replace(pinRe, (whole, action: string) => livePins.get(action) ?? whole);
+    if (after !== before) {
+      if (!dryRun) fs.writeFileSync(p, after, 'utf8');
+      if (!touched.includes(rel)) touched.push(rel);
+    }
+  }
+
   const changelogPath = path.join(root, 'CHANGELOG.md');
   if (fs.existsSync(changelogPath)) {
     const cl = fs.readFileSync(changelogPath, 'utf8');
