@@ -44,11 +44,20 @@ printf '%s' "$cmd" | perl -0777 -ne '
       if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
       if ($w[0] =~ m{^(?:\S*/)?(pnpm|npm|yarn|bun)$}) {
         my $pm = $1;
-        my $pre = $pm eq "npm" ? qr/^(?:-[wC]|--(?:workspace|prefix|userconfig|globalconfig|registry|cache|loglevel|node-options))$/ : qr/^(?:-[CF]|--(?:dir|filter|cwd|reporter|workspace-dir|loglevel|registry|cache))$/;
+        my $pre = $pm eq "npm" ? qr/^(?:-[wC]|--(?:workspace|prefix|userconfig|globalconfig|registry|cache|loglevel|node-options))$/ : qr/^(?:-[CF]|--(?:dir|prefix|filter|cwd|reporter|workspace-dir|loglevel|registry|cache|config))$/;
+        $pre = qr/^-c$|$pre/ if $pm eq "bun";
         my $post = qr/^(?:-p|--package)$|$pre/;
         my @r = @w[1 .. $#w];
         while (@r && $r[0] =~ /^-/) { my $f = shift @r; shift @r if @r && $f =~ $pre }
         if ($pm eq "yarn" && @r >= 2 && $r[0] eq "workspace") { splice @r, 0, 2; @w = ($w[0], @r); next }
+        if ($pm eq "yarn" && @r && $r[0] eq "workspaces") {
+          shift @r;
+          shift @r if @r && $r[0] eq "foreach";
+          while (@r && $r[0] =~ /^-/) { my $f = shift @r; shift @r if @r && $f =~ /^(?:--(?:include|exclude|from|jobs)|-j)$/ }
+          @w = ($w[0], @r);
+          next;
+        }
+        if ($pm eq "pnpm" && @r && $r[0] =~ /^(?:recursive|multi|m)$/) { shift @r; @w = ($w[0], @r); next }
         if (@r && $r[0] =~ /^(?:exec|dlx|x|run)$/) {
           shift @r;
           my $inline = 0;
@@ -90,6 +99,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
     }
     next unless @w;
     (my $tool = shift @w) =~ s{.*/}{};
+    $tool =~ s/\@[^\/]*$//;
     next unless $tool =~ /^(?:$tools)$/;
     my @args;
     while (@w) {

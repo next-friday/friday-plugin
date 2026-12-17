@@ -392,20 +392,12 @@ async function runCapture(args: string[]): Promise<void> {
         const clipY = style.overflowY === 'hidden' || style.overflowY === 'clip';
         if (!clipX && !clipY) continue;
         if (el.clientWidth === 0 || el.clientHeight === 0) continue;
-        const overX = clipX && el.scrollWidth > el.clientWidth + 2;
-        const overY = clipY && el.scrollHeight > el.clientHeight + 2;
-        if (!overX && !overY) continue;
         const el2 = el as HTMLElement;
         const scaled = style.transform !== 'none' || Math.abs(rect.width - el2.offsetWidth) > 1 || Math.abs(rect.height - el2.offsetHeight) > 1;
-        if (scaled) {
-          if (overX) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });
-          if (overY) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'y' });
-          continue;
-        }
-        const left = rect.left + el.clientLeft;
-        const top = rect.top + el.clientTop;
-        const right = left + el.clientWidth;
-        const bottom = top + el.clientHeight;
+        const left = scaled ? rect.left : rect.left + el.clientLeft;
+        const top = scaled ? rect.top : rect.top + el.clientTop;
+        const right = scaled ? rect.right : left + el.clientWidth;
+        const bottom = scaled ? rect.bottom : top + el.clientHeight;
         let outX = false;
         let outY = false;
         const range = document.createRange();
@@ -417,8 +409,8 @@ async function runCapture(args: string[]): Promise<void> {
             if (r.bottom > bottom + 2 || r.top < top - 2) outY = true;
           }
         }
-        if (overX && outX) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });
-        if (overY && outY) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'y' });
+        if (clipX && outX) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'x' });
+        if (clipY && outY) clipped.push({ tag: el.tagName.toLowerCase(), text: text.slice(0, 40), axis: 'y' });
       }
       return {
         horizontalOverflow,
