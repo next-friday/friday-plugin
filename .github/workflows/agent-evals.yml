@@ -74,16 +74,19 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           EVAL_ARGS: ${{ steps.scope.outputs.args }}
         run: |
           set -euo pipefail
-          if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
+          if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+            unset ANTHROPIC_API_KEY
+          elif [ -z "${ANTHROPIC_API_KEY:-}" ]; then
             if [ "$FORK" = true ]; then
-              echo "A pull request from a fork gets no ANTHROPIC_API_KEY, so a maintainer runs the evals."
+              echo "A pull request from a fork gets no secrets, so a maintainer runs the evals."
               exit 0
             fi
-            echo "ANTHROPIC_API_KEY secret is not configured." >&2
+            echo "Set the CLAUDE_CODE_OAUTH_TOKEN secret (from claude setup-token) or the ANTHROPIC_API_KEY secret." >&2
             exit 1
           fi
           claude plugin eval ./plugins/sdlc --trust-plugin --no-publish --ablation none \
