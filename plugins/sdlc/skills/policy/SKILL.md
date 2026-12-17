@@ -17,8 +17,6 @@ Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and foll
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 When the source is in another language, write the steps in English.
 
-Before the first edit, run `git branch --show-current`. When that branch holds `intent/<slug>/` files, the change does not belong on it. Run `git switch <default-branch>` when the working tree is clean, and ask the engineer when it is not.
-
 Use one folder for one policy.
 In a product repo the folder is `.claude/skills/<name>/`.
 In a plugin the folder is `skills/<name>/`.
@@ -51,6 +49,9 @@ When you <the task>:
    When the source is missing, stop and ask the owner for the source.
    Done when the policy, the owner, and the source are named, or you have stopped and asked.
 2. Write `SKILL.md` from that source, in the shape above.
+   Before you write it, run `git branch --show-current`.
+   When that branch holds `intent/<slug>/` files, the change does not belong on it.
+   Run `git switch <default-branch>` when the working tree is clean, and ask the engineer when it is not.
    Copy the source's steps in order.
    Done when `name` matches the folder, the description names the job and the trigger, and the steps are the source's steps.
 3. Put the file at `.claude/skills/<name>/SKILL.md`.
@@ -67,7 +68,7 @@ When you <the task>:
    Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
    Request review from the policy owner, and from the tech lead when `REVIEW.md` changed.
    Done when the pull request is open with those reviewers.
-7. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead and scope changes to the product owner, and never merge or approve the pull request.
+7. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner, and scope changes to the product owner, and never merge or approve the pull request.
    Done when that file's last step is done, or you have stopped where it says to stop.
 8. Stop.
    Put the pull request URL in the chat, and name the policy owner who signs off.

@@ -78,7 +78,7 @@ The gates in this file hold before the pipeline writes, because the pipeline run
 [examples/workflows/agent-ci-workflow.yml](../examples/workflows/agent-ci-workflow.yml) starts a spec draft when an intent pull request merges.
 The platform engineer sets the marketplace owner, the secrets, and the branch rule before use.
 The runner installs `jq`, `perl`, Claude Code, and the sdlc plugin.
-The agent runs `/sdlc:spec` and commits only `spec.md`. The workflow pushes the branch `<slug>` and opens the pull request for the product owner, and the confidence gate comments there when it escalates. The workflow opens a regular pull request, not a draft.
+The agent runs `/sdlc:spec` and commits only `spec.md`. The workflow pushes the branch `<slug>`. The workflow opens a draft pull request for the product owner. The confidence gate comments on that pull request when it escalates.
 
 ### Incident channel outside the plugin
 

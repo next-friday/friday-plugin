@@ -146,7 +146,7 @@ Add the `Accepted by:` line at the bottom of `intent/pay-status/plan.md`, for ex
 Accepted by: Ada Lovelace on 2026-12-05 09:30.
 ```
 
-Append the line with the current UTC timestamp, the same clock that `npx github:next-friday/friday-plugin accept` uses, and commit it in one shell block, replacing `Ada Lovelace` with your name:
+Append the line with the current UTC timestamp. `npx github:next-friday/friday-plugin accept` uses the same clock. Commit the line in one shell block, and replace `Ada Lovelace` with your name:
 
 ```sh
 printf '\nAccepted by: Ada Lovelace on %s.\n' "$(date -u '+%Y-%m-%d %H:%M')" >> intent/pay-status/plan.md
@@ -199,6 +199,7 @@ Read the `Fix:` line first, run `/sdlc:help` and paste the message, or open [che
 - Share [install.md](install.md) and [organization.md](organization.md) with your tech lead or platform administrator to finish repository branch protection and CI rules.
 - To avoid manual status-line edits and environment restarts, copy `examples/workflows/auto-accept-status.yml` for GitHub pull request approval automation and use `npx github:next-friday/friday-plugin` for `doctor`, `accept`, and `grant`.
   The workflow accepts only an approval from a reviewer whom CODEOWNERS on the base branch names, either as `@<login>` or as a member of an `@<org>/<team>` entry.
-  A team entry needs an `SDLC_ACCEPT_TOKEN` secret that can read organization team memberships, and the workflow skips the accept with a comment when it cannot read them.
+  A team entry needs an `SDLC_ACCEPT_TOKEN` secret that can read organization team memberships.
+  When the workflow cannot read them, it skips the accept and leaves a comment.
   Without that file on the base branch, the workflow accepts nothing.
   A push with `GITHUB_TOKEN` starts no other workflow, so set an `SDLC_ACCEPT_TOKEN` secret to run CI on the accept commit.

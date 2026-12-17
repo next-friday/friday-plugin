@@ -66,9 +66,9 @@ Author: <originator>. Status: draft.
    - Issue a short-lived release grant in their own terminal with `npx github:next-friday/friday-plugin grant release <exact SHA>`, or, when `${CLAUDE_PLUGIN_ROOT}` is set, with `sh "${CLAUDE_PLUGIN_ROOT}/examples/scripts/sdlc-grant.sh" release <exact SHA>`.
    - Export `RELEASE_APPROVAL=<exact SHA>` in their own shell.
    - Run the action in their own terminal.
-   Record both approvals in the channel before you run the action: the go, and that person's confirmation of the export or their own run.
-   Done when the person who authorizes has written go for that action, named the SHA, and confirmed the export or their own run.
-3. After that person writes go, names the exact commit SHA, and confirms the export or their own run, run only the named action.
+   Record both approvals in the channel before you run the action: the go, and that person's confirmation of the grant, the export, or their own run.
+   Done when the person who authorizes has written go for that action, named the SHA, and confirmed the grant, the export, or their own run.
+3. After that person writes go, names the exact commit SHA, and confirms the grant, the export, or their own run, run only the named action.
    Read the metric through the monitoring MCP tool, and confirm in the channel thread that it is inside its band.
    When no such tool exists, ask the person who authorized to confirm the metric.
    Write the lessons to `incidents/<slug>.md` on the branch `<slug>`.
@@ -91,7 +91,7 @@ Author: <originator>. Status: draft.
    Open a pull request from the branch `<slug>` with that change and the lessons file.
    Put the record ID in that pull request's title.
    Write that pull request's body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, keeping its headings in order. Use the incident variant: point at `incidents/<slug>.md` and write `none` for Intent, Spec, and Plan. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
-   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead and scope changes to the product owner, and never merge or approve the pull request.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner, and scope changes to the product owner, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that change.
    When the answer is a larger follow-up, write `intent/<slug>/intent.md` on the branch `<slug>`.
    Ask the product owner to review and correct that draft.
