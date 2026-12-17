@@ -33,7 +33,8 @@ jobs:
             changed=$(git diff --name-only HEAD^1 HEAD)
             while IFS= read -r f; do
               case "$f" in
-                CLAUDE.md|AGENTS.md|.claude/*|.claude-plugin/*|.github/workflows/agent-evals.yml|bin/*|plugins/sdlc/.claude-plugin/*|plugins/sdlc/skills/*|plugins/sdlc/agents/*|plugins/sdlc/references/*|plugins/sdlc/hooks/*|plugins/sdlc/evals/*) run=true ;;
+                plugins/sdlc/evals/check.sh|plugins/sdlc/evals/checks/*|plugins/sdlc/evals/results/*) ;;
+                plugins/sdlc/skills/*|plugins/sdlc/agents/*|plugins/sdlc/references/*|plugins/sdlc/hooks/*|plugins/sdlc/evals/*) run=true ;;
               esac
             done <<EOF
           $changed
