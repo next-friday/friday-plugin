@@ -26,9 +26,10 @@ for case_dir in "$EVALS"/*/; do
   owner=0
   for skill_dir in "$ROOT"/skills/*/; do
     [ -f "${skill_dir}SKILL.md" ] || continue
-    case "$case_name" in "$(basename "$skill_dir")"-*) owner=1 ;; esac
+    case "$case_name" in "$(basename "$skill_dir")"-*) owner=1; owner_skill=$(basename "$skill_dir") ;; esac
   done
   [ "$owner" -eq 1 ] || fail "The eval case $case_name does not start with a skill name"
+  sed -n 's/^tags: \[\(.*\)\]$/\1/p' "${case_dir}prompt.md" | tr ', ' '\n\n' | grep -qx -- "$owner_skill" || fail "The eval case $case_name has no tags: [$owner_skill] line, so agent-evals.yml cannot select it"
   graders=0
   for grader in "${case_dir}"graders/*.md; do
     [ -f "$grader" ] && graders=$((graders + 1))

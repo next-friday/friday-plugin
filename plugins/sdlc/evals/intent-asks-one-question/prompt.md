@@ -1,4 +1,5 @@
 ---
+tags: [intent]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

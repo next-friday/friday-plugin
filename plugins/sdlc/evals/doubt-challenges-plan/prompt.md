@@ -1,4 +1,5 @@
 ---
+tags: [doubt]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

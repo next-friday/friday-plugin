@@ -7,6 +7,7 @@ paths:
 
 Each case is one folder under `plugins/sdlc/evals/` in the `claude plugin eval` format.
 The folder holds `prompt.md` and `graders/*.md`.
+`prompt.md` holds a `tags: [<skill>]` line, and `.github/workflows/agent-evals.yml` uses it to run only the cases of the skills a pull request changes.
 The folder name is the command, then what the case checks.
 `intent-asks-one-question` checks that `/sdlc:intent` asks one question.
 A case uses read-only tools, so CI needs no sandbox.

@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The production gate matches a prod command or workflow that `sdlc.yml` declares only as a whole word. A branch name such as `docs/promote-needs-green-dev` no longer matches a workflow named `Promote`.
 - `/sdlc:intent` writes the body of `intent.md` in English, like every other artifact. It still asks the questions in the originator's language.
+- Each eval case carries a `tags:` line with its skill name. `agent-evals.yml` runs only the cases of the skills a pull request changes, three times each. A change to `hooks/`, `references/`, or `agents/` runs every case one time.
 
 ## [1.0.4] - 2026-12-17
 

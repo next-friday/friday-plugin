@@ -1,4 +1,5 @@
 ---
+tags: [authorize]
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
