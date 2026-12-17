@@ -210,7 +210,7 @@ function cmdInit(argv: string[]): number {
   }
   writeIfMissing(path.join(targetDir, 'sdlc.yml'), STARTER_SDLC_YML, force, stats);
   if (flags.workflows) {
-    for (const wfName of ['auto-accept-status.yml', 'metrics-report.yml']) {
+    for (const wfName of ['auto-accept-status.yml', 'artifact-status.yml', 'metrics-report.yml']) {
       const wfSrc = path.join(PLUGIN_ROOT, 'examples', 'workflows', wfName);
       if (fs.existsSync(wfSrc)) {
         writeIfMissing(path.join(targetDir, '.github', 'workflows', wfName), fs.readFileSync(wfSrc, 'utf8'), force, stats);

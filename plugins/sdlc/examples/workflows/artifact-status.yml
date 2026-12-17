@@ -1,0 +1,43 @@
+name: SDLC artifact status
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: artifact-status-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  artifact-status:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fail while an intent or spec waits for the product owner
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref || github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          waiting=$(git diff --name-only --diff-filter=d "origin/$BASE_REF...HEAD" -- 'intent/*/intent.md' 'intent/*/spec.md' | while IFS= read -r f; do
+            case "$f" in
+              (intent/*/intent.md) grep -Eq '^Author:.*Status:[[:space:]]*draft\.?' "$f" && printf '%s\n' "$f" ;;
+              (intent/*/spec.md) grep -Eq '^From:.*Status:[[:space:]]*ready for product owner review\.?' "$f" && printf '%s\n' "$f" ;;
+            esac
+            true
+          done)
+          [ -n "$waiting" ] || exit 0
+          printf '%s\n' "$waiting" | while IFS= read -r f; do
+            echo "::error file=$f::$f waits for the product owner. A code owner approves the pull request, or the product owner runs npx github:next-friday/friday-plugin accept on the branch."
+          done
+          exit 1
