@@ -366,9 +366,15 @@ if command -v node > /dev/null 2>&1; then
     [ "$(vd_page inl '<p>Some <span style="overflow:hidden">word</span> more text</p>')" = PASS ] || fail "visual-diff.ts flagged an inline element as clipped"
     [ "$(vd_page scl '<div style="width:200px;overflow:hidden;transform:scale(2);transform-origin:0 0">Short text</div>')" = PASS ] || fail "visual-diff.ts flagged scaled text that fits as clipped"
     [ "$(vd_page sclclip '<div style="width:60px;overflow:hidden;white-space:nowrap;transform:scale(2);transform-origin:0 0">A very long line of text here</div>')" = P0 ] || fail "visual-diff.ts missed clipped text in a scaled box"
+    [ "$(vd_page sc2 '<div style="width:100px;overflow:hidden;white-space:nowrap;transform:scale(2);transform-origin:0 0">Hello there</div>')" = PASS ] || fail "visual-diff.ts measured scaled text against the unscaled box"
+    [ "$(vd_page sc1child '<div style="width:200px;overflow:hidden;transform:scale(1)">Caption<div style="width:600px;height:10px"></div></div>')" = PASS ] || fail "visual-diff.ts flagged own text in a transformed box when only a child overflowed"
     [ "$(vd_page rip '<button style="position:relative;overflow:hidden;width:100px;height:30px;transform:translateY(-1px)">Submit<span style="position:absolute;left:0;top:0;width:300px;height:300px"></span></button>')" = PASS ] || fail "visual-diff.ts flagged a transformed button with an overflowing child as clipped"
     [ "$(vd_page flexend '<div style="display:flex;justify-content:flex-end;width:60px;height:20px;overflow:hidden;white-space:nowrap">Long hidden text goes here and more</div>')" = P0 ] || fail "visual-diff.ts missed text clipped at the start side"
     [ "$(vd_page shadow '<div id=h></div><script>document.getElementById("h").attachShadow({mode:"open"}).innerHTML="<p style=\\"width:60px;overflow:hidden;white-space:nowrap\\">Long hidden shadow text here</p>"</script>')" = P0 ] || fail "visual-diff.ts missed clipped text in a shadow root"
+  elif [ "${CI:-}" = true ]; then
+    fail "SDLC_PLAYWRIGHT_DIR is unset in CI, so the visual-diff.ts DOM cases did not run"
+  else
+    echo "visual-diff.ts DOM cases skipped: SDLC_PLAYWRIGHT_DIR is unset." >&2
   fi
 
   RUN_TS="$HOOKS/dispatch/run.ts"

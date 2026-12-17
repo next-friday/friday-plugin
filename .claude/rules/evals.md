@@ -12,6 +12,7 @@ The folder name is the command, then what the case checks.
 A case uses read-only tools, so CI needs no sandbox.
 A case has one grader on the reply and one on a named step or name.
 `sh plugins/sdlc/evals/check.sh` checks the case folders and the hook gates.
+The `visual-diff.ts` DOM cases run only when `SDLC_PLAYWRIGHT_DIR` names a folder with Playwright installed, and CI sets it.
 `claude plugin eval ./plugins/sdlc` runs the cases against a live model.
 The `agent-evals.yml` template in `/sdlc:evals` reads `.prompt`, as the playbook's template does.
 That template runs in a product repo, so its cases and its `evals/check.sh` belong to that repo.

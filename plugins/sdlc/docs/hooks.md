@@ -51,6 +51,7 @@ The repairs work as follows:
 The bands hook blocks a `bands.yaml` that names no metric, so the service owner writes that file.
 It also blocks a `bands.yaml` that lacks `baseline`, `rules`, `approved_runbooks`, a tier, the `log` action on `1sigma`, the `diagnose` action and the `tools` key on `2sigma`, or the `propose` action and the `routes` key on `3sigma`.
 It blocks an invalid `window`, `sigma`, or `rules` value, and a `2sigma` `tools` entry that can write outside `intent/*`.
+`examples/scripts/maintain-detect.sh` accepts a narrower allow-list, so it refuses some `tools` entries that this hook accepts, such as `Bash(npm test *)`.
 It blocks a write that adds a runbook to `approved_runbooks` that committed `HEAD:bands.yaml` does not list, so an agent cannot approve its own runbook.
 
 ## The other write hooks
