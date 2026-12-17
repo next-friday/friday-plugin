@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - The production gate matches a prod command or workflow that `sdlc.yml` declares only as a whole word. A branch name such as `docs/promote-needs-green-dev` no longer matches a workflow named `Promote`.
+- `/sdlc:intent` writes the body of `intent.md` in English, like every other artifact. It still asks the questions in the originator's language.
 
 ## [1.0.4] - 2026-12-17
 

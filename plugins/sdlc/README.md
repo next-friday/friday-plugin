@@ -96,7 +96,7 @@ Nine commands support the loop:
 Intent, spec, and plan for one change are in `intent/<slug>/`.
 `<slug>` is lowercase words joined by single hyphens.
 The git branch name is `<slug>`.
-The agent writes `intent.md` in the originator's language (with English template headings) and writes `spec.md`, `plan.md`, and other artifacts in English on that branch.
+The agent asks in the originator's language and writes `intent.md`, `spec.md`, `plan.md`, and other artifacts in English on that branch.
 The agent commits each file, and each decision, on that branch.
 Each commit header names its type and scope, for example `docs(intent): add pay intent`.
 On macOS, Linux, and WSL, the POSIX commit hook requires `perl`.
