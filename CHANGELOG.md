@@ -4,6 +4,16 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-18
+
+### Changed
+
+- The example workflows and the evals templates pin `actions/checkout` v7.0.1.
+
+### Fixed
+
+- The agent evals workflow and its templates skip the run on a Dependabot pull request, which gets no `ANTHROPIC_API_KEY`.
+
 ## [1.0.0]
 
 ### Added
