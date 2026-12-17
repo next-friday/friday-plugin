@@ -30,7 +30,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
   s/\\\n//g;
   tr/\x27"\\//d;
   my $tools = qr/terraform|kubectl|helm|aws|prisma/;
-  my $write = qr/^(?:apply|create|delete|replace|patch|edit|scale|rollout|set|label|annotate|exec|cp|drain|cordon|uncordon|taint|run|expose|autoscale|install|upgrade|uninstall|rollback|push|pull|repo|plugin|registry|dependency|package)$/;
+  my $write = qr/^(?:apply|create|delete|replace|patch|edit|scale|rollout|set|label|annotate|exec|cp|drain|cordon|uncordon|taint|run|expose|autoscale|install|upgrade|uninstall|rollback|push|pull|repo|plugin|registry|dependency|package|dep|del|un|secrets|login|logout|debug|certificate|attach|port-forward|auth|config)$/;
   exit 1 if /\$/ && /$tools/;
   my %read = (
     terraform => qr/^(plan|show|output|validate|fmt|version|providers|graph|init|get|state (list|show)|workspace (list|show))$/,
@@ -79,6 +79,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
       last;
     }
     next unless @w;
+    my $raw = $w[0];
     (my $tool = shift @w) =~ s{.*/}{};
     $tool =~ s/\@[^\/]*$//;
     next unless $tool =~ /^(?:$tools)$/;
@@ -90,13 +91,15 @@ printf '%s' "$cmd" | perl -0777 -ne '
       push @args, $a;
     }
     if ($later) {
-      shift @args while $tool eq "prisma" && @args && $args[0] =~ /^prisma(?:\@.*)?$/;
-      my $sub = join " ", grep { defined } @args[0, 1];
-      exit 1 if $tool eq "terraform" && $sub =~ /^(?:apply|destroy|import|taint|untaint|test|refresh|force-unlock|state (?:rm|mv|push|replace-provider)|workspace (?:new|delete|select))\b/;
-      exit 1 if $tool =~ /^(?:kubectl|helm)$/ && (($args[0] // "") =~ $write || ($tool eq "helm" && ($args[0] // "") eq "test"));
-      exit 1 if $tool eq "prisma" && $sub =~ /^(?:migrate (?:dev|deploy|reset|resolve)|db (?:push|seed|execute))\b/;
-      exit 1 if $tool eq "aws" && defined $args[1] && ($args[1] =~ /^(?:rm|rb|mb|mv|cp|sync)$/ || ($args[1] =~ /-/ && $args[1] !~ /^(describe-|list-|get-)/));
-      next;
+      next if $raw =~ /^\@/ || !@args;
+      my %cmds = (
+        terraform => qr/^(?:apply|console|destroy|env|fmt|force-unlock|get|graph|import|init|login|logout|metadata|output|plan|providers|refresh|show|state|taint|test|untaint|validate|version|workspace)$/,
+        kubectl => qr/^(?:create|get|run|expose|delete|apply|annotate|autoscale|certificate|cluster-info|top|cordon|uncordon|drain|taint|describe|logs|attach|exec|port-forward|proxy|cp|auth|debug|events|diff|patch|replace|wait|rollout|scale|set|label|edit|kustomize|config|plugin|version|api-resources|api-versions|explain|alpha)$/,
+        helm => qr/^(?:create|dependency|dep|env|get|history|install|lint|list|ls|package|plugin|pull|push|registry|repo|rollback|search|show|status|template|test|uninstall|un|del|delete|upgrade|verify|version|secrets|diff|login|logout)$/,
+        prisma => qr/^(?:init|generate|migrate|db|studio|format|validate|version|debug|prisma(?:\@.*)?)$/,
+        aws => qr/^(?!(?:run|build|test|dev|lint|start|install|exec|add|watch|deploy|ci|serve|preview|typecheck|type-check)$)[a-z][a-z0-9-]*$/,
+      );
+      next if $args[0] !~ $cmds{$tool};
     }
     if ($tool eq "prisma") { shift @args while @args && $args[0] =~ /^prisma(?:\@.*)?$/; next if "@args" =~ /^(?:generate|format|validate|studio|version|init|debug|-v|migrate (?:status|diff)|db pull)\b/ || !@args; exit 1 }
     if ($tool eq "aws") {
