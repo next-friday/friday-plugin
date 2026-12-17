@@ -28,7 +28,7 @@ jobs:
       - name: Install jq and perl
         run: sudo apt-get update && sudo apt-get install -y jq perl
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install -g @anthropic-ai/claude-code@2.1.346
-          claude plugin marketplace add "next-friday/friday-plugin#v1.0.1"
+          claude plugin marketplace add "next-friday/friday-plugin#v1.0.2"
           claude plugin install sdlc@friday-plugins
 
       - name: Find and verify the accepted intent slug
