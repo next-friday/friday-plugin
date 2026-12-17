@@ -423,7 +423,9 @@ async function runCapture(args: string[]): Promise<void> {
         const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         for (let n = tw.nextNode(); n; n = tw.nextNode()) {
           if (!(n.textContent || '').trim()) continue;
-          if (n.parentElement && !n.parentElement.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true })) continue;
+          let box = n.parentElement;
+          while (box && box !== el && window.getComputedStyle(box).display === 'contents') box = box.parentElement;
+          if (box && !box.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true })) continue;
           let owner = n.parentElement;
           let inner = false;
           while (owner && owner !== el) {
@@ -447,6 +449,7 @@ async function runCapture(args: string[]): Promise<void> {
         let outX = false;
         let outY = false;
         for (const node of textNodes) {
+          if ((outX || !clipX) && (outY || !clipY)) break;
           const whole = document.createRange();
           whole.selectNodeContents(node);
           const rects = Array.from(whole.getClientRects()).filter((r) => r.width > 0 || r.height > 0);
