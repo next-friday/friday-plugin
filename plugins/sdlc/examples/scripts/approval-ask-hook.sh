@@ -42,47 +42,18 @@ printf '%s' "$cmd" | perl -0777 -ne '
     my @w = split " ", $seg;
     while (@w) {
       if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
-      if ($w[0] =~ m{^(?:\S*/)?(pnpm|npm|yarn|bun)$}) {
-        my $pm = $1;
-        my @r = @w[1 .. $#w];
-        my $pmcmd = qr/^(?:install|i|add|remove|rm|uninstall|un|ci|test|t|build|publish|init|create|update|up|upgrade|outdated|list|ls|why|info|view|audit|link|pack|version|config|cache|store|import|fetch|dedupe|prune|rebuild|start|stop|restart|login|logout|whoami|help|set|get|bin|root|prefix|env|plugin|patch|setup|server|completion|doctor)$/;
-        my $sub = qr/^(?:exec|dlx|x|run|workspace|workspaces|recursive|multi|m)$/;
-        my $pf = 0;
-        while (@r) {
-          if ($r[0] =~ /^-/) { $pf = $r[0] !~ /=/; shift @r; next }
-          last if $r[0] =~ $sub && !($pf && @r > 1 && $r[1] =~ $sub);
-          last if $pm ne "npm" && $r[0] =~ /^(?:$tools)(?:\@.*)?$/;
-          last if !$pf && $r[0] =~ $pmcmd;
-          shift @r;
-          $pf = 0;
+      if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun|npx|bunx|pnpx)$}) {
+        my $mut = qr/^(?:install|i|add|remove|rm|uninstall|un|ci|update|up|upgrade|link|unlink|unplug|rebuild|patch|pm|dedupe|prune|import|publish|pack)$/;
+        for my $k (1 .. $#w) {
+          last if $w[$k] =~ $mut;
+          if ($w[$k] =~ /^-[^=]*=(.+)$/) { push @segs, join " ", $1, @w[$k + 1 .. $#w]; next }
+          next if $w[$k] =~ /^-/;
+          next if $w[$k] =~ m{/} && $w[$k] !~ m{(?:^|/)\.?bin/[^/]+$};
+          next if $k > 1 && $w[$k - 1] =~ /^-[^=]*$/ && $w[$k] !~ /helm|kubectl/ && ($w[$k + 1] // "") =~ /^(?:install|i|ci|run|build|test|exec|dlx|x)$/;
+          push @segs, join " ", @w[$k .. $#w];
         }
-        if ($pm eq "yarn" && @r >= 2 && $r[0] eq "workspace") { splice @r, 0, 2; @w = ($w[0], @r); next }
-        if ($pm eq "yarn" && @r && $r[0] eq "workspaces") {
-          shift @r;
-          shift @r if @r && $r[0] eq "foreach";
-          while (@r && $r[0] =~ /^-/) { my $f = shift @r; shift @r if @r && $f =~ /^(?:--(?:include|exclude|from|jobs)|-j)$/ }
-          @w = ($w[0], @r);
-          next;
-        }
-        if ($pm eq "pnpm" && @r && $r[0] =~ /^(?:recursive|multi|m)$/) { shift @r; @w = ($w[0], @r); next }
-        if (@r && $r[0] =~ /^(?:exec|dlx|x|run)$/) {
-          shift @r;
-          my $inline = 0;
-          my $pf = 0;
-          while (@r) {
-            if ($r[0] eq "--") { shift @r; last }
-            if ($r[0] =~ /^(?:-c|--call)$/) { shift @r; $inline = 1; last }
-            if ($r[0] =~ /^(?:-c|--call)=(.*)$/) { shift @r; unshift @r, $1; $inline = 1; last }
-            if ($r[0] =~ /^-/) { my $f = shift @r; $pf = $f !~ /=/; next }
-            last if !$pf || $r[0] =~ /^(?:$tools)(?:\@.*)?$/;
-            shift @r;
-            $pf = 0;
-          }
-          if ($inline) { unshift @segs, join " ", @r; @w = (); last }
-          @w = @r;
-          next;
-        }
-        if ($pm ne "npm" && @r && $r[0] =~ /^(?:$tools)$/) { @w = @r; next }
+        @w = ();
+        last;
       }
       if ($w[0] =~ m{^(?:\S*/)?timeout$}) {
         shift @w;
@@ -90,7 +61,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
         shift @w if @w && $w[0] =~ /^[0-9.]+[smhd]?$/;
         next;
       }
-      if ($w[0] =~ m{^(?:\S*/)?(sudo|env|command|exec|time|nohup|nice|npx|bunx|pnpx|eval)$}) {
+      if ($w[0] =~ m{^(?:\S*/)?(sudo|env|command|exec|time|nohup|nice|eval)$}) {
         my $wrap = $1;
         shift @w;
         while (@w && $w[0] =~ /^-/) {
@@ -117,7 +88,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
       if ($a =~ /^-/) { shift @w if $a !~ /=/ && @w && $w[0] !~ /^-/ && $tool ne "terraform" && !@args && !($tool eq "aws" && $a =~ /^--(?:no-.*|debug|cli-auto-prompt)$/) && !($tool =~ /^(?:helm|kubectl)$/ && ($w[0] =~ $read{$tool} || $w[0] =~ $write)); next }
       push @args, $a;
     }
-    if ($tool eq "prisma") { next if "@args" =~ /^(?:generate|format|validate|studio|version|init|debug|-v|migrate (?:status|diff)|db pull)\b/ || !@args; exit 1 }
+    if ($tool eq "prisma") { shift @args while @args && $args[0] =~ /^prisma(?:\@.*)?$/; next if "@args" =~ /^(?:generate|format|validate|studio|version|init|debug|-v|migrate (?:status|diff)|db pull)\b/ || !@args; exit 1 }
     if ($tool eq "aws") {
       my ($svc, $act) = @args;
       next if !defined $act || $act =~ /^(describe-|list-|get-|ls$|help$|wait$)/;
