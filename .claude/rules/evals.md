@@ -1,0 +1,20 @@
+---
+paths:
+  - "plugins/sdlc/evals/**/*"
+---
+
+# Evals
+
+Each case is one folder under `plugins/sdlc/evals/` in the `claude plugin eval` format.
+The folder holds `prompt.md` and `graders/*.md`.
+The folder name is the command, then what the case checks.
+`intent-asks-one-question` checks that `/sdlc:intent` asks one question.
+A case uses read-only tools, so CI needs no sandbox.
+A case has one grader on the reply and one on a named step or name.
+`sh plugins/sdlc/evals/check.sh` checks the case folders and the hook gates.
+The `visual-diff.ts` DOM cases run only when `SDLC_PLAYWRIGHT_DIR` names a folder with Playwright installed, and CI sets it.
+To run them locally, install Playwright in a folder outside the repository with `npm init -y && npm i playwright@1.66.0 && npx playwright install chromium` and set `SDLC_PLAYWRIGHT_DIR` to that folder.
+`claude plugin eval ./plugins/sdlc` runs the cases against a live model.
+The `agent-evals.yml` template in `/sdlc:evals` reads `.prompt`, as the playbook's template does.
+That template runs in a product repo, so its cases and its `evals/check.sh` belong to that repo.
+When a case fails, fix the plugin.

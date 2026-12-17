@@ -1,0 +1,98 @@
+{
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Read(**/.env*)",
+      "Edit(**/.env*)",
+      "Write(**/.env*)",
+      "Read(**/secrets/**)",
+      "Edit(**/secrets/**)",
+      "Write(**/secrets/**)",
+      "WebFetch",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(git diff --no-index *)",
+      "Bash(git diff * --no-index *)",
+      "Bash(git diff *.env*)",
+      "Bash(git diff *secrets/*)",
+      "Bash(git log *.env*)",
+      "Bash(git log *secrets/*)"
+    ],
+    "allow": [
+      "Bash(git status)",
+      "Bash(git switch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(make build)",
+      "Bash(make test)",
+      "Bash(make lint)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowedDomains": [
+        "api.anthropic.com",
+        "github.com",
+        "api.github.com",
+        "git.internal.example.com",
+        "registry.npmjs.org"
+      ]
+    },
+    "credentials": {
+      "files": [
+        {
+          "path": "~/.ssh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.aws/credentials",
+          "mode": "deny"
+        }
+      ],
+      "envVars": [
+        {
+          "name": "AWS_SECRET_ACCESS_KEY",
+          "mode": "deny"
+        },
+        {
+          "name": "PROD_DEPLOY_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GITHUB_TOKEN",
+          "mode": "deny"
+        }
+      ]
+    }
+  },
+  "allowManagedHooksOnly": false,
+  "useAutoModeDuringPlan": false,
+  "strictKnownMarketplaces": [
+    {
+      "source": "github",
+      "repo": "your-org/friday-plugin"
+    }
+  ],
+  "extraKnownMarketplaces": {
+    "friday-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "your-org/friday-plugin"
+      },
+      "autoUpdate": false
+    }
+  },
+  "enabledPlugins": {
+    "sdlc@friday-plugins": true
+  },
+  "env": {
+    "SDLC_HOOK_SCOPE": "all"
+  },
+  "disableSideloadFlags": true,
+  "allowManagedPermissionRulesOnly": true,
+  "allowManagedMcpServersOnly": true,
+  "requiredMinimumVersion": "2.1.328"
+}

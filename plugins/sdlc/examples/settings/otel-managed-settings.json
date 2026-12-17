@@ -1,0 +1,14 @@
+{
+  "env": {
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "OTEL_TRACES_EXPORTER": "otlp",
+    "OTEL_METRICS_EXPORTER": "otlp",
+    "OTEL_LOGS_EXPORTER": "otlp",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otel.example.internal:4317",
+    "OTEL_SERVICE_NAME": "claude-code",
+    "OTEL_LOG_USER_PROMPTS": "0",
+    "OTEL_METRICS_INCLUDE_SESSION_ID": "1",
+    "OTEL_METRICS_INCLUDE_ACCOUNT_UUID": "1",
+    "OTEL_RESOURCE_ATTRIBUTES": "deployment.environment=dev,sdlc.plugin=friday-sdlc"
+  }
+}

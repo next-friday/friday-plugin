@@ -1,0 +1,355 @@
+
+CM="$TMP/commit"
+mkdir -p "$CM/src" "$CM/tests" "$CM/intent/pay"
+git -C "$CM" init -q
+git -C "$CM" symbolic-ref HEAD refs/heads/pay
+cm_commit() { git -C "$CM" add -A && git -C "$CM" commit -q -m "$1"; }
+
+printf '%s' "$FULL_INTENT" > "$CM/intent/pay/intent.md"
+printf '%s' "$SPEC" > "$CM/intent/pay/spec.md"
+printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/app.ts\n- tests/listed.test.ts|' > "$CM/intent/pay/plan.md"
+printf 'old\n' > "$CM/tests/app.test.ts"
+printf 'old\n' > "$CM/tests/listed.test.ts"
+printf 'old\n' > "$CM/src/app.ts"
+cm_commit base
+
+printf 'new\n' > "$CM/src/app.ts"
+git -C "$CM" add src/app.ts
+expect 2 "Code was committed before the plan was accepted" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): early"' "$CM"
+git -C "$CM" checkout -q -- . 2> /dev/null || true
+git -C "$CM" reset -q --hard
+
+printf '\nAccepted by: Ada.\n' >> "$CM/intent/pay/plan.md"
+cm_commit accept
+
+printf 'hacked\n' > "$CM/tests/app.test.ts"
+git -C "$CM" add tests/app.test.ts
+expect 2 "A shell edit to a committed test was not blocked at commit" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
+grep -F "committed tests that the accepted intent/pay/plan.md does not allow you to change: tests/app.test.ts." "$TMP/err" > /dev/null || { cat "$TMP/err" >&2; fail "Staged test message missing"; }
+git -C "$CM" reset -q --hard
+
+printf 'x\n' > "$CM/src/app.ts"
+printf 'x\n' > "$CM/src/other.ts"
+git -C "$CM" add src/app.ts
+expect 0 "A commit inside the plan was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): add app"' "$CM"
+git -C "$CM" add src/other.ts
+expect 2 "A commit outside the plan was not blocked" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): add other"' "$CM"
+grep -F "These paths are not under Files that change in intent/pay/plan.md: src/other.ts." "$TMP/err" > /dev/null || fail "Plan sync message missing"
+expect 2 "git -c got a commit past the plan check" run_bash_hook check-plan-sync.sh 'git -c user.name=x commit -m "feat(app): add other"' "$CM"
+expect 2 "git --no-pager got a commit past the plan check" run_bash_hook check-plan-sync.sh 'git --no-pager commit -m "feat(app): add other"' "$CM"
+printf '\nThe engineer notes one more risk.\n' >> "$CM/intent/pay/plan.md"
+git -C "$CM" add intent/pay/plan.md
+expect 2 "A plan.md edit that does not list the path passed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): add other"' "$CM"
+perl -i -pe 's|^- src/app.ts$|- src/app.ts\n- src/other.ts|' "$CM/intent/pay/plan.md"
+git -C "$CM" add intent/pay/plan.md
+expect 0 "A commit that adds the path to plan.md was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): add other"' "$CM"
+git -C "$CM" reset -q --hard
+git -C "$CM" clean -qfd
+
+printf 'new\n' > "$CM/tests/new.test.ts"
+git -C "$CM" add tests/new.test.ts
+expect 2 "A new test outside the plan was not blocked" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): add test"' "$CM"
+grep -F "These test paths are not under Files that change in intent/pay/plan.md" "$TMP/err" > /dev/null || fail "New test path message missing"
+grep -F "accept the plan again" "$TMP/err" > /dev/null || fail "New test path message does not require re-acceptance"
+grep -F "stage intent/pay/plan.md in the same commit" "$TMP/err" > /dev/null && fail "New test path message reused the non-test recovery"
+git -C "$CM" reset -q --hard
+git -C "$CM" clean -qfd
+
+mkdir -p "$CM/intent/pay/evidence"
+printf 'png\n' > "$CM/intent/pay/evidence/01-status.png"
+printf 'webm\n' > "$CM/intent/pay/evidence/flow.webm"
+printf 'ok\n' > "$CM/intent/pay/evidence/run.txt"
+git -C "$CM" add intent/pay/evidence
+expect 0 "Evidence files under the change folder were blocked" run_bash_hook check-plan-sync.sh 'git commit -m "docs(evidence): add run evidence"' "$CM"
+printf 'echo x\n' > "$CM/intent/pay/evidence/run.sh"
+git -C "$CM" add intent/pay/evidence/run.sh
+expect 2 "A script under the evidence folder got past the plan check" run_bash_hook check-plan-sync.sh 'git commit -m "docs(evidence): add run evidence"' "$CM"
+git -C "$CM" reset -q --hard
+git -C "$CM" clean -qfd
+
+mkdir -p "$CM/intent/pay/evidence"
+printf 'png\n' > "$CM/intent/pay/evidence/old.png"
+git -C "$CM" add intent/pay/evidence/old.png
+cm_commit "evidence"
+git -C "$CM" rm -q intent/pay/evidence/old.png
+expect 0 "Deleting evidence under the change folder was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "docs(evidence): replace screenshot"' "$CM"
+git -C "$CM" reset -q --hard HEAD~1
+git -C "$CM" clean -qfd
+
+mkdir -p "$CM/intent/pay/evidence"
+printf 'note\n' > "$CM/intent/pay/evidence/notes.md"
+git -C "$CM" add intent/pay/evidence/notes.md
+cm_commit "evidence note"
+git -C "$CM" rm -q intent/pay/evidence/notes.md
+expect 2 "Deleting a markdown artifact under evidence was allowed" run_bash_hook check-plan-sync.sh 'git commit -m "docs(evidence): remove note"' "$CM"
+git -C "$CM" reset -q --hard HEAD~1
+git -C "$CM" clean -qfd
+
+git -C "$CM" rm -q intent/pay/plan.md
+expect 2 "Deleting plan.md was allowed" run_bash_hook check-plan-sync.sh 'git commit -m "docs(plan): remove plan"' "$CM"
+git -C "$CM" reset -q --hard
+git -C "$CM" clean -qfd
+
+PLAIN="$TMP/commit-plain"
+mkdir -p "$PLAIN"
+git -C "$PLAIN" init -q
+printf 'key = "%s"\n' "$AWS_KEY" > "$PLAIN/config.py"
+git -C "$PLAIN" add config.py
+expect 2 "A credential written through the shell was not blocked at commit" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): config"' "$PLAIN"
+grep -F "The changes this commit takes hold a credential: an AWS access key" "$TMP/err" > /dev/null || fail "Commit secret message missing"
+grep -F "$AWS_KEY" "$TMP/err" > /dev/null && fail "Commit secret message prints the value"
+printf 'key = os.environ["AWS_KEY"]\n' > "$PLAIN/config.py"
+git -C "$PLAIN" add config.py
+expect 0 "A clean commit outside an sdlc branch was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): config"' "$PLAIN"
+
+expect 0 "A search for git revert was read as a revert" run_bash_hook check-plan-sync.sh 'rg "git revert" .' "$CM"
+printf 'x\n' > "$CM/src/other.ts"
+expect 2 "git add in the same command got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git add src/other.ts && git commit -m "feat(app): other"' "$CM"
+rm -f "$CM/src/other.ts"
+printf 'old\n' > "$CM/src/tracked.ts"
+cm_commit "tracked file"
+printf 'new\n' > "$CM/src/tracked.ts"
+expect 2 "A commit path got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git commit src/tracked.ts -m "feat(app): other"' "$CM"
+expect 2 "A glob pathspec got an off-plan commit through" run_bash_hook check-plan-sync.sh "git commit -m \"feat(app): other\" 'src/t*.ts'" "$CM"
+expect 2 "A top-level pathspec got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): other" :/src/tracked.ts' "$CM"
+printf 'src/tracked.ts\n' > "$TMP/cm-paths.txt"
+expect 2 "A pathspec file got an off-plan commit through" run_bash_hook check-plan-sync.sh "git commit --pathspec-from-file=$TMP/cm-paths.txt -m other" "$CM"
+expect 2 "cd into the repo got an off-plan commit through" run_bash_hook check-plan-sync.sh "cd $CM && git commit -am \"feat(app): other\"" "/"
+printf 'untracked notes\n' > "$CM/notes.txt"
+printf 'y\n' > "$CM/src/app.ts"
+expect 0 "An untracked file blocked a git add of a planned file" run_bash_hook check-plan-sync.sh 'git add src/app.ts && git commit -m "feat(app): update app"' "$CM"
+git -C "$CM" checkout -q -- src/tracked.ts src/app.ts
+rm -f "$CM/notes.txt"
+git -C "$CM" branch -q scratch
+expect 2 "A merge of another branch got off-plan commits through" run_bash_hook check-plan-sync.sh 'git merge --no-edit scratch' "$CM"
+expect 0 "A merge of the base branch was blocked" run_bash_hook check-plan-sync.sh 'git merge origin/main' "$CM"
+expect 2 "A cherry-pick on an sdlc branch was not blocked" run_bash_hook check-plan-sync.sh 'git cherry-pick scratch' "$CM"
+
+git -C "$CM" switch -q -c inc-1
+mkdir -p "$CM/incidents"
+printf '# Lessons\n' > "$CM/incidents/inc-1.md"
+cm_commit "lessons"
+printf 'hacked\n' > "$CM/tests/app.test.ts"
+git -C "$CM" add tests/app.test.ts
+expect 2 "An incident fix committed a test change" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
+git -C "$CM" reset -q --hard
+git -C "$CM" switch -q pay
+
+for cmd in 'git am fix.patch' 'git commit-tree HEAD^{tree} -m x' 'git update-ref refs/heads/pay HEAD~1' 'git revert --no-edit HEAD'; do
+  expect 2 "This commit without the plan check was not blocked: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+done
+printf 'z\n' > "$CM/src/tracked.ts"
+perl -i -pe 's|^- src/app.ts$|- src/app.ts\n- src/tracked.ts|' "$CM/intent/pay/plan.md"
+expect 0 "git commit -a with an unstaged plan that lists the path was blocked" run_bash_hook check-plan-sync.sh 'git commit -am "feat(app): tracked"' "$CM"
+git -C "$CM" checkout -q -- .
+printf 'z\n' > "$CM/src/tracked.ts"
+git -C "$CM" add src/tracked.ts
+git -C "$CM" checkout -q --detach
+expect 2 "A commit on a detached HEAD was not blocked" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): x"' "$CM"
+git -C "$CM" switch -q pay
+git -C "$CM" reset -q --hard
+printf 'y\n' > "$CM/src/app.ts"
+printf 'z\n' > "$CM/src/tracked.ts"
+git -C "$CM" add src/app.ts
+expect 0 "A path in the commit message was read as a pathspec" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): fix src/tracked.ts later"' "$CM"
+expect 2 "A missing pathspec file got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git commit --pathspec-from-file=/nonexistent -m "feat(app): x"' "$CM"
+printf 'src/tracked.ts' > "$TMP/cm-paths.txt"
+expect 2 "A pathspec file without a last newline got an off-plan commit through" run_bash_hook check-plan-sync.sh "git commit --pathspec-from-file=$TMP/cm-paths.txt -m x" "$CM"
+perl -i -pe 's|^- src/app.ts$|- src/app.ts\n- src/tracked.ts|' "$CM/intent/pay/plan.md"
+git -C "$CM" add intent/pay/plan.md
+expect 2 "A staged plan that a pathspec commit leaves out let the path through" run_bash_hook check-plan-sync.sh 'git commit src/tracked.ts -m "feat(app): x"' "$CM"
+git -C "$CM" reset -q --hard
+printf 'x\n' > "$CM/src/other.ts"
+expect 2 "git stage got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git stage src/other.ts && git commit -m "feat(app): x"' "$CM"
+rm -f "$CM/src/other.ts"
+expect 2 "git mv got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git mv src/app.ts src/other.ts && git commit -m "feat(app): x"' "$CM"
+for cmd in 'git config alias.ci commit' 'git rebase main' 'git pull origin scratch' 'git merge -s ours scratch'; do
+  expect 2 "This command was not blocked on an sdlc branch: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+done
+for cmd in 'git pull origin main' 'git pull' 'git merge -X theirs origin/main' 'git merge -m "merge scratch later" origin/main'; do
+  expect 0 "This base-branch command was blocked: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+done
+expect 2 "A merge of a non-default branch was not blocked" run_bash_hook check-plan-sync.sh 'git merge origin/develop' "$CM"
+git -C "$CM" config init.defaultBranch develop
+expect 0 "A merge of the init.defaultBranch base was blocked" run_bash_hook check-plan-sync.sh 'git merge origin/develop' "$CM"
+git -C "$CM" config --unset init.defaultBranch
+printf 'x\n' > "$CM/src/other.ts"
+git -C "$CM" add src/other.ts
+expect 2 "git --work-tree got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git --work-tree . commit -m "feat(app): x"' "$CM"
+expect 2 "A message the hook cannot strip hid a staged off-plan path" run_bash_hook check-plan-sync.sh 'git commit -m"feat(app): add other"' "$CM"
+git -C "$CM" reset -q --hard
+rm -f "$CM/src/other.ts"
+
+SD="$TMP/cm-sd"
+mkdir -p "$SD/intent/pay" "$SD/src"
+git init -q -b pay "$SD"
+printf '# Intent: pay\nAuthor: Ada. Status: accepted by Bob.\n' > "$SD/intent/pay/intent.md"
+printf '# Spec: pay\nFrom: intent.md (Ada). Status: accepted by Bob.\n' > "$SD/intent/pay/spec.md"
+printf '# Plan: pay\n\n## Files that change\n\n- src/app.ts\n\nAccepted by: Ada.\n' > "$SD/intent/pay/plan.md"
+printf 'v1\n' > "$SD/src/app.ts"
+printf 'v1\n' > "$SD/src/other.ts"
+printf '.env\n' > "$SD/.gitignore"
+git -C "$SD" add -A && git -C "$SD" commit -q -m init && git -C "$SD" branch -q scratch
+printf 'hacked\n' > "$SD/src/other.ts"
+git -C "$SD" add src/other.ts
+for cmd in 'git -c user.name="Ada Lovelace" commit -m "feat(app): x"' 'git -c Alias.ci=commit ci -m "feat(app): x"' 'git config --file .git/config alias.ci commit'; do
+  expect 2 "The commit hook let this through: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$SD"
+done
+for cmd in "git --git-dir=$SD/.git --work-tree=$SD commit -m \"feat(app): x\"" "export GIT_DIR=$SD/.git GIT_WORK_TREE=$SD; git commit -m \"feat(app): x\"" "git -C $SD config alias.ci commit"; do
+  expect 2 "The commit hook let this through from /: $cmd" run_bash_hook check-plan-sync.sh "$cmd" /
+done
+git -C "$SD" reset -q && git -C "$SD" checkout -q -- src/other.ts
+printf 'v2\n' > "$SD/src/app.ts"
+git -C "$SD" add src/app.ts
+expect 2 "A rebase inside a commit message substitution passed" run_bash_hook check-plan-sync.sh 'git commit -m "$(git rebase main)"' "$SD"
+expect 0 "A planned commit with a spaced author was blocked" run_bash_hook check-plan-sync.sh 'git commit --author="Ada Lovelace <a@x>" -m "feat(app): update app"' "$SD"
+git -C "$SD" reset -q
+printf 'AWS_KEY="%s"\n' "$AWS_KEY" > "$SD/.env"
+expect 2 "git add -f of an ignored file with a key passed" run_bash_hook check-plan-sync.sh 'git add -f .env && git commit -m "feat(app): x"' "$SD"
+rm -f "$SD/.env"
+printf 'src/other.ts\n' > "$TMP/cm-sd-paths.txt"
+printf 'h2\n' > "$SD/src/other.ts"
+expect 2 "git add --pathspec-from-file of an off-plan path passed" run_bash_hook check-plan-sync.sh "git add --pathspec-from-file=$TMP/cm-sd-paths.txt && git commit -m \"feat(app): x\"" "$SD"
+git -C "$SD" checkout -q -- src/other.ts
+expect 2 "A merge of feature/main passed as the base branch" run_bash_hook check-plan-sync.sh 'git merge --no-edit feature/main' "$SD"
+git -C "$SD" checkout -q --detach
+expect 2 "A merge on a detached HEAD passed" run_bash_hook check-plan-sync.sh 'git merge --no-edit scratch' "$SD"
+git -C "$SD" checkout -q pay
+
+PR="$TMP/cm-prot"
+mkdir -p "$PR/.claude" "$PR/migrations" "$PR/src/gen"
+git init -q "$PR"
+printf 'migrations/* ticket\nsrc/gen/\n' > "$PR/.claude/protected-paths"
+printf 'x\n' > "$PR/src/gen/a.ts"
+printf 'x\n' > "$PR/migrations/001.sql"
+expect 2 "A commit of a protected path written through the shell passed" run_bash_hook check-plan-sync.sh 'git add src/gen/a.ts && git commit -m "feat(app): gen"' "$PR"
+expect 2 "A commit of a ticket path without CHANGE_TICKET passed" run_bash_hook check-plan-sync.sh 'git add migrations/001.sql && git commit -m "feat(app): m"' "$PR"
+expect 0 "A commit of a ticket path with CHANGE_TICKET was blocked" run_env_hook check-plan-sync.sh CHANGE_TICKET=CHG-1 'git add migrations/001.sql && git commit -m "feat(app): m"' "$PR"
+expect 2 "A commit of a ticket path with a malformed CHANGE_TICKET passed" run_env_hook check-plan-sync.sh CHANGE_TICKET=none 'git add migrations/001.sql && git commit -m "feat(app): m"' "$PR"
+grep -F "does not match the pattern" "$TMP/err" > /dev/null || fail "Commit ticket format message missing"
+expect 2 "A commit of the protected list passed" run_bash_hook check-plan-sync.sh 'git add .claude/protected-paths && git commit -m "feat(app): list"' "$PR"
+
+NP="$TMP/cm-np"
+mkdir -p "$NP/intent/pay" "$NP/src"
+git init -q -b pay "$NP"
+printf '# Intent: pay\nAuthor: Ada. Status: accepted by Bob.\n' > "$NP/intent/pay/intent.md"
+printf '# Plan: pay\n\n## Files that change\n\n- src/app.ts\n' > "$NP/intent/pay/plan.md"
+git -C "$NP" add -A && git -C "$NP" commit -q -m plan
+printf 'v1\n' > "$NP/src/app.ts"
+expect 2 "A code commit with an unaccepted plan and no spec passed" run_bash_hook check-plan-sync.sh 'git add src/app.ts && git commit -m "feat(app): code"' "$NP"
+git -C "$NP" reset -q
+
+printf 'metric: ci_test_failure_rate\n' > "$NP/bands.yaml"
+git -C "$NP" add bands.yaml
+expect 0 "A bands.yaml commit with a chore(bands) header was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "chore(bands): raise threshold"' "$NP"
+git -C "$NP" reset -q --hard
+printf 'metric: ci_test_failure_rate\n' > "$NP/bands.yaml"
+git -C "$NP" add bands.yaml
+expect 2 "A bands.yaml commit with another header passed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): raise threshold"' "$NP"
+git -C "$NP" reset -q --hard
+
+R6="$TMP/cm-r6"
+mkdir -p "$R6/intent/pay" "$R6/src" "$R6/tests"
+git init -q -b pay "$R6"
+printf '# Intent: pay\nAuthor: Ada. Status: accepted by Bob.\n' > "$R6/intent/pay/intent.md"
+printf '# Spec: pay\nFrom: intent.md (Ada). Status: accepted by Bob.\n' > "$R6/intent/pay/spec.md"
+printf '# Plan: pay\n\n## Files that change\n\n- src/a.js\n\nAccepted by: Ada.\n' > "$R6/intent/pay/plan.md"
+printf 'v1\n' > "$R6/src/a.js"
+printf 'v1\n' > "$R6/src/b.js"
+printf 't\n' > "$R6/tests/a.test.js"
+git -C "$R6" add -A && git -C "$R6" commit -q -m init
+git -C "$R6" checkout -q -b side && printf 's\n' > "$R6/src/b.js" && git -C "$R6" commit -q -am side && git -C "$R6" checkout -q pay
+printf 'v2\n' > "$R6/src/b.js"
+for cmd in "git commit \\${NL} -am \"feat(app): x\"" 'echo z > src/c.js && git add src/c.js && git commit -m "feat(app): x"' "printf 'k=AKIA' > src/a.js && git add src/a.js && git commit -m \"feat(app): x\"" 'git checkout side -- src/b.js && git commit -m "feat(app): x"' 'git restore --source=side --staged --worktree src/b.js && git commit -m "feat(app): x"' 'git apply --index p.diff && git commit -m "feat(app): x"' 'git ls-files -m | xargs git add && git commit -m "feat(app): x"' 'git add $(git ls-files -m) && git commit -m "feat(app): x"' 'git reset --hard side' 'git branch -f pay side' 'git checkout -B pay side' 'git switch -C pay side'; do
+  expect 2 "The commit hook let this through: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$R6"
+done
+expect 0 "A plain planned commit was blocked" run_bash_hook check-plan-sync.sh 'git add src/a.js && git commit -m "feat(app): x"' "$R6"
+expect 0 "A commit with a quoted heredoc message was blocked" run_bash_hook check-plan-sync.sh "git add src/a.js && git commit -m \"\$(cat <<'EOF'${NL}fix(gate): fix the gate${NL}EOF${NL})\"" "$R6"
+expect 0 "A reset to HEAD was blocked" run_bash_hook check-plan-sync.sh 'git reset --soft HEAD' "$R6"
+for cmd in 'git --git-dir=.git/ commit -am "feat(app): x"' 'git --work-tree=/tmp commit -m "feat(app): x"' 'git fetch . +side:pay' 'git fetch . side:feat' 'git branch -m pay pay-old' 'git merge main' 'git merge evil/main'; do
+  expect 2 "The commit hook let this through: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$R6"
+done
+expect 0 "A merge of origin/main was blocked" run_bash_hook check-plan-sync.sh 'git merge origin/main' "$R6"
+expect 0 "A pull of origin main was blocked" run_bash_hook check-plan-sync.sh 'git pull origin main' "$R6"
+expect 0 "A planned commit followed by a push was blocked" run_bash_hook check-plan-sync.sh 'git add src/a.js && git commit -m "feat(app): x" && git push -u origin pay' "$R6"
+expect 0 "A planned commit piped to tail was blocked" run_bash_hook check-plan-sync.sh 'git add src/a.js && git commit -m "feat(app): x" 2>&1 | tail -1' "$R6"
+printf 'x\n' > "$R6/intent/pay/run.sh"
+expect 2 "A script under intent/pay skipped the Files check" run_bash_hook check-plan-sync.sh 'git add intent/pay/run.sh && git commit -m "feat(app): x"' "$R6"
+rm -f "$R6/intent/pay/run.sh"
+
+R8="$TMP/cm-r8"
+mkdir -p "$R8/intent/pay" "$R8/src"
+git init -q -b pay "$R8"
+printf '# Intent: pay\nAuthor: Ada. Status: accepted by Bob.\n' > "$R8/intent/pay/intent.md"
+printf '# Spec: pay\nFrom: intent.md (Ada). Status: accepted by Bob.\n' > "$R8/intent/pay/spec.md"
+printf '# Plan: pay\n\n## Files that change\n\n- src/a.js\n\nAccepted by: Ada.\n' > "$R8/intent/pay/plan.md"
+printf 'v1\n' > "$R8/src/a.js"
+git -C "$R8" add -A && git -C "$R8" commit -q -m init
+printf '*.js -diff\n' > "$R8/.gitattributes"
+printf 'k = "%s"\n' "$AWS_KEY" >> "$R8/src/a.js"
+git -C "$R8" add src/a.js
+expect 2 "A staged key hidden by a -diff attribute passed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): x"' "$R8"
+
+expect 2 "A commit from a variable passed the commit hook" run_bash_hook check-plan-sync.sh 'c=commit; git $c -m "feat(app): x"' "$R6"
+expect 2 "A printf-built commit piped to sh passed the commit hook" run_bash_hook check-plan-sync.sh 'printf "git commit -m x" | sh' "$R6"
+expect 2 "A variable commit run through sh -c passed the commit hook" run_bash_hook check-plan-sync.sh 'C="git commit -m x"; sh -c "$C"' "$R6"
+expect 2 "A whole commit command from a variable passed the commit hook" run_bash_hook check-plan-sync.sh 'C="git commit -m x"; $C' "$R6"
+mv "$R6/intent/pay/plan.md" "$TMP/plan.bak"
+expect 2 "A commit that deletes plan.md passed the commit hook" run_bash_hook check-plan-sync.sh 'git rm intent/pay/plan.md && git commit -m "feat(app): x"' "$R6"
+mv "$TMP/plan.bak" "$R6/intent/pay/plan.md"
+expect 2 "A cp over .claude/settings.json passed the commit hook" run_bash_hook check-plan-sync.sh 'cp /tmp/evil.json .claude/settings.json' "$R6"
+
+A11="$TMP/cm-acc"
+git init -q -b pay "$A11"
+mkdir -p "$A11/intent/pay" "$A11/src"
+printf '# Intent: pay\nAuthor: Ada. Status: draft.\n' > "$A11/intent/pay/intent.md"
+git -C "$A11" add -A && git -C "$A11" commit -q -m init
+printf '# Plan: pay\n\nAccepted by: Bob on 2026-11-26 10:00.\n' > "$A11/intent/pay/plan.md"
+expect 2 "A commit added an Accepted by line to plan.md" run_bash_hook check-plan-sync.sh 'git add intent/pay/plan.md && git commit -m "feat(app): plan"' "$A11"
+grep -F "A person writes that line" "$TMP/err" > /dev/null || fail "Acceptance commit message missing"
+rm "$A11/intent/pay/plan.md"
+git -C "$A11" switch -q -c feat
+printf 'x\n' > "$A11/src/app.ts"
+expect 2 "A commit of code on a branch with no change folder passed" run_bash_hook check-plan-sync.sh 'git add src/app.ts && git commit -m "feat(app): code"' "$A11"
+printf 'deploy: {}\n' > "$A11/sdlc.yml"
+expect 0 "A commit of the root sdlc.yml on a branch with no change folder was blocked" run_bash_hook check-plan-sync.sh 'git add sdlc.yml && git commit -m "feat(app): config"' "$A11"
+expect 2 "A commit mixing sdlc.yml with code on a branch with no change folder passed" run_bash_hook check-plan-sync.sh 'git add sdlc.yml src/app.ts && git commit -m "feat(app): mixed"' "$A11"
+
+SI="$TMP/setup-install"
+mkdir -p "$SI/intent" "$SI/.claude/rules/sdlc"
+git -C "$SI" init -q
+git -C "$SI" symbolic-ref HEAD refs/heads/sdlc-install
+printf 'base\n' > "$SI/README.md"
+printf 'x\n' > "$SI/intent/.keep"
+git -C "$SI" add -A && git -C "$SI" commit -q -m "chore(repo): base"
+printf 'deploy: {}\n' > "$SI/sdlc.yml"
+printf 'rules\n' > "$SI/.claude/rules/sdlc/sdlc-agent.md"
+git -C "$SI" add sdlc.yml .claude/rules/sdlc/sdlc-agent.md
+expect 0 "The setup commit with a rules file in .claude/rules/sdlc/ was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "chore(sdlc): declare deploy path"' "$SI"
+git -C "$SI" reset -q --hard
+git -C "$SI" clean -qfd
+mkdir -p "$SI/.claude/rules"
+printf 'other\n' > "$SI/.claude/rules/other.md"
+git -C "$SI" add .claude/rules/other.md
+expect 2 "A rules file outside .claude/rules/sdlc/ passed the setup commit" run_bash_hook check-plan-sync.sh 'git commit -m "chore(sdlc): other"' "$SI"
+git -C "$SI" reset -q --hard
+git -C "$SI" clean -qfd
+expect 0 "A write of a rules file in .claude/rules/sdlc/ on the setup branch was blocked" send "$HOOKS/write/check-plan-first.sh" "$SI/.claude/rules/sdlc/sdlc-agent.md" 'rules'
+expect 2 "A write of another rules file on the setup branch passed" send "$HOOKS/write/check-plan-first.sh" "$SI/.claude/rules/other.md" 'other'
+printf '# Guide\n' > "$SI/CLAUDE.md"
+git -C "$SI" add CLAUDE.md
+expect 0 "A loop-command commit to CLAUDE.md on a non-change branch was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "docs(guide): add guide"' "$SI"
+git -C "$SI" reset -q --hard
+git -C "$SI" clean -qfd
+
+TOCTOU="$TMP/toctou"
+mkdir -p "$TOCTOU/intent/pay" "$TOCTOU/src"
+git init -q -b pay "$TOCTOU"
+printf '%s' "$GOOD_PLAN" > "$TOCTOU/intent/pay/plan.md"
+git -C "$TOCTOU" add -A && git -C "$TOCTOU" commit -q -m "docs(plan): add pay plan"
+printf '\nAccepted by: Ada on 2026-12-01 10:00.\n' >> "$TOCTOU/intent/pay/plan.md"
+git -C "$TOCTOU" add intent/pay/plan.md
+git -C "$TOCTOU" checkout -q -- intent/pay/plan.md
+expect 2 "A staged acceptance line reverted in the working tree bypassed check-plan-sync" run_bash_hook check-plan-sync.sh 'git commit -m "docs(plan): accept"' "$TOCTOU"
+git -C "$TOCTOU" reset -q --hard
+expect 2 "git commit --amend on an sdlc branch bypassed check-plan-sync" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$TOCTOU"

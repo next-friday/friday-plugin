@@ -1,0 +1,84 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 5,
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/session-start.sh\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 15,
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/stop.sh\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 15,
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/write.sh\"",
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 15,
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/bash.sh\"",
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 15,
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/mcp.sh\"",
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 15,
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/gate.sh\"",
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 15,
+            "command": "perl \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/suppression.pl\"",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

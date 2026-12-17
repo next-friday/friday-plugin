@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "rootDir": ".",
+    "outDir": "dist",
+    "lib": [
+      "ES2024"
+    ]
+  },
+  "include": [
+    "bin/friday-sdlc.ts"
+  ]
+}

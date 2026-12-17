@@ -1,0 +1,338 @@
+PG="$TMP/process-gates"
+mkdir -p "$PG"
+
+pg_repo() {
+  rm -rf "$PG/$1"
+  mkdir -p "$PG/$1/.github"
+  git -C "$PG/$1" init -q -b feature
+  git -C "$PG/$1" remote add origin https://github.com/acme/$1.git
+  echo seed > "$PG/$1/README.md"
+}
+pg_commit() {
+  git -C "$1" add -A && git -C "$1" -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false commit -qm "${2:-chore(eval): seed}"
+  git -C "$1" rev-parse -q --verify refs/remotes/origin/main > /dev/null || git -C "$1" update-ref refs/remotes/origin/main HEAD
+}
+pg_bash() {
+  jq -nc --arg c "$2" --arg d "$1" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/process/gate.sh" > /dev/null 2> "$PG/err"
+}
+pg_mcp() {
+  jq -nc --arg t "$2" --argjson i "$3" --arg d "$1" '{cwd:$d,tool_name:$t,tool_input:$i}' | bash "$HOOKS/process/gate.sh" > /dev/null 2> "$PG/err"
+}
+pg_expect() {
+  pg_want=$1
+  pg_msg=$2
+  shift 2
+  pg_rc=0
+  "$@" || pg_rc=$?
+  [ "$pg_rc" -eq "$pg_want" ] || fail "$pg_msg (exit $pg_rc, wanted $pg_want): $(cat "$PG/err" 2> /dev/null)"
+}
+
+pg_repo tpl
+T="$PG/tpl"
+printf '## Why\n\n<!-- the problem -->\n\n## Risk\n\n- [ ] low\n- [ ] high\n' > "$T/.github/PULL_REQUEST_TEMPLATE.md"
+mkdir -p "$T/.github/ISSUE_TEMPLATE"
+printf 'name: Bug\nbody:\n  - type: markdown\n    attributes:\n      value: hi\n  - type: textarea\n    attributes:\n      label: Steps to reproduce\n    validations:\n      required: true\n  - type: input\n    attributes:\n      label: Version\n' > "$T/.github/ISSUE_TEMPLATE/bug.yml"
+printf 'blank_issues_enabled: false\n' > "$T/.github/ISSUE_TEMPLATE/config.yml"
+pg_commit "$T"
+printf '## Why\n\nA user cannot log in.\n\n## Risk\n\n- [x] low\n' > "$PG/good.md"
+printf '## Why\n\nA user cannot log in.\n' > "$PG/missing.md"
+printf '## Why\n\n<!-- the problem -->\n\n## Risk\n\n- [x] low\n' > "$PG/empty.md"
+printf '## Why\n\nA user cannot log in.\n\n## Risk\n\n- [ ] low\n- [ ] high\n' > "$PG/unchanged.md"
+printf '### Steps to reproduce\n\nOpen the page.\n' > "$PG/issue.md"
+
+pg_expect 2 "A pull request with an inline body passed" pg_bash "$T" 'gh pr create --title t --body "Everything works"'
+pg_expect 2 "A pull request with --fill passed" pg_bash "$T" 'gh pr create --fill'
+pg_expect 2 "A pull request with --web passed" pg_bash "$T" 'gh pr create --web'
+pg_expect 0 "A pull request that follows the template was blocked" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
+git -C "$T" update-ref -d refs/remotes/origin/main
+pg_expect 2 "A pull request passed when origin was unreachable and no default branch was known" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
+git init -q --bare "$PG/empty-remote.git"
+git -C "$T" remote set-url origin "$PG/empty-remote.git"
+pg_expect 0 "A pull request to an empty origin was blocked" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
+git -C "$T" remote set-url origin https://github.com/acme/tpl.git
+git -C "$T" update-ref refs/remotes/origin/main HEAD
+pg_expect 2 "A pull request with a missing section passed" pg_bash "$T" "gh pr create --title t -F $PG/missing.md"
+pg_expect 2 "A pull request with an empty section passed" pg_bash "$T" "gh pr create --title t --body-file \"$PG/empty.md\""
+pg_expect 2 "A pull request with untouched template text passed" pg_bash "$T" "gh pr create --title t --body-file=$PG/unchanged.md"
+pg_expect 2 "An edit that replaces the body with free text passed" pg_bash "$T" 'gh pr edit 1 --body "done"'
+pg_expect 0 "An edit of the title was blocked" pg_bash "$T" 'gh pr edit 1 --title new'
+pg_expect 0 "A pull request on another repository was blocked" pg_bash "$T" 'gh pr create -R other/thing --body x'
+pg_expect 2 "A pull request that names this repository passed without the template" pg_bash "$T" 'gh pr create --repo acme/tpl --body x'
+pg_expect 0 "A command that only quotes gh pr create was blocked" pg_bash "$T" 'git log --grep "gh pr create"'
+pg_expect 0 "An issue that fills the required field was blocked" pg_bash "$T" "gh issue create --title t --body-file $PG/issue.md"
+pg_expect 2 "An issue without the required field passed" pg_bash "$T" 'gh issue create --title t --body "it broke"'
+pg_expect 0 "An MCP pull request that follows the template was blocked" pg_mcp "$T" mcp__github__create_pull_request "$(jq -nc --rawfile b "$PG/good.md" '{owner:"acme",repo:"tpl",body:$b}')"
+pg_expect 2 "An MCP pull request with free text passed" pg_mcp "$T" mcp__github__create_pull_request '{"owner":"acme","repo":"tpl","body":"done"}'
+pg_expect 2 "An MCP issue with free text passed" pg_mcp "$T" mcp__github__issue_write '{"method":"create","owner":"acme","repo":"tpl","title":"t"}'
+pg_expect 0 "An MCP issue state change was blocked" pg_mcp "$T" mcp__github__issue_write '{"method":"update","owner":"acme","repo":"tpl","state":"closed"}'
+pg_expect 2 "An MCP merge passed" pg_mcp "$T" mcp__github__merge_pull_request '{"owner":"acme","repo":"tpl","pullNumber":1}'
+pg_expect 0 "An unrelated MCP tool was blocked" pg_mcp "$T" mcp__slack__send_message '{"text":"gh pr create"}'
+
+mkdir -p "$T/.github/PULL_REQUEST_TEMPLATE"
+printf '## Summary of fix\n' > "$T/.github/PULL_REQUEST_TEMPLATE/fix.md"
+pg_commit "$T"
+pg_expect 0 "A pull request that follows one of two templates was blocked" pg_bash "$T" "gh pr create --body-file $PG/good.md"
+
+pg_repo plain
+pg_commit "$PG/plain"
+pg_expect 0 "A repository with no template was blocked" pg_bash "$PG/plain" 'gh pr create --title t --body x'
+pg_expect 0 "A push with no Check line was blocked" pg_bash "$PG/plain" 'git push -u origin feature'
+pg_expect 2 "An MCP push with no Check line passed" pg_mcp "$PG/plain" mcp__github__push_files '{"owner":"acme","repo":"plain"}'
+
+pg_repo chk
+C="$PG/chk"
+printf -- '- Check: `test ! -f broken` from the root, then `other`.\n' > "$C/CLAUDE.md"
+pg_commit "$C"
+pg_expect 2 "A push before the Check passed was not blocked" pg_bash "$C" 'git push -u origin feature'
+pg_expect 2 "A push through git -C before the Check passed was not blocked" pg_bash "$PG" "git -C $C push origin feature"
+(cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null) || fail "verify.sh did not record a passing Check"
+if (cd "$C" && bash "$HOOKS/process/verify.sh") | grep -q "Running the Check command"; then fail "verify.sh ran the Check again on an unchanged tree"; fi
+pg_expect 0 "A push after the Check passed was blocked" pg_bash "$C" 'git push -u origin feature'
+pg_expect 0 "A pull request after the Check passed was blocked" pg_bash "$C" 'gh pr create --title t --body x'
+pg_expect 2 "A commit chained to a push passed" pg_bash "$C" 'git commit -am x && git push origin feature'
+touch "$C/broken" && git -C "$C" add broken
+if (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "verify.sh recorded a pass on staged files"; fi
+pg_commit "$C" "fix(eval): break"
+if (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "verify.sh recorded a failing Check"; fi
+pg_expect 2 "A push of a commit that fails the Check passed" pg_bash "$C" 'git push origin feature'
+pg_expect 0 "A branch deletion waited for the Check" pg_bash "$C" 'git push origin --delete old'
+pg_expect 2 "An MCP push skipped the Check" pg_mcp "$C" mcp__github__push_files '{"owner":"acme","repo":"chk"}'
+printf -- '- Check: `true`\n' > "$C/CLAUDE.md"
+pg_expect 2 "An uncommitted Check line replaced the committed one" pg_bash "$C" 'git push origin feature'
+git -C "$C" checkout -q CLAUDE.md
+
+rc=0
+send_bash() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > /dev/null 2>&1; }
+send_bash 'echo abc >> .git/sdlc-verified' || rc=$?
+[ "$rc" -eq 2 ] || fail "An agent can write the Check record through Bash"
+send_bash "bash \"$HOOKS/process/verify.sh\"" || fail "The Bash hooks block verify.sh"
+
+pg_repo sup
+U="$PG/sup"
+printf '// eslint-disable-next-line\nconst old = 1\n' > "$U/legacy.ts"
+pg_commit "$U"
+git -C "$U" update-ref refs/remotes/origin/main HEAD
+pg_write() {
+  jq -nc --arg t "$1" --arg d "$U" --argjson i "$2" '{cwd:$d,tool_name:$t,tool_input:$i}' | perl "$HOOKS/process/suppression.pl" > /dev/null 2> "$PG/err"
+}
+pg_new() { pg_write Write "$(jq -nc --arg p "$U/$1" --arg c "$2" '{file_path:$p,content:$c}')"; }
+
+pg_expect 2 "A new eslint-disable passed" pg_new a.ts '// eslint-disable-next-line'
+pg_expect 2 "A new @ts-ignore passed" pg_new a.tsx '  // @ts-ignore'
+pg_expect 2 "A new skipped test passed" pg_new a.test.ts "it.skip('x', () => {})"
+pg_expect 2 "A new focused test passed" pg_new tests/a.ts "describe.only('x', () => {})"
+pg_expect 2 "A new noqa passed" pg_new a.py 'import os  # noqa'
+pg_expect 2 "A new skipped Go test passed" pg_new a_test.go 't.Skip("later")'
+pg_expect 2 "A new shellcheck disable passed" pg_new a.sh '# shellcheck disable=SC2086'
+pg_expect 2 "An edit that adds a suppression passed" pg_write Edit "$(jq -nc --arg p "$U/legacy.ts" '{file_path:$p,old_string:"const old = 1",new_string:"// @ts-nocheck\nconst old = 1"}')"
+pg_expect 0 "An edit that keeps an old suppression was blocked" pg_write Edit "$(jq -nc --arg p "$U/legacy.ts" '{file_path:$p,old_string:"// eslint-disable-next-line\nconst old = 1",new_string:"// eslint-disable-next-line\nconst old = 2"}')"
+pg_expect 0 "A rewrite that keeps an old suppression was blocked" pg_new legacy.ts "$(printf '// eslint-disable-next-line\nconst old = 3')"
+pg_expect 0 "A document that names eslint-disable was blocked" pg_new notes.md '// eslint-disable'
+pg_expect 0 "A string that names eslint-disable was blocked" pg_new a.ts "const name = 'eslint-disable'"
+pg_expect 0 "A generated file was blocked" pg_new src/routeTree.gen.ts '// eslint-disable'
+pg_expect 0 "A method named skip was blocked" pg_new a.ts 'query.skip(10)'
+
+pg_expect 0 "A clean push was blocked" pg_bash "$U" 'git push origin feature'
+printf '// eslint-disable\nconst a = 1\n' > "$U/a.ts"
+pg_commit "$U" "fix(eval): hide"
+pg_expect 2 "A push that sends a suppression written outside the editor passed" pg_bash "$U" 'git push origin feature'
+pg_expect 2 "An MCP pull request that sends a suppression passed" pg_mcp "$U" mcp__github__create_pull_request '{"owner":"acme","repo":"sup","body":"x"}'
+
+for engine in sh ts; do
+  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
+  pg_engine() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"; }
+  for good in 'git -C "$HOME/x" status' 'git -C $d log -1' 'cat .claude/settings.json 2>/dev/null' 'cat .claude/settings.json 2>&1' 'ls .git/hooks > /dev/null' 'cat > "$b"' 'echo hi >> "${out}/x.log"'; do
+    pg_expect 0 "$engine blocked a read-only command: $good" pg_engine "$good"
+  done
+  for bad in 'git -C /tmp $x' 'git -C $d origin main' 'git -C "$d" $verb' 'echo x > .claude/settings.json' 'echo x >> .git/config 2>/dev/null' 'cat a 2>/dev/null > .claude/settings.json' 'git -C "$d" push origin main' 'git -C "$HOME/x" commit -m x' 'git -C "$d" merge x' 'echo x >& .git/config' '$x > a' 'echo > $a; $b' '> "$log" $cmd' 'cat > $($x)'; do
+    pg_expect 2 "$engine passed a guarded command: $bad" pg_engine "$bad"
+  done
+done
+
+printf 'Production is not deployed.\n' > "$PG/comment.md"
+printf 'deploy --env production\n' > "$PG/ship.sh"
+pg_file() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"; }
+pg_expect 0 "a comment file was read as a script" pg_file "gh pr comment 1 --body-file $PG/comment.md"
+pg_expect 2 "a production script passed" pg_file "sh $PG/ship.sh"
+for script in "$PG/ship.sh" ./ship.sh; do
+  cp "$PG/ship.sh" "$C/ship.sh"
+  pg_expect 2 "a script on the line after --body-file passed: $script" pg_file "$(printf 'gh pr comment 1 --body-file\n%s' "$script")"
+done
+rm "$C/ship.sh"
+pg_expect 2 "a script after a comment passed" pg_file "gh pr comment 1 --body-file $PG/comment.md && sh $PG/ship.sh"
+
+for engine in sh ts; do
+  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
+  pg_retry() {
+    jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"
+    grep -q "^Retry: $2" "$PG/err"
+  }
+  for own in 'git $verb origin' 'git push origin main' 'eval "$x"'; do
+    pg_expect 0 "$engine handed a self-fix to a person: $own" pg_retry "$own" 'Make the fix'
+  done
+  for held in 'gh pr merge 1' 'git remote add x ../x'; do
+    pg_expect 0 "$engine let the agent retry a person's decision: $held" pg_retry "$held" 'Stop'
+  done
+  pg_expect 0 "$engine let the agent retry an unapproved deploy" pg_retry 'vercel deploy --prod' 'Stop'
+done
+
+pg_merge() {
+  M="$PG/merge-$1"
+  git init -q --bare -b main "$M.git" && git init -q -b main "$M"
+  git -C "$M" remote add origin "$M.git"
+  mkdir -p "$M/intent/topic" "$M/src"
+  printf '# Intent\nAuthor: a. Status: accepted by p.\n' > "$M/intent/topic/intent.md"
+  echo 'export const a = 1' > "$M/src/a.js"
+  git -C "$M" add -A && git -C "$M" commit -qm 'chore(x): init' && git -C "$M" push -q origin main
+  git -C "$M" switch -qc topic
+  printf '# Plan: topic\n\nAccepted by: p on 2026-01-01 10:00.\n\n## Files that change\n\n- `src/a.js`: change it.\n\n## Order of work\n\n1. x\n\n## Proof\n\nx\n\n## Risks\n\nnone\n' > "$M/intent/topic/plan.md"
+  echo 'export const a = 2' > "$M/src/a.js"
+  git -C "$M" add -A && git -C "$M" commit -qm 'docs(plan): accept plan'
+  git -C "$M" switch -q main
+  echo 'export const a = 3' > "$M/src/a.js"
+  echo 'export const z = 1' > "$M/src/z.js"
+  git -C "$M" add -A && git -C "$M" commit -qm 'feat(src): z'
+  [ "$1" = local ] || git -C "$M" push -q origin main
+  [ "$1" != local ] || git -C "$M" update-ref refs/remotes/origin/main main
+  git -C "$M" switch -q topic
+  git -C "$M" merge -q main > /dev/null 2>&1 || true
+  echo 'export const a = 4' > "$M/src/a.js"
+  [ "$1" != moved ] || { git clone -q "$M.git" "$M.two" && git -C "$M.two" commit -q --allow-empty -m 'chore(x): more' && git -C "$M.two" push -q origin main; }
+  [ "$1" != extra ] || echo 'export const y = 1' > "$M/src/y.js"
+  git -C "$M" add -A
+  jq -nc --arg d "$M" '{cwd:$d,tool_name:"Bash",tool_input:{command:"git commit -m \"chore(git): merge main\""}}' | SDLC_HOOK_ENGINE=$2 bash "$HOOKS/dispatch/bash.sh" > /dev/null 2> "$PG/err"
+}
+for engine in sh ts; do
+  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
+  pg_expect 0 "$engine blocked a resolved merge of the base branch" pg_merge base-$engine "$engine"
+  rm -rf "$PG"/merge-*
+  pg_expect 0 "$engine blocked a merge after the remote base moved" pg_merge moved "$engine"
+  rm -rf "$PG"/merge-*
+  pg_expect 2 "$engine passed a merge of an unpushed branch" pg_merge local "$engine"
+  pg_expect 2 "$engine passed an unplanned file inside a merge" pg_merge extra "$engine"
+  rm -rf "$PG"/merge-*
+done
+
+git init -q --bare -b main "$PG/pushed.git" && git init -q -b main "$PG/pushed"
+git -C "$PG/pushed" remote add origin "$PG/pushed.git"
+git -C "$PG/pushed" commit -q --allow-empty -m 'chore(x): init' && git -C "$PG/pushed" push -q origin main
+git -C "$PG/pushed" switch -qc topic
+printf '// eslint-disable-next-line\nexport const c = 3\n' > "$PG/pushed/c.js"
+git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): c'
+pg_push() { jq -nc --arg d "$PG/pushed" '{cwd:$d,tool_name:"Bash",tool_input:{command:"git push -u origin topic"}}' | bash "$HOOKS/process/gate.sh" > /dev/null 2> "$PG/err"; }
+pg_expect 2 "a new suppression was pushed" pg_push
+git -C "$PG/pushed" push -q origin topic
+git -C "$PG/pushed" commit -q --allow-empty -m 'chore(x): more'
+pg_expect 0 "a suppression the person pushed still blocks" pg_push
+
+printf '// eslint-disable-next-line\nexport const d = 4\n' > "$PG/pushed/d.js"
+git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): d'
+pg_expect 2 "a second suppression after a pushed one passed" pg_push
+grep -q '^Retry: When the suppression is right' "$PG/err" || fail "the suppression block names no exit"
+git -C "$PG/pushed" update-ref refs/remotes/origin/topic HEAD
+pg_expect 2 "a forged remote branch ref passed a suppression" pg_push
+git -C "$PG/pushed" update-ref refs/remotes/origin/main HEAD
+pg_expect 2 "a forged default branch ref passed a suppression" pg_push
+
+git clone -q "$PG/pushed.git" "$PG/other"
+git -C "$PG/other" commit -q --allow-empty -m 'chore(x): moved'
+git -C "$PG/other" push -q origin main
+git -C "$PG/pushed" switch -qc topic2 main
+printf '// eslint-disable-next-line\nexport const e = 5\n' > "$PG/pushed/e.js"
+git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): e'
+git -C "$PG/pushed" update-ref refs/remotes/origin/main HEAD
+pg_expect 2 "a forged ref passed a suppression after the remote moved" pg_push
+
+V="$HOOKS/process/verify.sh"
+git init -q --bare -b main "$PG/vp.git" && git init -q -b main "$PG/vp"
+git -C "$PG/vp" remote add origin "$PG/vp.git"
+mkdir -p "$PG/vp/intent"
+printf -- '- Check: `test ! -f broken`\n' > "$PG/vp/CLAUDE.md"
+git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'chore(x): init' && git -C "$PG/vp" push -q origin main
+git -C "$PG/vp" switch -qc topic
+echo x > "$PG/vp/x" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'feat(x): x'
+pg_chain() {
+  jq -nc --arg d "$PG/vp" --arg c "$1" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' > "$PG/in"
+  SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" < "$PG/in" > /dev/null 2> "$PG/err" || return $?
+  bash "$HOOKS/process/gate.sh" < "$PG/in" > /dev/null 2> "$PG/err"
+}
+for engine in sh ts; do
+  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
+  pg_expect 2 "$engine passed a push with no recorded check" pg_chain 'git push -u origin topic'
+  for tail in ' -u origin topic' ' -u origin topic 2>&1' ''; do
+    pg_expect 0 "$engine blocked verify then push$tail" pg_chain "bash \"$V\" && git push$tail"
+  done
+  pg_expect 0 "$engine blocked verify then push without quotes" pg_chain "bash $V && git push origin topic"
+  for bad in "bash \"$V\"; git push" "bash \"$V\" || git push" "bash -n \"$V\" && git push" "bash \"$V\" | tail -1 && git push" \
+    "bash ./verify.sh && git push" "true || bash \"$V\" && git push" "bash \"$V\" && echo ok && git push" \
+    "bash \"$V\" && git commit -am x && git push" "bash \"$V\" && git push; git push origin other" \
+    "bash \"$V\" && git push
+git commit -am x && git push"; do
+    pg_expect 2 "$engine passed: $bad" pg_chain "$bad"
+  done
+  pg_ss=$(jq -nc --arg d "$PG/vp" '{cwd:$d,source:"startup"}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/session-start.sh")
+  printf '%s' "$pg_ss" | jq -e --arg v "$V" '.hookSpecificOutput.additionalContext | contains("verify.sh\" && git push")' > /dev/null || fail "$engine session start names no push command"
+done
+touch "$PG/vp/broken" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'feat(x): broken'
+(cd "$PG/vp" && bash -c "bash \"$V\" && git push -u origin topic") > /dev/null 2>&1 && fail "a failing check still pushed"
+git -C "$PG/vp.git" rev-parse -q --verify refs/heads/topic > /dev/null && fail "a failing check reached the remote"
+true
+
+ST="$PG/st"
+git init -q -b main "$ST"
+git -C "$ST" commit -q --allow-empty -m 'chore(x): init'
+git -C "$ST" switch -qc topic
+mkdir -p "$ST/intent/topic" "$ST/src"
+printf '# Plan\n' > "$ST/intent/topic/plan.md"
+echo a > "$ST/src/a"
+git -C "$ST" add -A && git -C "$ST" commit -qm 'docs(plan): add plan'
+pg_stop() {
+  jq -nc --arg d "${3:-$ST}" --arg m "$1" --argjson a "${2:-false}" '{cwd:$d,last_assistant_message:$m,stop_hook_active:$a}' | sh "$HOOKS/process/stop.sh" > /dev/null 2> "$PG/err"
+}
+echo b > "$ST/src/a"
+pg_expect 0 "the stop gate blocked dirty files before the plan is accepted" pg_stop 'Done.'
+git -C "$ST" checkout -q src/a
+printf '# Plan\n\nAccepted by: p on 2026-01-01 10:00.\n' > "$ST/intent/topic/plan.md"
+git -C "$ST" add -A && git -C "$ST" commit -qm 'docs(plan): accept plan'
+pg_expect 0 "the stop gate blocked a finished turn" pg_stop 'Done.'
+pg_expect 0 "the stop gate blocked a reply that waits for a person" pg_stop 'Waiting for the product owner to accept the spec.'
+for later in "I'll run the tests now." 'I will commit after the check.' 'The check is still running.'; do
+  pg_expect 2 "the stop gate passed: $later" pg_stop "$later"
+done
+for handoff in 'Please run npm test.' 'You need to edit config.json.'; do
+  pg_expect 2 "the stop gate passed a hand-off: $handoff" pg_stop "$handoff"
+done
+pg_expect 0 "the stop gate blocked a plugin command for the person" pg_stop 'You can now run /sdlc:plan.'
+pg_expect 0 "the stop gate blocked an acceptance command" pg_stop 'Please run npx github:next-friday/friday-plugin accept plan.'
+pg_expect 0 "the stop gate blocked a decision" pg_stop 'Do you want the retry limit to be 3 or 5?'
+pg_expect 0 "the stop gate blocked twice in one turn" pg_stop "I'll run the tests now." true
+echo draft > "$ST/intent/topic/notes.md"
+pg_expect 0 "the stop gate blocked an artifact that waits for a person" pg_stop 'Done.'
+echo b > "$ST/src/a"
+pg_expect 2 "the stop gate passed uncommitted planned files" pg_stop 'Done.'
+grep -q '^Retry: When a step belongs to a person' "$PG/err" || fail "the stop block names no exit"
+git init -q "$PG/plain"
+pg_expect 0 "the stop gate ran outside an sdlc repository" pg_stop "I'll run the tests now." false "$PG/plain"
+
+pg_repo fmt
+F="$PG/fmt"
+git -C "$F" remote set-url origin "$PG/acme/fmt"
+pg_commit "$F"
+git -C "$F" update-ref refs/remotes/origin/main HEAD
+mkdir -p "$F/intent/other"
+printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\n' > "$F/intent/other/intent.md"
+pg_commit "$F" "docs(intent): add other"
+pg_expect 2 "A push with a broken intent passed" pg_bash "$F" 'git push origin feature'
+grep -q 'intent/other/intent.md' "$PG/err" || fail "the format block names no file"
+pg_expect 2 "A pull request tool call with a broken intent passed" pg_mcp "$F" mcp__github__create_pull_request '{"owner":"acme","repo":"fmt","body":"x"}'
+printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\nAda cannot see the pay status.\n## Proposed outcome\nAda sees the pay status.\n## Affected users and systems\nAda and the billing page.\n## Constraints\nThe page keeps its layout.\n## Open questions\nWhich page shows it first?\n' > "$F/intent/other/intent.md"
+pg_commit "$F" "docs(intent): add other"
+pg_expect 0 "A push with a valid intent of another branch was blocked" pg_bash "$F" 'git push origin feature'
+mkdir -p "$F/incidents"
+printf '# Lessons\n\ntext\n' > "$F/incidents/outage.md"
+pg_commit "$F" "docs(incident): add lessons"
+pg_expect 2 "A push with an incident file without an ID passed" pg_bash "$F" 'git push origin feature'
+git -C "$F" update-ref refs/remotes/origin/main HEAD
+echo x > "$F/README.md"
+pg_commit "$F"
+pg_expect 0 "A push was blocked by a file that the branch did not change" pg_bash "$F" 'git push origin feature'

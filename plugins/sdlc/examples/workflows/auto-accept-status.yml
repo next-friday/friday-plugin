@@ -1,0 +1,125 @@
+name: SDLC auto-accept status on PR approval
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+concurrency:
+  group: auto-accept-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  accept-artifact:
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.state == 'open' &&
+      contains(fromJson('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) &&
+      github.event.review.user.login != github.event.pull_request.user.login &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          token: ${{ secrets.SDLC_ACCEPT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Update accepted status on approved intent or spec
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEAM_TOKEN: ${{ secrets.SDLC_ACCEPT_TOKEN || secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SLUG: ${{ github.event.pull_request.head.ref }}
+          REVIEWER: ${{ github.event.review.user.login }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          base="origin/${BASE_REF}"
+          git fetch --no-tags origin "${BASE_REF}"
+          changed=$(git diff --name-only "$base...HEAD")
+          printf '%s\n' "$changed" | grep -Eq '^intent/' || exit 0
+          case "$SLUG" in
+            main|master|trunk|-*|*-|*[!a-z0-9-]*|"")
+              gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: branch \`$SLUG\` is not a flat lowercase change slug. Rename the branch to match \`intent/<slug>/\`."
+              exit 0
+              ;;
+          esac
+          target=""
+          kind=""
+          if printf '%s\n' "$changed" | grep -Fxq "intent/$SLUG/spec.md" && [ -f "intent/$SLUG/spec.md" ] && grep -Eq '^From:.*Status:[[:space:]]*ready for product owner review\.?' "intent/$SLUG/spec.md"; then
+            target="intent/$SLUG/spec.md"
+            kind="spec"
+          elif printf '%s\n' "$changed" | grep -Fxq "intent/$SLUG/intent.md" && [ -f "intent/$SLUG/intent.md" ] && grep -Eq '^Author:.*Status:[[:space:]]*draft\.?' "intent/$SLUG/intent.md"; then
+            target="intent/$SLUG/intent.md"
+            kind="intent"
+          else
+            exit 0
+          fi
+          owners=$(git show "$base:.github/CODEOWNERS" 2> /dev/null || git show "$base:CODEOWNERS" 2> /dev/null || git show "$base:docs/CODEOWNERS" 2> /dev/null || true)
+          owner_tokens=$(printf '%s\n' "$owners" | TARGET="$target" perl -ne '
+            s/(^|\s)#.*//;
+            my ($pat, @who) = split " ";
+            next unless defined $pat;
+            my $re = $pat;
+            my $anchored = $re =~ s{^/}{} || $re =~ m{/.};
+            my $dir = $re =~ s{/$}{};
+            my $leaf = $re =~ m{\*[^/]*$} && $re !~ m{\*\*$};
+            $re = join "", map { $_ eq "**" ? ".*" : $_ eq "*" ? "[^/]*" : $_ eq "?" ? "[^/]" : quotemeta $_ } split /(\*\*|\*|\?)/, $re;
+            $re =~ s{^\.\*/}{(?:.*/)?};
+            $re = ($anchored ? "^" : "(?:^|/)") . $re . ($dir ? "/" : $leaf ? "\$" : "(?:/|\$)");
+            @last = @who if $ENV{TARGET} =~ /$re/;
+            END { print "$_\n" for grep { /^@/ } @last }
+          ' || true)
+          is_owner=no
+          team_error=
+          if printf '%s\n' "$owner_tokens" | grep -Fixq "@$REVIEWER"; then
+            is_owner=yes
+          else
+            for team in $(printf '%s\n' "$owner_tokens" | grep -E '^@[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' | sort -u || true); do
+              org=${team#@}
+              org=${org%%/*}
+              team_slug=${team#*/}
+              state=""
+              if ! state=$(GH_TOKEN="$TEAM_TOKEN" gh api "orgs/$org/teams/$team_slug/memberships/$REVIEWER" --jq .state 2>&1); then
+                case "$state" in *"Not Found"*) ;; *) team_error="$team_error $team" ;; esac
+                state=""
+              fi
+              if [ "$state" = active ]; then
+                is_owner=yes
+                break
+              fi
+            done
+          fi
+          if [ "$is_owner" != yes ] && [ -n "$team_error" ]; then
+            gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: the workflow could not read the membership of$team_error. Add an \`SDLC_ACCEPT_TOKEN\` secret that can read organization teams, or a person writes the acceptance line."
+            exit 0
+          fi
+          if [ "$is_owner" != yes ]; then
+            gh pr comment "$PR_NUMBER" --body "Auto-accept skipped: CODEOWNERS on \`${BASE_REF}\` does not name \`@$REVIEWER\` for \`$target\`. A code owner approves, or a person writes the acceptance line."
+            exit 0
+          fi
+          KIND="$kind" perl -0777 -i -pe '
+            my $rev = $ENV{REVIEWER};
+            my $kind = $ENV{KIND};
+            if ($kind eq "intent") {
+              s/^(Author:[^\n]*?)Status:\s*draft\.?/$1Status: accepted by $rev./m;
+            } else {
+              s/^(From:[^\n]*?)Status:\s*ready for product owner review\.?/$1Status: accepted by $rev./m;
+            }
+          ' "$target"
+          if git diff --quiet -- "$target"; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$target"
+          short_slug=$(printf '%s' "$SLUG" | cut -c1-30 | sed 's/-*$//')
+          git commit -m "docs($kind): accept $short_slug" -- "$target"
+          git push origin "HEAD:refs/heads/$SLUG"
+          gh pr comment "$PR_NUMBER" --body "Updated \`$target\` to \`Status: accepted by $REVIEWER.\`. Run \`git pull\` locally before the next \`/sdlc:\` command."

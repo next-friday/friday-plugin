@@ -1,0 +1,27 @@
+{
+  "name": "sdlc",
+  "description": "One skill per human decision in the AI-native software loop: intent, spec, plan, build, review, release, and triage.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Next Friday",
+    "url": "https://github.com/next-friday"
+  },
+  "homepage": "https://github.com/next-friday/friday-plugin/tree/main/plugins/sdlc#readme",
+  "repository": "https://github.com/next-friday/friday-plugin",
+  "license": "MIT",
+  "keywords": [
+    "sdlc",
+    "intent",
+    "friday",
+    "claude-code",
+    "agent-plugin",
+    "workflow",
+    "hooks"
+  ],
+  "network": {
+    "hosts": [
+      "github.com",
+      "api.github.com"
+    ]
+  }
+}

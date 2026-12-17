@@ -1,0 +1,25 @@
+---
+paths:
+  - "plugins/sdlc/hooks/**/*"
+---
+
+# Hooks
+
+`hooks.json` registers Claude Code `SessionStart` (`dispatch/session-start.sh`) and `PreToolUse` entry points (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) on `Write|Edit|MultiEdit|NotebookEdit`, on `Bash`, and on `mcp__.*`.
+`hooks.json` also registers a `Stop` entry point (`process/stop.sh`).
+When `SDLC_HOOK_ENGINE=ts` is set, the dispatcher delegates to `dispatch/hook-engine.ts`.
+The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
+`process/gate.sh` is the template gate, the format gate, and the Check gate, and it runs under both engines.
+`process/suppression.pl` is the suppression gate and the comment gate, for writes and for the diff that a push sends.
+`process/verify.sh` records a passing Check command in `.git/sdlc-verified`.
+`lib/release-approval.sh` reads `RELEASE_APPROVAL` or the release grant for both production gates.
+`lib/approved-runbooks.awk` reads `approved_runbooks` for both runbook gates.
+`dispatch/mcp.sh` and `runMcp` in `dispatch/hook-engine.ts` implement the MCP production gate, so a change to one goes into the other.
+`lib/shell-command.sh` reads the command for every shell hook, so each hook finds `git` calls the same way.
+`lib/plan-context.sh` reads the accepted plan from the commit that last changed its `Accepted by:` line.
+A check script exits 0 for an unrelated path.
+A check script exits 2 to block a write.
+A write under `intent/<slug>/` stays on the branch `<slug>`.
+`hooks/templates/` is the template a repair script rebuilds.
+Keep a marker line in the reference the same as the line in the skill.
+`plugins/sdlc/evals/check.sh` tests every hook gate.

@@ -1,0 +1,80 @@
+# Contributing to Friday Plugins
+
+Contributions follow the same rules and gates that this repository enforces on agent sessions.
+By participating, you agree to abide by the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Prerequisites
+
+Install these tools locally before making changes:
+
+- `node` (22.18 or newer, for native `.ts` execution and `npm run typecheck`)
+- `sh` and `bash`
+- `jq`
+- `perl`
+- `python3`
+- `git`
+- `gh` for pull request workflows
+- Claude Code for interactive command testing
+
+## Local development
+
+Validate and test the plugin from the repository root:
+
+```sh
+sh plugins/sdlc/evals/check.sh
+```
+
+You can also install dev dependencies and run the typecheck, the build, and the same suite through npm:
+
+```sh
+npm ci
+npm run check
+```
+
+`npm ci` installs a Husky `pre-push` hook. The hook runs `npm run check` one time for each committed tree.
+
+Validate the plugin manifest and test commands in Claude Code:
+
+```sh
+claude plugin validate ./plugins/sdlc
+claude --plugin-dir ./plugins/sdlc
+```
+
+Export `ANTHROPIC_API_KEY`, then run the live behavioral eval suite against Claude:
+
+```sh
+claude plugin eval ./plugins/sdlc --ablation none --max-cost-usd 5
+```
+
+## Writing rules
+
+Read [CLAUDE.md](CLAUDE.md) and the matching file under `.claude/rules/` before editing:
+
+- Skills: [.claude/rules/skills.md](.claude/rules/skills.md)
+- Hooks: [.claude/rules/hooks.md](.claude/rules/hooks.md)
+- Evals: [.claude/rules/evals.md](.claude/rules/evals.md)
+- Commit messages: [.claude/rules/commits.md](.claude/rules/commits.md)
+- Pull requests: [.claude/rules/pull-requests.md](.claude/rules/pull-requests.md)
+
+Follow these repository conventions:
+
+- Write all skills, references, and documentation in the present tense, with one fact per sentence.
+- Write no comments in `*.sh`, `*.awk`, or `*.ts` code files.
+- Keep shared skill references in `plugins/sdlc/references/` and cite them with `${CLAUDE_PLUGIN_ROOT}/references/<file>.md`. Never duplicate shared references inside `plugins/sdlc/skills/*/references/`.
+- Add or update an eval case under `plugins/sdlc/evals/` whenever you change a skill, shared reference, or hook.
+- Keep all Markdown files passing the markdownlint rules in `plugins/sdlc/evals/checks/examples.sh`. Every code fence needs a language tag, lists and fences need surrounding blank lines, lines have no trailing spaces, and files end with one newline.
+
+## Commit messages
+
+Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) in the form `type(scope): subject`:
+
+- Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, `wip`.
+- Scope is required and lowercase.
+- Subject is lowercase, present tense, 50 characters or fewer, with no trailing period and no `!` in the header.
+
+## Pull requests
+
+1. The runtime plugin files are `plugins/sdlc/skills/`, `plugins/sdlc/agents/`, `plugins/sdlc/hooks/`, `plugins/sdlc/references/`, `plugins/sdlc/examples/`, `plugins/sdlc/package.json`, `plugins/sdlc/.claude-plugin/plugin.json`, `bin/`, `types/`, the root `package.json`, and each root `tsconfig*.json`. When a pull request changes one of them, run `node bin/friday-sdlc.ts bump patch`, `bump minor`, or `bump major`. That command writes the new SemVer version to every manifest and doc. Then summarize the change in [CHANGELOG.md](CHANGELOG.md). CI (`check.yml`) blocks a runtime change without a higher version, because Claude Code caches a plugin by its version.
+2. Open your pull request using [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) and keep its headings in order.
+3. Paste the output of the `pre-push` check in the pull request description.
+4. Request a review from `@next-friday/maintainers`. The `protect-main` ruleset requires no approval while one maintainer makes up the organization. It requires resolved review threads and the `check` and `evals` checks on a branch that is up to date with `main`. Nobody pushes to `main` directly. Merging to `main` automatically tags `v<version>` and creates the GitHub Release via `.github/workflows/release.yml`.
