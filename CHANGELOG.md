@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `.github/workflows/claude-review.yml` reviews each pull request with `anthropics/claude-code-action` on the `CLAUDE_CODE_OAUTH_TOKEN` subscription secret, against `REVIEW.md`. It skips Dependabot pull requests.
+
 ## [1.0.5] - 2026-12-17
 
 ### Fixed
