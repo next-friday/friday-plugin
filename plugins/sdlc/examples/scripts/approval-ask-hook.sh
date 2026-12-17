@@ -41,18 +41,16 @@ printf '%s' "$cmd" | perl -0777 -ne '
   my %seen;
   while (defined(my $seg = shift @segs)) {
     next if $seen{$seg}++;
+    my $later = $seg =~ s/^\x01//;
     my @w = split " ", $seg;
     while (@w) {
       if ($w[0] =~ /^[A-Za-z_]\w*=/) { shift @w; next }
       if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun|npx|bunx|pnpx)$}) {
-        my $mut = qr/^(?:install|i|add|remove|rm|uninstall|un|ci|update|up|upgrade|link|unlink|unplug|rebuild|patch|pm|dedupe|prune|import|publish|pack|view|info|show|search|ls|list|why|explain|outdated|audit|docs|home|repo|bugs|fund|doctor|dist-tag|owner|help)$/;
         for my $k (1 .. $#w) {
-          last if $w[$k] =~ $mut && ($w[$k + 1] // "") !~ /^(?:exec|dlx|x|run)$/;
-          if ($w[$k] =~ /^-[^=]*=(.+)$/) { push @segs, join " ", $1, @w[$k + 1 .. $#w] unless ($w[$k + 1] // "") =~ /^(?:install|i|ci|run|build|test|exec|dlx|x)$/; next }
+          my $mark = $k > 1 ? "\x01" : "";
+          if ($w[$k] =~ /^-[^=]*=(.+)$/) { push @segs, join " ", "\x01$1", @w[$k + 1 .. $#w]; next }
           next if $w[$k] =~ /^-/;
-          next if $w[$k] =~ m{/} && $w[$k] !~ m{(?:^|/)\.?bin/[^/]+$} && !($w[$k] =~ m{/(?:$tools)$} && ($k == 1 || $w[$k - 1] =~ /^(?:exec|dlx|x|run|--|-y|--yes)$/));
-          next if $k > 1 && $w[$k - 1] =~ /^(?:-[^=]*|workspace)$/ && ("$w[$k] " . ($w[$k + 1] // "")) !~ /^(?:\S*\/)?(?:helm install|kubectl run|terraform test)$/ && ($w[$k + 1] // "") =~ /^(?:install|i|ci|run|build|test|exec|dlx|x|dev|lint|start)$/;
-          push @segs, join " ", @w[$k .. $#w];
+          push @segs, join " ", "$mark$w[$k]", @w[$k + 1 .. $#w];
         }
         @w = ();
         last;
@@ -87,8 +85,18 @@ printf '%s' "$cmd" | perl -0777 -ne '
     my @args;
     while (@w) {
       my $a = shift @w;
+      next if $a eq "--";
       if ($a =~ /^-/) { shift @w if $a !~ /=/ && @w && $w[0] !~ /^-/ && $tool ne "terraform" && !@args && !($tool eq "aws" && $a =~ /^--(?:no-.*|debug|cli-auto-prompt)$/) && !($tool =~ /^(?:helm|kubectl)$/ && ($w[0] =~ $read{$tool} || $w[0] =~ $write)); next }
       push @args, $a;
+    }
+    if ($later) {
+      shift @args while $tool eq "prisma" && @args && $args[0] =~ /^prisma(?:\@.*)?$/;
+      my $sub = join " ", grep { defined } @args[0, 1];
+      exit 1 if $tool eq "terraform" && $sub =~ /^(?:apply|destroy|import|taint|untaint|test|refresh|force-unlock|state (?:rm|mv|push|replace-provider)|workspace (?:new|delete|select))\b/;
+      exit 1 if $tool =~ /^(?:kubectl|helm)$/ && (($args[0] // "") =~ $write || ($tool eq "helm" && ($args[0] // "") eq "test"));
+      exit 1 if $tool eq "prisma" && $sub =~ /^(?:migrate (?:dev|deploy|reset|resolve)|db (?:push|seed|execute))\b/;
+      exit 1 if $tool eq "aws" && defined $args[1] && ($args[1] =~ /^(?:rm|rb|mb|mv|cp|sync)$/ || ($args[1] =~ /-/ && $args[1] !~ /^(describe-|list-|get-)/));
+      next;
     }
     if ($tool eq "prisma") { shift @args while @args && $args[0] =~ /^prisma(?:\@.*)?$/; next if "@args" =~ /^(?:generate|format|validate|studio|version|init|debug|-v|migrate (?:status|diff)|db pull)\b/ || !@args; exit 1 }
     if ($tool eq "aws") {
