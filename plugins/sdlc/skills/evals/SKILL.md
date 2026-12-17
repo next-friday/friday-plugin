@@ -70,6 +70,7 @@ permissions:
   contents: read
 jobs:
   evals:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -107,14 +108,14 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           EVENT: ${{ github.event_name }}
-          FORK: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]') }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
           EVAL_JOBS: 4
           EVAL_BUDGET_USD: 1
           EVAL_TOLERANCE: 1
         run: |
           set -euo pipefail
           if [ -z "${ANTHROPIC_API_KEY:-}" ]; then
-            [ "$FORK" != true ] || { echo "A pull request from a fork or Dependabot gets no ANTHROPIC_API_KEY, so a maintainer runs the evals."; exit 0; }
+            [ "$FORK" != true ] || { echo "A pull request from a fork gets no ANTHROPIC_API_KEY, so a maintainer runs the evals."; exit 0; }
             echo "Set the ANTHROPIC_API_KEY repository secret." >&2
             exit 1
           fi
@@ -193,7 +194,7 @@ The workflow calls `evals/check.sh` to score each case.
 That scorer belongs to the product repo.
 The scorer runs the Check command that the workflow reads from the trusted branch and passes in `SDLC_CHECK_CMD`, without exposing `ANTHROPIC_API_KEY`, then scores the result with `--tools ""`.
 On a pull request, the workflow reads the Check command for `--allowedTools`, the `evals/check.sh` copy, the cases in `evals/*.json`, and the last rate in `evals/results.jsonl` from the base branch.
-A pull request from a fork or Dependabot gets no `ANTHROPIC_API_KEY`, so the workflow passes it without a run, and a maintainer runs the evals.
+A pull request from a fork gets no `ANTHROPIC_API_KEY`, so the workflow passes it without a run, and a maintainer runs the evals.
 The scorer escapes `<` and `>` in the case, the reply, and the diff before it builds the judge prompt.
 
 ```sh

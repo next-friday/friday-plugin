@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The agent evals workflow and its templates skip the run on a Dependabot pull request, which gets no `ANTHROPIC_API_KEY`.
+- The agent evals job and its templates skip a Dependabot pull request, which gets no `ANTHROPIC_API_KEY` and changes no skill.
 
 ## [1.0.0]
 
