@@ -93,6 +93,11 @@ grep -F "review.user.login != github.event.pull_request.user.login" "$AA_YML" > 
 grep -F "author_association" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing author_association guard"
 grep -F "gh workflow run artifact-status.yml" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml does not rerun artifact-status after the accept commit"
 
+for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml"; do
+  [ -f "$cr" ] || continue
+  grep -Eq '^      id-token: write$' "$cr" || fail "$cr does not grant id-token: write, so claude-code-action cannot fetch its GitHub App token"
+done
+
 AS_YML="$ROOT/examples/workflows/artifact-status.yml"
 [ -f "$AS_YML" ] || fail "Missing workflows/artifact-status.yml"
 grep -F "github.event.pull_request.draft != true" "$AS_YML" > /dev/null || fail "workflows/artifact-status.yml fails on a draft pull request"
