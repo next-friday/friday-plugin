@@ -87,24 +87,26 @@ printf '%s' "$cmd" | perl -0777 -ne '
     while (@w) {
       my $a = shift @w;
       next if $a eq "--";
-      if ($a =~ /^-/) { shift @w if $a !~ /=/ && @w && $w[0] !~ /^-/ && $tool ne "terraform" && !@args && !($tool eq "aws" && $a =~ /^--(?:no-.*|debug|cli-auto-prompt)$/) && !($tool =~ /^(?:helm|kubectl)$/ && ($w[0] =~ $read{$tool} || $w[0] =~ $write)); next }
+      if ($a =~ /^-/) { shift @w if $a !~ /=/ && @w && $w[0] !~ /^-/ && $tool ne "terraform" && !@args && !($tool eq "aws" && $a =~ /^--(?:no-.*|debug|cli-auto-prompt)$/) && !($tool =~ /^(?:helm|kubectl)$/ && $a !~ /^(?:-n|--namespace|--context|--kube-context|--kubeconfig|--cluster|--user|--as|-s|--server|--token)$/ && ($w[0] =~ $read{$tool} || $w[0] =~ $write)); next }
       push @args, $a;
     }
     if ($later) {
       next if $raw =~ /^\@/ || !@args;
+      next if $tool eq "aws" && $raw =~ m{/} && $raw !~ m{^(?:/|\./|\.\./|~/)|(?:^|/)\.?bin/[^/]+$};
       my %cmds = (
         terraform => qr/^(?:apply|console|destroy|env|fmt|force-unlock|get|graph|import|init|login|logout|metadata|output|plan|providers|refresh|show|state|taint|test|untaint|validate|version|workspace)$/,
         kubectl => qr/^(?:create|get|run|expose|delete|apply|annotate|autoscale|certificate|cluster-info|top|cordon|uncordon|drain|taint|describe|logs|attach|exec|port-forward|proxy|cp|auth|debug|events|diff|patch|replace|wait|rollout|scale|set|label|edit|kustomize|config|plugin|version|api-resources|api-versions|explain|alpha)$/,
         helm => qr/^(?:create|dependency|dep|env|get|history|install|lint|list|ls|package|plugin|pull|push|registry|repo|rollback|search|show|status|template|test|uninstall|un|del|delete|upgrade|verify|version|secrets|diff|login|logout)$/,
         prisma => qr/^(?:init|generate|migrate|db|studio|format|validate|version|debug|prisma(?:\@.*)?)$/,
-        aws => qr/^(?!(?:run|build|test|dev|lint|start|install|exec|add|watch|deploy|ci|serve|preview|typecheck|type-check)$)[a-z][a-z0-9-]*$/,
+        aws => qr/^(?!(?:run|build|test|dev|lint|start|install|exec|add|watch|ci|serve|preview|typecheck|type-check)$)[a-z][a-z0-9-]*$/,
       );
       next if $args[0] !~ $cmds{$tool};
+      next if $tool eq "aws" && (!defined $args[1] || $args[1] !~ /^[a-z][a-z0-9-]*$/);
     }
     if ($tool eq "prisma") { shift @args while @args && $args[0] =~ /^prisma(?:\@.*)?$/; next if "@args" =~ /^(?:generate|format|validate|studio|version|init|debug|-v|migrate (?:status|diff)|db pull)\b/ || !@args; exit 1 }
     if ($tool eq "aws") {
       my ($svc, $act) = @args;
-      next if !defined $act || $act =~ /^(describe-|list-|get-|ls$|help$|wait$)/;
+      next if !defined $act || $act =~ /^(describe-|list-|get-|ls$|help$|wait$|tail$)/;
       exit 1;
     }
     next unless @args;
