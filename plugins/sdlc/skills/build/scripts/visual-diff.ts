@@ -385,7 +385,7 @@ async function runCapture(args: string[]): Promise<void> {
         ctx.font = `${ps.fontStyle} ${ps.fontWeight} ${ps.fontSize} ${ps.fontFamily}`;
         ctx.fontVariantCaps = ps.fontVariantCaps as CanvasFontVariantCaps;
         const m = ctx.measureText(cased(text.trim(), ps.textTransform));
-        return { fontAscent: m.fontBoundingBoxAscent, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent };
+        return { fontAscent: m.fontBoundingBoxAscent, fontHeight: m.fontBoundingBoxAscent + m.fontBoundingBoxDescent, ascent: m.actualBoundingBoxAscent, descent: m.actualBoundingBoxDescent };
       };
       const lineRuns = (node: Node) => {
         const t = node.textContent || '';
@@ -399,7 +399,7 @@ async function runCapture(args: string[]): Promise<void> {
           if (!rs.length) continue;
           const top = Math.round(rs[0].top);
           if (!cur || cur.top !== top) {
-            cur = { top, text: '', rect: { top: rs[0].top, left: rs[0].left, right: rs[0].right, width: 1, height: 1 } };
+            cur = { top, text: '', rect: { top: rs[0].top, left: rs[0].left, right: rs[0].right, width: 1, height: rs[0].height } };
             runs.push(cur);
           }
           cur.rect.left = Math.min(cur.rect.left, rs[0].left);
@@ -441,7 +441,7 @@ async function runCapture(args: string[]): Promise<void> {
         const right = scaled ? rect.right : left + el.clientWidth;
         const bottom = scaled ? rect.bottom : top + el.clientHeight;
         const zoomY = el2.offsetHeight > 0 ? rect.height / el2.offsetHeight : 1;
-        const simple = style.writingMode === 'horizontal-tb' && (style.transform === 'none' || /^matrix\(([-\d.e]+), 0, 0, ([-\d.e]+),/.test(style.transform)) && ['', '1', 'normal'].includes(style.getPropertyValue('zoom'));
+        const simple = style.writingMode === 'horizontal-tb' && (style.transform === 'none' || /^matrix\(([-\d.e]+), 0, 0, ([-\d.e]+),/.test(style.transform));
         const tolY = Math.max(2, 0.15 * parseFloat(style.fontSize || '0'));
         let outX = false;
         let outY = false;
@@ -453,8 +453,9 @@ async function runCapture(args: string[]): Promise<void> {
               const ink = inkOf(run.text, window.getComputedStyle(node.parentElement || el));
               if (r.right > right + 2 || r.left < left - 2) outX = true;
               if (ink) {
-                const inkTop = r.top + (ink.fontAscent - ink.ascent) * zoomY;
-                const inkBottom = r.top + (ink.fontAscent + ink.descent) * zoomY;
+                const k = r.height > 0 && ink.fontHeight > 0 ? r.height / ink.fontHeight : zoomY;
+                const inkTop = r.top + (ink.fontAscent - ink.ascent) * k;
+                const inkBottom = r.top + (ink.fontAscent + ink.descent) * k;
                 if (inkBottom > bottom + 1 || inkTop < top - 1) outY = true;
               }
             }
