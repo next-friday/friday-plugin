@@ -423,6 +423,7 @@ async function runCapture(args: string[]): Promise<void> {
         const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         for (let n = tw.nextNode(); n; n = tw.nextNode()) {
           if (!(n.textContent || '').trim()) continue;
+          if (n.parentElement && window.getComputedStyle(n.parentElement).visibility !== 'visible') continue;
           let box = n.parentElement;
           while (box && box !== el && window.getComputedStyle(box).display === 'contents') box = box.parentElement;
           if (box && !box.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true })) continue;
