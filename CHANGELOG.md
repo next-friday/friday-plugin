@@ -4,6 +4,17 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.8] - 2026-12-18
+
+### Added
+
+- `examples/workflows/artifact-status.yml` runs the `artifact-status` check. The check fails on a ready pull request while `intent.md` says `draft` or `spec.md` says `ready for product owner review`. As a required check, it stops a merge before the product owner decides. `friday-sdlc init --workflows` copies it.
+
+### Changed
+
+- `/sdlc:intent` makes approval in GitHub the main way to accept an intent when `auto-accept-status.yml` is installed. The `accept` command and the GitHub web editor stay for a product owner who opened the pull request, for a higher-risk change, and for a closed intent. The agent reads the status line on the branch itself.
+- `auto-accept-status.yml` starts `artifact-status.yml` on the accept commit, because a push with `GITHUB_TOKEN` starts no other workflow.
+
 ## [1.0.7] - 2026-12-18
 
 ### Added

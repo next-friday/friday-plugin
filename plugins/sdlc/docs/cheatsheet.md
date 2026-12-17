@@ -59,6 +59,7 @@ To avoid manual editing mistakes, teams can use the TypeScript CLI (`bin/friday-
 
 - `npx github:next-friday/friday-plugin accept intent|spec|plan` and `grant ticket|release` run natively on macOS, Linux, and Windows PowerShell.
 - `workflows/auto-accept-status.yml` updates `intent.md` and `spec.md` automatically on GitHub when a reviewer clicks **Approve** on the pull request.
+- `workflows/artifact-status.yml` runs the `artifact-status` check. The check fails on a ready pull request while `intent.md` says `draft` or `spec.md` says `ready for product owner review`. Make it a required check so nobody merges an artifact before the product owner decides.
 - `scripts/sdlc-accept.sh` accepts `intent`, `spec`, or `plan` with one POSIX shell command, preserves prefixes, bumps timestamps on re-accept, and commits only the target artifact.
 - `scripts/sdlc-grant.sh` writes short-lived, branch-scoped `CHANGE_TICKET` and SHA-scoped `RELEASE_APPROVAL` grants to `.git/sdlc-grant.json` so you never need to restart your editor during an incident.
 

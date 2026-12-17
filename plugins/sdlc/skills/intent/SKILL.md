@@ -92,20 +92,32 @@ When a draft exists and the product owner decides, use these steps.
    Apply the product owner's corrections on the branch `<slug>`.
    Done when those corrections are in the file.
 2. The product owner states `accepted` or `closed` in the chat.
-   The product owner opens branch `<slug>` in the GitHub web editor and edits `intent.md` to `Author: <originator>. Status: accepted by <product owner>.`. Then the product owner commits through the web UI with the header `docs(intent): accept <slug>`.
-   For a closed intent, the product owner edits `closed by <product owner>` in its place in the GitHub web editor and commits through the web UI with the header `docs(intent): close <slug>`.
-   A product owner with their own terminal writes and commits the same line in that terminal.
-   This command never writes or commits that line, and the plugin hook blocks an agent that tries.
+   Check whether `.github/workflows/auto-accept-status.yml` exists on the default branch with `git show origin/HEAD:.github/workflows/auto-accept-status.yml`.
+   When it exists, approval in GitHub is the main path.
+   The originator marks the draft pull request ready for review.
+   The product owner clicks **Approve** on the pull request.
+   The workflow writes `Status: accepted by <product owner>.`, commits it with `docs(intent): accept <slug>`, and pushes it to branch `<slug>`.
+   The workflow accepts only an approval from a code owner of `intent/<slug>/intent.md` who did not open the pull request.
+   GitHub does not let the author of a pull request approve it.
+   When the product owner opened the pull request, when the workflow is missing, or for a higher-risk change, the product owner writes the line instead.
    Give the person the one command that writes, commits, and pushes the acceptance: `npx github:next-friday/friday-plugin accept intent`, run in their own terminal on branch `<slug>`.
    Add the technical lead's name as the last argument for a higher-risk change.
-   For a product owner without a terminal, name the status line, the file, and the branch for the GitHub web editor.
-   Done when the product owner confirms in the chat that the status commit is pushed.
+   For a product owner without a terminal, name the line `Author: <originator>. Status: accepted by <product owner>.`, the file, the branch `<slug>`, and the commit header `docs(intent): accept <slug>` for the GitHub web editor.
+   For a closed intent, the product owner writes `closed by <product owner>` in place of `accepted by <product owner>` the same way, and commits with the header `docs(intent): close <slug>`.
+   An approval does not close an intent.
+   This command never writes or commits that line, and the plugin hook blocks an agent that tries.
+   Check the line yourself with `git fetch origin <slug>` and `git show origin/<slug>:intent/<slug>/intent.md`.
+   Done when the status line on `origin/<slug>` says `accepted by` or `closed by`.
 3. Stop.
-   Some teams review and merge each intent pull request separately. In those teams, the originator marks the draft pull request ready for review in GitHub. The product owner approves it for `accepted` or closes it for `closed`. When the originator and product owner are the same person, name a second approver because GitHub forbids self-approval. The engineer then runs the next command on branch `<slug>` after that merge.
+   The `artifact-status` check from `.github/workflows/artifact-status.yml` fails on a ready pull request while the status line says `draft`.
+   The branch rule lists `artifact-status` as a required check, so nobody merges an intent before the product owner decides.
+   A failed `artifact-status` check waits for the product owner, and you do not fix it.
+   When that workflow is missing, say that nothing stops a merge of a `draft` intent, and name `npx github:next-friday/friday-plugin init --workflows` for the platform engineer.
+   Some teams review and merge each intent pull request separately. In those teams, the engineer runs the next command on branch `<slug>` after that merge.
    Other teams keep one draft document pull request across intent and spec, or take the fast track for a small change or scoped bugfix. Those teams keep the draft pull request open after the acceptance commit, and close or merge it before running `/sdlc:build`.
-   When the product owner confirms `accepted`, name `/sdlc:spec` for features with design or policy concerns, or `/sdlc:plan` directly as the fast track for small changes and scoped bugfixes.
+   When the status line says `accepted`, name `/sdlc:spec` for features with design or policy concerns, or `/sdlc:plan` directly as the fast track for small changes and scoped bugfixes.
    For a `closed` status, keep the file closed.
-   Done when the pull request approval rule is stated, a non-author approver is named when merging an intent pull request, and you have named the next command or left the file closed.
+   Done when you have stated whether `artifact-status` guards the merge, and you have named the next command or left the file closed.
 
 - **Role:** originator or product owner.
 - **Artifact:** the path and its status.

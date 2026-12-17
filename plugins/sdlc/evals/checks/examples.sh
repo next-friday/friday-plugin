@@ -91,6 +91,39 @@ grep -F "pull_request_review:" "$AA_YML" > /dev/null || fail "workflows/auto-acc
 grep -F "github.event.review.state == 'approved'" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing approved guard"
 grep -F "review.user.login != github.event.pull_request.user.login" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing non-author guard"
 grep -F "author_association" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing author_association guard"
+grep -F "gh workflow run artifact-status.yml" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml does not rerun artifact-status after the accept commit"
+
+AS_YML="$ROOT/examples/workflows/artifact-status.yml"
+[ -f "$AS_YML" ] || fail "Missing workflows/artifact-status.yml"
+grep -F "github.event.pull_request.draft != true" "$AS_YML" > /dev/null || fail "workflows/artifact-status.yml fails on a draft pull request"
+AS_DIR="$TMP/artifact-status"
+AS_SH="$TMP/artifact-status.sh"
+awk 'f { sub(/^          /, ""); print } /^        run: [|]$/ { f = 1 }' "$AS_YML" > "$AS_SH"
+git init -q -b main "$AS_DIR"
+git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "chore(repo): init"
+git -C "$AS_DIR" update-ref refs/remotes/origin/main HEAD
+mkdir -p "$AS_DIR/intent/pay"
+printf '# Intent: pay\nAuthor: Ada. Status: draft.\n' > "$AS_DIR/intent/pay/intent.md"
+git -C "$AS_DIR" add -A
+git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(intent): add pay"
+set +e
+(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH") > /dev/null 2>&1
+as_rc=$?
+set -e
+[ "$as_rc" -eq 1 ] || fail "workflows/artifact-status.yml passed a draft intent.md"
+printf '# Intent: pay\nAuthor: Ada. Status: accepted by Bo.\n' > "$AS_DIR/intent/pay/intent.md"
+printf '# Spec: pay\nFrom: intent.md (Ada). Status: ready for product owner review.\n' > "$AS_DIR/intent/pay/spec.md"
+git -C "$AS_DIR" add -A
+git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(intent): accept pay"
+set +e
+(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH") > /dev/null 2>&1
+as_rc=$?
+set -e
+[ "$as_rc" -eq 1 ] || fail "workflows/artifact-status.yml passed a spec.md that waits for review"
+printf '# Spec: pay\nFrom: intent.md (Ada). Status: accepted by Bo.\n' > "$AS_DIR/intent/pay/spec.md"
+git -C "$AS_DIR" add -A
+git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(spec): accept pay"
+(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH") > /dev/null 2>&1 || fail "workflows/artifact-status.yml failed on an accepted intent and spec"
 
 for wf in "$ROOT"/examples/workflows/*.yml "$ROOT"/../../.github/workflows/*.yml; do
   [ -f "$wf" ] || continue
@@ -520,6 +553,7 @@ if command -v node > /dev/null 2>&1; then
   [ -f "$CLI_TMP/.cursor/skills/build/scripts/visual-diff.ts" ] || fail "friday-sdlc.ts init did not copy visual-diff.ts"
   [ -f "$CLI_TMP/.github/skills/intent/SKILL.md" ] || fail "friday-sdlc.ts init did not install intent skill for copilot"
   [ -f "$CLI_TMP/.github/workflows/auto-accept-status.yml" ] || fail "friday-sdlc.ts init --workflows did not copy auto-accept-status.yml"
+  [ -f "$CLI_TMP/.github/workflows/artifact-status.yml" ] || fail "friday-sdlc.ts init --workflows did not copy artifact-status.yml"
   [ -f "$CLI_TMP/sdlc.yml" ] || fail "friday-sdlc.ts init did not create sdlc.yml"
   node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 10 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
   mkdir -p "$CLI_TMP/intent/pay"

@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     steps:
@@ -122,4 +123,7 @@ jobs:
           short_slug=$(printf '%s' "$SLUG" | cut -c1-30 | sed 's/-*$//')
           git commit -m "docs($kind): accept $short_slug" -- "$target"
           git push origin "HEAD:refs/heads/$SLUG"
+          if [ -f .github/workflows/artifact-status.yml ]; then
+            gh workflow run artifact-status.yml --ref "$SLUG"
+          fi
           gh pr comment "$PR_NUMBER" --body "Updated \`$target\` to \`Status: accepted by $REVIEWER.\`. Run \`git pull\` locally before the next \`/sdlc:\` command."

@@ -203,3 +203,6 @@ Read the `Fix:` line first, run `/sdlc:help` and paste the message, or open [che
   When the workflow cannot read them, it skips the accept and leaves a comment.
   Without that file on the base branch, the workflow accepts nothing.
   A push with `GITHUB_TOKEN` starts no other workflow, so set an `SDLC_ACCEPT_TOKEN` secret to run CI on the accept commit.
+  The workflow starts `artifact-status.yml` on the accept commit, so the `artifact-status` check runs without that secret.
+- Copy `examples/workflows/artifact-status.yml`, and list `artifact-status` as a required check in the branch rule. The check fails while an intent or a spec in the pull request waits for the product owner.
+  Leave **Dismiss stale pull request approvals when new commits are pushed** off, because the accept commit would dismiss the approval that made it.
