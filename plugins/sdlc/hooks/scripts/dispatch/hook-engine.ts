@@ -1719,6 +1719,7 @@ export function runBash(raw: string): number {
 
   const hasMeta = /[()`$<>&\n]/.test(scan.replace(/(?:&|[0-9]*)>(?:&[0-9]|\s*\/dev\/null\b)/g, '').replace(/&&|\|\|/g, ';'));
   const declaredProd = tops.flatMap((t) => extractSdlcProdTargets(t));
+  const namesDeclared = (hay: string): boolean => declaredProd.some((t) => new RegExp(`(?:^|[^a-z0-9_.-])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_./-])`).test(hay));
   const pushTrim = (seg: string): string => {
     const m = /^(.*?\bpush)\b(.*)$/.exec(seg);
     if (!m || !/(^|[^a-z0-9_.-])git( +[^ ]+)* +push( |$)/.test(seg)) return seg;
@@ -1752,12 +1753,12 @@ export function runBash(raw: string): number {
     const pg = parseGitSubcommand(tokenizeSimple(seg));
     if (!pg || pg.sub !== 'push') return false;
     const low = pushTrim(seg.toLowerCase());
-    return !declaredProd.some((t) => low.includes(t)) && !/(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)/.test(low);
+    return !namesDeclared(low) && !/(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)/.test(low);
   };
   const allReadOnly = !hasMeta && scanSegs.length > 0 && scanSegs.every((s) => isSegmentReadOnly(s));
   const prodReadOnly = !hasMeta && scanSegs.length > 0 && scanSegs.every((s) => isSegmentReadOnly(s) || plainPush(s));
   const prodHay = `${splitShellSegments(unquotedLow).map(pushTrim).join('\n')}\n${refLow}`;
-  const declaredHit = declaredProd.some((t) => prodHay.includes(t));
+  const declaredHit = namesDeclared(prodHay);
   const prodMention = declaredHit || /(^|[^a-z0-9])(production|prod)[0-9]*([^a-z0-9]|$)/.test(prodHay);
   const deployVerb = declaredHit || /(deploy|release|rollout|promote|publish|sync|apply|upgrade|kubectl|helm|terraform|pulumi|ansible|serverless|cdk|fly|vercel|netlify|heroku|gcloud|aws|az |ship|compose|docker|argocd|wrangler|skaffold|kustomize|eksctl|nomad|railway|\bgh\b[^;&|\n]*\bworkflow\s+run\b|\bgit\b[^;&|\n]*\bpush\b)/.test(prodHay);
 

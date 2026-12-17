@@ -126,6 +126,14 @@ printf 'name: Production Promotion\njobs: {}\n' > "$PRD/decl3/.github/workflows/
 git -C "$PRD/decl3" add -A && git -C "$PRD/decl3" commit -q -m init
 expect 2 "The prod workflow display name that sdlc.yml declares ran with no approval" run_bash_hook block-production.sh 'gh workflow run "Production Promotion"' "$PRD/decl3"
 
+git init -q -b main "$PRD/decl4"
+mkdir -p "$PRD/decl4/.github/workflows"
+printf 'deploy:\n  prod:\n    method: ci\n    workflow: .github/workflows/promote.yml\n' > "$PRD/decl4/sdlc.yml"
+printf 'name: Promote\njobs: {}\n' > "$PRD/decl4/.github/workflows/promote.yml"
+git -C "$PRD/decl4" add -A && git -C "$PRD/decl4" commit -q -m init
+expect 0 "A push of a branch whose name holds the declared prod workflow name was blocked" run_bash_hook block-production.sh 'git push -u origin docs/promote-needs-green-dev' "$PRD/decl4"
+expect 2 "The prod workflow display name Promote ran with no approval" run_bash_hook block-production.sh 'gh workflow run Promote' "$PRD/decl4"
+expect 2 "The prod workflow path ran with no approval" run_bash_hook block-production.sh 'gh workflow run .github/workflows/promote.yml' "$PRD/decl4"
 mk_decl() { mkdir -p "$PRD/$1"; git init -q -b main "$PRD/$1"; printf "$2" > "$PRD/$1/sdlc.yml"; git -C "$PRD/$1" add -A && git -C "$PRD/$1" commit -q -m init; }
 mk_decl y-crlf 'deploy:\r\n  prod:\r\n    method: manual\r\n    command: ./scripts/ship-it.sh --live\r\n'
 mk_decl y-tab 'deploy:\n\tprod:\n\t\tmethod: manual\n\t\tcommand:\t./scripts/ship-it.sh --live\n'
