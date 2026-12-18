@@ -32,7 +32,7 @@ The agent names the owner. The agent does not do the duty.
 | Write `Status: accepted by <name>.` in `intent.md`, and commit it with `docs(intent): accept <slug>` (or run `npx github:next-friday/friday-plugin accept intent`). | Product owner | GitHub web editor or own terminal |
 | Write `Status: accepted by <name>.` in `spec.md`, and commit it with `docs(spec): accept <slug>` (or run `npx github:next-friday/friday-plugin accept spec`). | Product owner | GitHub web editor or own terminal |
 | Write `Accepted by: <name> on <date>.` in `plan.md`, and commit it with `docs(plan): accept plan` (or run `npx github:next-friday/friday-plugin accept plan`). | Engineer | Own terminal |
-| Issue a ticket id for each protected path that needs one. | Change manager | The change system |
+| Issue a ticket id for each protected path that has the `ticket` word. A repository without a change system has no such line. | Change manager | The change system |
 | Export `CHANGE_TICKET=<ticket id>` in a shell and restart the editor, or run `npx github:next-friday/friday-plugin grant ticket <id>` for a short-lived branch-scoped grant. | Engineer | Own terminal |
 | Approve and merge each pull request. | Code owner | GitHub |
 | Export `RELEASE_APPROVAL=<exact SHA in the release summary from /sdlc:release>` in a shell and restart the editor, or run `npx github:next-friday/friday-plugin grant release <sha>` for a short-lived SHA-scoped grant. | Release manager or incident commander | Own terminal |

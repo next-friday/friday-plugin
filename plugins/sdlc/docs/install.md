@@ -9,7 +9,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.11.
+This release is version 1.0.12.
 The license is MIT.
 
 ## Requirements
@@ -63,6 +63,9 @@ The default id is two or more letters, optional letters and digits, an optional 
 A last word on the line, such as `migrations/* ticket CHG-[0-9]{4}`, replaces the default with a pattern that the id must match in full.
 The engineer exports `CHANGE_TICKET` in the shell that starts the editor.
 The hook checks the format and does not check that the ticket exists.
+`/sdlc:install` asks whether the organization has a change system, such as Jira or ServiceNow, that issues ticket ids.
+When it does, `/sdlc:install` prints a `ticket` line for each migration or infra folder.
+When it does not, `/sdlc:install` prints no line for those folders, and pull request review and code owner approval cover them.
 
 ## Onboard a repository
 
