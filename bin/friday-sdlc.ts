@@ -250,6 +250,13 @@ function isPlaceholderName(name: string): boolean {
   return (exact !== '' && new RegExp(exact, 'i').test(text)) || (accepted !== '' && new RegExp(`^(${accepted})$`, 'i').test(text));
 }
 
+function codeOwnersCanApprove(repoRoot: string): boolean {
+  const file = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'].map((rel) => path.join(repoRoot, rel)).find((f) => fs.existsSync(f));
+  if (!file) return true;
+  const owners = new Set(fs.readFileSync(file, 'utf8').split('\n').filter((l) => !/^\s*(#|$)/.test(l)).flatMap((l) => l.trim().split(/\s+/).slice(1)));
+  return owners.size >= 2 || [...owners].some((o) => o.includes('/'));
+}
+
 function cmdDoctor(argv: string[]): number {
   const { flags } = parseArgs(argv);
   const targetDir = path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd());
@@ -278,7 +285,9 @@ function cmdDoctor(argv: string[]): number {
     { name: 'REVIEW.md', ok: exists('REVIEW.md'), required: false, detail: 'review rubric' },
     { name: 'bands.yaml', ok: exists('bands.yaml'), required: false, detail: 'control bands and approved runbooks' },
     { name: '.claude/protected-paths', ok: exists('.claude/protected-paths'), required: false, detail: 'protected and ticketed globs' },
-    { name: '.github/CODEOWNERS', ok: exists('.github/CODEOWNERS') || exists('CODEOWNERS'), required: false, detail: 'code owner review routing' }
+    { name: '.github/CODEOWNERS', ok: exists('.github/CODEOWNERS') || exists('CODEOWNERS'), required: false, detail: 'code owner review routing' },
+    { name: 'auto-accept-status.yml', ok: !exists('.github/workflows/artifact-status.yml') || exists('.github/workflows/auto-accept-status.yml'), required: false, detail: 'artifact-status.yml needs it, or an approval never accepts an intent or spec and only the accept command does' },
+    { name: 'two code owners', ok: codeOwnersCanApprove(repoRoot), required: false, detail: 'GitHub does not let an author approve their own pull request, so a sole code owner accepts their own intent or spec only with the accept command' }
   ];
   const warnings = checks.filter((c) => !c.ok && !c.required);
   const passed = checks.filter((c) => c.ok).length;

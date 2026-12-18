@@ -4,6 +4,14 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.10] - 2026-12-18
+
+### Fixed
+
+- `examples/workflows/artifact-status.yml` offers the approval path only when `auto-accept-status.yml` exists, and names a code owner who is not the pull request author. Without that workflow, the error names only `npx github:next-friday/friday-plugin accept`.
+- `friday-sdlc doctor` warns when `artifact-status.yml` exists without `auto-accept-status.yml`, and when CODEOWNERS names one owner.
+- `docs/quickstart.md` tells the platform engineer to copy `auto-accept-status.yml` with `artifact-status.yml`.
+
 ## [1.0.9] - 2026-12-18
 
 ### Fixed
