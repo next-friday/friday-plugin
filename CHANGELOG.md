@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.9] - 2026-12-18
+
+### Fixed
+
+- `claude-review.yml` and `examples/workflows/pr-review-action.yml` tag the `claude-code-action` pin as `v1.0.296`, the tag that points to the pinned commit. zizmor `ref-version-mismatch` failed on `# v1`.
+
 ## [1.0.8] - 2026-12-18
 
 ### Added
