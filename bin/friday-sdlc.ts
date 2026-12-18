@@ -300,7 +300,10 @@ function cmdDoctor(argv: string[]): number {
     }
     process.stdout.write(`Score: ${passed}/${checks.length}\n`);
     if (warnings.length > 0) {
-      process.stdout.write(`Warnings (${warnings.length}): ${warnings.map((c) => c.name).join(', ')}. Run /sdlc:install to create the repository controls. These warnings do not change the exit code.\n`);
+      const installable = warnings.filter((c) => c.name !== 'two code owners');
+      const install = installable.length > 0 ? ` Run /sdlc:install to create ${installable.map((c) => c.name).join(', ')}.` : '';
+      const owners = installable.length < warnings.length ? ' /sdlc:install does not add a code owner. Name a second code owner in CODEOWNERS, or accept each intent and spec with npx github:next-friday/friday-plugin accept.' : '';
+      process.stdout.write(`Warnings (${warnings.length}): ${warnings.map((c) => c.name).join(', ')}.${install}${owners} These warnings do not change the exit code.\n`);
     }
   }
   return checks.every((c) => c.ok || !c.required) ? 0 : 1;

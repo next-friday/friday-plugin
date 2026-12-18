@@ -4,6 +4,13 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.11] - 2026-12-18
+
+### Fixed
+
+- `friday-sdlc doctor` sends only the warnings that `/sdlc:install` creates to `/sdlc:install`. For a sole code owner, it names a second code owner in CODEOWNERS or the `accept` command.
+- `/sdlc:intent` reads a failed `artifact-status` error before it names a way out. When the error names only the `accept` command, it does not offer an approval. The `intent-names-accept-without-auto-accept` eval case checks this.
+
 ## [1.0.10] - 2026-12-18
 
 ### Fixed

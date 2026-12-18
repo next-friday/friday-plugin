@@ -112,6 +112,10 @@ When a draft exists and the product owner decides, use these steps.
    The `artifact-status` check from `.github/workflows/artifact-status.yml` fails on a ready pull request while the status line says `draft`.
    The branch rule lists `artifact-status` as a required check, so nobody merges an intent before the product owner decides.
    A failed `artifact-status` check waits for the product owner, and you do not fix it.
+   Read the error of a failed `artifact-status` check before you name a way out.
+   When the error names only `npx github:next-friday/friday-plugin accept`, the repository has no `auto-accept-status.yml`, so an approval does not change the status line.
+   In that case, name only the `accept` command for the product owner, and do not offer an approval.
+   GitHub does not let the author approve their own pull request, so a sole code owner who opened the pull request accepts with the `accept` command.
    When that workflow is missing, say that nothing stops a merge of a `draft` intent, and name `npx github:next-friday/friday-plugin init --workflows` for the platform engineer.
    Some teams review and merge each intent pull request separately. In those teams, the engineer runs the next command on branch `<slug>` after that merge.
    Other teams keep one draft document pull request across intent and spec, or take the fast track for a small change or scoped bugfix. Those teams keep the draft pull request open after the acceptance commit, and close or merge it before running `/sdlc:build`.

@@ -568,7 +568,11 @@ if command -v node > /dev/null 2>&1; then
   mkdir -p "$CLI_TMP/.github" && printf '* @ada\n' > "$CLI_TMP/.github/CODEOWNERS"
   mv "$CLI_TMP/.github/workflows/auto-accept-status.yml" "$TMP/auto-accept-status.yml"
   node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '(.warnings | index("two code owners")) and (.warnings | index("auto-accept-status.yml"))' > /dev/null || fail "friday-sdlc.ts doctor missed a sole code owner or a missing auto-accept-status.yml"
+  doc_out=$(node "$CLI_TS" doctor --dir "$CLI_TMP")
+  printf '%s' "$doc_out" | grep -E "Run /sdlc:install to create [^.]*two code owners" > /dev/null && fail "friday-sdlc.ts doctor sends a sole code owner to /sdlc:install"
+  printf '%s' "$doc_out" | grep -F "Name a second code owner in CODEOWNERS" > /dev/null || fail "friday-sdlc.ts doctor does not name the fix for a sole code owner"
   printf '* @ada @bo\n' > "$CLI_TMP/.github/CODEOWNERS"
+  node "$CLI_TS" doctor --dir "$CLI_TMP" | grep -F "Name a second code owner" > /dev/null && fail "friday-sdlc.ts doctor names the code owner fix with two code owners"
   mv "$TMP/auto-accept-status.yml" "$CLI_TMP/.github/workflows/auto-accept-status.yml"
   node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '(.warnings | index("two code owners") | not) and (.warnings | index("auto-accept-status.yml") | not)' > /dev/null || fail "friday-sdlc.ts doctor warned on two code owners and auto-accept-status.yml"
   mkdir -p "$CLI_TMP/intent/pay"
