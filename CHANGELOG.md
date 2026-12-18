@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.12] - 2026-12-18
+
+### Changed
+
+- `/sdlc:install` asks whether the organization has a change system, such as Jira or ServiceNow, that issues ticket ids. It prints a `<folder>/* ticket` line in `.claude/protected-paths` for a migration or infra folder only when the answer is yes. Without a change system, the hook checks only the id format, so the gate protects nothing and blocks every new migration. Pull request review and code owner approval cover those folders instead. The `install-skips-ticket-without-change-system` eval case checks this. Existing `.claude/protected-paths` files stay as they are.
+
 ## [1.0.11] - 2026-12-18
 
 ### Fixed
