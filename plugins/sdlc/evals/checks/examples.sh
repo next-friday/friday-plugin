@@ -121,10 +121,14 @@ printf '# Spec: pay\nFrom: intent.md (Ada). Status: ready for product owner revi
 git -C "$AS_DIR" add -A
 git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(intent): accept pay"
 set +e
-(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH") > /dev/null 2>&1
+as_out=$(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH" 2>&1)
 as_rc=$?
 set -e
 [ "$as_rc" -eq 1 ] || fail "workflows/artifact-status.yml passed a spec.md that waits for review"
+printf '%s' "$as_out" | grep -F "approves" > /dev/null && fail "workflows/artifact-status.yml offers an approval without auto-accept-status.yml"
+mkdir -p "$AS_DIR/.github/workflows" && touch "$AS_DIR/.github/workflows/auto-accept-status.yml"
+(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH" 2>&1 || true) | grep -F "who is not the pull request author approves" > /dev/null || fail "workflows/artifact-status.yml does not offer an approval with auto-accept-status.yml"
+rm -r "$AS_DIR/.github"
 printf '# Spec: pay\nFrom: intent.md (Ada). Status: accepted by Bo.\n' > "$AS_DIR/intent/pay/spec.md"
 git -C "$AS_DIR" add -A
 git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(spec): accept pay"
@@ -560,7 +564,13 @@ if command -v node > /dev/null 2>&1; then
   [ -f "$CLI_TMP/.github/workflows/auto-accept-status.yml" ] || fail "friday-sdlc.ts init --workflows did not copy auto-accept-status.yml"
   [ -f "$CLI_TMP/.github/workflows/artifact-status.yml" ] || fail "friday-sdlc.ts init --workflows did not copy artifact-status.yml"
   [ -f "$CLI_TMP/sdlc.yml" ] || fail "friday-sdlc.ts init did not create sdlc.yml"
-  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 10 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
+  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 12 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
+  mkdir -p "$CLI_TMP/.github" && printf '* @ada\n' > "$CLI_TMP/.github/CODEOWNERS"
+  mv "$CLI_TMP/.github/workflows/auto-accept-status.yml" "$TMP/auto-accept-status.yml"
+  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '(.warnings | index("two code owners")) and (.warnings | index("auto-accept-status.yml"))' > /dev/null || fail "friday-sdlc.ts doctor missed a sole code owner or a missing auto-accept-status.yml"
+  printf '* @ada @bo\n' > "$CLI_TMP/.github/CODEOWNERS"
+  mv "$TMP/auto-accept-status.yml" "$CLI_TMP/.github/workflows/auto-accept-status.yml"
+  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '(.warnings | index("two code owners") | not) and (.warnings | index("auto-accept-status.yml") | not)' > /dev/null || fail "friday-sdlc.ts doctor warned on two code owners and auto-accept-status.yml"
   mkdir -p "$CLI_TMP/intent/pay"
   printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\nX.\n' > "$CLI_TMP/intent/pay/intent.md"
   git -C "$CLI_TMP" add -A && git -C "$CLI_TMP" commit -q -m "docs(intent): add pay"

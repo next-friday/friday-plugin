@@ -37,7 +37,11 @@ jobs:
             true
           done)
           [ -n "$waiting" ] || exit 0
+          how="The product owner runs npx github:next-friday/friday-plugin accept on the branch."
+          if [ -f .github/workflows/auto-accept-status.yml ]; then
+            how="A code owner who is not the pull request author approves the pull request, or the product owner runs npx github:next-friday/friday-plugin accept on the branch."
+          fi
           printf '%s\n' "$waiting" | while IFS= read -r f; do
-            echo "::error file=$f::$f waits for the product owner. A code owner approves the pull request, or the product owner runs npx github:next-friday/friday-plugin accept on the branch."
+            echo "::error file=$f::$f waits for the product owner. $how"
           done
           exit 1
