@@ -6,6 +6,7 @@ change_context() {
   top=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 1
   top=$(cd "$top" && pwd -P) || return 1
   branch=$(git -C "$top" symbolic-ref --short HEAD 2> /dev/null) || return 1
+  branch=$(printf "%s" "$branch" | tr "/" "-")
   change="intent/$branch"
   [ -d "$top/$change" ] || git -C "$top" cat-file -e "HEAD:$change" 2> /dev/null
 }
@@ -14,6 +15,7 @@ incident_context() {
   top=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 1
   top=$(cd "$top" && pwd -P) || return 1
   branch=$(git -C "$top" symbolic-ref --short HEAD 2> /dev/null) || return 1
+  branch=$(printf "%s" "$branch" | tr "/" "-")
   [ -d "$top/intent/$branch" ] && return 1
   git -C "$top" cat-file -e "HEAD:incidents/$branch.md" 2> /dev/null
 }

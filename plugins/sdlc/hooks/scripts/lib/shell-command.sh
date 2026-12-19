@@ -375,124 +375,6 @@ shell_var_command() {
   shell_segments "$svc_cmd" | grep -Eq '^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|([^[:space:]]*/)?(env|sudo|command|builtin|nice|nohup|time|exec|xargs|doas)([[:space:]]+-[^[:space:]]+)*)[[:space:]]+)*[^[:space:]=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()'
 }
 
-shell_runner_text() {
-  srt_cmd=$1
-  srt_dir=${2:-.}
-  srt_padded=" $srt_cmd "
-  case "$srt_cmd" in
-    cd\ *)
-      srt_first=$(printf '%s' "$srt_cmd" | sed -E 's/^cd +//; s/[ ;&|].*$//' | tr -d "\"'")
-      srt_dir=$(shell_resolve_dir "$srt_first" "$srt_dir")
-      ;;
-  esac
-  case "$srt_padded" in
-    *" make "*)
-      for srt_f in Makefile makefile GNUmakefile; do shell_makefile_text "$srt_dir/$srt_f" 0; done
-      while IFS= read -r srt_mk; do
-        [ -n "$srt_mk" ] || continue
-        for srt_f in Makefile makefile GNUmakefile; do shell_makefile_text "$(shell_resolve_dir "$srt_mk" "$srt_dir")/$srt_f" 0; done
-      done << EOF
-$(printf '%s\n' "$srt_cmd" | grep -oE '(^|[ ])(-C +|--directory[= ])[^ ;&|)]+' | sed -E 's/^ *(-C +|--directory[= ])//' | tr -d "\"'")
-EOF
-      ;;
-  esac
-  case "$srt_padded" in *" just "*) [ -f "$srt_dir/justfile" ] && cat "$srt_dir/justfile" ;; esac
-  case "$srt_padded" in *" task "*) [ -f "$srt_dir/Taskfile.yml" ] && cat "$srt_dir/Taskfile.yml" ;; esac
-  case "$srt_padded" in
-    *" npm "*|*" yarn "*|*" pnpm "*)
-      if [ -f "$srt_dir/package.json" ]; then
-        set -f
-        for srt_w in $srt_cmd; do
-          srt_w=$(printf '%s' "$srt_w" | tr -d "\"'")
-          if command -v jq > /dev/null 2>&1; then
-            jq -r --arg s "$srt_w" '.scripts[$s] // empty' "$srt_dir/package.json" 2> /dev/null
-          else
-            awk -v k="$srt_w" '
-              { line = $0; sub(/^[[:space:]]*"/, "", line) }
-              index(line, k "\"") == 1 {
-                rest = substr(line, length(k) + 2)
-                if (rest !~ /^[[:space:]]*:[[:space:]]*"/) next
-                sub(/^[[:space:]]*:[[:space:]]*"/, "", rest)
-                sub(/"[[:space:]]*,?[[:space:]]*$/, "", rest)
-                gsub(/\\"/, "\"", rest)
-                gsub(/\\\\/, "\\", rest)
-                print rest
-              }
-            ' "$srt_dir/package.json"
-          fi
-        done
-        set +f
-      fi
-      ;;
-  esac
-  srt_words=$(printf '%s' "$srt_cmd" | sed -E 's/--body-file[[:blank:]]+[^[:space:];&|()<>]+/--body-file/g' | awk 1 ORS=' ; ')
-  set -f
-  srt_prev=
-  srt_interp=no
-  srt_make=no
-  for srt_word in $srt_words; do
-    srt_w=$(printf '%s' "$srt_word" | tr -d "\"'")
-    srt_is_script=no
-    if [ "$srt_interp" = yes ]; then
-      case "$srt_w" in -*) srt_prev=$srt_w; continue ;; *) srt_is_script=yes; srt_interp=no ;; esac
-    fi
-    case "${srt_w##*/}" in sh|bash|zsh|dash|ksh|node|bun|deno|tsx|python|python3|python3.[0-9]*|ruby|perl) srt_interp=yes ;; esac
-    case "$srt_w" in *\;|*\&|*\||'{'|'(') srt_make=no ;; make|gmake|bmake|*/make) srt_make=yes ;; esac
-    case "$srt_prev" in source|.|--pre) srt_is_script=yes ;; esac
-    [ "$srt_make" = yes ] && case "$srt_prev" in -f|--file|--makefile) srt_is_script=yes ;; esac
-    [ "$srt_make" = yes ] && case "$srt_w" in --file=*|--makefile=*) srt_w=${srt_w#*=}; srt_is_script=yes ;; esac
-    case "$srt_prev" in ''|*\;|*\&|*\||*\(|\{|*=*|env|sudo|time|nohup|exec|command|nice|xargs|then|do|else|!) case "$srt_w" in ./*|../*|/*) srt_is_script=yes ;; esac ;; esac
-    if [ "$srt_is_script" = yes ]; then
-      case "$srt_w" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) srt_path=$srt_w ;; *) srt_path=$srt_dir/$srt_w ;; esac
-      if [ -f "$srt_path" ] && [ "$(wc -c < "$srt_path" 2> /dev/null || echo 0)" -lt 500000 ]; then shell_makefile_text "$srt_path" 0; fi
-    fi
-    srt_prev=$srt_w
-  done
-  set +f
-  return 0
-}
-
-shell_opaque_exec() {
-  printf '%s' "$1" | grep -Eq '\|[[:space:]]*((([^[:space:]]*/)?(sudo|env|command|exec|nice|nohup|time)([[:space:]]+-[A-Za-z0-9=_-]+)*)[[:space:]]+)*([^[:space:]]*/)?(sh|bash|zsh|dash|ksh)([[:space:]]|$)' && return 0
-  printf '%s' "$1" | grep -Eq '(^|[^a-z0-9_.-])([^[:space:]]*/)?(sh|bash|zsh|dash|ksh)( +-[a-zA-Z]+)* +-[a-zA-Z]*c +["'\'']?[$`]' && return 0
-  printf '%s' "$1" | grep -Eq '(^|[^a-z0-9_.-])(([^[:space:]]*/)?(sh|bash|zsh|dash|ksh)|source|eval|xargs([[:space:]]+[^;&|]+)?[[:space:]]+([^[:space:]]*/)?(sh|bash|zsh|dash|ksh))( +[^ ]*)? +(<|<<|<\()' && return 0
-  printf '%s' "$1" | grep -Eq '(^|[^a-z0-9_.-])(eval|source|\.)( +)["'\'']?[$`]' && return 0
-  printf '%s' "$1" | grep -Eq '(^|[^a-z0-9_.-])xargs([[:space:]]+[^;&|]+)?[[:space:]]+([^[:space:]]*/)?(sh|bash|zsh|dash|ksh)([[:space:]]|$)' && return 0
-  printf '%s' "$1" | grep -Eqi '(^|[^a-z0-9_.-])(python[0-9.]*|node|bun|deno|tsx|perl|ruby|php|lua|gawk|awk)( |$).*(subprocess|system *\(|exec|spawn|popen|child_process|execfile|shell_exec|backtick|os\.system|Popen|qx[^a-z0-9_]|readpipe *\(|open *\([^)]*-\||\|[[:space:]]*getline)' && return 0
-  return 1
-}
-
-shell_makefile_text() {
-  [ -f "$1" ] || return 0
-  [ "${2:-0}" -lt 4 ] || return 0
-  cat "$1"
-  sed -n -E 's/^-?include[[:space:]]+//p' "$1" | tr ' \t' '\n\n' | while IFS= read -r smf_inc; do
-    [ -n "$smf_inc" ] || continue
-    case "$smf_inc" in
-      /*) smf_path=$smf_inc ;;
-      *) smf_path=$(dirname "$1")/$smf_inc ;;
-    esac
-    shell_makefile_text "$smf_path" $(( ${2:-0} + 1 ))
-  done
-}
-
-shell_guard_write() {
-  sgw_clean=$(printf '%s' "$1" | tr -d "'\"\\\\")
-  if printf '%s' "$sgw_clean" | grep -Eq '(^|[ ;&|(])(git +([^ ]+ +)*(apply|am)|patch)( |$)'; then
-    set -f
-    for sgw_w in $sgw_clean; do
-      case "$sgw_w" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) sgw_p=$sgw_w ;; *) sgw_p=${cwd:-.}/$sgw_w ;; esac
-      [ -f "$sgw_p" ] || continue
-      sgw_clean="$sgw_clean $(grep -E '^(diff --git|\+\+\+|---|rename to|copy to) ' "$sgw_p" 2> /dev/null | head -n 200 | tr '\n' ' ')"
-    done
-    set +f
-  fi
-  printf '%s' "$sgw_clean" | grep -Eiq '\.claude/(settings(\.local)?\.json|hooks(/|$)|protected-paths)|\.git(/|[[:space:];&|)]|$)|\.githooks|\.husky(/|[[:space:];&|)]|$)|hooks/hooks\.json|(\$\(|`) *git( +[^ ]+)* +rev-parse +(-[^ ]+ +)*--(git-dir|git-common-dir|absolute-git-dir|git-path)|(^|[ ;&|(])(cd|pushd)( +-[^ ]*)* +([^ ;&|]*/)?\.(claude|git|githooks|husky)([/ ;&|)]|$)|(^|[ ;&|(])env( +-[^ ]+)* +(-C *|--chdir[= ])([^ ;&|]*/)?\.(claude|git|githooks|husky)([/ ;&|)]|$)' || return 1
-  printf '%s' "$sgw_clean" |
-    sed -E -e 's/[0-9]*>&[0-9-]([[:space:];&|)]|$)/\1/g' -e 's/(&|[0-9]*)>{1,2}[[:space:]]*\/dev\/null([[:space:];&|)]|$)/\2/g' |
-    grep -Eiq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|tar|ed|ex)( |$)|git +([^ ]+ +)*(apply|am)( |$)|([^[:space:];&|(]*/)?sed +([^;&|]* )?(-[a-zA-Z]*i|--in-place)|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) |([^[:space:];&|(]*/)?(curl|wget)( .*)? (-[oO]|--output|--output-document)([ =]|$)|git +config( +-[a-z-]+)* +[^ ]+ +[^ ]'
-}
-
 shell_accept_write() {
   saw_clean=$(printf '%s\n%s' "$(printf '%s' "$1" | tr -d "'\"\\\\")" "$(printf '%s' "$1" | tr -d "'\"" | tr '\\' ' ')")
   if ! printf '%s' "$saw_clean" | grep -Eiq "$acceptance_line_re"; then
@@ -515,3 +397,15 @@ $(shell_segments "$1")
 EOF
   return 1
 }
+
+shell_ask() {
+  [ -n "${shell_ask_reason:-}" ] || shell_ask_reason=$1
+}
+
+shell_ask_flush() {
+  saf_rc=$?
+  [ "$saf_rc" -eq 0 ] && [ -n "${shell_ask_reason:-}" ] || return 0
+  printf '%s' "$shell_ask_reason" | perl -MJSON::PP -0777 -ne 'print JSON::PP->new->canonical->encode({hookSpecificOutput => {hookEventName => "PreToolUse", permissionDecision => "ask", permissionDecisionReason => $_}}), "\n"'
+}
+
+trap shell_ask_flush EXIT

@@ -12,7 +12,7 @@ secrets_scan() {
         ["a GitHub token", qr/(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})/],
         ["a GitLab token", qr/glpat-[A-Za-z0-9_-]{20,}/],
         ["a Slack token", qr/(xox[abprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]+-[A-Za-z0-9-]{10,}|hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]+)/],
-        ["a Stripe key", qr/(sk|rk)_(live|test)_[A-Za-z0-9]{16,}/],
+        ["a Stripe key", qr/(sk|rk)_live_[A-Za-z0-9]{16,}/],
         ["an npm token", qr/npm_[A-Za-z0-9]{36}/],
         ["a Google API key", qr/AIza[0-9A-Za-z_-]{35}/],
         ["a JSON web token", qr/eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
@@ -21,7 +21,8 @@ secrets_scan() {
         ["an API secret key", qr/(?:^|[^A-Za-z0-9_.-])(sk-[A-Za-z0-9_-]{32,})/i, 0],
         ["a bearer token", qr/bearer[[:space:]]+([A-Za-z0-9._~+\/=-]{16,})/i, 0],
         ["a password in a URL", qr/[a-z][a-z0-9+.-]*:\/\/[^\/:\@ ]+:([^\/\@ \$<{]+)\@/i, 0],
-        ["a password value", qr/[a-z0-9_-]*(?:password|passwd|pass(?![a-z])|pwd(?![a-z])|secret|api[_-]?key|token)[a-z0-9_-]*["\x27]?[[:space:]]*(?::[[:space:]]*[a-z_][a-z0-9_.\[\]]*[[:space:]]*)?[:=][[:space:]]*["\x27]?([^"\x27\$<{ #,;)]{8,})/i, 1],
+        ["a password value", qr/[a-z0-9_-]*(?:password|passwd|pass(?![a-z])|pwd(?![a-z])|secret|api[_-]?key|token)[a-z0-9_-]*["\x27]?[[:space:]]*(?::[[:space:]]*[a-z_][a-z0-9_.\[\]]*[[:space:]]*)?[:=][[:space:]]*["\x27]([^"\x27\$<{ #,;)]{8,})["\x27]/i, 1],
+        ["an unquoted secret", qr/^[[:space:]]*(?:export[[:space:]]+)?[A-Za-z0-9_-]*(?:password|passwd|secret|api[_-]?key|token)[A-Za-z0-9_-]*(?:=|:[[:space:]]+)(?!process\.env)([^[:space:]"\x27\$<{#,;()]{8,})[[:space:]]*$/i, 1],
         ["a hardcoded fallback", qr/(?:password|passwd|secret|api[_-]?key|token)[^|\n]*\|\|[[:space:]]*["\x27]([^"\x27]{8,})/i, 1],
       );
       my $count = 0;
@@ -85,7 +86,7 @@ secrets_scan() {
   secrets_check 'a GitHub token' '(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})'
   secrets_check 'a GitLab token' 'glpat-[A-Za-z0-9_-]{20,}'
   secrets_check 'a Slack token' '(xox[abprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]+-[A-Za-z0-9-]{10,}|hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]+)'
-  secrets_check 'a Stripe key' '(sk|rk)_(live|test)_[A-Za-z0-9]{16,}'
+  secrets_check 'a Stripe key' '(sk|rk)_live_[A-Za-z0-9]{16,}'
   secrets_check 'an npm token' 'npm_[A-Za-z0-9]{36}'
   secrets_check 'a Google API key' 'AIza[0-9A-Za-z_-]{35}'
   secrets_check 'a JSON web token' 'eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'

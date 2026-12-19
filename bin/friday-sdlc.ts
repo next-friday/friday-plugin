@@ -348,20 +348,21 @@ function cmdAccept(argv: string[]): number {
     process.stderr.write('HEAD is detached. Switch to your <slug> branch first.\n');
     return 1;
   }
-  const slug = brRes.stdout;
-  if (slug === 'main' || slug === 'master' || slug === 'trunk' || slug.includes('/')) {
-    process.stderr.write(`Refused: switch to a flat <slug> change branch instead of "${slug}".\n`);
+  const branch = brRes.stdout;
+  const slug = branch.replace(/\//g, '-');
+  if (branch === 'main' || branch === 'master' || branch === 'trunk') {
+    process.stderr.write(`Refused: switch to a <slug> change branch instead of "${branch}".\n`);
     return 1;
   }
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
-    process.stderr.write(`Refused: the branch "${slug}" is not a slug of lowercase words joined by single hyphens.\n`);
+    process.stderr.write(`Refused: the branch "${branch}" maps to the folder "${slug}", which is not a slug of lowercase words joined by single hyphens.\n`);
     return 1;
   }
   const hasOrigin = runCmd('git', ['remote', 'get-url', 'origin'], top).ok;
   if (!flags['no-push'] && hasOrigin) {
-    const remoteExists = runCmd('git', ['ls-remote', '--exit-code', '--heads', 'origin', slug], top).ok;
+    const remoteExists = runCmd('git', ['ls-remote', '--exit-code', '--heads', 'origin', branch], top).ok;
     if (remoteExists) {
-      const pullRes = runCmd('git', ['pull', '--ff-only', 'origin', slug], top);
+      const pullRes = runCmd('git', ['pull', '--ff-only', 'origin', branch], top);
       if (!pullRes.ok) {
         process.stderr.write(`${pullRes.stderr || pullRes.stdout}\n`);
         return 1;
@@ -420,11 +421,11 @@ function cmdAccept(argv: string[]): number {
     return 1;
   }
   if (!flags['no-push'] && hasOrigin) {
-    const pushRes = runCmd('git', ['push', '-u', 'origin', slug], top);
+    const pushRes = runCmd('git', ['push', '-u', 'origin', branch], top);
     if (!pushRes.ok) {
       process.stderr.write(`${pushRes.stderr || pushRes.stdout}\n`);
       process.stderr.write(`The accept commit exists locally in ${top} but is not pushed.\n`);
-      process.stderr.write(`Retry the push: git -C "${top}" push -u origin ${slug}\n`);
+      process.stderr.write(`Retry the push: git -C "${top}" push -u origin ${branch}\n`);
       process.stderr.write(`Undo the commit: git -C "${top}" reset --soft HEAD~1 && git -C "${top}" restore --staged -- ${rel}, then remove the Accepted by: line from ${rel}\n`);
       return 1;
     }

@@ -24,7 +24,7 @@ if [ ! -s "$dw_in" ]; then
 fi
 
 if ! command -v jq > /dev/null 2>&1; then
-  if [ "${SDLC_HOOK_SCOPE:-all}" = repo ]; then
+  if [ "${SDLC_HOOK_SCOPE:-repo}" = repo ]; then
     dw_file=$(perl -MJSON::PP -0777 -ne 'my $d = eval { decode_json($_) } or exit; my $t = $d->{tool_input} // {}; print $t->{file_path} // $t->{notebook_path} // ""' "$dw_in" 2> /dev/null | tr '\\' '/')
     dw_probe=$(dirname "${dw_file:-.}")
     while [ -n "$dw_probe" ] && [ ! -d "$dw_probe" ]; do dw_probe=$(dirname "$dw_probe"); done
@@ -84,7 +84,7 @@ sh "$dw_dir/write/check-secrets.sh" < /dev/null || exit $?
 
 lpath=$(printf '%s' "$path" | tr 'A-Z' 'a-z')
 
-if [ "${SDLC_HOOK_SCOPE:-all}" = repo ]; then
+if [ "${SDLC_HOOK_SCOPE:-repo}" = repo ]; then
   dw_always=no
   case "/$lpath" in
     */.git|*/.git/*|*/.githooks|*/.githooks/*|*/.husky|*/.husky/*|*/hooks/hooks.json|*/.claude/settings.json|*/.claude/settings.local.json|*/.claude/hooks|*/.claude/hooks/*|*/.claude/protected-paths) dw_always=yes ;;

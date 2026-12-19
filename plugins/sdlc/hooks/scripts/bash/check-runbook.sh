@@ -14,7 +14,7 @@ block() {
     echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"
     echo "Problem: $1"
     echo "Fix: $2"
-    echo "Retry: Stop now. Show this message to the service owner."
+    echo "Retry: Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
   } >&2
   exit 2
 }
@@ -101,20 +101,20 @@ while IFS= read -r rb_dir; do
     bands_found=yes
     rb_list=$(git -C "$rb_top" show HEAD:bands.yaml 2> /dev/null | extract_approved)
   elif [ -f "$rb_top/bands.yaml" ]; then
-    block "bands.yaml is not committed, and the hook reads committed HEAD:bands.yaml." "Ask the service owner to commit bands.yaml with \`chore(bands): add bands\` first."
+    block "bands.yaml is not committed, and the hook reads committed HEAD:bands.yaml." "Ask the service_owner in \`roles:\` of \`sdlc.yml\` to commit bands.yaml with \`chore(bands): add bands\` first."
   else
     continue
   fi
   for rb_name in "${runbook_names[@]}"; do
     printf '%s\n' "$rb_list" | grep -Fxq -- "$rb_name" && continue
     if [ -f "$rb_top/bands.yaml" ] && extract_approved < "$rb_top/bands.yaml" | grep -Fxq -- "$rb_name"; then
-      block "$rb_name is listed in uncommitted bands.yaml, and the hook reads committed HEAD:bands.yaml." "Ask the service owner to commit bands.yaml with \`chore(bands): approve $rb_name\` first."
+      block "$rb_name is listed in uncommitted bands.yaml, and the hook reads committed HEAD:bands.yaml." "Ask the service_owner in \`roles:\` of \`sdlc.yml\` to commit bands.yaml with \`chore(bands): approve $rb_name\` first."
     fi
-    block "$rb_name is named as a runbook, and bands.yaml does not list it under approved_runbooks." "Ask the service owner to add $rb_name under approved_runbooks in bands.yaml. Run a listed runbook, or ask the service owner for a vetted command."
+    block "$rb_name is named as a runbook, and bands.yaml does not list it under approved_runbooks." "Ask the service_owner in \`roles:\` of \`sdlc.yml\` to add $rb_name under approved_runbooks in bands.yaml. Run a listed runbook, or ask the service_owner in \`roles:\` of \`sdlc.yml\` for a vetted command."
   done
 done << EOF
 $(shell_dirs "$scan" "$cwd")
 EOF
 
-[ "$bands_found" = yes ] || block "The command names a runbook, and no bands.yaml at the repository root lists approved runbooks." "Add bands.yaml at the repository root and list the runbook under approved_runbooks. Ask the service owner for a vetted command before you run this one."
+[ "$bands_found" = yes ] || block "The command names a runbook, and no bands.yaml at the repository root lists approved runbooks." "Add bands.yaml at the repository root and list the runbook under approved_runbooks. Ask the service_owner in \`roles:\` of \`sdlc.yml\` for a vetted command before you run this one."
 exit 0
