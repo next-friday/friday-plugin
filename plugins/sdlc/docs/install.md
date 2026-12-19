@@ -9,7 +9,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.14.
+This release is version 1.0.16.
 The license is MIT.
 
 ## Requirements
@@ -48,8 +48,9 @@ Only the person the message names clears the block. The agent does not clear it.
 
 ## Authorize a production deploy
 
-The release manager, or the incident commander during an incident, exports `RELEASE_APPROVAL=<commit being released>` in the shell.
-That person then starts Claude Code from that shell, or runs the action in their own terminal.
+The release manager, or the incident commander during an incident, runs `npx github:next-friday/friday-plugin grant release <commit being released>` in their own terminal.
+The grant is short-lived, and Claude Code needs no restart.
+Exporting `RELEASE_APPROVAL=<commit>` in the shell that starts Claude Code also works.
 One approval covers one commit.
 The incident channel and the monitoring tool belong to the organization.
 [organization.md](organization.md#incident-channel-outside-the-plugin) lists them, their owners, and the evidence that each one holds.
@@ -61,7 +62,7 @@ Each line is one glob, such as `src/gen/*`.
 A line that ends in `ticket`, such as `migrations/* ticket`, passes when `CHANGE_TICKET` holds a ticket id.
 The default id is two or more letters, optional letters and digits, an optional dash, and digits, as in `CHG-1042`.
 A last word on the line, such as `migrations/* ticket CHG-[0-9]{4}`, replaces the default with a pattern that the id must match in full.
-The engineer exports `CHANGE_TICKET` in the shell that starts the editor.
+The engineer runs `npx github:next-friday/friday-plugin grant ticket <id>` in their own terminal, or exports `CHANGE_TICKET` in the shell that starts the editor.
 The hook checks the format and does not check that the ticket exists.
 `/sdlc:install` asks whether the organization has a change system, such as Jira or ServiceNow, that issues ticket ids.
 When it does, `/sdlc:install` prints a `ticket` line for each migration or infra folder.
@@ -152,9 +153,9 @@ On Claude Code 2.1.328 or later, install in one step with `/plugin install sdlc 
 On earlier versions, add this repository with `/plugin marketplace add next-friday/friday-plugin`, then run `/plugin install sdlc@friday-plugins`.
 To install for one repository only without affecting personal repositories, add `--scope project`: `/plugin install sdlc@friday-plugins --scope project`.
 
-When you install globally and want the workflow hooks to run only in repositories onboarded to sdlc (repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`), export `SDLC_HOOK_SCOPE=repo` in your shell or add `"env": { "SDLC_HOOK_SCOPE": "repo" }` to `~/.claude/settings.json`.
+The workflow hooks run only in repositories onboarded to sdlc (repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`).
 Secret scanning and `.git`/`.claude` write guards still run in every repository.
-Any other value of `SDLC_HOOK_SCOPE` defaults to `all`.
+To run the workflow hooks in every repository, export `SDLC_HOOK_SCOPE=all` in your shell or add `"env": { "SDLC_HOOK_SCOPE": "all" }` to `~/.claude/settings.json`.
 Enterprises can lock `"SDLC_HOOK_SCOPE": "all"` in managed settings.
 
 For one local session, run these commands from the repository root:
@@ -186,7 +187,7 @@ node bin/friday-sdlc.ts doctor --dir /path/to/your-app-repo
 ```
 
 Supported `--ide` values are `claude`, `cursor`, `windsurf`, `codex`, `copilot`, and `all` (or comma-separated lists).
-The same CLI provides human acceptance (`accept intent|spec|plan`) and short-lived grants (`grant ticket|release`) across macOS, Linux, and Windows.
+The same CLI provides plan acceptance (`accept plan`) and short-lived grants (`grant ticket|release`) across macOS, Linux, and Windows.
 
 You can also install individual skills from `plugins/sdlc/skills/` with `npx skills`:
 
@@ -215,11 +216,11 @@ A passing run prints the eval file count and the gates that blocked bad files.
 
 Run `/sdlc:intent` in a scratch repository.
 The agent asks one question at a time through the question UI.
-The questions cover what the originator cannot do today, who is affected, what better looks like, and what limits apply.
+The questions cover what the originator wants and what is missing today, who is affected, what better looks like, and what limits apply.
 They also cover what is out of scope.
 The agent writes `intent/<slug>/intent.md` on the branch `<slug>`.
 The file leaves `Status: draft`.
 The product owner accepts that file or closes it.
-The product owner edits the status line in the GitHub web editor on branch `<slug>`.
+The product owner merges the pull request of the file in GitHub to accept it.
 That person needs no local git command.
 When one person holds the originator and product owner roles, [README.md](../README.md#one-person-several-roles) states the GitHub approval rule and the exception that person needs.

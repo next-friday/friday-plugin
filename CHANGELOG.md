@@ -4,6 +4,52 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.16] - 2026-12-19
+
+### Changed
+
+- The hooks that parse a shell command for a push, a merge, or a production deploy return a Claude Code `permissionDecision: "ask"` instead of a block, in both engines. Rulesets, CI, and the sandbox stay the real gate. The artifact gates, the commit-header gate, the acceptance-line and grant guards, and the write gates still block.
+- The Check, template, format, and suppression gates on a push or a pull request ask the person. They read only the local `refs/remotes/origin` refs and make no `git ls-remote` or `git fetch` call. `bash verify.sh && git push` still passes.
+- The production gate matches only the prod command and workflow that `sdlc.yml` declares, as whole words. A prod word with no declared target passes. The MCP production gate matches whole-word tool verbs only, and it drops `run`, `trigger`, `execute`, `invoke`, and `patch`.
+- The hooks no longer read Makefiles, package.json scripts, script files, or inline interpreter programs. A command the hooks cannot read passes. The Bash guard on `.claude/settings.json` and `.git/` is gone; the sandbox `denyWrite` list guards those paths, and the write hooks still guard the file tools.
+- The hook scope defaults to `repo`. Set `SDLC_HOOK_SCOPE=all` to check every repository.
+- A branch such as `feat/x` maps to the folder `intent/feat-x/`, in the hooks and in `friday-sdlc accept`.
+- The secrets hook flags a password, secret, API key, or token only as a quoted literal or an unquoted `.env` or YAML value. A Stripe `sk_test_` key passes.
+- The suppression gate no longer flags `it.todo` or `#[allow]`. The stop gate no longer flags "you can run" or "let me know when CI finishes".
+- The ticket and release messages lead with `npx github:next-friday/friday-plugin grant ticket <id>` and `grant release <sha>`, and role questions name the role in `roles:` of `sdlc.yml`.
+- The TypeScript engine reads the dequoted command for its fast exit, scopes the cherry-pick family to an sdlc context, and skips the value of `git commit -am`.
+- The stop gate blocks one time when the reply names `/sdlc:spec` or `/sdlc:plan` before the pull request of `intent.md`, or of `spec.md` for `/sdlc:plan`, merges.
+- `evals/checks/dispatch-table.sh` checks allow, ask, and block answers through both dispatchers, and that both engines give the same answer.
+
+## [1.0.15] - 2026-12-19
+
+### Changed
+
+- The product owner accepts `intent.md` and `spec.md` by merging their pull request, and rejects them by closing it, as the playbook records the decision "as the merge or the closing review" (Stage 1, page 13). The status line keeps `Status: draft.` or `Status: ready for product owner review.`.
+- The write hooks of both engines let `spec.md` start only when `intent.md` is on the default branch, and `plan.md` only when `spec.md`, or `intent.md` for the fast track, is on it. The block names the default branch and the merge.
+- `/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:help`, and `/sdlc:triage` send the product owner to the merge, start the next file on a branch from the default branch, and never edit the status line.
+- `roles:` in `sdlc.yml` names the person in each role. `/sdlc:install` asks once whether one person holds every role, and `references/roles.md` tells each command to read the map instead of asking for a name. A one-person team gets no question about a tech lead or a second approver.
+- `/sdlc:build` no longer asks to merge or close an intent or spec pull request, because the plan starts only after those merges.
+- `examples/workflows/agent-ci-workflow.yml` drafts the spec on the merge of the intent pull request without a status line check.
+- `/sdlc:intent` reads what the originator already wrote and asks only for a missing fact. It names a new capability as a feature to add, not as a failure, so a title such as `B2B customers cannot buy through LINE` no longer reads as a bug. The `intent-names-feature-not-bug` eval case checks this.
+- `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:triage` open the pull request ready for review, so no person clicks Ready for review.
+- `/sdlc:spec` writes `Skills applied: none.` when no policy skill exists, instead of a waiver question, and drops its higher-risk question.
+- `/sdlc:plan` enters and leaves plan mode itself, takes the plan approval as the go, drops the pre-mortem block, the newcomer statement, and the `/clear` advice, checks the acceptance commit with `git log`, and cites the spec's `R` ids in Order of work.
+- `/sdlc:build` requests the tech lead's review on the code pull request instead of asking for a chat confirmation.
+- `/sdlc:steer` creates the worktrees itself. `/sdlc:policy` runs the trigger test itself. `keep-pr-green.md` reruns the verifier only when code changed after `/sdlc:build`.
+- `/sdlc:authorize` and `/sdlc:release` read the SHA themselves, give one `grant release` command, and run the action after the go. A missing band no longer stops an incident. The agent decides whether a follow-up is small, and writes the incident eval case in the same pull request.
+- `/sdlc:release` syncs the default branch itself and rehearses the rollback in staging only when staging exists and the command changed.
+- `/sdlc:triage` asks one question, opens the pull request for review instead of a chat review loop, and writes the incident eval case on fix now. `examples/scripts/maintain-detect.sh` commits the drafted `intent.md` and opens a draft pull request.
+- `/sdlc:evals` drafts candidate cases from recent work, reads the CI result before it runs the suite, and commits a fallen rate. The `"source": "review"` case type is gone.
+- `review-check-tally.yml` publishes a `neutral` check, so the tally never blocks a merge on its own.
+- `friday-sdlc init` writes `roles:` and a `<dev deploy command>` placeholder, and copies skills only for the editors that `--ide` names. `doctor` checks `gh auth status`.
+- The docs show `accept plan` and `grant` first, a one-person ruleset with Required approvals set to 0, automatic deletion of merged head branches, and rows 3, 7, and 13 of the organization list as optional.
+
+### Removed
+
+- `examples/workflows/artifact-status.yml` and `examples/workflows/auto-accept-status.yml`. The first blocked the merge that the playbook names as the acceptance. `init --workflows` and `doctor` no longer copy or check them, and `doctor` no longer warns about a sole code owner.
+- `accept intent` and `accept spec` from `friday-sdlc` and `examples/scripts/sdlc-accept.sh`. Both name the merge and exit 1. `accept plan` stays, because the engineer accepts the plan in plan mode (Stage 3, page 20).
+
 ## [1.0.14] - 2026-12-19
 
 ### Changed

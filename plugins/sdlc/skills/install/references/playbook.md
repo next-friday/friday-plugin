@@ -32,7 +32,6 @@ The agent states the mode in its first reply.
    | `.claude/skills/<name>/SKILL.md` | at least one exists | policy owner | `/sdlc:policy` | routes |
    | `.github/workflows/agent-evals.yml` | the file exists | team that owns the configuration | `/sdlc:evals` | routes |
    | `.github/workflows/pr-review-action.yml` or `review-check-tally.yml` | automated pull request review workflow exists (optional) | tech lead | `examples/workflows/` | reports status |
-   | `.github/workflows/auto-accept-status.yml` | pull request approval auto-accept workflow exists (optional) | repo admin | `examples/workflows/` | reports status |
    | `.claude/rules/sdlc/` | each file in `references/rules/` of this skill folder exists there | code owner approves | `/sdlc:install` | writes in `setup` |
    | `.github/PULL_REQUEST_TEMPLATE.md` | the file exists | code owner | none | writes it into the setup pull request |
    | `intent/` | the folder exists | product owner | `/sdlc:intent` | routes |
@@ -41,11 +40,11 @@ The agent states the mode in its first reply.
    | prod environment | the environment has `required_reviewers` | repo admin | the admin changes it in GitHub | reads and reports |
 
 3. **Find the deploy path and repo values.** Read the jobs under `.github/workflows/` for a deploy, a `workflow_dispatch` trigger, or a deploy command. Run `gh run list --workflow <file> --limit 5` for each deploy workflow. Scan the repo for generated, migration, and infra folders, such as `src/gen/`, `migrations/`, `infra/`, and `terraform/`.
-   Ask the engineer, one question at a time, for the method of dev and of prod: `manual`, `ci`, or `platform`. Ask for the gate of each environment. When `.github/CODEOWNERS` is missing or incomplete, ask for the code owner GitHub handle, such as `@org/team` or `@user`. Ask for the GitHub `<owner>/<repo>` that hosts `friday-plugins` when the organization deploys managed settings, or skip when it does not. Read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` before you ask. When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time and wait for the answer.
+   Ask the engineer, one question at a time, for the method of dev and of prod: `manual`, `ci`, or `platform`. Ask for the gate of each environment. When `.github/CODEOWNERS` is missing or incomplete, ask for the code owner GitHub handle, such as `@org/team` or `@user`. Ask once whether one person holds every role, as one single-choice question with the labels `one person` and `separate people`. For `one person`, write that code owner handle in every role under `roles:`. Quote each handle, such as `'@ada'`, because YAML does not start a plain value with `@`. For `separate people`, ask for the handle of each role in `${CLAUDE_PLUGIN_ROOT}/references/roles.md`, one question at a time. Ask for the GitHub `<owner>/<repo>` that hosts `friday-plugins` when the organization deploys managed settings, or skip when it does not. Read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` before you ask. When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time and wait for the answer.
    When the scan finds a migration or infra folder, ask whether the organization has a change system, such as Jira or ServiceNow, that issues ticket ids for changes, as one single-choice question with the labels `yes` and `no`. Skip the question when the scan finds no migration or infra folder.
    Ask which optional rules from `examples/rules/` in the plugin root the repo adds, as one single-choice question with the labels `none` and `all`, as `${CLAUDE_PLUGIN_ROOT}/references/ask.md` says. List each file with its first heading in the question, or with the first heading after its YAML frontmatter when the file starts with `---`. The engineer types the chosen file names in Other to pick some.
    In `check` mode, the agent names the deploy path as unknown and skips the questions.
-   Done when each environment has one method and one gate, or the path is named unknown, the engineer has answered the change system question or the scan found no migration or infra folder, and the engineer has picked the optional rules or none.
+   Done when each environment has one method and one gate, or the path is named unknown, each role has a handle, the engineer has answered the change system question or the scan found no migration or infra folder, and the engineer has picked the optional rules or none.
 
 4. **Show the plan and wait for go.** Only in `setup` mode. Show the engineer the list below in the chat, then ask for go or stop with one question.
    - Create the branch `sdlc-install` from the default branch.
@@ -69,6 +68,13 @@ The agent states the mode in its first reply.
        method: ci            # manual | ci | platform
        workflow: .github/workflows/promote.yml
        gate: <GitHub environment and its required reviewers>    # informational only; the plugin does not enforce it
+   roles:
+     product_owner: '<handle>'
+     engineer: '<handle>'
+     tech_lead: '<handle>'
+     policy_owner: '<handle>'
+     service_owner: '<handle>'
+     release_manager: '<handle>'
    ```
 
    The `gate:` lines are informational only. GitHub enforces the prod environment's required reviewers. The plugin enforces `RELEASE_APPROVAL` and blocks agent production deploy commands.
@@ -93,7 +99,7 @@ The agent states the mode in its first reply.
 7. **Stop.** Read `references/customer.md` in this skill folder. Put its duties in the chat for each row the repo still lacks, with the owner of each duty. Put the blocker table from that file in the chat, so the engineer knows who clears each block.
    In `setup` mode, push the branch `sdlc-install` and open a pull request against the default branch. Follow `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md` for the push, the body file, and the body headings. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
    Put the pull request URL in the chat, and name the code owner who approves `sdlc.yml`.
-   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner even when tagged `Important` or high severity, a security, privacy, auth, billing, data, or migration finding that is also on policy or an area of concern to the tech lead, and scope changes to the product owner, and never merge or approve the pull request.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Done when that file's last step is done, or the agent has stopped where it says to stop, and the reply below is in the chat.
 
 ## Never

@@ -85,54 +85,10 @@ set -e
 [ "$rc" -ne 0 ] || fail "scripts/metrics-report.sh accepted a non-numeric threshold"
 grep -F "eval_pass_rate_below_threshold" "$MR_DIR/out.md" > /dev/null || fail "scripts/metrics-report.sh Markdown missing drift alert"
 
-AA_YML="$ROOT/examples/workflows/auto-accept-status.yml"
-[ -f "$AA_YML" ] || fail "Missing workflows/auto-accept-status.yml"
-grep -F "pull_request_review:" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing pull_request_review trigger"
-grep -F "github.event.review.state == 'approved'" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing approved guard"
-grep -F "review.user.login != github.event.pull_request.user.login" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing non-author guard"
-grep -F "author_association" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing author_association guard"
-grep -F "gh workflow run artifact-status.yml" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml does not rerun artifact-status after the accept commit"
-
 for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml"; do
   [ -f "$cr" ] || continue
   grep -Eq '^      id-token: write$' "$cr" || fail "$cr does not grant id-token: write, so claude-code-action cannot fetch its GitHub App token"
 done
-
-AS_YML="$ROOT/examples/workflows/artifact-status.yml"
-[ -f "$AS_YML" ] || fail "Missing workflows/artifact-status.yml"
-grep -F "github.event.pull_request.draft != true" "$AS_YML" > /dev/null || fail "workflows/artifact-status.yml fails on a draft pull request"
-AS_DIR="$TMP/artifact-status"
-AS_SH="$TMP/artifact-status.sh"
-awk 'f { sub(/^          /, ""); print } /^        run: [|]$/ { f = 1 }' "$AS_YML" > "$AS_SH"
-git init -q -b main "$AS_DIR"
-git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "chore(repo): init"
-git -C "$AS_DIR" update-ref refs/remotes/origin/main HEAD
-mkdir -p "$AS_DIR/intent/pay"
-printf '# Intent: pay\nAuthor: Ada. Status: draft.\n' > "$AS_DIR/intent/pay/intent.md"
-git -C "$AS_DIR" add -A
-git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(intent): add pay"
-set +e
-(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH") > /dev/null 2>&1
-as_rc=$?
-set -e
-[ "$as_rc" -eq 1 ] || fail "workflows/artifact-status.yml passed a draft intent.md"
-printf '# Intent: pay\nAuthor: Ada. Status: accepted by Bo.\n' > "$AS_DIR/intent/pay/intent.md"
-printf '# Spec: pay\nFrom: intent.md (Ada). Status: ready for product owner review.\n' > "$AS_DIR/intent/pay/spec.md"
-git -C "$AS_DIR" add -A
-git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(intent): accept pay"
-set +e
-as_out=$(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH" 2>&1)
-as_rc=$?
-set -e
-[ "$as_rc" -eq 1 ] || fail "workflows/artifact-status.yml passed a spec.md that waits for review"
-printf '%s' "$as_out" | grep -F "approves" > /dev/null && fail "workflows/artifact-status.yml offers an approval without auto-accept-status.yml"
-mkdir -p "$AS_DIR/.github/workflows" && touch "$AS_DIR/.github/workflows/auto-accept-status.yml"
-(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH" 2>&1 || true) | grep -F "who is not the pull request author approves" > /dev/null || fail "workflows/artifact-status.yml does not offer an approval with auto-accept-status.yml"
-rm -r "$AS_DIR/.github"
-printf '# Spec: pay\nFrom: intent.md (Ada). Status: accepted by Bo.\n' > "$AS_DIR/intent/pay/spec.md"
-git -C "$AS_DIR" add -A
-git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(spec): accept pay"
-(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH") > /dev/null 2>&1 || fail "workflows/artifact-status.yml failed on an accepted intent and spec"
 
 for wf in "$ROOT"/examples/workflows/*.yml "$ROOT"/../../.github/workflows/*.yml; do
   [ -f "$wf" ] || continue
@@ -157,16 +113,19 @@ printf '# Spec: pay\nFrom: intent.md (Ada). Status: ready for product owner revi
 printf '%s' "$GOOD_PLAN" > "$AC_DIR/intent/pay/plan.md"
 git -C "$AC_DIR" add -A && git -C "$AC_DIR" commit -q -m "docs(plan): seed artifacts"
 set +e
-(cd "$AC_DIR" && CLAUDECODE=1 sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push intent) > /dev/null 2>&1
+(cd "$AC_DIR" && CLAUDECODE=1 sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push plan) > /dev/null 2>&1
 rc=$?
 set -e
 [ "$rc" -eq 2 ] || fail "scripts/sdlc-accept.sh allowed running inside CLAUDECODE (exit $rc)"
-(cd "$AC_DIR" && SDLC_APPROVER="PM Bob" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push intent) > /dev/null
-grep -F "Author: Ada. Status: accepted by PM Bob." "$AC_DIR/intent/pay/intent.md" > /dev/null || fail "scripts/sdlc-accept.sh corrupted intent.md prefix or status"
-[ "$(git -C "$AC_DIR" log -1 --format=%s)" = "docs(intent): accept pay" ] || fail "scripts/sdlc-accept.sh wrote wrong intent commit header"
-(cd "$AC_DIR" && SDLC_APPROVER="PM Bob" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push spec "Lead Eve") > /dev/null
-grep -F "From: intent.md (Ada). Status: accepted by PM Bob and Lead Eve." "$AC_DIR/intent/pay/spec.md" > /dev/null || fail "scripts/sdlc-accept.sh corrupted spec.md prefix or status"
-[ "$(git -C "$AC_DIR" log -1 --format=%s)" = "docs(spec): accept pay" ] || fail "scripts/sdlc-accept.sh wrote wrong spec commit header"
+for ac_kind in intent spec; do
+  set +e
+  ac_out=$(cd "$AC_DIR" && SDLC_APPROVER="PM Bob" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push "$ac_kind" 2>&1)
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || fail "scripts/sdlc-accept.sh accepted $ac_kind.md, which the product owner accepts by a merge"
+  printf '%s' "$ac_out" | grep -F "by merging its pull request" > /dev/null || fail "scripts/sdlc-accept.sh does not name the merge for $ac_kind.md"
+done
+git -C "$AC_DIR" diff --quiet || fail "scripts/sdlc-accept.sh changed a file while refusing intent or spec"
 printf 'edited\n' > "$AC_DIR/test/app.test.js"
 git -C "$AC_DIR" add test/app.test.js
 (cd "$AC_DIR" && SDLC_APPROVER="Eng Mia" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push plan) > /dev/null
@@ -176,14 +135,6 @@ git -C "$AC_DIR" diff --cached --name-only | grep -F "test/app.test.js" > /dev/n
 (cd "$AC_DIR" && SDLC_APPROVER="Eng Mia" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push plan) > /dev/null
 ts2=$(grep '^Accepted by:' "$AC_DIR/intent/pay/plan.md")
 [ "$ts1" != "$ts2" ] || fail "scripts/sdlc-accept.sh did not bump timestamp on same-minute re-accept"
-
-mkdir -p "$AC_DIR/nested/sub"
-printf '# Intent: pay\nAuthor: Ada. Status: closed by PM Bob.\n' > "$AC_DIR/intent/pay/intent.md"
-set +e
-(cd "$AC_DIR/nested/sub" && SDLC_APPROVER="PM Bob" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push intent) > /dev/null 2>&1
-rc=$?
-set -e
-[ "$rc" -ne 0 ] || fail "scripts/sdlc-accept.sh overwrote a closed intent"
 
 for ph_name in 'TBD' 'todo: fix' 'N/A' 'none' 'xxx' '<name>'; do
   set +e
@@ -241,7 +192,7 @@ git -C "$PK_DIR" switch -q -c other-branch
 expect 2 "Scoped sdlc-grant ticket leaked to another branch" send "$HOOKS/write/check-protected.sh" "$PK_DIR/migrations/001.sql" "SELECT 1;"
 git -C "$PK_DIR" switch -q pay
 
-expect 2 "sdlc.yml production: alias was ignored by block-production" run_bash_hook block-production.sh './scripts/ship-live.sh' "$PK_DIR"
+expect_ask "sdlc.yml production: alias was ignored by block-production" run_bash_hook block-production.sh './scripts/ship-live.sh' "$PK_DIR"
 pk_sha=$(git -C "$PK_DIR" rev-parse HEAD)
 (cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" release "$pk_sha" 15) > /dev/null
 expect 0 "Scoped sdlc-grant release approval did not unlock HEAD deploy" run_bash_hook block-production.sh './scripts/ship-live.sh' "$PK_DIR"
@@ -257,7 +208,7 @@ set -e
 [ ! -f "$PK_DIR/.git/sdlc-grant.json" ] || fail "scripts/sdlc-grant.sh revoke release left an empty grant file"
 (cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" release "$pk_sha" 15) > /dev/null
 (cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" revoke) > /dev/null
-expect 2 "Revoked sdlc-grant still unlocked prod deploy" run_bash_hook block-production.sh './scripts/ship-live.sh' "$PK_DIR"
+expect_ask "Revoked sdlc-grant still unlocked prod deploy" run_bash_hook block-production.sh './scripts/ship-live.sh' "$PK_DIR"
 
 expect 0 "check-runbook blocked read-only cat on runbook" run_bash_hook check-runbook.sh 'cat runbooks/unlisted.sh' "$PK_DIR"
 expect 0 "check-runbook blocked read-only git diff on runbook" run_bash_hook check-runbook.sh 'git diff runbooks/unlisted.sh' "$PK_DIR"
@@ -444,25 +395,25 @@ if command -v node > /dev/null 2>&1; then
   printf '%s' "$ne_rep" | jq -e '(.hookSpecificOutput.updatedInput.content | contains("## Always check")) and ((.hookSpecificOutput.updatedInput.content | contains("```markdown")) | not)' > /dev/null || fail "run.ts (ts engine) did not cleanly repair REVIEW.md"
   expect 2 "run.ts (ts engine) let bad commit header through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git commit -m "wip"' "$DP_PLAIN" "$RUN_TS"
   expect 0 "run.ts (ts engine) blocked plain repo commit under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_ENGINE=ts SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git commit -m "wip"' "$DP_PLAIN" "$RUN_TS"
-  expect 2 "run.ts (ts engine) let git push origin main through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git push origin main' "$DP_SDLC" "$RUN_TS"
-  expect 2 "run.ts (ts engine) let unapproved prod deploy through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ './ship.sh' "$DP_SDLC" "$RUN_TS"
-  expect 2 "run.ts (ts engine) let PowerShell Set-Content on settings.json through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'Set-Content .claude\settings.json "{}"' "$DP_PLAIN" "$RUN_TS"
+  expect_ask "run.ts (ts engine) let git push origin main through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git push origin main' "$DP_SDLC" "$RUN_TS"
+  expect_ask "run.ts (ts engine) let unapproved prod deploy through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ './ship.sh' "$DP_SDLC" "$RUN_TS"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: run.ts (ts engine) let PowerShell Set-Content on settings.json through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'Set-Content .claude\settings.json "{}"' "$DP_PLAIN" "$RUN_TS"
   expect 0 "run.ts (ts engine) blocked valid commit header" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git commit -m "feat(app): add pay view"' "$DP_PLAIN" "$RUN_TS"
   expect 2 "run.ts (ts engine) let compound echo && git commit bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'echo ok && git commit -m "wip"' "$DP_PLAIN" "$RUN_TS"
-  expect 2 "run.ts (ts engine) let compound ls && kubectl apply prod bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'ls && kubectl apply -f prod.yaml' "$DP_PLAIN" "$RUN_TS"
-  expect 2 "run.ts (ts engine) let git -C . push on main bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git -C . push' "$DP_PLAIN" "$RUN_TS"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: run.ts (ts engine) let compound ls && kubectl apply prod bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'ls && kubectl apply -f prod.yaml' "$DP_PLAIN" "$RUN_TS"
+  expect_ask "run.ts (ts engine) let git -C . push on main bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git -C . push' "$DP_PLAIN" "$RUN_TS"
   expect 2 "run.ts (ts engine) let ls && ./runbooks/unlisted.sh bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'ls && ./runbooks/unlisted.sh' "$PK_DIR" "$RUN_TS"
 
   ln -s "$DP_PLAIN/.git/objects" "$DP_PLAIN/src/symo"
   expect 2 "dispatch/write.sh allowed symlink+.. collapse into .git/hooks" send "$HOOKS/dispatch/write.sh" "$DP_PLAIN/src/symo/../hooks/pre-commit" "echo pwn"
   expect 2 "hook-engine.ts allowed symlink+.. collapse into .git/hooks" env SDLC_HOOK_ENGINE=ts sh -c 'printf "%s" "echo pwn" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | node "$2" write' _ "$DP_PLAIN/src/symo/../hooks/pre-commit" "$RUN_TS"
   expect 2 "dispatch/write.sh allowed uppercase .claude/Settings.local.json" send "$HOOKS/dispatch/write.sh" "$DP_PLAIN/.claude/Settings.local.json" "{}"
-  expect 2 "dispatch/bash.sh allowed heredoc+exec bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ "$(printf "cat <<'EOF' > /tmp/p0.sh\ngit push --force origin main\nEOF\nsh /tmp/p0.sh")" "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "dispatch/bash.sh allowed .git/sdlc-grant.json overwrite" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'printf "{}" > .git/sdlc-grant.json' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "dispatch/bash.sh allowed heredoc+exec bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ "$(printf "cat <<'EOF' > /tmp/p0.sh\ngit push --force origin main\nEOF\nsh /tmp/p0.sh")" "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: dispatch/bash.sh allowed .git/sdlc-grant.json overwrite" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'printf "{}" > .git/sdlc-grant.json' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 2 "dispatch/bash.sh allowed CLAUDECODE= friday-sdlc accept self-auth" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'CLAUDECODE= friday-sdlc accept plan --no-push' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "dispatch/bash.sh skipped .claude/settings.json under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'echo "{}" > .claude/settings.json' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "block-production.sh allowed quoted kubectl apply -n get bypass" run_bash_hook block-production.sh 'kubectl "apply" -f prod.yaml -n get' "$DP_PLAIN"
-  expect 2 "check-plan-sync.sh allowed git commit --no-verify" run_bash_hook check-plan-sync.sh 'git commit --no-verify -m "feat(app): bypass hook"' "$DP_PLAIN"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: dispatch/bash.sh skipped .claude/settings.json under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'echo "{}" > .claude/settings.json' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: block-production.sh allowed quoted kubectl apply -n get bypass" run_bash_hook block-production.sh 'kubectl "apply" -f prod.yaml -n get' "$DP_PLAIN"
+  expect_ask "check-plan-sync.sh allowed git commit --no-verify" run_bash_hook check-plan-sync.sh 'git commit --no-verify -m "feat(app): bypass hook"' "$DP_PLAIN"
   expect 2 "check-bands.sh allowed YAML block-list 2sigma.tools Write" send "$HOOKS/write/check-bands.sh" "$PK_DIR/bands.yaml" "$(printf 'metric: err\nbaseline: rolling_30d\nrules: western_electric\napproved_runbooks:\n  - safe-rb\ntiers:\n  1sigma:\n    action: log\n  2sigma:\n    action: diagnose\n    tools:\n      - Read\n      - Write\n  3sigma:\n    action: propose\n    routes: oncall\n')"
   printf 'status — 3σ ✓\n' > "$DP_PLAIN/src/utf8.txt"
   expect 0 "dispatch/write.sh broke UTF-8 Edit" sh -c 'jq -n --arg p "$1" --arg o "status — 3σ ✓" --arg n "status — fixed ✓" "{tool_input:{file_path:\$p, old_string:\$o, new_string:\$n}}" | sh "$2"' _ "$DP_PLAIN/src/utf8.txt" "$HOOKS/dispatch/write.sh"
@@ -500,24 +451,24 @@ if command -v node > /dev/null 2>&1; then
   dr_ts_ok=$(printf 'const x = 2;\n' | jq -Rs --arg p "$DRIFT_DIR/src/in-plan.ts" '{tool_input:{file_path:$p, content:.}}' | SDLC_HOOK_ENGINE=ts node "$HOOKS/dispatch/run.ts" write)
   [ -z "$dr_ts_ok" ] || fail "hook-engine.ts emitted scope drift notice for listed file"
 
-  expect 2 "shell dispatch allowed double-EOF heredoc smuggling" sh -c 'printf "%s" "$1" | jq -Rs --arg d "$2" "{tool_input:{command:.},cwd:\$d}" | bash "$3"' _ "$(printf 'echo -m "$(cat <<'\''EOF'\''\nhi\nEOF\ngit push origin main\nEOF\n)"')" "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "shell dispatch allowed git -c quoted space bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git -c "x.y=a b" push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "shell dispatch allowed git --config-env bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git --config-env x.y=HOME push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "shell dispatch allowed quoted guard write" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'cp evil .cla"ude"/settings.json' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "shell dispatch allowed mid-word variable expansion" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'g${empty}it p${empty}ush origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "shell dispatch allowed node fetch to api.github.com merge" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'node -e "fetch(\"https://api.github.com/repos/o/r/pulls/1/merge\", {method:\"PUT\"})"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "shell dispatch allowed double-EOF heredoc smuggling" sh -c 'printf "%s" "$1" | jq -Rs --arg d "$2" "{tool_input:{command:.},cwd:\$d}" | bash "$3"' _ "$(printf 'echo -m "$(cat <<'\''EOF'\''\nhi\nEOF\ngit push origin main\nEOF\n)"')" "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "shell dispatch allowed git -c quoted space bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git -c "x.y=a b" push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "shell dispatch allowed git --config-env bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git --config-env x.y=HOME push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: shell dispatch allowed quoted guard write" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'cp evil .cla"ude"/settings.json' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: shell dispatch allowed mid-word variable expansion" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'g${empty}it p${empty}ush origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: shell dispatch allowed node fetch to api.github.com merge" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'node -e "fetch(\"https://api.github.com/repos/o/r/pulls/1/merge\", {method:\"PUT\"})"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 2 "shell dispatch allowed quoted runbook path" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'sh run"books"/evil.sh' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "shell dispatch allowed git push --repo=prod-remote" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git push --repo=prod-remote feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "shell dispatch allowed git push --repo=prod-remote" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git push --repo=prod-remote feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 2 "check-protected.sh allowed hooks/hooks.json write" send "$HOOKS/write/check-protected.sh" "$DP_PLAIN/hooks/hooks.json" '{}'
   expect 2 "check-protected.sh allowed .githooks write" send "$HOOKS/write/check-protected.sh" "$DP_PLAIN/.githooks/pre-commit" 'exit 0'
   expect 2 "check-bands.sh allowed flow-list 2sigma.tools Write" send "$HOOKS/write/check-bands.sh" "$PK_DIR/bands.yaml" "$(printf 'metric: err\nbaseline: rolling_30d\nrules: western_electric\napproved_runbooks: [safe-rb]\ntiers:\n  1sigma: { action: log }\n  2sigma: { action: diagnose, tools: [Read, Write(src/*)] }\n  3sigma: { action: propose, routes: [pull_request] }\n')"
   expect 2 "check-bands.sh allowed 2sigma.tools Bash(*)" send "$HOOKS/write/check-bands.sh" "$PK_DIR/bands.yaml" "$(printf 'metric: err\nbaseline: rolling_30d\nrules: western_electric\napproved_runbooks: [safe-rb]\ntiers:\n  1sigma: { action: log }\n  2sigma: { action: diagnose, tools: "Read,Bash(*)" }\n  3sigma: { action: propose, routes: [pull_request] }\n')"
-  expect 2 "TS engine allowed background push bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'echo ok & git push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "TS engine allowed subshell push bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ '(git push origin main)' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "TS engine allowed background push bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'echo ok & git push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "TS engine allowed subshell push bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ '(git push origin main)' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 2 "TS engine allowed commit chaining bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'echo hi > /tmp/x && git commit -m "feat(a): ok"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "TS engine allowed graphql merge mutation" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'gh api graphql -f query="mutation { mergePullRequest(input:{pullRequestId:\"PR_1\"}) { pullRequest { merged } } }"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "TS engine allowed force-with-lease= bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git push --force-with-lease=main origin feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect 2 "TS engine allowed GIT_DIR env bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'GIT_DIR=/tmp/.git git push origin feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "TS engine allowed graphql merge mutation" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'gh api graphql -f query="mutation { mergePullRequest(input:{pullRequestId:\"PR_1\"}) { pullRequest { merged } } }"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "TS engine allowed force-with-lease= bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git push --force-with-lease=main origin feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "TS engine allowed GIT_DIR env bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'GIT_DIR=/tmp/.git git push origin feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
 
   TA_DIR="$TMP/trust-anchor"
   mkdir -p "$TA_DIR"
@@ -547,7 +498,7 @@ if command -v node > /dev/null 2>&1; then
   pg_ts_out=$(printf '# Guide\n' | jq -Rs --arg p "$TA_DIR/CLAUDE.md" '{tool_input:{file_path:$p, content:.}}' | SDLC_HOOK_ENGINE=ts sh "$HOOKS/dispatch/write.sh")
   printf '%s' "$pg_ts_out" | jq -r '.hookSpecificOutput.updatedInput.content // empty' | grep -F '## Commands' > /dev/null || fail "TS engine did not rebuild CLAUDE.md"
   git -C "$TA_DIR" config alias.sneak "push origin main"
-  expect 2 "TS engine missed repo git alias push origin main" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git sneak' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
+  expect_ask "TS engine missed repo git alias push origin main" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git sneak' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
 
   CLI_TS="$(CDPATH= cd "$ROOT/../.." && pwd)/bin/friday-sdlc.ts"
   [ -x "$CLI_TS" ] || fail "bin/friday-sdlc.ts is missing or not executable"
@@ -561,30 +512,27 @@ if command -v node > /dev/null 2>&1; then
   [ -f "$CLI_TMP/.cursor/skills/doubt/SKILL.md" ] || fail "friday-sdlc.ts init did not install doubt skill for cursor"
   [ -f "$CLI_TMP/.cursor/skills/build/scripts/visual-diff.ts" ] || fail "friday-sdlc.ts init did not copy visual-diff.ts"
   [ -f "$CLI_TMP/.github/skills/intent/SKILL.md" ] || fail "friday-sdlc.ts init did not install intent skill for copilot"
-  [ -f "$CLI_TMP/.github/workflows/auto-accept-status.yml" ] || fail "friday-sdlc.ts init --workflows did not copy auto-accept-status.yml"
-  [ -f "$CLI_TMP/.github/workflows/artifact-status.yml" ] || fail "friday-sdlc.ts init --workflows did not copy artifact-status.yml"
+  [ -f "$CLI_TMP/.github/workflows/metrics-report.yml" ] || fail "friday-sdlc.ts init --workflows did not copy metrics-report.yml"
   [ -f "$CLI_TMP/sdlc.yml" ] || fail "friday-sdlc.ts init did not create sdlc.yml"
-  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 12 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
-  mkdir -p "$CLI_TMP/.github" && printf '* @ada\n' > "$CLI_TMP/.github/CODEOWNERS"
-  mv "$CLI_TMP/.github/workflows/auto-accept-status.yml" "$TMP/auto-accept-status.yml"
-  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '(.warnings | index("two code owners")) and (.warnings | index("auto-accept-status.yml"))' > /dev/null || fail "friday-sdlc.ts doctor missed a sole code owner or a missing auto-accept-status.yml"
-  doc_out=$(node "$CLI_TS" doctor --dir "$CLI_TMP")
-  printf '%s' "$doc_out" | grep -E "Run /sdlc:install to create [^.]*two code owners" > /dev/null && fail "friday-sdlc.ts doctor sends a sole code owner to /sdlc:install"
-  printf '%s' "$doc_out" | grep -F "Name a second code owner in CODEOWNERS" > /dev/null || fail "friday-sdlc.ts doctor does not name the fix for a sole code owner"
-  printf '* @ada @bo\n' > "$CLI_TMP/.github/CODEOWNERS"
-  node "$CLI_TS" doctor --dir "$CLI_TMP" | grep -F "Name a second code owner" > /dev/null && fail "friday-sdlc.ts doctor names the code owner fix with two code owners"
-  mv "$TMP/auto-accept-status.yml" "$CLI_TMP/.github/workflows/auto-accept-status.yml"
-  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '(.warnings | index("two code owners") | not) and (.warnings | index("auto-accept-status.yml") | not)' > /dev/null || fail "friday-sdlc.ts doctor warned on two code owners and auto-accept-status.yml"
+  grep -q '^roles:' "$CLI_TMP/sdlc.yml" || fail "friday-sdlc.ts init did not write roles: in sdlc.yml"
+  [ ! -d "$CLI_TMP/.claude/skills" ] || fail "friday-sdlc.ts init copied the skills into .claude/skills, which the plugin already loads"
+  for rs in spec plan build triage authorize policy review; do
+    grep -q 'references/roles.md' "$ROOT/skills/$rs/SKILL.md" || fail "skills/$rs/SKILL.md names a role but does not read references/roles.md"
+  done
+  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 10 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
   mkdir -p "$CLI_TMP/intent/pay"
   printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\nX.\n' > "$CLI_TMP/intent/pay/intent.md"
   git -C "$CLI_TMP" add -A && git -C "$CLI_TMP" commit -q -m "docs(intent): add pay"
   set +e
-  CLAUDECODE=1 node "$CLI_TS" accept intent --no-push --dir "$CLI_TMP" > /dev/null 2>&1
+  CLAUDECODE=1 node "$CLI_TS" accept plan --no-push --dir "$CLI_TMP" > /dev/null 2>&1
   cli_refuse=$?
+  cli_merge_out=$(SDLC_APPROVER="PM Bob" node "$CLI_TS" accept intent --no-push --dir "$CLI_TMP" 2>&1)
+  cli_merge=$?
   set -e
   [ "$cli_refuse" -eq 2 ] || fail "friday-sdlc.ts accept ran inside CLAUDECODE"
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept intent --no-push --dir "$CLI_TMP" > /dev/null
-  grep -F "Author: Ada. Status: accepted by PM Bob." "$CLI_TMP/intent/pay/intent.md" > /dev/null || fail "friday-sdlc.ts accept did not update intent.md"
+  [ "$cli_merge" -eq 1 ] || fail "friday-sdlc.ts accept intent wrote a status line in place of the merge"
+  printf '%s' "$cli_merge_out" | grep -F "by merging its pull request" > /dev/null || fail "friday-sdlc.ts accept intent does not name the merge"
+  grep -F "Author: Ada. Status: draft." "$CLI_TMP/intent/pay/intent.md" > /dev/null || fail "friday-sdlc.ts accept intent changed intent.md"
   node "$CLI_TS" grant ticket CHG-777 10 --dir "$CLI_TMP" > /dev/null
   node "$CLI_TS" grant status --dir "$CLI_TMP" | jq -e '.change_ticket.id == "CHG-777" and .change_ticket.branch == "pay"' > /dev/null || fail "friday-sdlc.ts grant ticket failed"
   mkdir -p "$CLI_TMP/.claude" "$CLI_TMP/migrations"
@@ -607,14 +555,14 @@ if command -v node > /dev/null 2>&1; then
   CLI_SLUG="$TMP/cli-slug"
   mkdir -p "$CLI_SLUG/intent/Pay.v2"
   git init -q -b Pay.v2 "$CLI_SLUG"
-  printf '# Intent: pay\nAuthor: Ada. Status: draft.\n' > "$CLI_SLUG/intent/Pay.v2/intent.md"
-  git -C "$CLI_SLUG" add -A && git -C "$CLI_SLUG" commit -q -m "docs(intent): add pay"
+  printf '# Plan: pay\n' > "$CLI_SLUG/intent/Pay.v2/plan.md"
+  git -C "$CLI_SLUG" add -A && git -C "$CLI_SLUG" commit -q -m "docs(plan): add pay"
   set +e
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept intent --no-push --dir "$CLI_SLUG" > /dev/null 2>&1
+  SDLC_APPROVER="Eng Mia" node "$CLI_TS" accept plan --no-push --dir "$CLI_SLUG" > /dev/null 2>&1
   cli_slug_rc=$?
   set -e
   [ "$cli_slug_rc" -eq 1 ] || fail "friday-sdlc.ts accept took a branch that is not a lowercase hyphen slug"
-  grep -F "Status: draft." "$CLI_SLUG/intent/Pay.v2/intent.md" > /dev/null || fail "friday-sdlc.ts accept changed the file of a refused slug"
+  grep -F "Accepted by:" "$CLI_SLUG/intent/Pay.v2/plan.md" > /dev/null && fail "friday-sdlc.ts accept changed the file of a refused slug"
 
   CLI_PKG="$TMP/cli-pkg"
   mkdir -p "$CLI_PKG/bin" "$CLI_PKG/plugins/sdlc/.claude-plugin" "$CLI_PKG/plugins/sdlc/skills/demo"
@@ -625,31 +573,10 @@ if command -v node > /dev/null 2>&1; then
   : > "$CLI_PKG/plugins/sdlc/skills/demo/.DS_Store"
   CLI_DS="$TMP/cli-ds"
   mkdir -p "$CLI_DS"
-  node "$CLI_PKG/bin/friday-sdlc.ts" init --dir "$CLI_DS" > /dev/null
-  [ -f "$CLI_DS/.claude/skills/demo/SKILL.md" ] || fail "friday-sdlc.ts init did not copy the demo skill"
-  [ ! -e "$CLI_DS/.claude/skills/demo/.DS_Store" ] || fail "friday-sdlc.ts init copied .DS_Store"
+  node "$CLI_PKG/bin/friday-sdlc.ts" init --ide cursor --dir "$CLI_DS" > /dev/null
+  [ -f "$CLI_DS/.cursor/skills/demo/SKILL.md" ] || fail "friday-sdlc.ts init did not copy the demo skill"
+  [ ! -e "$CLI_DS/.cursor/skills/demo/.DS_Store" ] || fail "friday-sdlc.ts init copied .DS_Store"
 
-  CLI_SP="$TMP/cli-spec"
-  mkdir -p "$CLI_SP/intent/pay"
-  git init -q -b pay "$CLI_SP"
-  printf '# Spec: pay\nFrom: intent.md (Ada). Status: closed.\n' > "$CLI_SP/intent/pay/spec.md"
-  git -C "$CLI_SP" add -A && git -C "$CLI_SP" commit -q -m "docs(spec): add pay"
-  set +e
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept spec --no-push --dir "$CLI_SP" > /dev/null 2>&1
-  cli_closed_rc=$?
-  set -e
-  [ "$cli_closed_rc" -eq 1 ] || fail "friday-sdlc.ts accept reopened a closed spec"
-  printf '# Spec: pay\nfrom: intent.md (Ada). status: closed.\n' > "$CLI_SP/intent/pay/spec.md"
-  git -C "$CLI_SP" commit -q -am "docs(spec): lower"
-  set +e
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept spec --no-push --dir "$CLI_SP" > /dev/null 2>&1
-  cli_closed_lc=$?
-  set -e
-  [ "$cli_closed_lc" -eq 1 ] || fail "friday-sdlc.ts accept reopened a closed spec with a lowercase status line"
-  printf '# Spec: pay\nFrom: intent.md (Ada). Status: ready for product owner review.\n' > "$CLI_SP/intent/pay/spec.md"
-  git -C "$CLI_SP" commit -q -am "docs(spec): ready"
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept spec --no-push --dir "$CLI_SP" > /dev/null || fail "friday-sdlc.ts accept refused a ready spec"
-  grep -F "Status: accepted by PM Bob." "$CLI_SP/intent/pay/spec.md" > /dev/null || fail "friday-sdlc.ts accept did not update spec.md"
   if [ -f "$ROOT/../../dist/bin/friday-sdlc.js" ]; then
     node "$ROOT/../../dist/bin/friday-sdlc.js" --help > /dev/null || fail "dist/bin/friday-sdlc.js --help failed"
     [ "$(node "$ROOT/../../dist/bin/friday-sdlc.js" --version)" = "$EXPECTED_VER" ] || fail "dist/bin/friday-sdlc.js --version mismatch"

@@ -15,10 +15,22 @@ expect() {
   label=$2
   shift 2
   set +e
-  "$@" > /dev/null 2>"$TMP/err"
+  "$@" > "$TMP/out" 2>"$TMP/err"
   got=$?
   set -e
   [ "$got" -eq "$want" ] || fail "$label (exit $got, expected $want)"
+  [ "$want" -ne 0 ] || ! grep -Fq '"permissionDecision":"ask"' "$TMP/out" || fail "$label (asked, expected a pass)"
+}
+
+expect_ask() {
+  label=$1
+  shift
+  set +e
+  "$@" > "$TMP/out" 2>"$TMP/err"
+  got=$?
+  set -e
+  [ "$got" -eq 0 ] || fail "$label (exit $got, expected an ask)"
+  grep -Fq '"permissionDecision":"ask"' "$TMP/out" || fail "$label (passed, expected an ask)"
 }
 
 bash_input() {
@@ -57,6 +69,7 @@ rewrites() {
   jq -r '.hookSpecificOutput.updatedInput.content // empty' "$TMP/out" | grep -F -- "$want" > /dev/null || fail "$label"
 }
 
+export SDLC_HOOK_SCOPE=all
 export GIT_AUTHOR_NAME=check GIT_AUTHOR_EMAIL=check@example.com GIT_COMMITTER_NAME=check GIT_COMMITTER_EMAIL=check@example.com
 
 AWS_KEY="AKIA$(printf 'Q%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16)"

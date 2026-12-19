@@ -40,12 +40,10 @@ The pull request carries that same output.
 1. Read `plan.md`.
    When the file contains `Accepted by:` with a name and a date, continue.
    On any other plan, stop and name `/sdlc:plan`.
-   Check `gh pr list --head <slug> --state open` before changing any file.
-   When an open pull request from the branch `<slug>` holds the intent or the spec, ask the engineer one decision before the first edit: merge or close that pull request. When the engineer chooses close, run `gh pr close <number>` yourself. When the engineer chooses merge, the engineer merges. After the merge, run `git fetch origin` and `git merge origin/<default-branch>` on the branch `<slug>`, so the branch holds the merged intent or spec. Then continue.
    Read each name on that acceptance line as an approver.
-   When the line names a tech lead or an architect, stop and ask that person to confirm acceptance in the chat.
-   Wait until every named approver confirms before changing any file.
-   Done when no open intent or spec pull request blocks `<slug>`, every named approver has confirmed, or you have stopped and named `/sdlc:plan`.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.
+   When the line names a second approver, that approver is the `tech_lead` in `roles:`. After you open the code pull request, request that person's review with `gh pr edit <pr> --add-reviewer <tech_lead handle without @>`, unless that person opened the pull request.
+   Done when the plan is accepted, or you have stopped and named `/sdlc:plan`.
 2. Change the paths under Files that change in `plan.md`.
    When the change fixes a bug:
      Write a test that reproduces the bug first.
@@ -82,7 +80,7 @@ The pull request carries that same output.
    Add the verifier's evidence under the `## Review` heading, as `references/verify.md` says.
    Post the pull request URL in the chat.
    Done when the pull request URL is in the chat and its body has the pass output and the evidence lines.
-6. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner even when tagged `Important` or high severity, a security, privacy, auth, billing, data, or migration finding that is also on policy or an area of concern to the tech lead, and scope changes to the product owner, and never merge or approve the pull request.
+6. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Done when that file's last step is done, or you have stopped where it says to stop.
 7. Stop.
    Leave approval and merging to the code owner.

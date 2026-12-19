@@ -7,6 +7,7 @@ disable-model-invocation: true
 
 Write one skill from the policy owner's source.
 The policy owner signs off the change.
+Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it. Each role this command names is the person that `roles:` in `sdlc.yml` names.
 This command writes that `SKILL.md`, and one `REVIEW.md` line when the policy must always hold.
 
 Write every artifact in English.
@@ -57,9 +58,9 @@ When you <the task>:
 3. Put the file at `.claude/skills/<name>/SKILL.md`.
    When the policy ships with a plugin, use `skills/<name>/` in that plugin.
    Done when the file is in one of those paths.
-4. Ask the engineer to run the task in three wordings, each in a new session.
-   Ask the engineer to confirm in the chat that the skill loads for each wording.
-   Done when the engineer confirms the skill loads for each wording.
+4. Test that the skill triggers. Run the task in three wordings yourself, each as a new non-interactive session: `claude -p "<wording>" --output-format stream-json --verbose`.
+   Read each output for a `Skill` tool call that names this skill.
+   Done when the result of each wording is in the chat.
 5. Ask the policy owner whether the policy must hold without exception.
    A skill is advisory, and `REVIEW.md` is a probabilistic review pass, so a policy that must always hold needs a deterministic hook or CI check behind it.
    When the answer is yes, add one line under Passes in `REVIEW.md` to catch violations during review, and name the deterministic hook or CI check in the pull request for the platform engineer to enforce.
@@ -68,7 +69,7 @@ When you <the task>:
    Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
    Request review from the policy owner, and from the tech lead when `REVIEW.md` changed.
    Done when the pull request is open with those reviewers.
-7. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner even when tagged `Important` or high severity, a security, privacy, auth, billing, data, or migration finding that is also on policy or an area of concern to the tech lead, and scope changes to the product owner, and never merge or approve the pull request.
+7. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Done when that file's last step is done, or you have stopped where it says to stop.
 8. Stop.
    Put the pull request URL in the chat, and name the policy owner who signs off.

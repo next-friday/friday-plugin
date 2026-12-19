@@ -73,7 +73,7 @@ if [ "$ss_is_sdlc" = yes ]; then
   elif [ -f "$ss_top/incidents/$ss_branch.md" ]; then
     ss_add "SDLC branch $ss_branch: incidents/$ss_branch.md uncommitted on disk; commit before editing code"
   else
-    ss_add "SDLC repo on branch $ss_branch: run /sdlc:intent <problem> to start a change or /sdlc:help for status"
+    ss_add "SDLC repo on branch $ss_branch: run /sdlc:intent <idea> to start a change or /sdlc:help for status"
   fi
 
   [ -z "$(check_command "$ss_top")" ] || ss_add "SDLC push: commit first, then run bash \"$ss_dir/process/verify.sh\" && git push"

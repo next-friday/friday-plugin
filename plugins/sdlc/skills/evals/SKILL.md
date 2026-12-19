@@ -43,7 +43,6 @@ The judge reads the final reply and the diff of the repository.
 
 Each case is one `evals/*.json` file with a `prompt` and a `checks` list.
 A case from a shipped incident has `"source": "incident"`.
-A case from a recurring review finding has `"source": "review"`.
 When `CLAUDE.md`, `AGENTS.md`, a skill, a hook, a prompt, or the model changes, run the suite.
 In a product repo, skills, hooks, and settings are under `.claude/`.
 The `pull_request` trigger fires on every pull request, so the required check always reports.
@@ -217,34 +216,35 @@ verdict=$(printf '%s\n' "$judgement" | sed -nE 's/^[*#`> ]*(PASS|FAIL)([^A-Za-z]
 ```
 
 1. Count the cases in `evals/`.
-   When the suite has fewer than 20 cases, ask the platform engineer for real tasks from recent work, each with its accepted outcome.
-   Write each task as one case, up to 50 cases.
+   When the suite has fewer than 20 cases, draft candidate cases yourself from recent work: `git log`, merged pull requests from `gh pr list --state merged`, and `incidents/`. Each candidate has its accepted outcome.
+   Ask the platform engineer one question: keep all candidates, or name the ones to drop.
+   Write each kept task as one case, up to 50 cases.
    Commit the new cases with the header `test(evals): add <n> cases`.
-   When the suite still has fewer than 20 cases, stop and report the shortfall to the platform engineer.
-   Done when the suite has at least 20 committed cases.
+   When the suite still has fewer than 20 cases, mark the run provisional in the chat, and go on.
+   Done when the new cases are committed.
 2. When `.github/workflows/agent-evals.yml` is missing, write it from the template above.
    When `evals/check.sh` is missing, write it from the scorer above and run `chmod +x evals/check.sh`.
    Commit both files with the header `chore(evals): add scorer and workflow`.
    Done when the workflow and the scorer are committed.
-3. Run the suite.
+3. Read the latest result of the `agent-evals.yml` workflow with `gh run list --workflow agent-evals.yml --limit 1` and `gh run view <id> --log`.
+   Run the suite in this session only when CI has no run for the current commit.
    Read the last line of `evals/results.jsonl`.
    Write this run's pass rate and the last recorded rate in the chat.
    When the pass rate holds, append this run as a new line and commit it with the header `chore(evals): record <date> run`.
-   When the pass rate falls, append this run as a new line, leave it uncommitted, and go to step 5.
-   Done when both rates are in the chat, and the line is committed when the rate holds.
+   When the pass rate falls, append this run as a new line, commit it with the same header, and go to step 5.
+   Done when both rates are in the chat, and the line is committed.
 4. When the pass rate holds, name the result.
-   Name each case that has passed on every recorded run and is not from an incident or a recurring review finding, for that team to retire or keep.
+   Name each case that has passed on every recorded run and is not from an incident, for that team to retire or keep.
    Leave retirement to the owning team, and keep every case file intact.
    Leave the merge with the team that owns the change.
    Done when the result is named, those cases are named, and that team has the merge.
 5. When the pass rate falls, stop.
    The team that owns the change reviews the drop before the change merges.
-   That team commits the uncommitted line when it accepts the drop.
+   The committed line shows the drop in the pull request.
    Done when you have stopped and that team has the drop.
 6. When the eval owner gives a triage record at `intent/<slug>/intent.md`, write `evals/<slug>.json` from that record with `"source": "incident"` and commit it with the header `test(evals): add incident case <slug>`.
    When the eval owner gives an incident record at `incidents/<slug>.md`, write `evals/<slug>.json` from that record with `"source": "incident"` and commit it with the header `test(evals): add incident case <slug>`.
-   When the eval owner gives a recurring review finding from `/sdlc:review`, write `evals/<slug>.json` with `"source": "review"` and commit it with the header `test(evals): add review case <slug>`.
-   When no record is provided, ask the eval owner for the triage record path, the incident record path, or the review finding.
+   When no record is provided, read `incidents/` and `intent/` for a record without a case, and ask the eval owner which one to use.
    Done when that case is committed, or you have asked the eval owner for the source record.
 
 - **Role:** the eval owner, the team that owns the configuration change.

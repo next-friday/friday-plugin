@@ -18,9 +18,13 @@ done
 kind="${1:-}"
 extra="${2:-}"
 case "$kind" in
-  intent|spec|plan) ;;
+  plan) ;;
+  intent|spec)
+    echo "The product owner accepts $kind.md by merging its pull request, so sdlc-accept.sh accepts only plan." >&2
+    exit 1
+    ;;
   *)
-    echo "Usage: sdlc-accept.sh [--no-push] <intent|spec|plan> [extra-approver]" >&2
+    echo "Usage: sdlc-accept.sh [--no-push] plan [extra-approver]" >&2
     exit 1
     ;;
 esac
@@ -86,23 +90,7 @@ orig=$(mktemp)
 trap 'rm -f "$orig"' EXIT
 cp "$file" "$orig"
 
-if [ "$kind" = intent ] || [ "$kind" = spec ]; then
-  PREFIX="Author:"
-  [ "$kind" = spec ] && PREFIX="From:"
-  grep -Eq "^$PREFIX" "$file" || { echo "$file is missing its $PREFIX status line." >&2; exit 1; }
-  if grep -Eqi "^$PREFIX.*Status:[[:space:]]*closed" "$file"; then
-    echo "Cannot accept $file because its status is closed." >&2
-    exit 1
-  fi
-  NAMES="$names" PREFIX="$PREFIX" perl -0777 -i -pe '
-    my $p = quotemeta($ENV{PREFIX});
-    my $n = $ENV{NAMES};
-    s/^($p[^\n]*?)Status:\s*[^\n]+/$1Status: accepted by $n./m or die "Missing Status on $ENV{PREFIX} line\n";
-  ' "$file"
-  short_slug=$(printf '%s' "$slug" | tr 'A-Z' 'a-z' | sed -E 's/[^a-z0-9._-]/-/g' | cut -c1-30 | sed 's/-*$//')
-  msg="docs($kind): accept $short_slug"
-else
-  NAMES="$names" perl -0777 -i -pe '
+NAMES="$names" perl -0777 -i -pe '
     use POSIX qw(strftime);
     use Time::Local qw(timegm);
     my $n = $ENV{NAMES};
@@ -120,8 +108,7 @@ else
       s/\s*\z/\n\nAccepted by: $n on $ts.\n/;
     }
   ' "$file"
-  msg="docs(plan): accept plan"
-fi
+msg="docs(plan): accept plan"
 
 if ! { git add -- "$file" && git commit -m "$msg" -- "$file"; }; then
   cp "$orig" "$file"
