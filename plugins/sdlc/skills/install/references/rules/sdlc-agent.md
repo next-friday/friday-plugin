@@ -16,4 +16,4 @@ The agent follows these rules in every session:
   - For a wrong finding, explain why it is wrong with the proving file and line, then resolve the thread.
   - For a valid finding, commit the fix, reply with the commit and a one-line summary, then resolve the thread.
   - For a thread waiting on a person, reply that it waits, name that person, and leave the thread open.
-- When the repository has no pull request template, use these headings in order: Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, Next. Keep every heading, even when its text is `none`.
+- When the repository has no pull request template, use these headings in order: Summary, Proof, Risks, Review, Next. Keep every heading, even when its text is `none`.

@@ -66,7 +66,7 @@ When you <the task>:
    When the answer is yes, add one line under Passes in `REVIEW.md` to catch violations during review, and name the deterministic hook or CI check in the pull request for the platform engineer to enforce.
    Done when the owner has answered, and a yes has its `REVIEW.md` line and its deterministic check named in the pull request.
 6. Commit the change on a branch with the header `chore(policy): <subject>`, and open a pull request.
-   Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
+   Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Request review from the policy owner, and from the tech lead when `REVIEW.md` changed.
    Done when the pull request is open with those reviewers.
 7. Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.

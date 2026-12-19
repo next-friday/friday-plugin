@@ -85,7 +85,7 @@ Author: <originator>. Status: draft.
    For a small change, make that change on the branch `<slug>`. Commit it with the header `feat(<scope>): <subject>` for new behavior, or `fix(<scope>): <subject>` for a bug fix.
    Open a pull request from the branch `<slug>` with that change and the lessons file.
    Put the record ID in that pull request's title.
-   Write that pull request's body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, keeping its headings in order. Use the incident variant: point at `incidents/<slug>.md` and write `none` for Intent, Spec, and Plan. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
+   Write that pull request's body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, keeping its headings in order. Use the incident variant: point at `incidents/<slug>.md` and write `none` for Intent, Spec, and Plan. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that change.
    For a larger follow-up, write `intent/<slug>/intent.md` on the branch `<slug>`, commit it with the header `docs(intent): <subject>`, and open its pull request. The product owner reviews it there.

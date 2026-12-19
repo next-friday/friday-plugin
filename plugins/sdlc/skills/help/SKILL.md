@@ -32,7 +32,7 @@ Put one fact in each sentence, use the present tense, and name the actor.
    Done when every applicable read-only check has run and branch, `HEAD` artifacts, working-tree edits, and pull request state are known.
 
 2. **Route a pasted hook block or a non-core task.**
-   - **Hook block pasted:** when `${CLAUDE_PLUGIN_ROOT}` is set, read `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` and `${CLAUDE_PLUGIN_ROOT}/skills/install/references/customer.md`. When `${CLAUDE_PLUGIN_ROOT}` is not set, as in a standalone skill install, route directly from the table below. State the cause in one sentence, name who clears it, and give the fix from the row for that exact block message. When the row names git commands, print them ready to copy. `These paths are not under Files that change` has this whole fix: the engineer agrees in chat to add the path to the plan, then the agent adds the path under Files that change and stages `plan.md` in the same commit, and the `Accepted by:` line stays as it is. Write the words `the engineer agrees` in the reply. After a frozen-test block (the message says `committed test` or `test paths`), tell the engineer to bump the `Accepted by:` timestamp and run `git commit -m "docs(plan): accept plan" -- intent/<slug>/plan.md` so staged test files do not loop the block.
+   - **Hook block pasted:** when `${CLAUDE_PLUGIN_ROOT}` is set, read `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` and `${CLAUDE_PLUGIN_ROOT}/skills/install/references/customer.md`. When `${CLAUDE_PLUGIN_ROOT}` is not set, as in a standalone skill install, route directly from the table below. State the cause in one sentence, name who clears it, and give the fix from the row for that exact block message. The block message carries its own `Fix:` line, so repeat that line. For `These paths are not under Files that change`, write the words `the engineer agrees`.
    - **Non-core task asked** (red-team or pre-mortem check -> `/sdlc:doubt`, onboarding -> `/sdlc:install`, project guide -> `/sdlc:project-guide`, policy skill -> `/sdlc:policy`, parallel streams -> `/sdlc:steer`, evals -> `/sdlc:evals`, alerts or scans -> `/sdlc:triage`, active incident -> `/sdlc:authorize`, release -> `/sdlc:release`): read `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set. Name the exact `/sdlc:*` command and decider.
    Done when a pasted block or non-core task is answered with its owner and command, or neither applies and you proceed to step 3.
 
@@ -41,11 +41,11 @@ Put one fact in each sentence, use the present tense, and name the actor.
    | Repository state (first match wins) | Next step and actor |
    | --- | --- |
    | `jq` or `perl` missing | Engineer installs `jq` (`brew install jq`) or `perl` and restarts Claude Code from that shell. |
-   | `HEAD` detached | Engineer runs `git switch <slug>` or `git switch -c <slug>`. |
+   | `HEAD` detached | Ask the person for the slug. The next `/sdlc:` command runs `git switch <slug>`. |
    | `incidents/<branch>.md` uncommitted on disk, no `intent/<branch>/` | Engineer commits it: `git add incidents/<branch>.md && git commit -m "docs(incident): add lessons" && git push -u origin <branch>`. |
    | `incidents/<branch>.md` committed in `HEAD`, no `intent/<branch>/` | Incident branch: recommend `/sdlc:authorize` or the incident pull request. Keep off `/sdlc:intent`. |
    | On default branch | Recommend `/sdlc:intent <idea>` (and `/sdlc:install` if `sdlc.yml` is missing during onboarding). |
-   | On `<slug>`, neither `intent.md` nor `plan.md` exists (stream branches with `plan.md` skip this) | Recommend `/sdlc:intent`. Warn if branch contains `/` (must be flat lowercase-with-hyphens). |
+   | On `<slug>`, neither `intent.md` nor `plan.md` exists (a stream branch `<slug>-<stream>` of an accepted `intent/<slug>/plan.md` skips this) | Recommend `/sdlc:intent`. Warn if branch contains `/` (must be flat lowercase-with-hyphens). |
    | The pull request of `intent.md` or `spec.md` is closed without a merge | Report that the product owner closed it, and recommend `git switch <default-branch>`. |
    | `intent.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `intent.md` to accept it, or closes it to reject it. After the merge, the next command runs `git fetch origin && git switch -C <slug> origin/<default-branch>` itself. |
    | `intent.md` is on the default branch; `spec.md` and `plan.md` missing | Recommend `/sdlc:spec` (design or policy risk) or `/sdlc:plan` directly (fast track for small changes or scoped bugfixes). |
@@ -67,6 +67,6 @@ Put one fact in each sentence, use the present tense, and name the actor.
 
 - Keep the repository untouched. Use read-only commands only, and never create, edit, or delete files.
 - Leave merges, approvals, `accept plan`, and `grant` to the person. Name the next command, which runs the other git steps itself, such as `git fetch` and `git switch`.
-- Leave human acceptance lines to the named owner. Print the exact English line for the owner to commit, and never write an acceptance line yourself.
+- Leave acceptance to the named owner. Name `npx github:next-friday/friday-plugin accept plan` for a plan, and never write an acceptance line yourself.
 - Keep hook-checked tokens verbatim in English (`Accepted by:`, Conventional Commit headers) even when replying in another language.
 - Keep every hook active. Route every hook block through its documented owner and fix instead of suggesting `--no-verify` or editing `.claude/settings.json`.
