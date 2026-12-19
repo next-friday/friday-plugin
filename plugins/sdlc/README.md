@@ -3,7 +3,7 @@
 The sdlc plugin is an agent plugin for Claude Code.
 It follows [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 Next Friday publishes the plugin.
-This release is version 1.0.14.
+This release is version 1.0.15.
 The license is MIT.
 
 Install in one step on Claude Code 2.1.328 or later:
@@ -50,8 +50,8 @@ The fifteen commands are the only `/sdlc:` names a person runs.
 
 A feature moves through six commands:
 
-1. `/sdlc:intent` records the problem. The product owner accepts it or closes it.
-2. `/sdlc:spec` records requirements and design. The product owner accepts it or closes it.
+1. `/sdlc:intent` records the problem. The product owner accepts it by merging its pull request, or closes the pull request.
+2. `/sdlc:spec` records requirements and design. The product owner accepts it by merging its pull request, or closes the pull request.
 3. `/sdlc:plan` records the paths and the proof command. The command interviews the engineer until an engineer without the chat can implement the change from the plan alone. The engineer accepts it.
 4. `/sdlc:build` changes those paths. The command runs the proof. Before it opens the pull request, a verifier subagent in a fresh context reviews the diff, runs the app, and saves screenshots and a video under `intent/<slug>/evidence/`. The fresh-context verifier subagent is not the review session. The code owner reviews the pull request in a session other than the diff author's. The pull request body shows that evidence under the Review heading. The command fixes failed checks and review comments until the pull request is green. It stops and asks the tech lead about security, privacy, data, billing, migration, and auth findings. When the implementation departs from the plan, the command updates `plan.md` in the same commit.
 5. `/sdlc:review` writes findings on the pull request in a fresh context, and runs the built-in read-only `security-reviewer` subagent when the diff touches auth, privacy, billing, data, migrations, secrets, or `## Always check` paths. The code owner approves the pull request.
@@ -148,8 +148,9 @@ The agent makes the fix that Retry allows, then stops when a repeat block appear
 Product owner, engineer, code owner, and the other names in this file are roles, not people.
 One person can fill more than one role.
 The agent never writes a decision that the person did not state in the chat.
+The merge of the pull request of an intent or a spec is the acceptance of the product owner.
 GitHub does not let the author of a pull request approve it.
-A one-person team needs a second reviewer, or a branch-protection setting from a repository admin.
+A one-person team needs a second reviewer, or a branch-protection setting from a repository admin that lets that person merge.
 
 ## Controls outside the plugin
 

@@ -9,7 +9,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.14.
+This release is version 1.0.15.
 The license is MIT.
 
 ## Requirements
@@ -186,7 +186,7 @@ node bin/friday-sdlc.ts doctor --dir /path/to/your-app-repo
 ```
 
 Supported `--ide` values are `claude`, `cursor`, `windsurf`, `codex`, `copilot`, and `all` (or comma-separated lists).
-The same CLI provides human acceptance (`accept intent|spec|plan`) and short-lived grants (`grant ticket|release`) across macOS, Linux, and Windows.
+The same CLI provides plan acceptance (`accept plan`) and short-lived grants (`grant ticket|release`) across macOS, Linux, and Windows.
 
 You can also install individual skills from `plugins/sdlc/skills/` with `npx skills`:
 
@@ -220,6 +220,6 @@ They also cover what is out of scope.
 The agent writes `intent/<slug>/intent.md` on the branch `<slug>`.
 The file leaves `Status: draft`.
 The product owner accepts that file or closes it.
-The product owner edits the status line in the GitHub web editor on branch `<slug>`.
+The product owner merges the pull request of the file in GitHub to accept it.
 That person needs no local git command.
 When one person holds the originator and product owner roles, [README.md](../README.md#one-person-several-roles) states the GitHub approval rule and the exception that person needs.

@@ -29,8 +29,8 @@ The agent names the owner. The agent does not do the duty.
 
 | Duty | Owner | Where |
 | --- | --- | --- |
-| Write `Status: accepted by <name>.` in `intent.md`, and commit it with `docs(intent): accept <slug>` (or run `npx github:next-friday/friday-plugin accept intent`). | Product owner | GitHub web editor or own terminal |
-| Write `Status: accepted by <name>.` in `spec.md`, and commit it with `docs(spec): accept <slug>` (or run `npx github:next-friday/friday-plugin accept spec`). | Product owner | GitHub web editor or own terminal |
+| Merge the pull request of `intent.md` to accept it, or close the pull request to reject it. | Product owner | GitHub pull request |
+| Merge the pull request of `spec.md` to accept it, or close the pull request to reject it. | Product owner | GitHub pull request |
 | Write `Accepted by: <name> on <date>.` in `plan.md`, and commit it with `docs(plan): accept plan` (or run `npx github:next-friday/friday-plugin accept plan`). | Engineer | Own terminal |
 | Issue a ticket id for each protected path that has the `ticket` word. A repository without a change system has no such line. | Change manager | The change system |
 | Export `CHANGE_TICKET=<ticket id>` in a shell and restart the editor, or run `npx github:next-friday/friday-plugin grant ticket <id>` for a short-lived branch-scoped grant. | Engineer | Own terminal |
@@ -64,7 +64,7 @@ Do the step in the table. Then run the command again.
 | `jq is not installed` | Engineer | Install `jq`, for example with `brew install jq`. Start the editor again from a shell where `jq` is on the PATH. |
 | `HEAD is detached`, or `Files under intent/<slug>/ live on the branch` | Engineer | Run `git switch <slug>`, or `git switch -c <slug>` when the branch does not exist. Keep the folder and the branch name the same. |
 | `has no intent/<branch> folder`, or `has no accepted plan` | Engineer, with the product owner | Run `/sdlc:intent` on the branch, then wait for the acceptance. Code waits until `plan.md` names an accepted plan. |
-| `is not accepted. Its status line is` | Product owner for `intent.md` and `spec.md`, engineer for `plan.md` | The named person accepts the file in the GitHub web editor or their own terminal, and commits the status line. The agent does not write it. |
+| `is not on the default branch` | Product owner | Merge the pull request of the named file. The agent then runs `git fetch origin` and starts the next file on a branch from the default branch. |
 | `These paths are not under Files that change` | Engineer | Agree in the chat. Ask the agent to add the path under Files that change in `plan.md`, and to stage `plan.md` in the same commit. The agent does that edit only after the engineer agrees. |
 | `changes or removes the Check command` | Repository owner | Unstage the file. Change the `- Check:` line and commit it in your own terminal. |
 | `bands.yaml is not committed` | Service owner | Commit `bands.yaml` with `chore(bands): add bands`, then run the runbook again. |

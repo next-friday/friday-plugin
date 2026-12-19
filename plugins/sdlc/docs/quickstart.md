@@ -79,28 +79,21 @@ What happens next:
 - Answer each question in plain language.
 - The agent creates branch `pay-status`, commits `intent/pay-status/intent.md` with `Status: draft.`, and opens a draft pull request for review.
 
-Accept the intent before moving on. The agent never writes an acceptance line for you.
+Accept the intent before moving on. The product owner accepts it by merging the pull request in GitHub, or rejects it by closing the pull request. The agent never approves, merges, or closes that pull request.
 
-- **Option A, in GitHub web UI.** Open `intent/pay-status/intent.md` on branch `pay-status` and click the pencil icon. Keep the `Author: <name>.` prefix on that line, and replace only `Status: draft.` with `Status: accepted by <your name>.`. Commit with `docs(intent): accept pay-status`, then sync your local branch before the next step:
-
-```sh
-git pull
-```
-
-- **Option B, in your terminal.** Edit `intent/pay-status/intent.md`. Keep the `Author: <name>.` prefix on that line, and replace only `Status: draft.` with `Status: accepted by <your name>.`. Then run:
+After the merge, the agent starts the next file on a branch from the default branch:
 
 ```sh
-git add intent/pay-status/intent.md
-git commit -m "docs(intent): accept pay-status"
-git push -u origin pay-status
+git fetch origin
+git switch -C pay-status origin/main
 ```
 
-**Fast track for small changes or scoped bugfixes.** If the change needs no design document or policy review, skip Step 2. Jump straight to Step 3 (`/sdlc:plan`) after accepting `intent.md`.
+**Fast track for small changes or scoped bugfixes.** If the change needs no design document or policy review, skip Step 2. Jump straight to Step 3 (`/sdlc:plan`) after the merge of `intent.md`.
 
 ### Step 2: write the spec
 
 Skip this step if you took the fast track above.
-Switch back to Claude Code on branch `pay-status`, after running `git pull` if you edited on GitHub web, and type:
+Switch back to Claude Code on branch `pay-status`, and type:
 
 ```text
 /sdlc:spec
@@ -110,18 +103,9 @@ What happens next:
 
 - The agent reads `intent/pay-status/intent.md` and drafts `intent/pay-status/spec.md` with numbered requirements (`R1`, `R2`), design, a constraint table, and areas of concern.
 - If the repository has no policy skills yet, the agent asks whether to waive missing policies before writing `Skills applied: none.`.
-- The agent commits `intent/pay-status/spec.md` with `Status: ready for product owner review.` and pushes it to the draft pull request.
+- The agent commits `intent/pay-status/spec.md` with `Status: ready for product owner review.` and opens a draft pull request.
 
-Accept the spec using either option:
-
-- **Option A, in GitHub web UI.** Open `intent/pay-status/spec.md` on branch `pay-status` and keep the `From: intent.md (<author>).` prefix on that line. Replace only `Status: ready for product owner review.` with `Status: accepted by <your name>.`, commit with `docs(spec): accept pay-status`, and run `git pull` locally.
-- **Option B, in your terminal.** Edit `intent/pay-status/spec.md` and keep the `From: intent.md (<author>).` prefix on that line. Replace only `Status: ready for product owner review.` with `Status: accepted by <your name>.`, then run:
-
-```sh
-git add intent/pay-status/spec.md
-git commit -m "docs(spec): accept pay-status"
-git push -u origin pay-status
-```
+Accept the spec the same way. The product owner merges its pull request, and the agent starts `plan.md` on a branch from the default branch.
 
 ### Step 3: plan the files and proof
 
@@ -197,12 +181,4 @@ Read the `Fix:` line first, run `/sdlc:help` and paste the message, or open [che
 - Bookmark [cheatsheet.md](cheatsheet.md) for daily command selection and hook fixes.
 - Read [README.md](../README.md) when you need the remaining commands (`/sdlc:review`, `/sdlc:release`, `/sdlc:triage`, and others).
 - Share [install.md](install.md) and [organization.md](organization.md) with your tech lead or platform administrator to finish repository branch protection and CI rules.
-- To avoid manual status-line edits and environment restarts, copy `examples/workflows/auto-accept-status.yml` for GitHub pull request approval automation and use `npx github:next-friday/friday-plugin` for `doctor`, `accept`, and `grant`.
-  The workflow accepts only an approval from a reviewer whom CODEOWNERS on the base branch names, either as `@<login>` or as a member of an `@<org>/<team>` entry.
-  A team entry needs an `SDLC_ACCEPT_TOKEN` secret that can read organization team memberships.
-  When the workflow cannot read them, it skips the accept and leaves a comment.
-  Without that file on the base branch, the workflow accepts nothing.
-  A push with `GITHUB_TOKEN` starts no other workflow, so set an `SDLC_ACCEPT_TOKEN` secret to run CI on the accept commit.
-  The workflow starts `artifact-status.yml` on the accept commit, so the `artifact-status` check runs without that secret.
-- Copy `examples/workflows/artifact-status.yml`, and list `artifact-status` as a required check in the branch rule. The check fails while an intent or a spec in the pull request waits for the product owner. Copy `examples/workflows/auto-accept-status.yml` with it. Without that workflow, an approval does not accept the file, and only `npx github:next-friday/friday-plugin accept` does.
-  Leave **Dismiss stale pull request approvals when new commits are pushed** off, because the accept commit would dismiss the approval that made it.
+- Use `npx github:next-friday/friday-plugin` for `doctor`, `accept plan`, and `grant`.

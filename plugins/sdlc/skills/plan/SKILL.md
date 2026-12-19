@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Drafts plan.md from the accepted spec or intent and stops for the engineer to accept it before any code.
+description: Drafts plan.md from the merged spec or intent and stops for the engineer to accept it before any code.
 argument-hint: "[<slug>]"
 disable-model-invocation: true
 ---
@@ -29,8 +29,9 @@ Use the present tense.
 Name the actor.
 Keep the headings below in this order.
 The hook rewrites the file to the headings below, in English.
-When `spec.md` exists, the hook blocks the write until `spec.md` is accepted.
-When only `intent.md` exists, the hook blocks the write until `intent.md` is accepted.
+When `spec.md` exists, the hook blocks the write until `spec.md` is on the default branch.
+When only `intent.md` exists, the hook blocks the write until `intent.md` is on the default branch.
+The product owner accepts each of those files by merging its pull request.
 The hook blocks the write when Files that change, Order of work, Risks, or Proof has no answer.
 The hook blocks the write when Proof has no `Command:` line or no `Pass shows:` line.
 
@@ -60,9 +61,10 @@ When the intent title has a record ID, copy it into the plan title.
 
 1. Read `spec.md` when it exists, or else `intent.md` when it exists.
    When neither file exists, stop and name `/sdlc:intent`.
-   When that file's status is `accepted`, continue.
-   On any other status, stop.
-   Name `/sdlc:spec` or `/sdlc:intent` and the missing acceptance.
+   Run `git fetch origin`, and check that the file is on the default branch with `git cat-file -e origin/HEAD:intent/<slug>/<file>`.
+   When the file is on the default branch, continue.
+   Otherwise, stop.
+   Name `/sdlc:spec` or `/sdlc:intent` and the open pull request of that file.
    Done when you can continue, or you have stopped and named that command.
 2. When `intent.md`, `CLAUDE.md`, or `AGENTS.md` exists, read each file.
    Done when you have read each file that exists.
@@ -98,7 +100,6 @@ When the intent title has a record ID, copy it into the plan title.
    - The line names the engineer.
    - The line names the tech lead or architect when the engineer required one.
 7. Stop.
-   Remind the engineer to close or merge any open draft pull request on `<slug>` holding `intent/<slug>/` files before running `/sdlc:build` (pushing `plan.md` first if merging into the default branch).
    Name `/sdlc:build` as the next command.
    This command ends before code.
    Done when you have named that command and no product code has changed.

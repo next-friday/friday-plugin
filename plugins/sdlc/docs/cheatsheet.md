@@ -45,22 +45,19 @@ Before running `/sdlc:build`, close or merge any open document draft pull reques
 
 ## Human acceptance cheatsheet
 
-The agent drafts artifacts. A person commits the acceptance line in GitHub web UI or a local terminal.
+The agent drafts artifacts. A person records each acceptance.
 Keep the acceptance line and commit header in English even when chatting in another language.
-If you commit the acceptance line in GitHub web UI, always run `git pull` locally before running the next `/sdlc:` command.
 
-| Artifact | Line to keep and edit | Commit message |
+| Artifact | How the person accepts it | Record |
 | --- | --- | --- |
-| `intent/<slug>/intent.md` | `Author: <originator>. Status: accepted by <name>.` (keep `Author:` prefix) | `docs(intent): accept <slug>` |
-| `intent/<slug>/spec.md` | `From: intent.md (<author>). Status: accepted by <name>.` (keep `From:` prefix) | `docs(spec): accept <slug>` |
-| `intent/<slug>/plan.md` | `Accepted by: <name> on <YYYY-MM-DD HH:MM>.` (at bottom of file) | `docs(plan): accept plan` |
+| `intent/<slug>/intent.md` | The product owner merges its pull request, or closes the pull request to reject it. | The merge or the closed review |
+| `intent/<slug>/spec.md` | The product owner merges its pull request, or closes the pull request to reject it. | The merge or the closed review |
+| `intent/<slug>/plan.md` | The engineer writes `Accepted by: <name> on <YYYY-MM-DD HH:MM>.` at the bottom of the file. | `docs(plan): accept plan` |
 
 To avoid manual editing mistakes, teams can use the TypeScript CLI (`bin/friday-sdlc.ts`) or the POSIX shell scripts under `plugins/sdlc/examples/`:
 
-- `npx github:next-friday/friday-plugin accept intent|spec|plan` and `grant ticket|release` run natively on macOS, Linux, and Windows PowerShell.
-- `workflows/auto-accept-status.yml` updates `intent.md` and `spec.md` automatically on GitHub when a reviewer clicks **Approve** on the pull request.
-- `workflows/artifact-status.yml` runs the `artifact-status` check. The check fails on a ready pull request while `intent.md` says `draft` or `spec.md` says `ready for product owner review`. Make it a required check so nobody merges an artifact before the product owner decides.
-- `scripts/sdlc-accept.sh` accepts `intent`, `spec`, or `plan` with one POSIX shell command, preserves prefixes, bumps timestamps on re-accept, and commits only the target artifact.
+- `npx github:next-friday/friday-plugin accept plan` and `grant ticket|release` run natively on macOS, Linux, and Windows PowerShell.
+- `scripts/sdlc-accept.sh` accepts `plan` with one POSIX shell command, preserves prefixes, bumps timestamps on re-accept, and commits only the target artifact.
 - `scripts/sdlc-grant.sh` writes short-lived, branch-scoped `CHANGE_TICKET` and SHA-scoped `RELEASE_APPROVAL` grants to `.git/sdlc-grant.json` so you never need to restart your editor during an incident.
 
 ## Top 8 hook blocks and fixes

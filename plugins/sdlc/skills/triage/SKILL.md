@@ -93,7 +93,7 @@ Run only a runbook that `approved_runbooks` lists.
    Write the corrections the product owner states.
    Commit `intent.md` after that review with the header `docs(intent): add <slug>`.
    Push the branch `<slug>`. When no open pull request exists for that branch, open a draft pull request for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
-   When the product owner accepts the file, the product owner writes `Status: accepted by <product owner>.` and commits it with the header `docs(intent): accept <slug>`. This command never writes that line.
+   The product owner accepts the file by merging the pull request, or rejects it by closing the pull request. This command never approves, merges, or closes that pull request.
    Done when `intent.md` holds the decision, is committed after the product owner's review, and has a pushed branch with a pull request.
 5. On a dismissal, propose the band change in `bands.yaml` that the reason implies, for the service owner to accept.
    Put the dismissal reason in a `rationale:` key on that change.

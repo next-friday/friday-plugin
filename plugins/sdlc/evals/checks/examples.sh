@@ -85,54 +85,10 @@ set -e
 [ "$rc" -ne 0 ] || fail "scripts/metrics-report.sh accepted a non-numeric threshold"
 grep -F "eval_pass_rate_below_threshold" "$MR_DIR/out.md" > /dev/null || fail "scripts/metrics-report.sh Markdown missing drift alert"
 
-AA_YML="$ROOT/examples/workflows/auto-accept-status.yml"
-[ -f "$AA_YML" ] || fail "Missing workflows/auto-accept-status.yml"
-grep -F "pull_request_review:" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing pull_request_review trigger"
-grep -F "github.event.review.state == 'approved'" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing approved guard"
-grep -F "review.user.login != github.event.pull_request.user.login" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing non-author guard"
-grep -F "author_association" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml missing author_association guard"
-grep -F "gh workflow run artifact-status.yml" "$AA_YML" > /dev/null || fail "workflows/auto-accept-status.yml does not rerun artifact-status after the accept commit"
-
 for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml"; do
   [ -f "$cr" ] || continue
   grep -Eq '^      id-token: write$' "$cr" || fail "$cr does not grant id-token: write, so claude-code-action cannot fetch its GitHub App token"
 done
-
-AS_YML="$ROOT/examples/workflows/artifact-status.yml"
-[ -f "$AS_YML" ] || fail "Missing workflows/artifact-status.yml"
-grep -F "github.event.pull_request.draft != true" "$AS_YML" > /dev/null || fail "workflows/artifact-status.yml fails on a draft pull request"
-AS_DIR="$TMP/artifact-status"
-AS_SH="$TMP/artifact-status.sh"
-awk 'f { sub(/^          /, ""); print } /^        run: [|]$/ { f = 1 }' "$AS_YML" > "$AS_SH"
-git init -q -b main "$AS_DIR"
-git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "chore(repo): init"
-git -C "$AS_DIR" update-ref refs/remotes/origin/main HEAD
-mkdir -p "$AS_DIR/intent/pay"
-printf '# Intent: pay\nAuthor: Ada. Status: draft.\n' > "$AS_DIR/intent/pay/intent.md"
-git -C "$AS_DIR" add -A
-git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(intent): add pay"
-set +e
-(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH") > /dev/null 2>&1
-as_rc=$?
-set -e
-[ "$as_rc" -eq 1 ] || fail "workflows/artifact-status.yml passed a draft intent.md"
-printf '# Intent: pay\nAuthor: Ada. Status: accepted by Bo.\n' > "$AS_DIR/intent/pay/intent.md"
-printf '# Spec: pay\nFrom: intent.md (Ada). Status: ready for product owner review.\n' > "$AS_DIR/intent/pay/spec.md"
-git -C "$AS_DIR" add -A
-git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(intent): accept pay"
-set +e
-as_out=$(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH" 2>&1)
-as_rc=$?
-set -e
-[ "$as_rc" -eq 1 ] || fail "workflows/artifact-status.yml passed a spec.md that waits for review"
-printf '%s' "$as_out" | grep -F "approves" > /dev/null && fail "workflows/artifact-status.yml offers an approval without auto-accept-status.yml"
-mkdir -p "$AS_DIR/.github/workflows" && touch "$AS_DIR/.github/workflows/auto-accept-status.yml"
-(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH" 2>&1 || true) | grep -F "who is not the pull request author approves" > /dev/null || fail "workflows/artifact-status.yml does not offer an approval with auto-accept-status.yml"
-rm -r "$AS_DIR/.github"
-printf '# Spec: pay\nFrom: intent.md (Ada). Status: accepted by Bo.\n' > "$AS_DIR/intent/pay/spec.md"
-git -C "$AS_DIR" add -A
-git -C "$AS_DIR" -c user.name=t -c user.email=t@t commit -q -m "docs(spec): accept pay"
-(cd "$AS_DIR" && BASE_REF=main bash "$AS_SH") > /dev/null 2>&1 || fail "workflows/artifact-status.yml failed on an accepted intent and spec"
 
 for wf in "$ROOT"/examples/workflows/*.yml "$ROOT"/../../.github/workflows/*.yml; do
   [ -f "$wf" ] || continue
@@ -157,16 +113,19 @@ printf '# Spec: pay\nFrom: intent.md (Ada). Status: ready for product owner revi
 printf '%s' "$GOOD_PLAN" > "$AC_DIR/intent/pay/plan.md"
 git -C "$AC_DIR" add -A && git -C "$AC_DIR" commit -q -m "docs(plan): seed artifacts"
 set +e
-(cd "$AC_DIR" && CLAUDECODE=1 sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push intent) > /dev/null 2>&1
+(cd "$AC_DIR" && CLAUDECODE=1 sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push plan) > /dev/null 2>&1
 rc=$?
 set -e
 [ "$rc" -eq 2 ] || fail "scripts/sdlc-accept.sh allowed running inside CLAUDECODE (exit $rc)"
-(cd "$AC_DIR" && SDLC_APPROVER="PM Bob" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push intent) > /dev/null
-grep -F "Author: Ada. Status: accepted by PM Bob." "$AC_DIR/intent/pay/intent.md" > /dev/null || fail "scripts/sdlc-accept.sh corrupted intent.md prefix or status"
-[ "$(git -C "$AC_DIR" log -1 --format=%s)" = "docs(intent): accept pay" ] || fail "scripts/sdlc-accept.sh wrote wrong intent commit header"
-(cd "$AC_DIR" && SDLC_APPROVER="PM Bob" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push spec "Lead Eve") > /dev/null
-grep -F "From: intent.md (Ada). Status: accepted by PM Bob and Lead Eve." "$AC_DIR/intent/pay/spec.md" > /dev/null || fail "scripts/sdlc-accept.sh corrupted spec.md prefix or status"
-[ "$(git -C "$AC_DIR" log -1 --format=%s)" = "docs(spec): accept pay" ] || fail "scripts/sdlc-accept.sh wrote wrong spec commit header"
+for ac_kind in intent spec; do
+  set +e
+  ac_out=$(cd "$AC_DIR" && SDLC_APPROVER="PM Bob" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push "$ac_kind" 2>&1)
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || fail "scripts/sdlc-accept.sh accepted $ac_kind.md, which the product owner accepts by a merge"
+  printf '%s' "$ac_out" | grep -F "by merging its pull request" > /dev/null || fail "scripts/sdlc-accept.sh does not name the merge for $ac_kind.md"
+done
+git -C "$AC_DIR" diff --quiet || fail "scripts/sdlc-accept.sh changed a file while refusing intent or spec"
 printf 'edited\n' > "$AC_DIR/test/app.test.js"
 git -C "$AC_DIR" add test/app.test.js
 (cd "$AC_DIR" && SDLC_APPROVER="Eng Mia" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push plan) > /dev/null
@@ -176,14 +135,6 @@ git -C "$AC_DIR" diff --cached --name-only | grep -F "test/app.test.js" > /dev/n
 (cd "$AC_DIR" && SDLC_APPROVER="Eng Mia" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push plan) > /dev/null
 ts2=$(grep '^Accepted by:' "$AC_DIR/intent/pay/plan.md")
 [ "$ts1" != "$ts2" ] || fail "scripts/sdlc-accept.sh did not bump timestamp on same-minute re-accept"
-
-mkdir -p "$AC_DIR/nested/sub"
-printf '# Intent: pay\nAuthor: Ada. Status: closed by PM Bob.\n' > "$AC_DIR/intent/pay/intent.md"
-set +e
-(cd "$AC_DIR/nested/sub" && SDLC_APPROVER="PM Bob" sh "$ROOT/examples/scripts/sdlc-accept.sh" --no-push intent) > /dev/null 2>&1
-rc=$?
-set -e
-[ "$rc" -ne 0 ] || fail "scripts/sdlc-accept.sh overwrote a closed intent"
 
 for ph_name in 'TBD' 'todo: fix' 'N/A' 'none' 'xxx' '<name>'; do
   set +e
@@ -561,30 +512,22 @@ if command -v node > /dev/null 2>&1; then
   [ -f "$CLI_TMP/.cursor/skills/doubt/SKILL.md" ] || fail "friday-sdlc.ts init did not install doubt skill for cursor"
   [ -f "$CLI_TMP/.cursor/skills/build/scripts/visual-diff.ts" ] || fail "friday-sdlc.ts init did not copy visual-diff.ts"
   [ -f "$CLI_TMP/.github/skills/intent/SKILL.md" ] || fail "friday-sdlc.ts init did not install intent skill for copilot"
-  [ -f "$CLI_TMP/.github/workflows/auto-accept-status.yml" ] || fail "friday-sdlc.ts init --workflows did not copy auto-accept-status.yml"
-  [ -f "$CLI_TMP/.github/workflows/artifact-status.yml" ] || fail "friday-sdlc.ts init --workflows did not copy artifact-status.yml"
+  [ -f "$CLI_TMP/.github/workflows/metrics-report.yml" ] || fail "friday-sdlc.ts init --workflows did not copy metrics-report.yml"
   [ -f "$CLI_TMP/sdlc.yml" ] || fail "friday-sdlc.ts init did not create sdlc.yml"
-  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 12 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
-  mkdir -p "$CLI_TMP/.github" && printf '* @ada\n' > "$CLI_TMP/.github/CODEOWNERS"
-  mv "$CLI_TMP/.github/workflows/auto-accept-status.yml" "$TMP/auto-accept-status.yml"
-  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '(.warnings | index("two code owners")) and (.warnings | index("auto-accept-status.yml"))' > /dev/null || fail "friday-sdlc.ts doctor missed a sole code owner or a missing auto-accept-status.yml"
-  doc_out=$(node "$CLI_TS" doctor --dir "$CLI_TMP")
-  printf '%s' "$doc_out" | grep -E "Run /sdlc:install to create [^.]*two code owners" > /dev/null && fail "friday-sdlc.ts doctor sends a sole code owner to /sdlc:install"
-  printf '%s' "$doc_out" | grep -F "Name a second code owner in CODEOWNERS" > /dev/null || fail "friday-sdlc.ts doctor does not name the fix for a sole code owner"
-  printf '* @ada @bo\n' > "$CLI_TMP/.github/CODEOWNERS"
-  node "$CLI_TS" doctor --dir "$CLI_TMP" | grep -F "Name a second code owner" > /dev/null && fail "friday-sdlc.ts doctor names the code owner fix with two code owners"
-  mv "$TMP/auto-accept-status.yml" "$CLI_TMP/.github/workflows/auto-accept-status.yml"
-  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '(.warnings | index("two code owners") | not) and (.warnings | index("auto-accept-status.yml") | not)' > /dev/null || fail "friday-sdlc.ts doctor warned on two code owners and auto-accept-status.yml"
+  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 10 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
   mkdir -p "$CLI_TMP/intent/pay"
   printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\nX.\n' > "$CLI_TMP/intent/pay/intent.md"
   git -C "$CLI_TMP" add -A && git -C "$CLI_TMP" commit -q -m "docs(intent): add pay"
   set +e
-  CLAUDECODE=1 node "$CLI_TS" accept intent --no-push --dir "$CLI_TMP" > /dev/null 2>&1
+  CLAUDECODE=1 node "$CLI_TS" accept plan --no-push --dir "$CLI_TMP" > /dev/null 2>&1
   cli_refuse=$?
+  cli_merge_out=$(SDLC_APPROVER="PM Bob" node "$CLI_TS" accept intent --no-push --dir "$CLI_TMP" 2>&1)
+  cli_merge=$?
   set -e
   [ "$cli_refuse" -eq 2 ] || fail "friday-sdlc.ts accept ran inside CLAUDECODE"
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept intent --no-push --dir "$CLI_TMP" > /dev/null
-  grep -F "Author: Ada. Status: accepted by PM Bob." "$CLI_TMP/intent/pay/intent.md" > /dev/null || fail "friday-sdlc.ts accept did not update intent.md"
+  [ "$cli_merge" -eq 1 ] || fail "friday-sdlc.ts accept intent wrote a status line in place of the merge"
+  printf '%s' "$cli_merge_out" | grep -F "by merging its pull request" > /dev/null || fail "friday-sdlc.ts accept intent does not name the merge"
+  grep -F "Author: Ada. Status: draft." "$CLI_TMP/intent/pay/intent.md" > /dev/null || fail "friday-sdlc.ts accept intent changed intent.md"
   node "$CLI_TS" grant ticket CHG-777 10 --dir "$CLI_TMP" > /dev/null
   node "$CLI_TS" grant status --dir "$CLI_TMP" | jq -e '.change_ticket.id == "CHG-777" and .change_ticket.branch == "pay"' > /dev/null || fail "friday-sdlc.ts grant ticket failed"
   mkdir -p "$CLI_TMP/.claude" "$CLI_TMP/migrations"
@@ -607,14 +550,14 @@ if command -v node > /dev/null 2>&1; then
   CLI_SLUG="$TMP/cli-slug"
   mkdir -p "$CLI_SLUG/intent/Pay.v2"
   git init -q -b Pay.v2 "$CLI_SLUG"
-  printf '# Intent: pay\nAuthor: Ada. Status: draft.\n' > "$CLI_SLUG/intent/Pay.v2/intent.md"
-  git -C "$CLI_SLUG" add -A && git -C "$CLI_SLUG" commit -q -m "docs(intent): add pay"
+  printf '# Plan: pay\n' > "$CLI_SLUG/intent/Pay.v2/plan.md"
+  git -C "$CLI_SLUG" add -A && git -C "$CLI_SLUG" commit -q -m "docs(plan): add pay"
   set +e
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept intent --no-push --dir "$CLI_SLUG" > /dev/null 2>&1
+  SDLC_APPROVER="Eng Mia" node "$CLI_TS" accept plan --no-push --dir "$CLI_SLUG" > /dev/null 2>&1
   cli_slug_rc=$?
   set -e
   [ "$cli_slug_rc" -eq 1 ] || fail "friday-sdlc.ts accept took a branch that is not a lowercase hyphen slug"
-  grep -F "Status: draft." "$CLI_SLUG/intent/Pay.v2/intent.md" > /dev/null || fail "friday-sdlc.ts accept changed the file of a refused slug"
+  grep -F "Accepted by:" "$CLI_SLUG/intent/Pay.v2/plan.md" > /dev/null && fail "friday-sdlc.ts accept changed the file of a refused slug"
 
   CLI_PKG="$TMP/cli-pkg"
   mkdir -p "$CLI_PKG/bin" "$CLI_PKG/plugins/sdlc/.claude-plugin" "$CLI_PKG/plugins/sdlc/skills/demo"
@@ -629,27 +572,6 @@ if command -v node > /dev/null 2>&1; then
   [ -f "$CLI_DS/.claude/skills/demo/SKILL.md" ] || fail "friday-sdlc.ts init did not copy the demo skill"
   [ ! -e "$CLI_DS/.claude/skills/demo/.DS_Store" ] || fail "friday-sdlc.ts init copied .DS_Store"
 
-  CLI_SP="$TMP/cli-spec"
-  mkdir -p "$CLI_SP/intent/pay"
-  git init -q -b pay "$CLI_SP"
-  printf '# Spec: pay\nFrom: intent.md (Ada). Status: closed.\n' > "$CLI_SP/intent/pay/spec.md"
-  git -C "$CLI_SP" add -A && git -C "$CLI_SP" commit -q -m "docs(spec): add pay"
-  set +e
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept spec --no-push --dir "$CLI_SP" > /dev/null 2>&1
-  cli_closed_rc=$?
-  set -e
-  [ "$cli_closed_rc" -eq 1 ] || fail "friday-sdlc.ts accept reopened a closed spec"
-  printf '# Spec: pay\nfrom: intent.md (Ada). status: closed.\n' > "$CLI_SP/intent/pay/spec.md"
-  git -C "$CLI_SP" commit -q -am "docs(spec): lower"
-  set +e
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept spec --no-push --dir "$CLI_SP" > /dev/null 2>&1
-  cli_closed_lc=$?
-  set -e
-  [ "$cli_closed_lc" -eq 1 ] || fail "friday-sdlc.ts accept reopened a closed spec with a lowercase status line"
-  printf '# Spec: pay\nFrom: intent.md (Ada). Status: ready for product owner review.\n' > "$CLI_SP/intent/pay/spec.md"
-  git -C "$CLI_SP" commit -q -am "docs(spec): ready"
-  SDLC_APPROVER="PM Bob" node "$CLI_TS" accept spec --no-push --dir "$CLI_SP" > /dev/null || fail "friday-sdlc.ts accept refused a ready spec"
-  grep -F "Status: accepted by PM Bob." "$CLI_SP/intent/pay/spec.md" > /dev/null || fail "friday-sdlc.ts accept did not update spec.md"
   if [ -f "$ROOT/../../dist/bin/friday-sdlc.js" ]; then
     node "$ROOT/../../dist/bin/friday-sdlc.js" --help > /dev/null || fail "dist/bin/friday-sdlc.js --help failed"
     [ "$(node "$ROOT/../../dist/bin/friday-sdlc.js" --version)" = "$EXPECTED_VER" ] || fail "dist/bin/friday-sdlc.js --version mismatch"

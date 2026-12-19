@@ -32,7 +32,6 @@ The agent states the mode in its first reply.
    | `.claude/skills/<name>/SKILL.md` | at least one exists | policy owner | `/sdlc:policy` | routes |
    | `.github/workflows/agent-evals.yml` | the file exists | team that owns the configuration | `/sdlc:evals` | routes |
    | `.github/workflows/pr-review-action.yml` or `review-check-tally.yml` | automated pull request review workflow exists (optional) | tech lead | `examples/workflows/` | reports status |
-   | `.github/workflows/auto-accept-status.yml` | pull request approval auto-accept workflow exists (optional) | repo admin | `examples/workflows/` | reports status |
    | `.claude/rules/sdlc/` | each file in `references/rules/` of this skill folder exists there | code owner approves | `/sdlc:install` | writes in `setup` |
    | `.github/PULL_REQUEST_TEMPLATE.md` | the file exists | code owner | none | writes it into the setup pull request |
    | `intent/` | the folder exists | product owner | `/sdlc:intent` | routes |

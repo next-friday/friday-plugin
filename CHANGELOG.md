@@ -4,6 +4,20 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.15] - 2026-12-19
+
+### Changed
+
+- The product owner accepts `intent.md` and `spec.md` by merging their pull request, and rejects them by closing it, as the playbook records the decision "as the merge or the closing review" (Stage 1, page 13). The status line keeps `Status: draft.` or `Status: ready for product owner review.`.
+- The write hooks of both engines let `spec.md` start only when `intent.md` is on the default branch, and `plan.md` only when `spec.md`, or `intent.md` for the fast track, is on it. The block names the default branch and the merge.
+- `/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:help`, and `/sdlc:triage` send the product owner to the merge, start the next file on a branch from the default branch, and never edit the status line.
+- `examples/workflows/agent-ci-workflow.yml` drafts the spec on the merge of the intent pull request without a status line check.
+
+### Removed
+
+- `examples/workflows/artifact-status.yml` and `examples/workflows/auto-accept-status.yml`. The first blocked the merge that the playbook names as the acceptance. `init --workflows` and `doctor` no longer copy or check them, and `doctor` no longer warns about a sole code owner.
+- `accept intent` and `accept spec` from `friday-sdlc` and `examples/scripts/sdlc-accept.sh`. Both name the merge and exit 1. `accept plan` stays, because the engineer accepts the plan in plan mode (Stage 3, page 20).
+
 ## [1.0.14] - 2026-12-19
 
 ### Changed

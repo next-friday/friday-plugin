@@ -210,7 +210,7 @@ function cmdInit(argv: string[]): number {
   }
   writeIfMissing(path.join(targetDir, 'sdlc.yml'), STARTER_SDLC_YML, force, stats);
   if (flags.workflows) {
-    for (const wfName of ['auto-accept-status.yml', 'artifact-status.yml', 'metrics-report.yml']) {
+    for (const wfName of ['metrics-report.yml']) {
       const wfSrc = path.join(PLUGIN_ROOT, 'examples', 'workflows', wfName);
       if (fs.existsSync(wfSrc)) {
         writeIfMissing(path.join(targetDir, '.github', 'workflows', wfName), fs.readFileSync(wfSrc, 'utf8'), force, stats);
@@ -250,13 +250,6 @@ function isPlaceholderName(name: string): boolean {
   return (exact !== '' && new RegExp(exact, 'i').test(text)) || (accepted !== '' && new RegExp(`^(${accepted})$`, 'i').test(text));
 }
 
-function codeOwnersCanApprove(repoRoot: string): boolean {
-  const file = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'].map((rel) => path.join(repoRoot, rel)).find((f) => fs.existsSync(f));
-  if (!file) return true;
-  const owners = new Set(fs.readFileSync(file, 'utf8').split('\n').filter((l) => !/^\s*(#|$)/.test(l)).flatMap((l) => l.trim().split(/\s+/).slice(1)));
-  return owners.size >= 2 || [...owners].some((o) => o.includes('/'));
-}
-
 function cmdDoctor(argv: string[]): number {
   const { flags } = parseArgs(argv);
   const targetDir = path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd());
@@ -285,9 +278,7 @@ function cmdDoctor(argv: string[]): number {
     { name: 'REVIEW.md', ok: exists('REVIEW.md'), required: false, detail: 'review rubric' },
     { name: 'bands.yaml', ok: exists('bands.yaml'), required: false, detail: 'control bands and approved runbooks' },
     { name: '.claude/protected-paths', ok: exists('.claude/protected-paths'), required: false, detail: 'protected and ticketed globs' },
-    { name: '.github/CODEOWNERS', ok: exists('.github/CODEOWNERS') || exists('CODEOWNERS'), required: false, detail: 'code owner review routing' },
-    { name: 'auto-accept-status.yml', ok: !exists('.github/workflows/artifact-status.yml') || exists('.github/workflows/auto-accept-status.yml'), required: false, detail: 'artifact-status.yml needs it, or an approval never accepts an intent or spec and only the accept command does' },
-    { name: 'two code owners', ok: codeOwnersCanApprove(repoRoot), required: false, detail: 'GitHub does not let an author approve their own pull request, so a sole code owner accepts their own intent or spec only with the accept command' }
+    { name: '.github/CODEOWNERS', ok: exists('.github/CODEOWNERS') || exists('CODEOWNERS'), required: false, detail: 'code owner review routing' }
   ];
   const warnings = checks.filter((c) => !c.ok && !c.required);
   const passed = checks.filter((c) => c.ok).length;
@@ -300,10 +291,7 @@ function cmdDoctor(argv: string[]): number {
     }
     process.stdout.write(`Score: ${passed}/${checks.length}\n`);
     if (warnings.length > 0) {
-      const installable = warnings.filter((c) => c.name !== 'two code owners');
-      const install = installable.length > 0 ? ` Run /sdlc:install to create ${installable.map((c) => c.name).join(', ')}.` : '';
-      const owners = installable.length < warnings.length ? ' /sdlc:install does not add a code owner. Name a second code owner in CODEOWNERS, or accept each intent and spec with npx github:next-friday/friday-plugin accept.' : '';
-      process.stdout.write(`Warnings (${warnings.length}): ${warnings.map((c) => c.name).join(', ')}.${install}${owners} These warnings do not change the exit code.\n`);
+      process.stdout.write(`Warnings (${warnings.length}): ${warnings.map((c) => c.name).join(', ')}. Run /sdlc:install to create them. These warnings do not change the exit code.\n`);
     }
   }
   return checks.every((c) => c.ok || !c.required) ? 0 : 1;
@@ -328,20 +316,17 @@ function parseUtcMinute(stamp: string): number {
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
 }
 
-function buildAcceptHeader(kind: string, slug: string): string {
-  if (kind === 'plan') return 'docs(plan): accept plan';
-  const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9._-]/g, '-').replace(/[.-]+$/, '');
-  const maxSlug = Math.max(4, 50 - 'accept '.length);
-  return `docs(${kind}): accept ${cleanSlug.slice(0, maxSlug).replace(/[.-]+$/, '') || kind}`;
-}
-
 function cmdAccept(argv: string[]): number {
   if (refuseClaudeSession('accept')) return 2;
   const { flags, pos } = parseArgs(argv);
   const kind = pos[0];
   const second = (pos[1] || '').trim();
-  if (kind !== 'intent' && kind !== 'spec' && kind !== 'plan') {
-    process.stderr.write('Usage: friday-sdlc accept <intent|spec|plan> [second-approver] [--no-push] [--dir <path>]\n');
+  if (kind === 'intent' || kind === 'spec') {
+    process.stderr.write(`The product owner accepts ${kind}.md by merging its pull request, so accept takes only plan.\n`);
+    return 1;
+  }
+  if (kind !== 'plan') {
+    process.stderr.write('Usage: friday-sdlc accept plan [second-approver] [--no-push] [--dir <path>]\n');
     return 1;
   }
   const cwd = path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd());
@@ -394,35 +379,20 @@ function cmdAccept(argv: string[]): number {
   const approver = second ? `${who} and ${second}` : who;
   const origText = fs.readFileSync(target, 'utf8');
   let text = origText;
-  if (kind === 'intent' || kind === 'spec') {
-    const prefix = kind === 'intent' ? 'Author:' : 'From:';
-    const statusLine = (text.match(new RegExp(`^${prefix}.*$`, 'im')) || [''])[0];
-    if (/\bStatus:\s*closed\b/i.test(statusLine)) {
-      process.stderr.write(`Refused: ${rel} has Status: closed.\n`);
-      return 1;
+  const prevMatch = text.match(/^Accepted by:.*on\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})\./m);
+  let nowMs = Date.now();
+  if (prevMatch) {
+    const prevMs = parseUtcMinute(prevMatch[1]);
+    if (Number.isFinite(prevMs) && Math.floor(nowMs / 60_000) <= Math.floor(prevMs / 60_000)) {
+      nowMs = prevMs + 60_000;
     }
-    const re = new RegExp(`^(${prefix}[^\\r\\n]*?\\bStatus:\\s*)[^\\r\\n]*$`, 'im');
-    if (!re.test(text)) {
-      process.stderr.write(`Could not find ${prefix} ... Status: line in ${rel}.\n`);
-      return 1;
-    }
-    text = text.replace(re, (_m, p1: string) => `${p1}accepted by ${approver}.`);
+  }
+  const stamp = formatUtcMinute(new Date(nowMs));
+  const line = `Accepted by: ${approver} on ${stamp}.`;
+  if (/^Accepted by:/m.test(text)) {
+    text = text.replace(/^Accepted by:[^\r\n]*$/m, () => line);
   } else {
-    const prevMatch = text.match(/^Accepted by:.*on\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})\./m);
-    let nowMs = Date.now();
-    if (prevMatch) {
-      const prevMs = parseUtcMinute(prevMatch[1]);
-      if (Number.isFinite(prevMs) && Math.floor(nowMs / 60_000) <= Math.floor(prevMs / 60_000)) {
-        nowMs = prevMs + 60_000;
-      }
-    }
-    const stamp = formatUtcMinute(new Date(nowMs));
-    const line = `Accepted by: ${approver} on ${stamp}.`;
-    if (/^Accepted by:/m.test(text)) {
-      text = text.replace(/^Accepted by:[^\r\n]*$/m, () => line);
-    } else {
-      text = `${text.replace(/\s*$/, '')}\n\n${line}\n`;
-    }
+    text = `${text.replace(/\s*$/, '')}\n\n${line}\n`;
   }
   fs.writeFileSync(target, text, 'utf8');
   const rollbackAccept = (): void => {
@@ -435,7 +405,7 @@ function cmdAccept(argv: string[]): number {
     process.stderr.write(`${addRes.stderr}\n`);
     return 1;
   }
-  const header = buildAcceptHeader(kind, slug);
+  const header = 'docs(plan): accept plan';
   const commitRes = runCmd('git', ['commit', '-m', header, '--', rel], top);
   if (!commitRes.ok) {
     rollbackAccept();
@@ -448,8 +418,7 @@ function cmdAccept(argv: string[]): number {
       process.stderr.write(`${pushRes.stderr || pushRes.stdout}\n`);
       process.stderr.write(`The accept commit exists locally in ${top} but is not pushed.\n`);
       process.stderr.write(`Retry the push: git -C "${top}" push -u origin ${slug}\n`);
-      const undoNote = kind === 'plan' ? `remove the Accepted by: line from ${rel}` : `set the Status: line in ${rel} back to its earlier value`;
-      process.stderr.write(`Undo the commit: git -C "${top}" reset --soft HEAD~1 && git -C "${top}" restore --staged -- ${rel}, then ${undoNote}\n`);
+      process.stderr.write(`Undo the commit: git -C "${top}" reset --soft HEAD~1 && git -C "${top}" restore --staged -- ${rel}, then remove the Accepted by: line from ${rel}\n`);
       return 1;
     }
   }
@@ -864,7 +833,7 @@ if (!sub || sub === '--help' || sub === '-h' || flagArgs.includes('--help') || f
     'Commands:',
     '  init        [--ide claude|cursor|windsurf|codex|copilot|all] [--dir <path>] [--workflows] [--force] [--json]',
     '  doctor      [--dir <path>] [--json]',
-    '  accept      <intent|spec|plan> [second-approver] [--no-push] [--dir <path>]',
+    '  accept      plan [second-approver] [--no-push] [--dir <path>]',
     '  grant       <ticket <id> [min] | release [sha] [min] | revoke [ticket|release] | status> [--dir <path>]',
     '  bump        <patch|minor|major|X.Y.Z> [--dir <path>] [--dry-run]',
     '  verify-bump [--base <ref>] [--dir <path>]',
