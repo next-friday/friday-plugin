@@ -63,12 +63,19 @@ const STARTER_SDLC_YML = [
   'deploy:',
   '  dev:',
   '    method: manual',
-  '    command: echo "replace with dev deploy command"',
+  '    command: <dev deploy command>',
   '    gate: engineer',
   '  prod:',
   '    method: ci',
   '    workflow: .github/workflows/promote.yml',
   '    gate: release manager',
+  'roles:',
+  '  product_owner:',
+  '  engineer:',
+  '  tech_lead:',
+  '  policy_owner:',
+  '  service_owner:',
+  '  release_manager:',
   ''
 ].join('\n');
 
@@ -179,9 +186,9 @@ function perlVersionAtLeast514(cwd: string): { ok: boolean; detail: string } {
 function cmdInit(argv: string[]): number {
   const { flags } = parseArgs(argv);
   const targetDir = path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd());
-  const rawIde = flags.ide === undefined ? 'claude' : String(flags.ide).toLowerCase();
-  const ides = rawIde === 'all' ? Object.keys(IDE_SKILL_DIRS) : rawIde.split(',').map((s) => s.trim()).filter(Boolean);
-  if (ides.length === 0) {
+  const rawIde = flags.ide === undefined ? '' : String(flags.ide).toLowerCase();
+  const ides = rawIde === 'all' ? Object.keys(IDE_SKILL_DIRS).filter((k) => k !== 'claude') : rawIde.split(',').map((s) => s.trim()).filter(Boolean);
+  if (flags.ide !== undefined && ides.length === 0) {
     process.stderr.write('Missing --ide value. Use: claude, cursor, windsurf, codex, copilot, or all.\n');
     return 1;
   }
@@ -256,7 +263,7 @@ function cmdDoctor(argv: string[]): number {
   const topRes = runCmd('git', ['rev-parse', '--show-toplevel'], targetDir);
   const repoRoot = topRes.ok ? topRes.stdout : targetDir;
   const gitVer = runCmd('git', ['--version'], targetDir);
-  const ghVer = runCmd('gh', ['--version'], targetDir);
+  const ghVer = runCmd('gh', ['auth', 'status'], targetDir);
   const jqVer = runCmd('jq', ['--version'], targetDir);
   const bashVer = runCmd('bash', ['--version'], targetDir);
   const perlInfo = perlVersionAtLeast514(targetDir);
@@ -272,7 +279,7 @@ function cmdDoctor(argv: string[]): number {
     { name: 'node >= 22.18', ok: nodeOk, required: true, detail: `v${process.versions.node}` },
     { name: 'git', ok: gitVer.ok, required: true, detail: gitVer.stdout || 'missing' },
     { name: 'hook runtime', ok: hookRuntimeOk, required: true, detail: runtimeDetail },
-    { name: 'gh', ok: ghVer.ok, required: false, detail: ghVer.ok ? 'installed' : 'missing; the deploy, pull request and release steps use it' },
+    { name: 'gh', ok: ghVer.ok, required: false, detail: ghVer.ok ? 'signed in' : 'missing or not signed in (gh auth login); the deploy, pull request and release steps use it' },
     { name: 'sdlc.yml', ok: exists('sdlc.yml'), required: false, detail: 'deploy path declaration; with SDLC_HOOK_SCOPE=repo, the workflow hooks stay inactive without it, intent/, incidents/ and .claude/protected-paths' },
     { name: 'CLAUDE.md or AGENTS.md', ok: exists('CLAUDE.md') || exists('AGENTS.md'), required: false, detail: 'project guide; the Check command comes from it' },
     { name: 'REVIEW.md', ok: exists('REVIEW.md'), required: false, detail: 'review rubric' },

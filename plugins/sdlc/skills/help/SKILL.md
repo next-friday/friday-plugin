@@ -44,16 +44,16 @@ Put one fact in each sentence, use the present tense, and name the actor.
    | `HEAD` detached | Engineer runs `git switch <slug>` or `git switch -c <slug>`. |
    | `incidents/<branch>.md` uncommitted on disk, no `intent/<branch>/` | Engineer commits it: `git add incidents/<branch>.md && git commit -m "docs(incident): add lessons" && git push -u origin <branch>`. |
    | `incidents/<branch>.md` committed in `HEAD`, no `intent/<branch>/` | Incident branch: recommend `/sdlc:authorize` or the incident pull request. Keep off `/sdlc:intent`. |
-   | On default branch | Recommend `/sdlc:intent <problem>` (and `/sdlc:install` if `sdlc.yml` is missing during onboarding). |
+   | On default branch | Recommend `/sdlc:intent <idea>` (and `/sdlc:install` if `sdlc.yml` is missing during onboarding). |
    | On `<slug>`, neither `intent.md` nor `plan.md` exists (stream branches with `plan.md` skip this) | Recommend `/sdlc:intent`. Warn if branch contains `/` (must be flat lowercase-with-hyphens). |
    | The pull request of `intent.md` or `spec.md` is closed without a merge | Report that the product owner closed it, and recommend `git switch <default-branch>`. |
-   | `intent.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `intent.md` to accept it, or closes it to reject it. After the merge, run `git fetch origin && git switch -C <slug> origin/<default-branch>`. |
+   | `intent.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `intent.md` to accept it, or closes it to reject it. After the merge, the next command runs `git fetch origin && git switch -C <slug> origin/<default-branch>` itself. |
    | `intent.md` is on the default branch; `spec.md` and `plan.md` missing | Recommend `/sdlc:spec` (design or policy risk) or `/sdlc:plan` directly (fast track for small changes or scoped bugfixes). |
-   | `spec.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `spec.md` to accept it, or closes it to reject it. After the merge, run `git fetch origin && git switch -C <slug> origin/<default-branch>`. |
+   | `spec.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `spec.md` to accept it, or closes it to reject it. After the merge, the next command runs `git fetch origin && git switch -C <slug> origin/<default-branch>` itself. |
    | `spec.md` is on the default branch; `plan.md` missing | Recommend `/sdlc:plan`. |
-   | Committed `plan.md` has no `Accepted by:` line | Engineer appends `Accepted by: <name> on <YYYY-MM-DD HH:MM>.` at bottom of `intent/<slug>/plan.md` and runs `git add intent/<slug>/plan.md && git commit -m "docs(plan): accept plan" && git push -u origin <slug>`. |
+   | Committed `plan.md` has no `Accepted by:` line | Engineer runs `npx github:next-friday/friday-plugin accept plan` in their own terminal on `<slug>`. |
    | Code pull request (changes outside `intent/<slug>/`) is merged and no open pull request remains | When `deploy.prod.method` in `sdlc.yml` is `ci` or `platform`, recommend `git switch <default-branch> && git pull`. The merge starts the development deploy, and the agent checks it. Name `deploy.prod.workflow` and its `gate` as the production path, and name no `/sdlc:release` step. Otherwise recommend `/sdlc:release` (deploy flow) or `git switch <default-branch> && git pull` (four-command loop). |
-   | Committed `plan.md` accepted and no doc pull request blocks `<slug>` | Recommend `/sdlc:build` (or if a ready code pull request is open and `statusCheckRollup` passes, `/sdlc:review` or code owner approval on GitHub). |
+   | Committed `plan.md` accepted | Recommend `/sdlc:build` (or if a ready code pull request is open and `statusCheckRollup` passes, `/sdlc:review` or code owner approval on GitHub). |
 
    Done when one exact next step and human actor are selected from the table.
 

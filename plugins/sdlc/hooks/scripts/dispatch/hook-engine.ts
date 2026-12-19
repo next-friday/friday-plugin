@@ -2406,7 +2406,7 @@ export function runSessionStart(raw: string): number {
     } else if (fs.existsSync(path.join(top, 'incidents', `${branch}.md`))) {
       notes.push(`SDLC branch ${branch}: incidents/${branch}.md uncommitted on disk; commit before editing code`);
     } else {
-      notes.push(`SDLC repo on branch ${branch}: run /sdlc:intent <problem> to start a change or /sdlc:help for status`);
+      notes.push(`SDLC repo on branch ${branch}: run /sdlc:intent <idea> to start a change or /sdlc:help for status`);
     }
     const hasCheck = (text: string) => {
       const fence = { mark: '' };

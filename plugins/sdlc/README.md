@@ -31,7 +31,6 @@ A command can hold several decisions before it ends.
 The originator corrects the draft before the product owner decides.
 `/sdlc:spec` ends when the product owner accepts or closes the spec.
 Each policy owner decides on a concern in the spec.
-The product owner names when a technical lead must also accept.
 
 ## What an AI-native SDLC means here
 
@@ -76,8 +75,8 @@ Nine commands support the loop:
 | Command | Person who decides | Stage |
 | --- | --- | --- |
 | `/sdlc:intent` | Product owner, after the originator corrects the draft | Plan |
-| `/sdlc:spec` | Product owner, with each policy owner on a concern. The product owner says when a technical lead must also accept. | Design |
-| `/sdlc:plan` | Engineer. A tech lead or architect is named only when the engineer says one is required. | Build |
+| `/sdlc:spec` | Product owner, with each policy owner on a concern. | Design |
+| `/sdlc:plan` | Engineer. The tech lead in `roles:` also accepts a higher-risk change when that person is not the engineer. | Build |
 | `/sdlc:build` | Engineer, after that person accepts the plan | Build |
 | `/sdlc:project-guide` | Code owner | Build |
 | `/sdlc:policy` | Policy owner, and the tech lead when `REVIEW.md` changes | Build |
@@ -147,10 +146,14 @@ The agent makes the fix that Retry allows, then stops when a repeat block appear
 
 Product owner, engineer, code owner, and the other names in this file are roles, not people.
 One person can fill more than one role.
+`roles:` in `sdlc.yml` names the person in each role, and `/sdlc:install setup` writes it once.
+The commands read that map and never ask for a name it holds.
+When one person holds every role, the commands skip the questions that only pick a second approver.
 The agent never writes a decision that the person did not state in the chat.
 The merge of the pull request of an intent or a spec is the acceptance of the product owner.
 GitHub does not let the author of a pull request approve it.
-A one-person team needs a second reviewer, or a branch-protection setting from a repository admin that lets that person merge.
+A one-person team needs a second reviewer, or this ruleset setting.
+In the default-branch ruleset, keep **Require a pull request before merging** and the required status checks, and set **Required approvals** to 0. The checks still gate every merge, and that person merges their own pull request.
 
 ## Controls outside the plugin
 

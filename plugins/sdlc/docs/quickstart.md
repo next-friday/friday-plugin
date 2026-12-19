@@ -59,7 +59,7 @@ To keep personal scratch repositories unaffected, install with `--scope project`
 ## Before Step 1: two quick rules
 
 - **Start on `main`.** Do not pre-create a `feat/...` or `fix/...` branch. `/sdlc:intent` creates the flat `<slug>` branch `pay-status` so the branch name matches `intent/pay-status/`.
-- **Solo or small-team walkthrough.** One person can act as both product owner and engineer during this walkthrough by putting their own name on the acceptance lines. On a protected GitHub branch, a second reviewer still approves the pull request because GitHub forbids self-approval.
+- **Solo or small-team walkthrough.** One person can hold every role. `/sdlc:install setup` writes that person's handle into each role under `roles:` in `sdlc.yml`, so no command asks for a tech lead. GitHub forbids self-approval. In the default-branch ruleset, keep **Require a pull request before merging** and the required status checks, and set **Required approvals** to 0. The checks still gate every merge, and that person merges their own pull request.
 
 ## Walkthrough: add a payment status endpoint
 
@@ -75,9 +75,9 @@ In Claude Code on `main`, type:
 
 What happens next:
 
-- The agent asks you one question at a time about affected users, success criteria, constraints, and what is out of scope.
+- The agent reads what you wrote and asks one question at a time only for a missing fact: who is affected, what better looks like, and the limits.
 - Answer each question in plain language.
-- The agent creates branch `pay-status`, commits `intent/pay-status/intent.md` with `Status: draft.`, and opens a draft pull request for review.
+- The agent creates branch `pay-status`, commits `intent/pay-status/intent.md`, and opens a pull request for review.
 
 Accept the intent before moving on. The product owner accepts it by merging the pull request in GitHub, or rejects it by closing the pull request. The agent never approves, merges, or closes that pull request.
 
@@ -102,8 +102,8 @@ Switch back to Claude Code on branch `pay-status`, and type:
 What happens next:
 
 - The agent reads `intent/pay-status/intent.md` and drafts `intent/pay-status/spec.md` with numbered requirements (`R1`, `R2`), design, a constraint table, and areas of concern.
-- If the repository has no policy skills yet, the agent asks whether to waive missing policies before writing `Skills applied: none.`.
-- The agent commits `intent/pay-status/spec.md` with `Status: ready for product owner review.` and opens a draft pull request.
+- If the repository has no policy skills yet, the agent writes `Skills applied: none.` and names `/sdlc:policy` in the pull request.
+- The agent commits `intent/pay-status/spec.md` and opens a pull request for review.
 
 Accept the spec the same way. The product owner merges its pull request, and the agent starts `plan.md` on a branch from the default branch.
 
@@ -117,40 +117,16 @@ In Claude Code on branch `pay-status`, type:
 
 What happens next:
 
-- The agent asks you to press `Shift+Tab` until Plan Mode appears. It then reads the repository and asks one question at a time about files to change, step order, risks, and the proof command.
-- Once you confirm the plan is clear and say go, press `Shift+Tab` to leave Plan Mode. The agent commits `intent/pay-status/plan.md`.
+- The agent enters Plan Mode, reads the repository, and asks one question at a time about files to change, step order, risks, and the proof command.
+- The agent shows the plan. When you approve it, the agent leaves Plan Mode and commits `intent/pay-status/plan.md`.
 
-Accept the plan in your terminal so the build hook unlocks code edits on this branch.
-Add the `Accepted by:` line at the bottom of `intent/pay-status/plan.md`, for example:
-
-```markdown
-- Command: npm test
-- Pass shows: all tests in pay-status pass.
-
-Accepted by: Ada Lovelace on 2026-12-05 09:30.
-```
-
-Append the line with the current UTC timestamp. `npx github:next-friday/friday-plugin accept` uses the same clock. Commit the line in one shell block, and replace `Ada Lovelace` with your name:
+Accept the plan in your own terminal on branch `pay-status`, so the build hook unlocks code edits:
 
 ```sh
-printf '\nAccepted by: Ada Lovelace on %s.\n' "$(date -u '+%Y-%m-%d %H:%M')" >> intent/pay-status/plan.md
-git add intent/pay-status/plan.md
-git commit -m "docs(plan): accept plan"
-git push -u origin pay-status
+npx github:next-friday/friday-plugin accept plan
 ```
 
-### Before Step 4: clear the open document pull request
-
-This step applies to both the full track and the fast track.
-`/sdlc:build` opens a clean pull request for code review and stops if an open pull request on `pay-status` still holds files under `intent/pay-status/`.
-Clear that draft pull request using either option:
-
-- **Close the draft pull request.** This is the fastest path and needs no git branch reset. Close the draft pull request on GitHub and stay on branch `pay-status`.
-- **Merge the document pull request into `main` first.** Make sure Step 3 pushed `plan.md` with `git push -u origin pay-status` so no local commit is lost. On GitHub, click **Ready for review**, merge the pull request into `main`, and delete the merged remote branch `pay-status` if GitHub does not delete it automatically. Then reset your local branch to updated `main`. Your local `pay-status` branch now holds the merged `intent.md`, `spec.md`, and accepted `plan.md`:
-
-```sh
-git switch main && git pull && git switch -C pay-status
-```
+The command writes `Accepted by: <your git user.name> on <UTC time>.`, commits it with `docs(plan): accept plan`, and pushes the branch.
 
 ### Step 4: build and open a green code pull request
 

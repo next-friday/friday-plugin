@@ -63,7 +63,7 @@ jobs:
               name: 'sdlc review tally',
               head_sha: context.payload.pull_request.head.sha,
               status: 'completed',
-              conclusion: tally.important > 0 ? 'action_required' : 'success',
+              conclusion: 'neutral',
               output: {
                 title: 'Review severity tally',
                 summary: JSON.stringify({ important: tally.important, nit: tally.nit }),

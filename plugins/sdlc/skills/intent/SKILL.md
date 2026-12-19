@@ -1,31 +1,30 @@
 ---
 name: intent
 description: Drafts intent.md with the originator and stops for the product owner to merge or close its pull request.
-argument-hint: "<problem-or-idea>"
+argument-hint: "<idea>"
 disable-model-invocation: true
 ---
 
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 Ask in the originator's language.
-This command requires Claude Code, so a product owner without Claude Code gives the decisions in the chat to an engineer who runs this command.
-Collect all four answers in the chat before you write `intent.md`.
+Read what the originator already wrote, in their own words. No formal language is required.
+The file needs four facts. Ask only for a fact that the originator has not given, one question at a time:
 
-Ask the first question below.
-Wait for the answer.
-Then ask the next question, in the order of this list:
-
-- What can the originator not do today?
+- What does the originator want, and what is missing today?
 - Who is affected?
 - What does better look like?
 - What limits apply, and what is out of scope?
 
 These questions ask for the outcome the originator wants.
+A new capability is not a bug. Name it as the capability to add, such as `Add a LINE sales channel for B2B customers`, not as a failure, such as `B2B customers cannot buy through LINE`.
+Use that capability name in the title and the slug. Under Problem, write what is missing today, such as `The store has no LINE sales channel.`
 For a new capability, do not ask for a bug, a reproduction, or a root cause, because a new capability has no defect to reproduce.
 When the originator reports a bug, record what fails today under Problem and what fixed behavior looks like under Proposed outcome. A scoped bugfix can skip `spec.md` and move directly to `/sdlc:plan` after acceptance.
 
-When an answer is vague, ask for a concrete example before the next question.
-The questions end when those four answers are in the chat.
+When an answer is vague, ask for a concrete example.
+The questions end when the four facts are in the chat.
+All four facts are in the chat before you write `intent.md`.
 The product owner accepts `intent.md` by merging its pull request, and rejects it by closing the pull request without a merge.
 The merge or the closing review records the decision, and the status line keeps `Status: draft.`.
 
@@ -62,27 +61,24 @@ Author: <originator>. Status: draft.
 
 When no file exists, use these steps. When the originator corrects a draft, use them again.
 
-1. When any of the four answers is missing, stop.
-   Ask the missing question again through the question UI.
-   Done when all four answers are in the chat.
-2. Confirm these four facts:
-   - Problem names who cannot do the thing today.
+1. Check these four facts in the chat:
+   - Problem names what is missing or what fails today.
    - Proposed outcome names what better looks like.
    - Affected users and systems names a person or a system.
    - Constraints names a limit.
-   Ask one missing question through the question UI.
+   Ask for one missing fact at a time.
    Done when each of those four sections names its fact.
-3. When the branch `<slug>` does not exist, create it.
+2. When the branch `<slug>` does not exist, create it.
    Write the file from the template above on that branch.
    Read the file back.
    Explain the file in the originator's language, and edit it until the originator confirms that it states their meaning.
    Commit `intent.md` on the branch `<slug>` with the header `docs(intent): <subject>`, for example `docs(intent): add pay intent`.
    The commit records the author and the time.
-   Push the branch and open a draft pull request for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
-   Put the draft pull request URL in the chat, and say that the product owner reviews it there.
-   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner even when tagged `Important` or high severity, a security, privacy, auth, billing, data, or migration finding that is also on policy or an area of concern to the tech lead, and scope changes to the product owner, and never merge or approve the pull request.
-   Done when the originator confirms that meaning, the file is committed, the draft pull request is open, and the pull request is green.
-4. Stop while the pull request is open.
+   Push the branch and open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
+   Put the pull request URL in the chat, and say that the product owner reviews it there.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
+   Done when the originator confirms that meaning, the file is committed, the pull request is open, and the pull request is green.
+3. Stop while the pull request is open.
    Tell the originator that the product owner accepts the intent by merging the pull request, or rejects it by closing the pull request.
    Done when the pull request is open and the originator has that message.
 
@@ -92,10 +88,8 @@ When a draft exists and the product owner decides, use these steps.
    Apply the product owner's corrections on the branch `<slug>`, commit them, and push them to the pull request.
    Done when those corrections are in the pull request.
 2. The product owner decides on the pull request in GitHub.
-   The originator marks the draft pull request ready for review.
    The branch rule of the default branch decides who approves before the merge.
    The product owner merges the pull request to accept the intent, or closes it without a merge to reject the intent.
-   For a higher-risk change, a technical lead also approves the pull request before the merge.
    You never approve, merge, or close the pull request, and you never edit the status line to record the decision.
    Check the decision yourself with `gh pr view <pr> --json state,mergedAt`.
    Done when the pull request state is `MERGED` or `CLOSED`.

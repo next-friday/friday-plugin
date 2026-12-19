@@ -61,8 +61,10 @@ Do not fix anything. Report only.
    Done when every task has its file list.
 2. Group tasks that share a file into one stream.
    Give each task with its own files a separate worktree.
-   For each worktree, give the engineer either Claude Code's native worktree command (`claude -w <slug>-<stream>`) or `git worktree add ../<slug>-<stream> -b <slug>-<stream>`, and note the cleanup command (`git worktree remove ../<slug>-<stream>`) once its pull request merges.
-   Done when shared-file tasks share a stream, the other tasks have worktrees, and the engineer has each create and cleanup command.
+   Create each worktree yourself with `git worktree add ../<slug>-<stream> -b <slug>-<stream>`.
+   Give the engineer one line per stream that starts its session: `cd ../<slug>-<stream> && claude`.
+   After a stream's pull request merges, remove its worktree yourself with `git worktree remove ../<slug>-<stream>`.
+   Done when shared-file tasks share a stream, and each other task has its worktree and its start line in the chat.
 3. Ask the engineer how many streams that engineer can review.
    When the list is longer than that number, stop and cut the list with the engineer before you open another stream.
    Done when the stream count is within the number that engineer can review.

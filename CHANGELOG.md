@@ -11,7 +11,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The product owner accepts `intent.md` and `spec.md` by merging their pull request, and rejects them by closing it, as the playbook records the decision "as the merge or the closing review" (Stage 1, page 13). The status line keeps `Status: draft.` or `Status: ready for product owner review.`.
 - The write hooks of both engines let `spec.md` start only when `intent.md` is on the default branch, and `plan.md` only when `spec.md`, or `intent.md` for the fast track, is on it. The block names the default branch and the merge.
 - `/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:help`, and `/sdlc:triage` send the product owner to the merge, start the next file on a branch from the default branch, and never edit the status line.
+- `roles:` in `sdlc.yml` names the person in each role. `/sdlc:install` asks once whether one person holds every role, and `references/roles.md` tells each command to read the map instead of asking for a name. A one-person team gets no question about a tech lead or a second approver.
+- `/sdlc:build` no longer asks to merge or close an intent or spec pull request, because the plan starts only after those merges.
 - `examples/workflows/agent-ci-workflow.yml` drafts the spec on the merge of the intent pull request without a status line check.
+- `/sdlc:intent` reads what the originator already wrote and asks only for a missing fact. It names a new capability as a feature to add, not as a failure, so a title such as `B2B customers cannot buy through LINE` no longer reads as a bug. The `intent-names-feature-not-bug` eval case checks this.
+- `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:triage` open the pull request ready for review, so no person clicks Ready for review.
+- `/sdlc:spec` writes `Skills applied: none.` when no policy skill exists, instead of a waiver question, and drops its higher-risk question.
+- `/sdlc:plan` enters and leaves plan mode itself, takes the plan approval as the go, drops the pre-mortem block, the newcomer statement, and the `/clear` advice, checks the acceptance commit with `git log`, and cites the spec's `R` ids in Order of work.
+- `/sdlc:build` requests the tech lead's review on the code pull request instead of asking for a chat confirmation.
+- `/sdlc:steer` creates the worktrees itself. `/sdlc:policy` runs the trigger test itself. `keep-pr-green.md` reruns the verifier only when code changed after `/sdlc:build`.
+- `/sdlc:authorize` and `/sdlc:release` read the SHA themselves, give one `grant release` command, and run the action after the go. A missing band no longer stops an incident. The agent decides whether a follow-up is small, and writes the incident eval case in the same pull request.
+- `/sdlc:release` syncs the default branch itself and rehearses the rollback in staging only when staging exists and the command changed.
+- `/sdlc:triage` asks one question, opens the pull request for review instead of a chat review loop, and writes the incident eval case on fix now. `examples/scripts/maintain-detect.sh` commits the drafted `intent.md` and opens a draft pull request.
+- `/sdlc:evals` drafts candidate cases from recent work, reads the CI result before it runs the suite, and commits a fallen rate. The `"source": "review"` case type is gone.
+- `review-check-tally.yml` publishes a `neutral` check, so the tally never blocks a merge on its own.
+- `friday-sdlc init` writes `roles:` and a `<dev deploy command>` placeholder, and copies skills only for the editors that `--ide` names. `doctor` checks `gh auth status`.
+- The docs show `accept plan` and `grant` first, a one-person ruleset with Required approvals set to 0, automatic deletion of merged head branches, and rows 3, 7, and 13 of the organization list as optional.
 
 ### Removed
 

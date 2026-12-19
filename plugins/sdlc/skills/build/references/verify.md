@@ -44,7 +44,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
 
    Done when the verifier has reported.
 2. Triage the report.
-   A finding on security, privacy, auth, billing, data, or migration goes to the tech lead. Stop and ask the tech lead. Do not fix it yourself.
+   A finding on security, privacy, auth, billing, data, or migration goes to the `tech_lead` in `roles:` of `sdlc.yml`. Stop and ask the tech lead. Do not fix it yourself.
    A real finding that is a bug, or a P0 or P1 visual diff finding, needs a fix in product code. When a new regression test file is needed and `plan.md` does not list it under Files that change, stop. Ask the engineer to add that test path to `plan.md` and re-accept `plan.md` before committing the test. When the test path is listed and not yet committed, commit the failing test with the header `test(<scope>): <subject>`. Fix the code, and commit the fix with the header `fix(<scope>): <subject>`. Push.
    Record any remaining P2 visual polish item under the Review heading of the pull request body without blocking the pull request.
    A finding that the code proves does not apply gets one line with that proof under the Review heading of the pull request body.
@@ -64,7 +64,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    - For each screenshot, `![<what it shows>](https://github.com/<owner>/<repo>/blob/<sha>/intent/<slug>/evidence/<file>?raw=true)`.
    - For the video, `[flow.webm](https://github.com/<owner>/<repo>/blob/<sha>/intent/<slug>/evidence/flow.webm)`.
    - For `run.txt`, a link in the same form.
-   - For a change with a screen, when the verifier captured no screenshot and no video, write `Screenshots and video: not captured, no capture tool.` The engineer runs `npm install -D playwright && npx playwright install chromium` to add one.
+   - For a change with a screen, when the verifier captured no screenshot and no video, write `Screenshots and video: not captured, no capture tool.` Name the install, `npm install -D playwright && npx playwright install chromium`, as one go-or-skip question for the engineer in the build report.
 
    A reader who is signed in to GitHub with access to the repo sees the images.
    Done when each evidence file has a line under the Review heading, or the not-captured line is there.

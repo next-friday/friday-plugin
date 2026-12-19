@@ -48,8 +48,9 @@ Only the person the message names clears the block. The agent does not clear it.
 
 ## Authorize a production deploy
 
-The release manager, or the incident commander during an incident, exports `RELEASE_APPROVAL=<commit being released>` in the shell.
-That person then starts Claude Code from that shell, or runs the action in their own terminal.
+The release manager, or the incident commander during an incident, runs `npx github:next-friday/friday-plugin grant release <commit being released>` in their own terminal.
+The grant is short-lived, and Claude Code needs no restart.
+Exporting `RELEASE_APPROVAL=<commit>` in the shell that starts Claude Code also works.
 One approval covers one commit.
 The incident channel and the monitoring tool belong to the organization.
 [organization.md](organization.md#incident-channel-outside-the-plugin) lists them, their owners, and the evidence that each one holds.
@@ -61,7 +62,7 @@ Each line is one glob, such as `src/gen/*`.
 A line that ends in `ticket`, such as `migrations/* ticket`, passes when `CHANGE_TICKET` holds a ticket id.
 The default id is two or more letters, optional letters and digits, an optional dash, and digits, as in `CHG-1042`.
 A last word on the line, such as `migrations/* ticket CHG-[0-9]{4}`, replaces the default with a pattern that the id must match in full.
-The engineer exports `CHANGE_TICKET` in the shell that starts the editor.
+The engineer runs `npx github:next-friday/friday-plugin grant ticket <id>` in their own terminal, or exports `CHANGE_TICKET` in the shell that starts the editor.
 The hook checks the format and does not check that the ticket exists.
 `/sdlc:install` asks whether the organization has a change system, such as Jira or ServiceNow, that issues ticket ids.
 When it does, `/sdlc:install` prints a `ticket` line for each migration or infra folder.
@@ -215,7 +216,7 @@ A passing run prints the eval file count and the gates that blocked bad files.
 
 Run `/sdlc:intent` in a scratch repository.
 The agent asks one question at a time through the question UI.
-The questions cover what the originator cannot do today, who is affected, what better looks like, and what limits apply.
+The questions cover what the originator wants and what is missing today, who is affected, what better looks like, and what limits apply.
 They also cover what is out of scope.
 The agent writes `intent/<slug>/intent.md` on the branch `<slug>`.
 The file leaves `Status: draft`.

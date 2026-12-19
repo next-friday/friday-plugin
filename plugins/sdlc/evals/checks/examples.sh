@@ -514,6 +514,11 @@ if command -v node > /dev/null 2>&1; then
   [ -f "$CLI_TMP/.github/skills/intent/SKILL.md" ] || fail "friday-sdlc.ts init did not install intent skill for copilot"
   [ -f "$CLI_TMP/.github/workflows/metrics-report.yml" ] || fail "friday-sdlc.ts init --workflows did not copy metrics-report.yml"
   [ -f "$CLI_TMP/sdlc.yml" ] || fail "friday-sdlc.ts init did not create sdlc.yml"
+  grep -q '^roles:' "$CLI_TMP/sdlc.yml" || fail "friday-sdlc.ts init did not write roles: in sdlc.yml"
+  [ ! -d "$CLI_TMP/.claude/skills" ] || fail "friday-sdlc.ts init copied the skills into .claude/skills, which the plugin already loads"
+  for rs in spec plan build triage authorize policy review; do
+    grep -q 'references/roles.md' "$ROOT/skills/$rs/SKILL.md" || fail "skills/$rs/SKILL.md names a role but does not read references/roles.md"
+  done
   node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 10 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
   mkdir -p "$CLI_TMP/intent/pay"
   printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\nX.\n' > "$CLI_TMP/intent/pay/intent.md"
@@ -568,9 +573,9 @@ if command -v node > /dev/null 2>&1; then
   : > "$CLI_PKG/plugins/sdlc/skills/demo/.DS_Store"
   CLI_DS="$TMP/cli-ds"
   mkdir -p "$CLI_DS"
-  node "$CLI_PKG/bin/friday-sdlc.ts" init --dir "$CLI_DS" > /dev/null
-  [ -f "$CLI_DS/.claude/skills/demo/SKILL.md" ] || fail "friday-sdlc.ts init did not copy the demo skill"
-  [ ! -e "$CLI_DS/.claude/skills/demo/.DS_Store" ] || fail "friday-sdlc.ts init copied .DS_Store"
+  node "$CLI_PKG/bin/friday-sdlc.ts" init --ide cursor --dir "$CLI_DS" > /dev/null
+  [ -f "$CLI_DS/.cursor/skills/demo/SKILL.md" ] || fail "friday-sdlc.ts init did not copy the demo skill"
+  [ ! -e "$CLI_DS/.cursor/skills/demo/.DS_Store" ] || fail "friday-sdlc.ts init copied .DS_Store"
 
   if [ -f "$ROOT/../../dist/bin/friday-sdlc.js" ]; then
     node "$ROOT/../../dist/bin/friday-sdlc.js" --help > /dev/null || fail "dist/bin/friday-sdlc.js --help failed"
