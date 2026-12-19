@@ -221,7 +221,7 @@ The hooks stop a mistake by an agent that follows the workflow.
 The hooks do not stop an agent that works to get past them.
 Branch protection, code owner review, and the production environment on GitHub stop that agent.
 The Claude Code docs say the same: a rule that matches command text is not a security boundary.
-The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings.json`, `.claude/settings.local.json`, `.git/hooks`, `.git/config`, and `.husky` blocks a Bash write to those paths in any form. [examples/settings/repo-settings.json](../examples/settings/repo-settings.json) holds that list. The sandbox limits Bash commands only, so the write hooks still guard the file tools.
+The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings.json`, `.claude/settings.local.json`, `.git/hooks`, `.git/config`, `.git/sdlc-grant.json`, `.git/sdlc-verified`, and `.husky` blocks a Bash write to those paths in any form. [examples/settings/repo-settings.json](../examples/settings/repo-settings.json) holds that list. The sandbox limits Bash commands only, so the write hooks still guard the file tools.
 
 ### Commands and writes
 
@@ -269,7 +269,7 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 
 - A secret value that holds a space, `#`, or `$` passes the secrets hook.
 - A password value that holds only letters passes the secrets hook.
-- A password, secret, API key, or token value passes the secrets hook unless it is a quoted literal, such as `password = "hunter2abc9"`.
+- A password, secret, API key, or token value passes the secrets hook unless it is a quoted literal, such as `password = "hunter2abc9"`, or a whole unquoted `.env` or YAML value, such as `DB_PASSWORD=hunter2abc9`.
 - A Stripe test key, `sk_test_...`, passes the secrets hook.
 - Without `perl`, the secrets hook cannot check any write, so it blocks every write, also a write that holds no credential.
 - Claude Code before 2.1.295 lets the action through when a hook times out or crashes, because it ignores `onFailure: block`.
