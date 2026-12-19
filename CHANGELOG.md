@@ -4,6 +4,16 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.17] - 2026-12-20
+
+### Changed
+
+- A branch `<slug>-<stream>` uses the accepted `intent/<slug>/plan.md` in both engines, so `/sdlc:steer` splits the accepted plan and a stream needs no plan of its own.
+- A new test file follows the same plan rule as any other path: the agent lists it under Files that change in the same commit, with no new acceptance.
+- The project guide requires Build, Test, Lint, and Check. Run, Deploy dev, and Rollback are optional, and the repair hook no longer inserts them.
+- The default pull request body has five headings: Summary, Proof, Risks, Review, and Next. A repository template still wins.
+- `/sdlc:help` repeats the `Fix:` line of a pasted block and names `accept plan` for a plan acceptance.
+
 ## [1.0.16] - 2026-12-19
 
 ### Changed

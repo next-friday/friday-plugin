@@ -155,6 +155,7 @@ Four hooks run before a shell command.
   - A commit of any path outside that folder's markdown, on a branch with an `intent/<slug>/` folder and no accepted `plan.md`.
   - A commit with a path outside Files that change, on a branch with an accepted `plan.md`.
     The commit passes when the staged `plan.md` lists that path.
+    A new test file follows the same rule, so it needs no new acceptance.
     A `.png`, `.jpg`, `.webm`, `.mp4`, or `.txt` file under `intent/<slug>/evidence/` needs no listing, because the verifier saves its evidence there.
   - A staged change to a committed test that the test hook would block.
   - A commit that deletes a file under the change folder, such as `plan.md`.
@@ -304,6 +305,7 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 - A person who types an `Accepted by:` line in an editor, and commits it, passes the hooks with any name.
 - An incident fix has a committed `incidents/<slug>.md` in `HEAD` and no `intent/<slug>/` folder, so it passes the plan gate without a plan. An uncommitted `incidents/<slug>.md` does not open the plan gate.
 - The agent can add a path to Files that change in `plan.md` and commit it with that path, without a new acceptance.
+- A branch `<slug>-<stream>` with no `intent/<slug>-<stream>/` folder uses the change folder `intent/<slug>/` when `intent/<slug>/plan.md` is in `HEAD`, so a stream from `/sdlc:steer` builds from the accepted plan of `<slug>`.
   The code owner sees that change in the pull request.
 
 ### Gates outside the hooks
