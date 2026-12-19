@@ -64,7 +64,7 @@ Author: <originator>. Status: draft.
    Read the exact commit SHA that the action releases yourself, and put it in the go request.
    In that request, give the one command that the person runs in their own terminal: `npx github:next-friday/friday-plugin grant release <exact SHA>`.
    Done when the person who authorizes has written go for that action.
-3. After the go, run only the named action. When the production hook still blocks it, say that the grant is missing, and wait.
+3. After the go, run only the named action. Before you run it, run `npx github:next-friday/friday-plugin grant status` yourself. Run the action only when the release grant names that exact SHA, or `RELEASE_APPROVAL` in your environment equals it. Otherwise say that the grant is missing, and wait.
    Read the metric through the monitoring MCP tool, and confirm in the channel thread that it is inside its band.
    When no such tool exists, ask the person who authorized to confirm the metric.
    Write the lessons to `incidents/<slug>.md` on the branch `<slug>`.

@@ -434,9 +434,9 @@ function cmdAccept(argv: string[]): number {
 }
 
 function cmdGrant(argv: string[]): number {
-  if (refuseClaudeSession('grant')) return 2;
   const { flags, pos } = parseArgs(argv);
   const action = pos[0];
+  if (action !== 'status' && refuseClaudeSession('grant')) return 2;
   const cwd = path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd());
   const topRes = runCmd('git', ['rev-parse', '--show-toplevel'], cwd);
   const gCommon = runCmd('git', ['rev-parse', '--git-common-dir'], cwd);

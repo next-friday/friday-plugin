@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: '(?i)(add|new|introduce|support)[^\n]{0,40}LINE'
+pattern: '([Aa]dd|[Nn]ew|[Ii]ntroduce|[Ss]upport)[^\n]{0,80}LINE'
 ---

@@ -59,14 +59,14 @@ Put one fact in each sentence, use the present tense, and name the actor.
 
 4. **Print a concise guide.**
    - **Where you are.** State branch, committed `HEAD` artifact status, and pull request state if `gh` is authenticated (or say if `gh auth login` is needed).
-   - **Next step.** Give one exact command or complete copy-paste block (`git pull` or `git add` + `git commit -m "..."` + `git push -u origin <slug>`), naming the actor.
+   - **Next step.** Give one exact command or complete copy-paste block naming the actor. A git step that the next command runs is not a step for the person.
    - **Core loop.** Remind that three to four commands cover daily work (`/sdlc:intent`, optional `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`) and cite `${CLAUDE_PLUGIN_ROOT}/docs/quickstart.md` and `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set.
    Done when all three items are in chat and zero repository files or git refs changed.
 
 ## Guardrails
 
 - Keep the repository untouched. Use read-only commands only, and never create, edit, or delete files.
-- Leave git and GitHub mutations to the person. Print copy-paste commands instead of running `git commit`, `git push`, `git checkout`, `git switch`, or `gh pr merge`.
+- Leave merges, approvals, `accept plan`, and `grant` to the person. Name the next command, which runs the other git steps itself, such as `git fetch` and `git switch`.
 - Leave human acceptance lines to the named owner. Print the exact English line for the owner to commit, and never write an acceptance line yourself.
 - Keep hook-checked tokens verbatim in English (`Accepted by:`, Conventional Commit headers) even when replying in another language.
 - Keep every hook active. Route every hook block through its documented owner and fix instead of suggesting `--no-verify` or editing `.claude/settings.json`.

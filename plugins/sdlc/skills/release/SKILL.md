@@ -53,7 +53,7 @@ Show the diff, the check, and the rollback command in the chat.
    The hooks read a heredoc body as commands.
    Show the verified commit SHA in the chat.
    Ask the release manager for go, with the one command they run in their own terminal: `npx github:next-friday/friday-plugin grant release <sha>`.
-   After the go, run the production deploy yourself. When the production hook still blocks it, say that the grant is missing, and wait.
+   After the go, run the production deploy yourself. Before you run it, run `npx github:next-friday/friday-plugin grant status` yourself. Run the action only when the release grant names that exact SHA, or `RELEASE_APPROVAL` in your environment equals it. Otherwise say that the grant is missing, and wait.
    Leave `RELEASE_APPROVAL` for the release manager to set, and never set it yourself.
    The production hook blocks any command containing `prod`, `production`, or the prod command or workflow declared in `sdlc.yml` until `RELEASE_APPROVAL` matches that commit.
    A deploy naming none of those passes the hook.
