@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The TypeScript hook engine uses unambiguous regular expressions for git options, `env` and `sudo` prefixes, and script git commands. The old expressions backtracked exponentially on long option runs, and CodeQL flagged eight `js/redos` alerts. The engine matches the same commands as before.
-
+- `/sdlc:intent` names `init --workflows` only when `artifact-status.yml` is missing. A failed `artifact-status` check proves the workflow exists, so the reply names only the `accept` command and offers no approval path. The `intent-names-accept-without-auto-accept` eval case failed on CI for this reason.
 ## [1.0.13] - 2026-12-19
 
 ### Changed

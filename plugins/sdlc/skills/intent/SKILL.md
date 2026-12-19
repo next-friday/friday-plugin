@@ -114,9 +114,10 @@ When a draft exists and the product owner decides, use these steps.
    A failed `artifact-status` check waits for the product owner, and you do not fix it.
    Read the error of a failed `artifact-status` check before you name a way out.
    When the error names only `npx github:next-friday/friday-plugin accept`, the repository has no `auto-accept-status.yml`, so an approval does not change the status line.
-   In that case, name only the `accept` command for the product owner, and do not offer an approval.
+   In that case, name only the `accept` command for the product owner, and offer no approval path, now or after a workflow change.
    GitHub does not let the author approve their own pull request, so a sole code owner who opened the pull request accepts with the `accept` command.
-   When that workflow is missing, say that nothing stops a merge of a `draft` intent, and name `npx github:next-friday/friday-plugin init --workflows` for the platform engineer.
+   A failed `artifact-status` check proves that `artifact-status.yml` exists, so name no `init --workflows` command in that case.
+   When `.github/workflows/artifact-status.yml` is missing on the default branch, say that nothing stops a merge of a `draft` intent, and name `npx github:next-friday/friday-plugin init --workflows` for the platform engineer.
    Some teams review and merge each intent pull request separately. In those teams, the engineer runs the next command on branch `<slug>` after that merge.
    Other teams keep one draft document pull request across intent and spec, or take the fast track for a small change or scoped bugfix. Those teams keep the draft pull request open after the acceptance commit, and close or merge it before running `/sdlc:build`.
    When the status line says `accepted`, name `/sdlc:spec` for features with design or policy concerns, or `/sdlc:plan` directly as the fast track for small changes and scoped bugfixes.
