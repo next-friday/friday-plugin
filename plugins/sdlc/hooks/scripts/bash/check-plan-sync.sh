@@ -450,7 +450,6 @@ EOF
   plan_rel="$change/plan.md"
   outside=
   tests=
-  test_outside=
   [ -n "${plan_file:-}" ] && [ "$plan_file" != "${accepted:-}" ] && rm -f "$plan_file"
   plan_file=
   if ! accepted_plan; then
@@ -484,15 +483,9 @@ EOF
       continue
     fi
     [ -n "$plan_file" ] || continue
-    if plan_lists "$file" "$plan_file"; then continue; fi
-    if is_test_path "$file"; then
-      test_outside="${test_outside}${test_outside:+, }$file"
-    else
-      outside="${outside}${outside:+, }$file"
-    fi
+    plan_lists "$file" "$plan_file" || outside="${outside}${outside:+, }$file"
   done < "$paths"
   [ -z "$tests" ] || block "These paths are committed tests that the accepted $plan_rel does not allow you to change: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When a test is wrong, ask the engineer to add it under Files that change and accept the plan again." "Stop now. Show this message to the engineer."
-  [ -z "$test_outside" ] || block "These test paths are not under Files that change in $plan_rel: $test_outside." "Unstage them with \`git restore --staged <path>\`. Ask the engineer to add them under Files that change and accept the plan again. The engineer writes a new Accepted by line with a new date in its own commit." "Stop now. Show this message to the engineer."
   [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit."
 done
 exit 0

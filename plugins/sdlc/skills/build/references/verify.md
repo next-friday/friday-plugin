@@ -45,7 +45,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    Done when the verifier has reported.
 2. Triage the report.
    A finding on security, privacy, auth, billing, data, or migration goes to the `tech_lead` in `roles:` of `sdlc.yml`. Stop and ask the tech lead. Do not fix it yourself.
-   A real finding that is a bug, or a P0 or P1 visual diff finding, needs a fix in product code. When a new regression test file is needed and `plan.md` does not list it under Files that change, stop. Ask the engineer to add that test path to `plan.md` and re-accept `plan.md` before committing the test. When the test path is listed and not yet committed, commit the failing test with the header `test(<scope>): <subject>`. Fix the code, and commit the fix with the header `fix(<scope>): <subject>`. Push.
+   A real finding that is a bug, or a P0 or P1 visual diff finding, needs a fix in product code. When a new regression test file is needed and `plan.md` does not list it under Files that change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change and stage `plan.md` in the same commit as the test. Then commit the failing test with the header `test(<scope>): <subject>`. Fix the code, and commit the fix with the header `fix(<scope>): <subject>`. Push.
    Record any remaining P2 visual polish item under the Review heading of the pull request body without blocking the pull request.
    A finding that the code proves does not apply gets one line with that proof under the Review heading of the pull request body.
    After a fix, start the verifier again with the same task. Replace the files in `intent/<slug>/evidence/`.
