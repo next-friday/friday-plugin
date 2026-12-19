@@ -111,7 +111,9 @@ When the diff touches authentication, authorization, privacy, billing, data migr
 5. Stop.
    The pull request waits for the code owner.
    Put the pull request URL in the chat, and say that the code owner approves it on GitHub.
-   Say that `/sdlc:release` is the next command, after the pull request merges.
+   Read `deploy.prod.method` in `sdlc.yml` at the repo root.
+   When that method is `ci` or `platform`, say that the merge starts the development deploy. Name `deploy.prod.workflow` and its `gate` as the production path in one line. Name no `/sdlc:release` step.
+   Otherwise, say that `/sdlc:release` is the next command, after the pull request merges.
    Done when you have stopped, the pull request URL is in the chat, and the pull request is waiting.
 
 - **Role:** code owner.

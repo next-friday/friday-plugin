@@ -20,3 +20,7 @@ The person decides, and the agent does the work.
 When a hook blocks an action, the agent does not work around the hook.
 The question states the one decision, with the full command, file, or text ready to copy.
 When the person must run a script, the agent writes the whole script in one block, with the output that shows it worked.
+When a step needs a web page, such as a pull request, a CI log, a repository setting, or a dashboard, the agent opens that page itself with a browser tool that the session has, such as the built-in browser or Claude in Chrome.
+The agent reads the page with that tool and acts on it where the hooks and the rules allow.
+When a step on the page belongs to a person, such as an approval, a password, a payment, or a security setting, the agent opens the page at that step and names the one control that the person clicks.
+The agent tells the person to open a page only when the session has no browser tool.

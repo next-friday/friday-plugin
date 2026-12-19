@@ -4,6 +4,14 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.13] - 2026-12-19
+
+### Changed
+
+- `/sdlc:review`, `/sdlc:help`, and the `sdlc-agent` rule name `/sdlc:release` after a merge only when `deploy.prod.method` in `sdlc.yml` is not `ci` or `platform`. With a CI or platform deploy, the merge starts the development deploy. The agent watches that deploy itself, names `deploy.prod.workflow` and its `gate` as the production path, and names no `/sdlc:release` step. The `help-skips-release-on-ci-deploy` eval case checks this.
+- `keep-pr-green.md` runs `gh pr checks <pr> --watch` in a background shell, so Claude Code wakes the agent when the checks end, after the Bash timeout. The `Stop` hook blocks one time a reply that asks the person to report a check or deploy status, or to open a page.
+- `references/ask.md` and the `sdlc-agent` rule tell the agent to open each web page that a step needs with the browser tool of the session, and to name the one control for a step that belongs to a person. Existing `.claude/rules/sdlc/sdlc-agent.md` files change on the next `/sdlc:install setup`.
+
 ## [1.0.12] - 2026-12-18
 
 ### Changed
