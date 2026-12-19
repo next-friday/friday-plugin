@@ -352,6 +352,7 @@ It runs only in a repository with `sdlc.yml`, `intent/`, `incidents/`, or `.clau
 It blocks a stop when the reply leaves work for later, such as `I'll run the tests`.
 It blocks a stop when the reply hands the person a step, such as `Please run npm test`. A line with a `/sdlc:` command or an acceptance command passes, and so does a line that ends with a colon before that command.
 It blocks a stop when the branch has an accepted plan and a tracked file, or a file that the plan lists under `## Files that change`, is uncommitted outside `intent/` and `incidents/`.
+It blocks a stop when the reply names `/sdlc:spec` or `/sdlc:plan` for a slug whose `intent.md`, or whose `spec.md` for `/sdlc:plan`, is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
 It reads the accepted plan the same way as the other hooks, so `Accepted by: TBD` is not an acceptance.
 It blocks one time in each turn, so it cannot hold a session.
 It reads the reply for English phrases only.

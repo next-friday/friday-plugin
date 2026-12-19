@@ -22,6 +22,21 @@ st_reply=$(st_field last_assistant_message)
 ! printf '%s\n' "$st_reply" | grep -qiE "$st_later" || st_why="The reply leaves work for later."
 ! printf '%s\n' "$st_reply" | perl -0777 -pe 's/[^\n]*:[ \t]*\n(?:[ \t]*(?:```[^\n]*)?\n)*[^\n]*(?:\/sdlc:|friday-(?:plugin|sdlc) (?:accept|grant)|sdlc-(?:accept|grant)\.sh)//g' | grep -vE '/sdlc:|friday-(plugin|sdlc) (accept|grant)|sdlc-(accept|grant)\.sh' | grep -qiE "$st_handoff" || st_why="$st_why The reply gives the person a step to do."
 
+st_base=$(git -C "$st_top" rev-parse -q --verify refs/remotes/origin/HEAD 2> /dev/null || git -C "$st_top" rev-parse -q --verify refs/remotes/origin/main 2> /dev/null)
+st_branch=$(git -C "$st_top" branch --show-current 2> /dev/null)
+if [ -n "$st_base" ]; then
+  st_early=$(printf '%s\n' "$st_reply" | grep -viE 'merg' | grep -oE '/sdlc:(spec|plan)( +[a-z0-9][a-z0-9-]*)?' | while read -r st_cmd st_slug; do
+    st_slug=${st_slug:-$st_branch}
+    [ -n "$st_slug" ] && [ -f "$st_top/intent/$st_slug/intent.md" ] || continue
+    if ! git -C "$st_top" cat-file -e "$st_base:intent/$st_slug/intent.md" 2> /dev/null; then
+      printf '%s ' "$st_cmd $st_slug names a next command before the pull request of intent/$st_slug/intent.md merges."
+    elif [ "$st_cmd" = /sdlc:plan ] && [ -f "$st_top/intent/$st_slug/spec.md" ] && ! git -C "$st_top" cat-file -e "$st_base:intent/$st_slug/spec.md" 2> /dev/null; then
+      printf '%s ' "$st_cmd $st_slug names a next command before the pull request of intent/$st_slug/spec.md merges."
+    fi
+  done)
+  [ -z "$st_early" ] || st_why="$st_why The reply $st_early The product owner accepts a file by merging its pull request, so name the merge as the next step."
+fi
+
 st_dirty=
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/plan-context.sh"
 if change_context "$st_top" && accepted_plan; then

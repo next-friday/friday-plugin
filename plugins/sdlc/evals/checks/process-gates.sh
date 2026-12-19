@@ -315,6 +315,19 @@ pg_expect 0 "the stop gate blocked an artifact that waits for a person" pg_stop 
 echo b > "$ST/src/a"
 pg_expect 2 "the stop gate passed uncommitted planned files" pg_stop 'Done.'
 grep -q '^Retry: When a step belongs to a person' "$PG/err" || fail "the stop block names no exit"
+git -C "$ST" checkout -q src/a
+git -C "$ST" update-ref refs/remotes/origin/main main
+printf '# Intent\n' > "$ST/intent/topic/intent.md"
+pg_expect 2 "the stop gate passed a spec command before the intent merged" pg_stop 'The next step is the spec: /sdlc:spec topic'
+grep -q 'before the pull request of intent/topic/intent.md merges' "$PG/err" || fail "the early-command block names no intent"
+pg_expect 2 "the stop gate passed a bare plan command before the intent merged" pg_stop 'Next: /sdlc:plan'
+pg_expect 0 "the stop gate blocked a next command named after the merge" pg_stop 'After the product owner merges the pull request, run /sdlc:spec topic.'
+git -C "$ST" add intent/topic/intent.md && git -C "$ST" commit -qm 'docs(intent): add topic'
+git -C "$ST" update-ref refs/remotes/origin/main HEAD
+pg_expect 0 "the stop gate blocked a spec command after the intent merged" pg_stop 'Next: /sdlc:spec topic'
+printf '# Spec\n' > "$ST/intent/topic/spec.md"
+pg_expect 2 "the stop gate passed a plan command before the spec merged" pg_stop 'Next: /sdlc:plan topic'
+rm "$ST/intent/topic/spec.md"
 git init -q "$PG/plain"
 pg_expect 0 "the stop gate ran outside an sdlc repository" pg_stop "I'll run the tests now." false "$PG/plain"
 

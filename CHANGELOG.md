@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The suppression gate no longer flags `it.todo` or `#[allow]`. The stop gate no longer flags "you can run" or "let me know when CI finishes".
 - The ticket and release messages lead with `npx github:next-friday/friday-plugin grant ticket <id>` and `grant release <sha>`, and role questions name the role in `roles:` of `sdlc.yml`.
 - The TypeScript engine reads the dequoted command for its fast exit, scopes the cherry-pick family to an sdlc context, and skips the value of `git commit -am`.
+- The stop gate blocks one time when the reply names `/sdlc:spec` or `/sdlc:plan` before the pull request of `intent.md`, or of `spec.md` for `/sdlc:plan`, merges.
 - `evals/checks/dispatch-table.sh` checks allow, ask, and block answers through both dispatchers, and that both engines give the same answer.
 
 ## [1.0.15] - 2026-12-19
