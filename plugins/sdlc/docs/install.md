@@ -9,7 +9,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.15.
+This release is version 1.0.16.
 The license is MIT.
 
 ## Requirements
@@ -153,9 +153,9 @@ On Claude Code 2.1.328 or later, install in one step with `/plugin install sdlc 
 On earlier versions, add this repository with `/plugin marketplace add next-friday/friday-plugin`, then run `/plugin install sdlc@friday-plugins`.
 To install for one repository only without affecting personal repositories, add `--scope project`: `/plugin install sdlc@friday-plugins --scope project`.
 
-When you install globally and want the workflow hooks to run only in repositories onboarded to sdlc (repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`), export `SDLC_HOOK_SCOPE=repo` in your shell or add `"env": { "SDLC_HOOK_SCOPE": "repo" }` to `~/.claude/settings.json`.
+The workflow hooks run only in repositories onboarded to sdlc (repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`).
 Secret scanning and `.git`/`.claude` write guards still run in every repository.
-Any other value of `SDLC_HOOK_SCOPE` defaults to `all`.
+To run the workflow hooks in every repository, export `SDLC_HOOK_SCOPE=all` in your shell or add `"env": { "SDLC_HOOK_SCOPE": "all" }` to `~/.claude/settings.json`.
 Enterprises can lock `"SDLC_HOOK_SCOPE": "all"` in managed settings.
 
 For one local session, run these commands from the repository root:

@@ -21,9 +21,9 @@ case "$protected_kind" in
   list) read_write_block ".claude/protected-paths is the list of protected paths." "Ask the code owner to edit this file. The agent does not edit it." "Stop now. Show this message to the engineer." ;;
   ticket)
     if [ "$protected_ticket_state" = format ]; then
-      read_write_block "$rel matches the line \`$protected_glob ticket\` in .claude/protected-paths. An edit to this path needs a change ticket, and CHANGE_TICKET does not match the pattern \`$protected_ticket_re\`." "Ask the change manager for a real ticket id. The engineer exports CHANGE_TICKET=<ticket id> in a shell, then restarts the editor from that shell." "Stop now. Do not edit this path until the engineer confirms the ticket."
+      read_write_block "$rel matches the line \`$protected_glob ticket\` in .claude/protected-paths. An edit to this path needs a change ticket, and CHANGE_TICKET does not match the pattern \`$protected_ticket_re\`." "The engineer runs \`npx github:next-friday/friday-plugin grant ticket <id>\` in their own terminal with the ticket from the change manager in \`roles:\` of \`sdlc.yml\`." "Stop now. Do not edit this path until the engineer confirms the ticket."
     fi
-    read_write_block "$rel matches the line \`$protected_glob ticket\` in .claude/protected-paths. An edit to this path needs a change ticket, and CHANGE_TICKET is not set." "Ask the change manager for a ticket. The engineer exports CHANGE_TICKET=<ticket id> in a shell, then restarts the editor from that shell." "Stop now. Do not edit this path until the engineer confirms the ticket."
+    read_write_block "$rel matches the line \`$protected_glob ticket\` in .claude/protected-paths. An edit to this path needs a change ticket, and CHANGE_TICKET is not set." "The engineer runs \`npx github:next-friday/friday-plugin grant ticket <id>\` in their own terminal with the ticket from the change manager in \`roles:\` of \`sdlc.yml\`." "Stop now. Do not edit this path until the engineer confirms the ticket."
     ;;
   *) read_write_block "$rel matches the line \`$protected_glob\` in .claude/protected-paths." "Change the source it is generated from, or ask the code owner. Leave this path unchanged." "Stop now. Show this message to the engineer." ;;
 esac

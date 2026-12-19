@@ -53,8 +53,7 @@ On earlier Claude Code versions, add the marketplace first and install:
 /plugin install sdlc@friday-plugins
 ```
 
-Installing globally activates the commit-header, default-branch push, and production-deploy hooks across every repository you open in Claude Code.
-To keep personal scratch repositories unaffected, install with `--scope project` or set `"env": { "SDLC_HOOK_SCOPE": "repo" }` in `~/.claude/settings.json` so workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths` (secret scanning stays active everywhere).
+The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`, so personal scratch repositories stay unaffected (secret scanning stays active everywhere).
 
 ## Before Step 1: two quick rules
 

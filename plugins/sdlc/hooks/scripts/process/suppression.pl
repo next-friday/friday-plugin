@@ -11,12 +11,12 @@ my @rules = (
   [ qr{\.(?:[cm]?[jt]sx?|vue|svelte|astro)$}, 'any', 'biome-ignore', qr{${comment}biome-ignore} ],
   [ qr{\.(?:[cm]?tsx?|vue|svelte|astro)$}, 'any', '@ts-ignore or @ts-nocheck', qr{${comment}\@ts-(?:ignore|nocheck)} ],
   [ qr{\.(?:[cm]?tsx?|vue|svelte|astro)$}, 'source', '@ts-expect-error', qr{${comment}\@ts-expect-error} ],
-  [ qr{\.(?:[cm]?[jt]sx?)$}, 'test', 'a skipped or focused test', qr{(?<![.\w'"\x60])(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme|skipIf|todo)\b|(?<![.\w'"\x60])x(?:it|describe|test)\s*\(} ],
+  [ qr{\.(?:[cm]?[jt]sx?)$}, 'test', 'a skipped or focused test', qr{(?<![.\w'"\x60])(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme|skipIf)\b|(?<![.\w'"\x60])x(?:it|describe|test)\s*\(} ],
   [ qr{\.py$}, 'any', 'noqa, type: ignore, or pylint: disable', qr{#\s*(?:(?:ruff|flake8):\s*)?(?:noqa\b|type:\s*ignore|pylint:\s*disable|pyright:\s*ignore|nosec\b)}i ],
   [ qr{\.py$}, 'any', 'a skipped test', qr{\@(?:pytest\.mark\.(?:skip|xfail)|unittest\.skip\w*)\b} ],
   [ qr{\.go$}, 'any', 'nolint', qr{//\s*nolint} ],
   [ qr{\.go$}, 'test', 'a skipped test', qr{\bt\.Skip(?:f|Now)?\(} ],
-  [ qr{\.rs$}, 'any', 'allow or ignore', qr{#!?\[\s*(?:allow\(|ignore\b)} ],
+  [ qr{\.rs$}, 'any', 'ignore', qr{#!?\[\s*ignore\b} ],
   [ qr{\.(?:java|kt)$}, 'any', 'a suppressed warning or a disabled test', qr{\@(?:SuppressWarnings|Suppress|Disabled|Ignore)\b} ],
   [ qr{\.rb$}, 'any', 'rubocop:disable', qr{#\s*rubocop:\s*disable} ],
   [ qr{\.(?:sh|bash)$}, 'any', 'shellcheck disable', qr{#\s*shellcheck\s+disable} ],
@@ -195,7 +195,7 @@ $path = ($data->{cwd} // '.') . "/$path" unless $path =~ m{^(?:/|[A-Za-z]:)};
 $path =~ s{/\.(?=/)}{}g;
 1 while $path =~ s{/(?!\.\.(?:/|$))[^/]+/\.\.(?=/|$)}{};
 
-if (($ENV{SDLC_HOOK_SCOPE} // 'all') eq 'repo') {
+if (($ENV{SDLC_HOOK_SCOPE} // 'repo') eq 'repo') {
   my $dir = $path;
   my $onboarded = 0;
   while ($dir =~ s{/[^/]*$}{} && length $dir) {

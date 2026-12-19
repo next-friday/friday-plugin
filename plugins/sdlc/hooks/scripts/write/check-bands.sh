@@ -130,10 +130,10 @@ if grep -Eq '^key=metric$' "$flat"; then
     bad_values="${bad_values:+$bad_values, }2sigma.tools"
   fi
   if [ -n "$missing" ]; then
-    read_write_block "bands.yaml has no $missing." "Add each missing key. Keep the metric this file already names. The template is hooks/templates/bands.md in the sdlc plugin." "Stop now. Show this message to the service owner."
+    read_write_block "bands.yaml has no $missing." "Add each missing key. Keep the metric this file already names. The template is hooks/templates/bands.md in the sdlc plugin." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
   fi
   if [ -n "$bad_values" ]; then
-    read_write_block "bands.yaml has invalid values for $bad_values." "Write window as a number followed by d, w, or h. Write sigma as 1, 2, or 3. Write rules as western_electric or three_sigma. Keep 2sigma.tools read-only or scoped to intent/*. The template is hooks/templates/bands.md in the sdlc plugin." "Stop now. Show this message to the service owner."
+    read_write_block "bands.yaml has invalid values for $bad_values." "Write window as a number followed by d, w, or h. Write sigma as 1, 2, or 3. Write rules as western_electric or three_sigma. Keep 2sigma.tools read-only or scoped to intent/*. The template is hooks/templates/bands.md in the sdlc plugin." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
   fi
   if git -C "$top" cat-file -e HEAD:bands.yaml 2> /dev/null; then
     extract_rb_list() {
@@ -169,7 +169,7 @@ if grep -Eq '^key=metric$' "$flat"; then
     while IFS= read -r rb_cand; do
       [ -n "$rb_cand" ] || continue
       if ! printf '%s\n' "$head_rbs" | grep -Fxq -- "$rb_cand"; then
-        read_write_block "bands.yaml adds '$rb_cand' to approved_runbooks in committed bands.yaml. An agent cannot self-approve runbooks." "Ask the service owner to add '$rb_cand' to approved_runbooks in bands.yaml and commit it." "Stop now. Show this message to the service owner."
+        read_write_block "bands.yaml adds '$rb_cand' to approved_runbooks in committed bands.yaml. An agent cannot self-approve runbooks." "Ask the service_owner in \`roles:\` of \`sdlc.yml\` to add '$rb_cand' to approved_runbooks in bands.yaml and commit it." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
       fi
     done << EOF
 $new_rbs
@@ -177,6 +177,6 @@ EOF
   fi
   cp "$text_file" "$fixed_file"
 else
-  read_write_block "bands.yaml names no metric, so the hook cannot tell which tiers apply." "The service owner writes the metric, the baseline, the rule, and the three tiers. The template is hooks/templates/bands.md in the sdlc plugin. The agent does not choose the metric." "Stop now. Show this message to the service owner."
+  read_write_block "bands.yaml names no metric, so the hook cannot tell which tiers apply." "The service owner writes the metric, the baseline, the rule, and the three tiers. The template is hooks/templates/bands.md in the sdlc plugin. The agent does not choose the metric." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
 fi
 read_write_emit "$fixed_file"
