@@ -16,7 +16,7 @@ st_top=$(git -C "${st_cwd:-$PWD}" rev-parse --show-toplevel 2> /dev/null) || exi
 [ -f "$st_top/sdlc.yml" ] || [ -d "$st_top/intent" ] || [ -d "$st_top/incidents" ] || [ -f "$st_top/.claude/protected-paths" ] || exit 0
 
 st_later='(^|[^A-Za-z])I[^A-Za-z ]{1,3}ll (now |then |go ahead and )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I (will|am going to) (now |then )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I[^A-Za-z ]{1,3}m going to (commit|run|report|continue|check|verify|push|fix|write|finish)|(is|are|[^A-Za-z ]{1,3}s|[^A-Za-z ]{1,3}re) still running|(^|[^A-Za-z])(I|we) still need to ((commit|run|report|continue|check|verify|push|fix|write|finish))'
-st_handoff='(you can|please|go|you need to|you should) open (the|this|that) (page|link|url|pull request|settings)|(let me know|tell me|ping me) (when|once|if) [^.]{0,40}(check|ci|build|pipeline|deploy)|please (run|edit|add|create|update|execute)|you (can|need to|should|must|will need to|have to) (now )?(run|edit|add|create|update|execute)|run the following'
+st_handoff='(please|go|you need to|you should) open (the|this|that) (page|link|url|pull request|settings)|please (run|edit|add|create|update|execute)|you (need to|should|must|will need to|have to) (now )?(run|edit|add|create|update|execute)|run the following'
 st_why=
 st_reply=$(st_field last_assistant_message)
 ! printf '%s\n' "$st_reply" | grep -qiE "$st_later" || st_why="The reply leaves work for later."

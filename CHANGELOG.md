@@ -4,6 +4,22 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.16] - 2026-12-19
+
+### Changed
+
+- The hooks that parse a shell command for a push, a merge, or a production deploy return a Claude Code `permissionDecision: "ask"` instead of a block, in both engines. Rulesets, CI, and the sandbox stay the real gate. The artifact gates, the commit-header gate, the acceptance-line and grant guards, and the write gates still block.
+- The Check, template, format, and suppression gates on a push or a pull request ask the person. They read only the local `refs/remotes/origin` refs and make no `git ls-remote` or `git fetch` call. `bash verify.sh && git push` still passes.
+- The production gate matches only the prod command and workflow that `sdlc.yml` declares, as whole words. A prod word with no declared target passes. The MCP production gate matches whole-word tool verbs only, and it drops `run`, `trigger`, `execute`, `invoke`, and `patch`.
+- The hooks no longer read Makefiles, package.json scripts, script files, or inline interpreter programs. A command the hooks cannot read passes. The Bash guard on `.claude/settings.json` and `.git/` is gone; the sandbox `denyWrite` list guards those paths, and the write hooks still guard the file tools.
+- The hook scope defaults to `repo`. Set `SDLC_HOOK_SCOPE=all` to check every repository.
+- A branch such as `feat/x` maps to the folder `intent/feat-x/`, in the hooks and in `friday-sdlc accept`.
+- The secrets hook flags a password, secret, API key, or token only as a quoted literal or an unquoted `.env` or YAML value. A Stripe `sk_test_` key passes.
+- The suppression gate no longer flags `it.todo` or `#[allow]`. The stop gate no longer flags "you can run" or "let me know when CI finishes".
+- The ticket and release messages lead with `npx github:next-friday/friday-plugin grant ticket <id>` and `grant release <sha>`, and role questions name the role in `roles:` of `sdlc.yml`.
+- The TypeScript engine reads the dequoted command for its fast exit, scopes the cherry-pick family to an sdlc context, and skips the value of `git commit -am`.
+- `evals/checks/dispatch-table.sh` checks allow, ask, and block answers through both dispatchers, and that both engines give the same answer.
+
 ## [1.0.15] - 2026-12-19
 
 ### Changed

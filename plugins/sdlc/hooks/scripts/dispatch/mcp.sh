@@ -15,7 +15,11 @@ fi
 . "$md_dir/lib/release-approval.sh"
 
 input=$(cat)
-md_verbs='release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch|sync|run|trigger|execute|migrate|invoke|terminate|rollback|runbook'
+md_verbs='release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|sync|migrate|terminate|rollback|runbook'
+md_ask() {
+  printf 'The sdlc plugin hook asks before the MCP tool call: %s\nProblem: %s\nFix: %s' "${tool:-an MCP tool}" "$1" "$2" | perl -MJSON::PP -0777 -ne 'print JSON::PP->new->canonical->encode({hookSpecificOutput => {hookEventName => "PreToolUse", permissionDecision => "ask", permissionDecisionReason => $_}}), "\n"'
+  exit 0
+}
 if command -v jq > /dev/null 2>&1 && [ -n "$(printf '%s' "$input" | tr -d '[:space:]')" ] && ! printf '%s' "$input" | jq -e . > /dev/null 2>&1; then
   {
     echo "The sdlc plugin hook blocked the MCP tool call: an MCP tool"
@@ -33,7 +37,7 @@ if command -v jq > /dev/null 2>&1 && printf '%s' "$input" | jq -e 'type == "obje
   esac
   action=$(printf '%s' "${tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr 'A-Z-' 'a-z_')
   printf '%s' "$action" | grep -Eq '^(list|get|describe|read|search|show|fetch|view)([^a-z]|$)' && ! printf '%s' "$action" | grep -Eq "_($md_verbs)(s|ed)?(_|$)" && exit 0
-  hay=$(printf '%s' "$input" | jq -r '[.tool_name // "", (.tool_input // {} | tostring)] | join(" ")' 2> /dev/null)
+  hay=$(printf '%s' "$input" | jq -r '[.tool_name // "", (.tool_input // {} | [.. | strings] | join(" "))] | join(" ")' 2> /dev/null)
   cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2> /dev/null)
 else
   action=$(printf '%s' "$input" | tr '\r\n' '  ' | tr 'A-Z' 'a-z')
@@ -41,14 +45,15 @@ else
   cwd=$(pwd)
 fi
 md_kind=
-printf '%s' "$action" | grep -Eq 'release|deploy|promote|rollout|publish|ship|apply|upgrade|delete|destroy|drop|restart|scale|patch|sync|run|trigger|execute|migrate|invoke|terminate' && md_kind=release
-printf '%s' "$action" | grep -Eq 'rollback|runbook' && md_kind=runbook
+md_words=" $(printf '%s' "$action" | tr -c 'a-z0-9' ' ') "
+printf '%s' "$md_words" | grep -Eq " ($md_verbs)(s|ed|d)? " && md_kind=release
+printf '%s' "$md_words" | grep -Eq ' (rollback|runbook)s? ' && md_kind=runbook
 [ -n "$md_kind" ] || exit 0
 printf '%s' "$hay" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' | tr 'A-Z' 'a-z' | grep -Eq '(^|[^a-z0-9])(prod|production)[0-9]*([^a-z0-9]|$)' || exit 0
 [ -n "$cwd" ] || cwd=$(pwd)
 
 top=$(git -C "$cwd" rev-parse --show-toplevel 2> /dev/null)
-if [ "${SDLC_HOOK_SCOPE:-all}" = repo ]; then
+if [ "${SDLC_HOOK_SCOPE:-repo}" = repo ]; then
   [ -n "$top" ] || exit 0
   [ -f "$top/sdlc.yml" ] || [ -d "$top/intent" ] || [ -d "$top/incidents" ] || [ -f "$top/.claude/protected-paths" ] || exit 0
 fi
@@ -57,18 +62,12 @@ if [ "$md_kind" = runbook ]; then
   if [ -n "$tool" ] && [ -n "$top" ] && git -C "$top" show HEAD:bands.yaml 2> /dev/null | awk -f "$md_dir/lib/approved-runbooks.awk" | grep -Fxq -- "$tool"; then
     exit 0
   fi
-  {
-    echo "The sdlc plugin hook blocked the MCP tool call: ${tool:-an MCP tool}"
-    echo "Problem: The tool runs a production rollback or runbook, and committed HEAD:bands.yaml does not list ${tool:-it} under approved_runbooks."
-    echo "Fix: Ask the service owner to add ${tool:-the tool name} under approved_runbooks in bands.yaml and commit it, or ask the incident commander or the release manager to run the rollback in their own terminal."
-    echo "Retry: Stop now. Show this message to the service owner or the incident commander."
-  } >&2
-  exit 2
+  md_ask "The tool runs a production rollback or runbook, and committed HEAD:bands.yaml does not list ${tool:-it} under approved_runbooks." "Ask the service_owner in \`roles:\` of \`sdlc.yml\` to add ${tool:-the tool name} under approved_runbooks in bands.yaml and commit it, or ask the incident commander or the release manager to run the rollback in their own terminal."
 fi
 
 head=$(git -C "$cwd" rev-parse HEAD 2> /dev/null | tr 'A-F' 'a-f')
 approval=$(release_approval "$cwd")
-fix="Wait for the release manager or the incident commander. That person restarts the editor from a shell that exports RELEASE_APPROVAL=<commit being released>, issues a release grant in their own terminal, or runs the action themselves. One approval covers one commit."
+fix="The release manager runs \`npx github:next-friday/friday-plugin grant release <sha>\` in their own terminal for the commit that ships, then you call the tool again. One grant covers one commit."
 if [ -z "$approval" ]; then
   problem="The MCP tool $tool releases to production, and RELEASE_APPROVAL is not set in the editor's environment."
 elif [ -z "$head" ]; then
@@ -84,10 +83,4 @@ else
   esac
   problem="RELEASE_APPROVAL is $approval, which does not name the commit being released, $head."
 fi
-{
-  echo "The sdlc plugin hook blocked the MCP tool call: $tool"
-  echo "Problem: $problem"
-  echo "Fix: $fix"
-  echo "Retry: Stop and show this message to the release manager or the incident commander. Wait for their confirmation before you call this tool again."
-} >&2
-exit 2
+md_ask "$problem" "$fix"

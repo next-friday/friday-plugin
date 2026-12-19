@@ -31,11 +31,23 @@ db_block() {
   exit 2
 }
 
-shell_guard_write "$SDLC_BASH_SCAN" && db_block "The command writes a file the plugin guards, such as .claude/settings.json or .git/*." "Ask the engineer to change that file. Read it with a read command instead."
 shell_accept_write "$cmd" && db_block "The command writes an acceptance line, such as Accepted by or Status: accepted by. A person writes that line, not an agent." "Remove the line. Ask the person to write it and commit it outside this command."
 shell_self_auth "$SDLC_BASH_SCAN" && db_block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal."
 
-if [ "${SDLC_HOOK_SCOPE:-all}" = repo ]; then
+db_low=$(printf '%s\n%s\n%s' "$SDLC_BASH_SCAN" "$cmd" "$cwd" | tr -d "'\"\\\\" | tr 'A-Z' 'a-z')
+if ! printf '%s' "$db_low" | grep -Eq '(^|[^a-z0-9_])(git|gh)([^a-z0-9_]|$)|prod|runbook|deploy|release'; then
+  db_declared=no
+  while IFS= read -r db_d; do
+    [ -n "$db_d" ] || continue
+    db_top=$(git -C "$db_d" rev-parse --show-toplevel 2> /dev/null) || continue
+    [ -f "$db_top/sdlc.yml" ] && { db_declared=yes; break; }
+  done << EOF
+$(shell_dirs "$SDLC_BASH_SCAN" "$cwd")
+EOF
+  [ "$db_declared" = yes ] || exit 0
+fi
+
+if [ "${SDLC_HOOK_SCOPE:-repo}" = repo ]; then
   db_guarded=no
   while IFS= read -r db_d; do
     [ -n "$db_d" ] || continue
@@ -57,13 +69,22 @@ export SDLC_BASH_SCAN_SET=1
 export SDLC_BASH_SEGMENTS
 export SDLC_BASH_SEGMENTS_SET=1
 
-bash "$db_dir/bash/block-production.sh" < /dev/null || exit $?
-bash "$db_dir/bash/block-main-push.sh" < /dev/null || exit $?
-bash "$db_dir/bash/check-plan-sync.sh" < /dev/null || exit $?
+db_ask=
+db_run() {
+  db_out=$(bash "$db_dir/$1" < /dev/null)
+  db_rc=$?
+  [ "$db_rc" -eq 0 ] || exit "$db_rc"
+  [ -n "$db_ask" ] || db_ask=$db_out
+}
+
+db_run bash/block-production.sh
+db_run bash/block-main-push.sh
+db_run bash/check-plan-sync.sh
 
 db_rb=$(printf '%s:%s' "$cmd" "$cwd" | tr -d "'\"\\\\" | tr 'A-Z' 'a-z')
 case "$db_rb" in
-  *runbook*) bash "$db_dir/bash/check-runbook.sh" < /dev/null || exit $? ;;
+  *runbook*) db_run bash/check-runbook.sh ;;
 esac
 
+[ -z "$db_ask" ] || printf '%s\n' "$db_ask"
 exit 0
