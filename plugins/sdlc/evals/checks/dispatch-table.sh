@@ -36,6 +36,8 @@ for dt_engine in sh ts; do
   expect 0 "$dt_engine stopped an it.todo line" dt_write "$DT/r/tests/a.test.ts" "it.todo('handles a refund')" "$DT/r"
   expect 0 "$dt_engine stopped an allow attribute" dt_write "$DT/r/src/lib.rs" '#[allow(dead_code)]' "$DT/r"
   expect 0 "$dt_engine stopped a Stripe test key" dt_write "$DT/r/src/pay.ts" "const key = \"sk_test_$(printf 'aB3%.0s' 1 2 3 4 5 6 7 8)\"" "$DT/r"
+  expect 2 "$dt_engine let a dotenv secret on line 3 through" dt_write "$DT/r/.env.local" "$(printf 'A=1\nB=2\nDB_PASSWORD=hunter2hunter2\n')" "$DT/r"
+  expect 2 "$dt_engine let a quoted runbook path through" dt_bash 'sh run"books"/evil.sh' "$DT/r"
   expect 2 "$dt_engine let a Stripe live key through" dt_write "$DT/r/src/pay.ts" "const key = \"sk_live_$(printf 'aB3%.0s' 1 2 3 4 5 6 7 8)\"" "$DT/r"
   (
     unset SDLC_HOOK_SCOPE
