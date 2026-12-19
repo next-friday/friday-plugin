@@ -80,7 +80,8 @@ rewrites "An extra AGENTS.md heading was dropped" "## Team notes" send "$HOOKS/w
 rewrites "AGENTS.md was not rebuilt to its headings" "## Things Claude gets wrong" send "$HOOKS/write/check-project-guide.sh" "$REP/AGENTS.md" '# build'
 rewrites "AGENTS.md was not rebuilt with a Check command" "- Check:" send "$HOOKS/write/check-project-guide.sh" "$REP/AGENTS.md" '# build'
 rewrites "CLAUDE.md was not rebuilt to its headings" "## Things Claude gets wrong" send "$HOOKS/write/check-project-guide.sh" "$REP/CLAUDE.md" '# build'
-rewrites "AGENTS.md with Build only did not get Test, Check, and Rollback" "- Rollback:" send "$HOOKS/write/check-project-guide.sh" "$REP/AGENTS.md" "$(printf '# build\n\n## Commands\n\n- Build: make\n')"
+rewrites "AGENTS.md with Build only did not get Test and Check" "- Check: <missing" send "$HOOKS/write/check-project-guide.sh" "$REP/AGENTS.md" "$(printf '# build\n\n## Commands\n\n- Build: make\n')"
+! jq -r '.hookSpecificOutput.updatedInput.content // empty' "$TMP/out" | grep -E -- "- (Run|Deploy dev|Rollback): <missing" > /dev/null || fail "The guide repair inserted an optional command"
 
 rewrites "agent-evals.yml without .claude/** was not rebuilt" ".claude/**" send "$HOOKS/write/check-agent-evals.sh" "$REP/.github/workflows/agent-evals.yml" "$(printf "on:\n  schedule:\n    - cron: '0 6 * * *'\n  pull_request:\n    paths: ['AGENTS.md']\njobs:\n  e:\n    steps:\n      - run: for e in evals/*.json; do claude -p \"\$(jq -r .prompt \$e)\"; done\n")"
 rewrites "agent-evals.yml without a schedule was not rebuilt" "cron:" send "$HOOKS/write/check-agent-evals.sh" "$REP/.github/workflows/agent-evals.yml" "$(printf "on:\n  pull_request:\n    paths: ['AGENTS.md', '.claude/**']\njobs:\n  e:\n    steps:\n      - run: for e in evals/*.json; do claude -p \"\$(jq -r .prompt \$e)\"; done\n")"

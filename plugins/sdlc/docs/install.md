@@ -9,7 +9,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.16.
+This release is version 1.0.17.
 The license is MIT.
 
 ## Requirements
@@ -90,8 +90,8 @@ The repo admin sets the branch rule and the prod environment reviewers in GitHub
 - The policy owner signs off `.claude/skills/<name>/SKILL.md`. `/sdlc:policy` writes it.
 - The product owner accepts each intent under `intent/`. `/sdlc:intent` writes each `intent/<slug>/` folder, and an incident fix adds `incidents/<slug>.md`.
 
-`CLAUDE.md` or `AGENTS.md` names the Build, Test, Lint, Check, Run, Deploy dev, and Rollback commands.
-Each command names an example of its healthy output.
+`CLAUDE.md` or `AGENTS.md` names the Build, Test, Lint, and Check commands, each with an example of its healthy output.
+Run, Deploy dev, and Rollback are optional.
 
 The organization must finish these gates outside the plugin, because the plugin does not enforce them.
 [organization.md](organization.md) lists each item with its owner and the place where it lives.
