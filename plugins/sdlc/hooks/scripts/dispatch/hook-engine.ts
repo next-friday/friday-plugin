@@ -1504,7 +1504,7 @@ function expandGitAliases(rawCmd: string, cwd: string): { cmd: string; blocked?:
   let cur = rawCmd;
   for (let pass = 0; pass < 5; pass++) {
     let changed = false;
-    cur = cur.replace(/(^|[^A-Za-z0-9_.-])(git(?:\s+(?:-[Cc]\s+\S+|--\S+|-[^ -]\S*))*)\s+([A-Za-z0-9_-]+)(?=\s|$|[;&|)])/g, (all, pre: string, gitHead: string, sub: string) => {
+    cur = cur.replace(/(^|[^A-Za-z0-9_.-])(git(?:\s+(?:-[Cc]\s+\S+|-[Cc]\S+|--\S+|-[^ Cc-]\S*))*)\s+([A-Za-z0-9_-]+)(?=\s|$|[;&|)])/g, (all, pre: string, gitHead: string, sub: string) => {
       const target = aliases.get(sub.toLowerCase());
       if (!target) return all;
       changed = true;
@@ -1687,17 +1687,17 @@ export function runBash(raw: string): number {
     .replace(/(\s-C\s+)(?:"[^"@`(|]*"|\$\{?[A-Za-z_]\w*\}?(?:\/[\w./-]*)?)(?=\s+(?:status|log|diff|show|rev-parse|ls-files|ls-tree|describe|blame|grep|cat-file|rev-list|merge-base|for-each-ref|shortlog)(?:\s|$))/g, '$1DIR');
 
   for (const seg of splitShellSegments(scan.replace(/\$\(/g, '$SUBST (').replace(/`/g, ' $SUBST '))) {
-    if (/^\s*(([A-Za-z_][A-Za-z0-9_]*=\S*|(\S*\/)?(env|sudo|command|builtin|nice|nohup|time|exec|xargs|doas)(\s+-\S+)*)\s+)*[^\s=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()/.test(seg.replace(/^(?:\s*\d*[<>]{1,2}\|?\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))+\s*/, ''))) {
+    if (/^\s*(([A-Za-z_][A-Za-z0-9_]*=\S*|((?:[^\s=-][^\s=]*)?\/)?(env|sudo|command|builtin|nice|nohup|time|exec|xargs|doas)(\s+-\S+)*)\s+)*[^\s=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()/.test(seg.replace(/^(?:\s*\d*[<>]{1,2}\|?\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))+\s*/, ''))) {
       return blockBash(cmd, 'The command runs a program from a variable or a substitution, so the hook cannot check what it runs.', 'Write the command out by its own name.');
     }
   }
 
   for (const seg of scanSegs) {
     const cleanSeg = unquoteToken(seg);
-    if (/^\s*(([A-Za-z_][A-Za-z0-9_]*=\S*|(\S*\/)?(env|sudo|command|builtin|nice|nohup|time|exec|xargs|doas)(\s+-\S+)*)\s+)*[^\s=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()/.test(seg.replace(/^(?:\s*\d*[<>]{1,2}\|?\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))+\s*/, ''))) {
+    if (/^\s*(([A-Za-z_][A-Za-z0-9_]*=\S*|((?:[^\s=-][^\s=]*)?\/)?(env|sudo|command|builtin|nice|nohup|time|exec|xargs|doas)(\s+-\S+)*)\s+)*[^\s=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()/.test(seg.replace(/^(?:\s*\d*[<>]{1,2}\|?\s*(?:"[^"]*"|'[^']*'|[^\s<>]+))+\s*/, ''))) {
       return blockBash(cmd, 'The command runs a program from a variable or a substitution, so the hook cannot check what it runs.', 'Write the command out by its own name.');
     }
-    if (/(^|[^a-z0-9_.-])(git|gh)(?:\s+(?:-[Cc]\s+\S+|--\S+|-[^ -]\S*))*\s+(?:[^\s;&|()-][^\s;&|()]*[\$`]|["']?[\$`])/i.test(maskDirArguments(seg))) {
+    if (/(^|[^a-z0-9_.-])(git|gh)(?:\s+(?:-[Cc]\s+\S+|-[Cc]\S+|--\S+|-[^ Cc-]\S*))*\s+(?:-[Cc]\s+)?(?:[^\s;&|()-][^\s;&|()]*[\$`]|["']?[\$`])/i.test(maskDirArguments(seg))) {
       return blockBash(cmd, 'The command runs git or gh with a subcommand from a variable or a substitution.', 'Run the subcommand by its own name.');
     }
     if (/(^|[^a-z0-9_.-])gh\b[^;&|\n]*(review|merge|api)[^;&|\n]*[\$`]/i.test(seg.replace(/'[^']*'/g, 'Q'))) {
@@ -1710,10 +1710,10 @@ export function runBash(raw: string): number {
 
   const refText = runnerText(scan, cwd);
   const refLow = refText.toLowerCase().replace(/['"\\]/g, '');
-  if (/(^|[^a-z0-9_.-])git( +-[cC] +[^ ]+| +-[^ ]+)* +push( |$)|(^|[^a-z0-9_.-])gh +pr +(merge|review)|gh +api +.*(merge|reviews)/im.test(refText)) {
+  if (/(^|[^a-z0-9_.-])git( +-[cC] +[^ ]+| +-[cC][^ ]+| +-[^ cC][^ ]*)* +push( |$)|(^|[^a-z0-9_.-])gh +pr +(merge|review)|gh +api +.*(merge|reviews)/im.test(refText)) {
     return blockBash(cmd, 'The command runs a Makefile, justfile, Taskfile, package.json script, or script file that runs git push or a pull request action. The hook cannot check steps inside that file.', 'Run the push as its own command: `git push -u origin <slug>`.');
   }
-  if (/(^|[^a-z0-9_.-])git( +-[cC] +[^ ]+| +-[^ ]+)* +(commit|cherry-pick|rebase|revert|am|reset|checkout|switch|merge|pull|update-ref|commit-tree|branch|fetch)( |$)/m.test(refText) && isSdlcRepo(top)) {
+  if (/(^|[^a-z0-9_.-])git( +-[cC] +[^ ]+| +-[cC][^ ]+| +-[^ cC][^ ]*)* +(commit|cherry-pick|rebase|revert|am|reset|checkout|switch|merge|pull|update-ref|commit-tree|branch|fetch)( |$)/m.test(refText) && isSdlcRepo(top)) {
     return blockBash(cmd, 'The command runs a Makefile, justfile, Taskfile, package.json script, or script file. That file changes git history or the branch. The hook cannot check those steps against the plan.', 'Run the git step as its own command, so the plan check can read it.');
   }
 
