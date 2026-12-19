@@ -72,11 +72,11 @@ Do not fix anything. Report only.
    When the split turns another repeated job into a subagent, write `.claude/agents/<name>.md` with `name`, `description`, and `tools`.
    Commit each file with the header `chore(agents): add <name> subagent`, so the whole team shares it.
    Done when each subagent file has those three fields and is committed, or this split adds no subagent.
-5. Name `/sdlc:plan` then `/sdlc:build` for each stream, to run in that stream's worktree.
-   Require an accepted `intent/<slug>-<stream>/plan.md` before any code in that worktree.
-   The plan hook inherits the accepted `intent/<slug>/spec.md` or `intent/<slug>/intent.md` from the parent slug `<slug>`, so the stream folder needs only `plan.md`.
-   `/sdlc:build` derives the slug from the branch `<slug>-<stream>`.
-   Done when each stream has its commands in the chat, and each stream names its accepted plan.
+5. Name `/sdlc:build <slug>` for each stream, to run in that stream's worktree.
+   Each stream builds from the accepted `intent/<slug>/plan.md`, so a stream needs no plan of its own.
+   The hooks read the plan of `<slug>` on the branch `<slug>-<stream>`, and each stream changes only its own files from Files that change.
+   A change to `plan.md` goes back to the branch `<slug>`, because files under `intent/<slug>/` live on that branch.
+   Done when each stream has its command and its files in the chat.
 
 - **Role:** the engineer steering.
 - **Artifact:** the stream list and the worktree for each independent task.

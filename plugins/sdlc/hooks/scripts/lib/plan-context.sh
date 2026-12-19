@@ -8,7 +8,16 @@ change_context() {
   branch=$(git -C "$top" symbolic-ref --short HEAD 2> /dev/null) || return 1
   branch=$(printf "%s" "$branch" | tr "/" "-")
   change="intent/$branch"
-  [ -d "$top/$change" ] || git -C "$top" cat-file -e "HEAD:$change" 2> /dev/null
+  [ -d "$top/$change" ] || git -C "$top" cat-file -e "HEAD:$change" 2> /dev/null && return 0
+  cc_slug=$branch
+  while case "$cc_slug" in *-*) true ;; *) false ;; esac; do
+    cc_slug=${cc_slug%-*}
+    if git -C "$top" cat-file -e "HEAD:intent/$cc_slug/plan.md" 2> /dev/null; then
+      change="intent/$cc_slug"
+      return 0
+    fi
+  done
+  return 1
 }
 
 incident_context() {

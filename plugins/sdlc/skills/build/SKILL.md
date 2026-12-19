@@ -10,8 +10,7 @@ Change the paths under Files that change in `plan.md`.
 When the implementation departs from the plan, update `plan.md` in the same commit.
 Add a path to Files that change only after the engineer asks for it or agrees in the chat.
 A test file that existed before the change joins Files that change only after the engineer accepts the plan again.
-When the engineer accepts the plan again, the engineer rewrites the line as `Accepted by: <name> on <YYYY-MM-DD HH:MM>.` and commits it outside this command with the header `docs(plan): accept plan`.
-The new date makes the line change, so the hooks read the new plan as accepted.
+The engineer accepts the plan again with `npx github:next-friday/friday-plugin accept plan`, which writes a new date on the `Accepted by:` line.
 This command never writes an acceptance line, and the plugin hook blocks an agent that tries.
 When the change fixes a bug, commit the failing test with the header `test(<scope>): <subject>`. That commit freezes the test. Fix product code until the test passes.
 This command keeps the pull request green.
@@ -32,7 +31,8 @@ The person who runs this command passes the slug as the argument, such as `/sdlc
 When the person passes no argument, the slug is the current git branch name, when that name is a slug.
 When neither exists, ask the person who runs this command for the slug through the question UI.
 The git branch name is `<slug>`.
-Open the pull request from that branch.
+On a stream branch `<slug>-<stream>` that `/sdlc:steer` made, stay on that branch.
+Open the pull request from the current branch.
 The diff and its tests are the artifact.
 Show the pass output in the chat.
 The pull request carries that same output.
@@ -75,7 +75,7 @@ The pull request carries that same output.
    Done when that file's last step is done, or you have stopped where it says to stop.
 5. Open a pull request from the branch `<slug>`.
    When the plan title has a record ID, put it in the pull request title.
-   Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`. Keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
+   Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`. Keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Include the proof command and its pass output in the pull request body.
    Add the verifier's evidence under the `## Review` heading, as `references/verify.md` says.
    Post the pull request URL in the chat.

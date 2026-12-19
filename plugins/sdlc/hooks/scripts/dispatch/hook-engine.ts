@@ -490,6 +490,16 @@ function mergedGate(top: string, sibRel: string, name: string, cmd: string): str
   return [`${sibRel} is not on the default branch (${ref.replace(/^refs\//, '')}). A merge of its pull request by the product owner accepts ${name}.`, `Wait for the product owner to merge the pull request of ${name} from ${cmd}. Then run \`git fetch origin\` and start this file on a branch from the default branch.`];
 }
 
+function changeSlug(top: string, branch: string): string {
+  if (!branch) return '';
+  if (fs.existsSync(path.join(top, 'intent', branch)) || runGit(top, ['cat-file', '-e', `HEAD:intent/${branch}`]).ok) return branch;
+  for (let s = branch; s.includes('-'); ) {
+    s = s.slice(0, s.lastIndexOf('-'));
+    if (runGit(top, ['cat-file', '-e', `HEAD:intent/${s}/plan.md`]).ok) return s;
+  }
+  return branch;
+}
+
 function acceptedPlanCommit(top: string, slug: string): AcceptedPlan | null {
   const rel = `intent/${slug}/plan.md`;
   const r = runGit(top, ['log', '-1', '--format=%H', '-G', '^Accepted by:', '--', rel]);
@@ -775,7 +785,8 @@ export function runWrite(raw: string): number {
       }
     }
 
-    const changeDir = branch ? `intent/${branch}` : '';
+    const chSlug = changeSlug(top, branch);
+    const changeDir = branch ? `intent/${chSlug}` : '';
     const inChange = Boolean(branch && (fs.existsSync(path.join(top, changeDir)) || runGit(top, ['cat-file', '-e', `HEAD:${changeDir}`]).ok));
     const inIncident = Boolean(branch && runGit(top, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok);
     let pendingDriftMsg = '';
@@ -794,7 +805,7 @@ export function runWrite(raw: string): number {
     } else {
       const inChangeMd = rel.startsWith(`${changeDir}/`) && rel.toLowerCase().endsWith('.md');
       if (!inChangeMd && rel.toLowerCase() !== 'bands.yaml') {
-        const acc = acceptedPlanCommit(top, branch);
+        const acc = acceptedPlanCommit(top, chSlug);
         if (!acc) {
           return blockWrite(canon, `${changeDir} has no accepted plan, so code waits for the plan. ${changeDir}/plan.md has no committed Accepted by line.`, 'Run /sdlc:plan. The engineer accepts the plan, and the engineer commits the Accepted by line.', 'Stop now. Tell the person that the change waits for an accepted plan.');
         }
@@ -817,8 +828,8 @@ export function runWrite(raw: string): number {
       if (!inChange && inIncident) {
         return blockWrite(canon, `${rel} is a committed test, and the branch ${branch} fixes the incident in incidents/${branch}.md.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the incident commander.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the incident commander.');
       }
-      if (inChange && !testChangeAllowed(top, branch, rel)) {
-        return blockWrite(canon, `${rel} is a committed test. The accepted intent/${branch}/plan.md does not list it, or a test(...) commit holds it since the engineer accepted the plan.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the engineer. The engineer adds the test under Files that change and accepts the plan again.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer.');
+      if (inChange && !testChangeAllowed(top, chSlug, rel)) {
+        return blockWrite(canon, `${rel} is a committed test. The accepted ${changeDir}/plan.md does not list it, or a test(...) commit holds it since the engineer accepted the plan.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the engineer. The engineer adds the test under Files that change and accepts the plan again.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer.');
       }
     }
     if (pendingDriftMsg) {
@@ -2065,7 +2076,8 @@ function runBashChecks(raw: string): number {
         if (!branch && (hasIntent || hasInc)) {
           askBash(cmd, 'The commit runs on a detached HEAD in a repository with intent/ or incidents/ folders.', 'Switch to the branch <slug>, then commit.');
         }
-        const changeDir = branch ? `intent/${branch}` : '';
+        const chSlug = changeSlug(segTop, branch);
+        const changeDir = branch ? `intent/${chSlug}` : '';
         const inChange = Boolean(branch && (fs.existsSync(path.join(segTop, changeDir)) || runGit(segTop, ['cat-file', '-e', `HEAD:${changeDir}`]).ok));
         const inInc = Boolean(!inChange && branch && runGit(segTop, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok);
         if ((inChange || inInc) && g.args.includes('--amend')) {
@@ -2097,7 +2109,7 @@ function runBashChecks(raw: string): number {
               }
             }
           }
-          const acc = acceptedPlanCommit(segTop, branch);
+          const acc = acceptedPlanCommit(segTop, chSlug);
           if (!acc) {
             const outside = files.filter((f) => !(f.startsWith(`${changeDir}/`) && f.toLowerCase().endsWith('.md')) && f.toLowerCase() !== 'bands.yaml');
             if (outside.length) {
@@ -2118,7 +2130,7 @@ function runBashChecks(raw: string): number {
                 }
                 continue;
               }
-              if (isTestPath(f) && runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok && !testChangeAllowed(segTop, branch, f)) {
+              if (isTestPath(f) && runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok && !testChangeAllowed(segTop, chSlug, f)) {
                 return blockBash(cmd, `${f} is a committed test not approved in the accepted plan.`, 'Restore the test and fix the code, not the test.');
               }
               const norm = toPosix(f).replace(/^\.\//, '');

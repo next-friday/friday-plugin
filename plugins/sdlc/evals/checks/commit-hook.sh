@@ -49,11 +49,35 @@ git -C "$CM" clean -qfd
 printf 'new\n' > "$CM/tests/new.test.ts"
 git -C "$CM" add tests/new.test.ts
 expect 2 "A new test outside the plan was not blocked" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): add test"' "$CM"
-grep -F "These test paths are not under Files that change in intent/pay/plan.md" "$TMP/err" > /dev/null || fail "New test path message missing"
-grep -F "accept the plan again" "$TMP/err" > /dev/null || fail "New test path message does not require re-acceptance"
-grep -F "stage intent/pay/plan.md in the same commit" "$TMP/err" > /dev/null && fail "New test path message reused the non-test recovery"
+grep -F "These paths are not under Files that change in intent/pay/plan.md: tests/new.test.ts." "$TMP/err" > /dev/null || fail "New test path message missing"
+perl -i -pe 's|^- src/app.ts$|- src/app.ts\n- tests/new.test.ts|' "$CM/intent/pay/plan.md"
+git -C "$CM" add intent/pay/plan.md
+expect 0 "A new test listed in the same commit as plan.md was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): add test"' "$CM"
 git -C "$CM" reset -q --hard
 git -C "$CM" clean -qfd
+
+git -C "$CM" switch -qc pay-api
+for engine in sh ts; do
+  printf 'x\n' > "$CM/src/app.ts"
+  git -C "$CM" add src/app.ts
+  expect 0 "$engine blocked a listed file on a stream branch of an accepted plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | sh "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+  printf 'x\n' > "$CM/src/other.ts"
+  git -C "$CM" add src/other.ts
+  expect 2 "$engine passed an unlisted file on a stream branch" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add other\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | sh "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+  git -C "$CM" reset -q --hard
+  git -C "$CM" clean -qfd
+done
+git -C "$CM" switch -q pay
+git -C "$CM" branch -qD pay-api
+git -C "$CM" switch -qc nope-api
+printf 'x\n' > "$CM/src/app.ts"
+git -C "$CM" add src/app.ts
+for engine in sh ts; do
+  expect 2 "$engine passed code on a branch with no change folder and no parent plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | sh "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+done
+git -C "$CM" reset -q --hard
+git -C "$CM" switch -q pay
+git -C "$CM" branch -qD nope-api
 
 mkdir -p "$CM/intent/pay/evidence"
 printf 'png\n' > "$CM/intent/pay/evidence/01-status.png"
