@@ -97,11 +97,7 @@ printf '%s' "$FULL_INTENT" > "$ART/intent/pay/intent.md"
 expect 0 "Accepted intent blocked spec.md" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$FULL_SPEC"
 expect 2 "Spec with empty Requirements and Design was not blocked" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$(printf '%s\n' '# Spec: pay' 'From: intent.md (Ada). Status: ready for product owner review.')"
 grep -F "These sections have no answer: Requirements, Design, How each constraint in the intent is met." "$TMP/err" > /dev/null || fail "Spec sections message missing"
-perl -i -pe 's/Status: accepted[^.]*\./Status: draft./' "$ART/intent/pay/intent.md"
-expect 2 "Draft intent did not block spec.md" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" '# Spec: pay'
-grep -F "intent.md is not accepted. Its status line is: Author: Ada. Status: draft." "$TMP/err" > /dev/null || fail "Spec block message missing"
-printf '%s' "$DECIDED_INTENT" > "$ART/intent/pay/intent.md"
-expect 0 "Intent accepted by a named product owner blocked spec.md" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$FULL_SPEC"
+expect 0 "An intent outside git blocked spec.md" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$FULL_SPEC"
 
 expect 2 "A spec with a placeholder Skills applied line was not blocked" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$(printf '%s' "$FULL_SPEC" | sed 's/^Skills applied: none\./Skills applied: <list>./')"
 expect 2 "A spec with an empty Skills applied line was not blocked" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$(printf '%s' "$FULL_SPEC" | sed 's/^Skills applied: none\./Skills applied:/')"
@@ -114,20 +110,29 @@ perl -i -pe 's/^(Author: [^.]*?)\. Status:/$1 Status:/' "$ART/intent/pay/intent.
 expect 0 "An intent that check-intent.sh accepts did not unlock the spec" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$FULL_SPEC"
 cp "$ART/intent-backup.md" "$ART/intent/pay/intent.md"
 
-mkdir -p "$ART/sp/intent/pay"
-git init -q -b pay "$ART/sp"
-printf '# Intent: pay\nAuthor: Ada. Status: accepted by.\n' > "$ART/sp/intent/pay/intent.md"
-expect 2 "accepted by with no name unlocked the spec" send "$HOOKS/write/check-spec.sh" "$ART/sp/intent/pay/spec.md" '# Spec: pay'
-
-printf '%s\n' 'From: intent.md (Ada). Status: draft.' > "$ART/intent/pay/spec.md"
-expect 2 "Draft spec did not block plan.md" send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" '# Plan: pay (from intent.md and spec.md)'
-grep -F "spec.md is not accepted" "$TMP/err" > /dev/null || fail "Plan block message missing"
-mv "$ART/intent/pay/spec.md" "$ART/spec.keep"
-perl -i -pe 's/Status: .*/Status: draft./' "$ART/intent/pay/intent.md"
-expect 2 "A draft intent with no spec did not block plan.md" send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" '# Plan: pay (from intent.md and spec.md)'
-grep -F "intent.md is not accepted" "$TMP/err" > /dev/null || fail "Plan intent block message missing"
-printf '%s' "$DECIDED_INTENT" > "$ART/intent/pay/intent.md"
-mv "$ART/spec.keep" "$ART/intent/pay/spec.md"
+MG="$ART/merge"
+git init -q -b main "$MG"
+git -C "$MG" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "chore(repo): init"
+git -C "$MG" update-ref refs/remotes/origin/main HEAD
+git -C "$MG" switch -q -c pay
+mkdir -p "$MG/intent/pay"
+printf '%s' "$FULL_INTENT" > "$MG/intent/pay/intent.md"
+git -C "$MG" add -A && git -C "$MG" -c user.name=t -c user.email=t@t commit -q -m "docs(intent): add pay"
+expect 2 "An intent off the default branch did not block spec.md" send "$HOOKS/write/check-spec.sh" "$MG/intent/pay/spec.md" "$FULL_SPEC"
+grep -F "intent/pay/intent.md is not on the default branch (remotes/origin/main). A merge of its pull request by the product owner accepts intent.md." "$TMP/err" > /dev/null || fail "Spec merge block message missing"
+expect 2 "A draft intent off the default branch did not block plan.md" send "$HOOKS/write/check-plan.sh" "$MG/intent/pay/plan.md" "$GOOD_PLAN"
+grep -F "intent/pay/intent.md is not on the default branch" "$TMP/err" > /dev/null || fail "Plan intent merge block message missing"
+git -C "$MG" update-ref refs/remotes/origin/main HEAD
+expect 0 "A merged intent blocked spec.md" send "$HOOKS/write/check-spec.sh" "$MG/intent/pay/spec.md" "$FULL_SPEC"
+printf '%s' "$FULL_SPEC" > "$MG/intent/pay/spec.md"
+git -C "$MG" add -A && git -C "$MG" -c user.name=t -c user.email=t@t commit -q -m "docs(spec): add pay"
+expect 2 "A spec off the default branch did not block plan.md" send "$HOOKS/write/check-plan.sh" "$MG/intent/pay/plan.md" "$GOOD_PLAN"
+grep -F "intent/pay/spec.md is not on the default branch" "$TMP/err" > /dev/null || fail "Plan spec merge block message missing"
+git -C "$MG" update-ref refs/remotes/origin/main HEAD
+set +e
+send "$HOOKS/write/check-plan.sh" "$MG/intent/pay/plan.md" "$GOOD_PLAN" > /dev/null 2>"$TMP/err"
+set -e
+grep -F "not on the default branch" "$TMP/err" > /dev/null && fail "A merged spec still blocked plan.md"
 
 printf '%s' "$SPEC" > "$ART/intent/pay/spec.md"
 BAD_PLAN='# Plan: pay (from intent.md and spec.md)
@@ -247,13 +252,6 @@ printf '%s' "$GOOD_BANDS" > "$RBG/bands.yaml"
 git -C "$RBG" add bands.yaml && git -C "$RBG" commit -q -m "chore(bands): add bands"
 printf 'metric: ci_test_failure_rate\napproved_runbooks: [rollback-deploy, restart-service]\n' > "$RBG/bands.yaml"
 expect 2 "An uncommitted bands.yaml edit self-approved a runbook" run_bash_hook check-runbook.sh 'runbook:restart-service' "$RBG"
-
-mkdir -p "$ART/sp2/intent/pay"
-git init -q -b pay "$ART/sp2"
-printf '# Intent: pay\nAuthor: Ada. Status: accepted.\n' > "$ART/sp2/intent/pay/intent.md"
-expect 2 "Nameless Status: accepted. unlocked spec.md" send "$HOOKS/write/check-spec.sh" "$ART/sp2/intent/pay/spec.md" "$FULL_SPEC"
-printf '# Intent: pay\nAuthor: Ada. Status: accepted by TBD.\n' > "$ART/sp2/intent/pay/intent.md"
-expect 2 "Placeholder Status: accepted by TBD. unlocked spec.md" send "$HOOKS/write/check-spec.sh" "$ART/sp2/intent/pay/spec.md" "$FULL_SPEC"
 
 mkdir -p "$ART/incidents"
 VALID_INCIDENT=$(printf '# Lessons: INC-42\n\n## What happened\n\nThe pay service failed.\n\n## Diagnosis\n\nA bad deploy.\n\n## Go and action\n\nAda said go at 09:00. The action was a rollback.\n\n## Result\n\nThe metric is inside its band.\n\n## Follow-up\n\nAdd a check.\n')

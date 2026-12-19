@@ -177,8 +177,15 @@ if [ "$tier" = "3sigma" ] && [ -n "${routes_3sigma:-}" ]; then
   route_note=" Route escalation to: $routes_3sigma."
 fi
 
-claude -p "Diagnose this $tier anomaly for metric $metric with record_id=$record_id, value=$CURRENT_VALUE, mean=$MEAN, and stddev=$STDDEV.${route_note} Draft intent/$record_id/intent.md only, then stop for human triage with /sdlc:triage." \
+claude -p "Diagnose this $tier anomaly for metric $metric with record_id=$record_id, value=$CURRENT_VALUE, mean=$MEAN, and stddev=$STDDEV.${route_note} Draft intent/$record_id/intent.md only. The script commits it and opens a draft pull request for /sdlc:triage." \
   --allowedTools "$tools_2sigma" \
   --max-turns "${MAINTAIN_MAX_TURNS:-20}" \
   --max-budget-usd "${MAINTAIN_BUDGET_USD:-2}" \
   --output-format json
+
+if [ -f "intent/$record_id/intent.md" ] && git remote get-url origin > /dev/null 2>&1 && command -v gh > /dev/null 2>&1; then
+  git add "intent/$record_id/intent.md"
+  git commit -q -m "docs(intent): add triage finding"
+  git push -q -u origin "$record_id"
+  gh pr view "$record_id" > /dev/null 2>&1 || gh pr create --draft --head "$record_id" --title "docs(intent): $tier finding on $metric ($record_id)" --body "Detection opened this draft pull request. Run /sdlc:triage on the branch $record_id to choose fix now, schedule, or dismiss."
+fi

@@ -464,11 +464,19 @@ function isPlaceholderName(name: string): boolean {
   return false;
 }
 
-function statusAccepted(text: string): boolean {
-  const m = String(text || '').match(/^(?:Author:|From:).*?\bStatus:[ \t]*accepted[ \t]+by[ \t]+([^\r\n.]+)/im);
-  if (!m) return false;
-  const who = m[1].replace(/\s+on\s+.*$/i, '').trim();
-  return !isPlaceholderName(who);
+function defaultRef(top: string): string {
+  for (const ref of ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/heads/main', 'refs/heads/master']) {
+    if (runGit(top, ['rev-parse', '--verify', '-q', `${ref}^{commit}`]).ok) return ref;
+  }
+  return '';
+}
+
+function mergedGate(top: string, sibRel: string, name: string, cmd: string): string[] | null {
+  if (!top) return null;
+  const ref = defaultRef(top);
+  if (!ref) return ['The repository has no default branch, so the hook cannot see whether the product owner merged ' + name + '.', 'Push the default branch, or run `git fetch origin`.'];
+  if (runGit(top, ['cat-file', '-e', `${ref}:${sibRel}`]).ok) return null;
+  return [`${sibRel} is not on the default branch (${ref.replace(/^refs\//, '')}). A merge of its pull request by the product owner accepts ${name}.`, `Wait for the product owner to merge the pull request of ${name} from ${cmd}. Then run \`git fetch origin\` and start this file on a branch from the default branch.`];
 }
 
 function acceptedPlanCommit(top: string, slug: string): AcceptedPlan | null {
@@ -831,12 +839,8 @@ export function runWrite(raw: string): number {
     if (!sib.exists) {
       return blockWrite(canon, 'intent.md does not exist next to this file.', 'Run /sdlc:intent first. This command starts after the product owner accepts intent.md.');
     }
-    if (!sib.committed) {
-      return blockWrite(canon, 'intent.md is not committed in git, so the hook cannot trust its acceptance status.', 'Wait for the product owner to accept intent.md and commit it through /sdlc:intent.');
-    }
-    if (!statusAccepted(sib.text)) {
-      return blockWrite(canon, 'intent.md is not accepted.', 'Wait for the product owner to accept intent.md through /sdlc:intent.');
-    }
+    const gate = top && rel ? mergedGate(top, `${path.posix.dirname(rel)}/intent.md`, 'intent.md', '/sdlc:intent') : null;
+    if (gate) return blockWrite(canon, gate[0], gate[1]);
     const missing = ['Requirements', 'Design', 'How each constraint in the intent is met'].filter((h) => isSectionMissing(sectionContent(applied.text, h)));
     if (missing.length) {
       return blockWrite(canon, `These sections have no answer: ${missing.join(', ')}.`, 'Write the answer under each empty heading.');
@@ -845,7 +849,8 @@ export function runWrite(raw: string): number {
   if (lbase === 'plan.md' && /\/intent\/[^/]+\/plan\.md$/i.test(canon)) {
     const specSib = readCommittedSibling('spec.md');
     const intentSib = readCommittedSibling('intent.md');
-    let gateSib = specSib.exists ? { name: 'spec.md', cmd: '/sdlc:spec', sib: specSib } : { name: 'intent.md', cmd: '/sdlc:intent', sib: intentSib };
+    const planDir = rel ? path.posix.dirname(rel) : '';
+    let gateSib = specSib.exists ? { name: 'spec.md', rel: `${planDir}/spec.md`, cmd: '/sdlc:spec', sib: specSib } : { name: 'intent.md', rel: `${planDir}/intent.md`, cmd: '/sdlc:intent', sib: intentSib };
     if (!gateSib.sib.exists && top && rel) {
       const slug = path.posix.basename(path.posix.dirname(rel));
       const dash = slug.lastIndexOf('-');
@@ -853,19 +858,15 @@ export function runWrite(raw: string): number {
         const parentSlug = slug.slice(0, dash);
         const pSpec = runGit(top, ['show', `HEAD:intent/${parentSlug}/spec.md`]);
         const pIntent = runGit(top, ['show', `HEAD:intent/${parentSlug}/intent.md`]);
-        if (pSpec.ok) gateSib = { name: `intent/${parentSlug}/spec.md`, cmd: '/sdlc:spec', sib: { exists: true, committed: true, text: pSpec.out } };
-        else if (pIntent.ok) gateSib = { name: `intent/${parentSlug}/intent.md`, cmd: '/sdlc:intent', sib: { exists: true, committed: true, text: pIntent.out } };
+        if (pSpec.ok) gateSib = { name: `intent/${parentSlug}/spec.md`, rel: `intent/${parentSlug}/spec.md`, cmd: '/sdlc:spec', sib: { exists: true, committed: true, text: pSpec.out } };
+        else if (pIntent.ok) gateSib = { name: `intent/${parentSlug}/intent.md`, rel: `intent/${parentSlug}/intent.md`, cmd: '/sdlc:intent', sib: { exists: true, committed: true, text: pIntent.out } };
       }
     }
     if (!gateSib.sib.exists) {
       return blockWrite(canon, 'Neither spec.md nor intent.md exists next to this plan.', 'Run /sdlc:intent (and /sdlc:spec when needed) first, and wait for acceptance before writing plan.md.');
     }
-    if (!gateSib.sib.committed) {
-      return blockWrite(canon, `${gateSib.name} is not committed in git, so the hook cannot trust its acceptance status.`, `Wait for acceptance of ${gateSib.name} to be committed through ${gateSib.cmd}.`);
-    }
-    if (!statusAccepted(gateSib.sib.text)) {
-      return blockWrite(canon, `${gateSib.name} is not accepted.`, `Wait for ${gateSib.name} to be accepted through ${gateSib.cmd}.`);
-    }
+    const planGate = top && rel ? mergedGate(top, gateSib.rel, gateSib.name, gateSib.cmd) : null;
+    if (planGate) return blockWrite(canon, planGate[0], planGate[1]);
     const missing = ['Files that change', 'Order of work', 'Proof', 'Risks'].filter((h) => isSectionMissing(sectionContent(applied.text, h)));
     if (missing.length) {
       return blockWrite(canon, `These sections have no answer: ${missing.join(', ')}.`, 'Write the answer under each empty heading.');
@@ -2405,7 +2406,7 @@ export function runSessionStart(raw: string): number {
     } else if (fs.existsSync(path.join(top, 'incidents', `${branch}.md`))) {
       notes.push(`SDLC branch ${branch}: incidents/${branch}.md uncommitted on disk; commit before editing code`);
     } else {
-      notes.push(`SDLC repo on branch ${branch}: run /sdlc:intent <problem> to start a change or /sdlc:help for status`);
+      notes.push(`SDLC repo on branch ${branch}: run /sdlc:intent <idea> to start a change or /sdlc:help for status`);
     }
     const hasCheck = (text: string) => {
       const fence = { mark: '' };

@@ -8,6 +8,7 @@ disable-model-invocation: true
 Diagnose the incident.
 Propose one action.
 The person who authorizes is the incident commander or the release manager.
+Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it. Each role this command names is the person that `roles:` in `sdlc.yml` names.
 That person says go in the channel.
 Run a production action only after that person says go.
 Run only the action that person named.
@@ -26,7 +27,7 @@ The hook matches commands that hold `prod` or `production`, or the prod command 
 The MCP production hook applies the same rule to a production MCP release tool.
 The MCP production hook lets a production MCP rollback tool through only when committed `bands.yaml` lists the full tool name under `approved_runbooks`.
 The person who authorizes gives the exact commit SHA that the action releases.
-That person exports `RELEASE_APPROVAL=<exact SHA>` in their own shell, or runs the action in their own terminal.
+That person issues a release grant for that SHA in their own terminal.
 Never set `RELEASE_APPROVAL` yourself.
 The diagnosis answers the four intent questions.
 The person who reports the incident is the originator.
@@ -52,23 +53,18 @@ Author: <originator>. Status: draft.
 1. Diagnose from the channel history and the evidence.
    Read the lessons files in `incidents/` for past incidents of the same kind.
    Read the band for the metric in `bands.yaml`.
-   When that file has no band for the metric, stop before any action.
-   Name `/sdlc:triage`.
+   When that file has no band for the metric, write that gap under Follow-up in the lessons file, and go on.
    Propose one action.
    When the action is a rollback, propose the `Rollback:` command from `CLAUDE.md` or `AGENTS.md`, whichever exists at the root.
    When that line names no command, or still holds a placeholder in angle brackets, stop and name the missing command.
    Done when the channel has one proposed action and its band, or you have stopped and named that command.
-2. Ask who authorizes when the channel does not name the incident commander or the release manager.
+2. Ask who authorizes when neither the channel nor `release_manager` in `roles:` names the incident commander or the release manager.
    Stop until that person writes go for that action.
    The action waits until then.
-   Ask that person for the exact commit SHA that the action releases.
-   Tell that person to do one of three things.
-   - Issue a short-lived release grant in their own terminal with `npx github:next-friday/friday-plugin grant release <exact SHA>`, or, when `${CLAUDE_PLUGIN_ROOT}` is set, with `sh "${CLAUDE_PLUGIN_ROOT}/examples/scripts/sdlc-grant.sh" release <exact SHA>`.
-   - Export `RELEASE_APPROVAL=<exact SHA>` in their own shell.
-   - Run the action in their own terminal.
-   Record both approvals in the channel before you run the action: the go, and that person's confirmation of the grant, the export, or their own run.
-   Done when the person who authorizes has written go for that action, named the SHA, and confirmed the grant, the export, or their own run.
-3. After that person writes go, names the exact commit SHA, and confirms the grant, the export, or their own run, run only the named action.
+   Read the exact commit SHA that the action releases yourself, and put it in the go request.
+   In that request, give the one command that the person runs in their own terminal: `npx github:next-friday/friday-plugin grant release <exact SHA>`.
+   Done when the person who authorizes has written go for that action.
+3. After the go, run only the named action. Before you run it, run `npx github:next-friday/friday-plugin grant status` yourself. Run the action only when the release grant names that exact SHA, or `RELEASE_APPROVAL` in your environment equals it. Otherwise say that the grant is missing, and wait.
    Read the metric through the monitoring MCP tool, and confirm in the channel thread that it is inside its band.
    When no such tool exists, ask the person who authorized to confirm the metric.
    Write the lessons to `incidents/<slug>.md` on the branch `<slug>`.
@@ -84,24 +80,19 @@ Author: <originator>. Status: draft.
    - the go
    - the fix
    When no channel tool exists, paste the four items in the chat, and say that the person posts them in the incident channel.
-   Ask the authorizer to confirm in the channel that all four items are posted.
-   Done when the authorizer confirms in the channel that all four items are posted.
-5. Ask the incident commander whether the follow-up is one small, well-bounded change, through the question UI.
-   When the answer is yes, make that change on the branch `<slug>`. Commit it with the header `feat(<scope>): <subject>` for new behavior, or `fix(<scope>): <subject>` for a bug fix.
+   Done when the four items are in the channel, or in the chat when no channel tool exists.
+5. Decide whether the follow-up is one small, well-bounded change, and say why in the channel.
+   For a small change, make that change on the branch `<slug>`. Commit it with the header `feat(<scope>): <subject>` for new behavior, or `fix(<scope>): <subject>` for a bug fix.
    Open a pull request from the branch `<slug>` with that change and the lessons file.
    Put the record ID in that pull request's title.
    Write that pull request's body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, keeping its headings in order. Use the incident variant: point at `incidents/<slug>.md` and write `none` for Intent, Spec, and Plan. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
-   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green (stopping after three failed rounds), reply to every review thread, escalate security or high-severity findings to the tech lead, policy or area-of-concern findings to the policy owner even when tagged `Important` or high severity, a security, privacy, auth, billing, data, or migration finding that is also on policy or an area of concern to the tech lead, and scope changes to the product owner, and never merge or approve the pull request.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that change.
-   When the answer is a larger follow-up, write `intent/<slug>/intent.md` on the branch `<slug>`.
-   Ask the product owner to review and correct that draft.
-   Write the corrections the product owner states, and commit the file after that review with the header `docs(intent): <subject>`.
+   For a larger follow-up, write `intent/<slug>/intent.md` on the branch `<slug>`, commit it with the header `docs(intent): <subject>`, and open its pull request. The product owner reviews it there.
    Name `/sdlc:intent` as the next command for that follow-up.
    Done when you have named one next command. On the small-change path, a green pull request is also required.
-6. Name the eval owner as the team that owns the configuration.
-   Ask that team to run `/sdlc:evals` with the incident record at `incidents/<slug>.md`.
-   That command writes `evals/<slug>.json` with `"source": "incident"` from that record.
-   Stop after you ask.
+6. Write `evals/<slug>.json` with `"source": "incident"` from `incidents/<slug>.md`, in the shape that `/sdlc:evals` names, and commit it on the branch `<slug>` with the header `test(evals): add incident case <slug>`.
+   Done when the incident eval case is in the pull request.
    Done when you have named the eval owner and the record path, and stopped.
 
 - **Role:** the incident commander or the release manager.

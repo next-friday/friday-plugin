@@ -5,8 +5,8 @@ Path: `intent/<slug>/intent.md`.
 The git branch name is `<slug>`.
 When that branch does not exist, create it.
 Write this file on that branch.
-Status is `draft`, `accepted`, or `closed`.
-After a decision, the status line names the product owner: `Status: accepted by <product owner>.`
+The status line stays `Status: draft.`.
+The product owner accepts the file by merging its pull request, or rejects it by closing the pull request.
 Problem, Proposed outcome, Affected users and systems, and Constraints each need an answer.
 Use these lines in this order.
 

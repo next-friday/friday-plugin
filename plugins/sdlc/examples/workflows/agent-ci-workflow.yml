@@ -36,10 +36,10 @@ jobs:
         run: |
           set -euo pipefail
           npm install -g @anthropic-ai/claude-code@2.1.346
-          claude plugin marketplace add "next-friday/friday-plugin#v1.0.14"
+          claude plugin marketplace add "next-friday/friday-plugin#v1.0.15"
           claude plugin install sdlc@friday-plugins
 
-      - name: Find and verify the accepted intent slug
+      - name: Find the slug of the merged intent
         id: slug
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,12 +51,6 @@ jobs:
           printf '%s' "$slug" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$' || { echo "The branch $slug is not a change slug, so no spec is drafted." >&2; exit 0; }
           file="intent/$slug/intent.md"
           gh pr diff "$PR" --name-only | grep -Fxq "$file" && [ -f "$file" ] || { echo "The pull request does not change $file, so no spec is drafted."; exit 0; }
-          status_line=$(grep -m1 -E '^Author:' "$file" || true)
-          printf '%s' "$status_line" | grep -Eiq '^Author:.*Status:[[:space:]]*accepted[[:space:]]+by[[:space:]]+[^[:space:].]' || { echo "Intent is not accepted by a named owner: $file" >&2; exit 0; }
-          if printf '%s' "$status_line" | grep -Eiq 'Status:[[:space:]]*accepted[[:space:]]+by[[:space:]]+(tbd|todo|n/a|none|placeholder|<[^>]+>)([[:space:].,;:]|$)'; then
-            echo "Intent acceptance uses a placeholder name: $file" >&2
-            exit 0
-          fi
           echo "slug=$slug" >> "$GITHUB_OUTPUT"
           echo "accepted=true" >> "$GITHUB_OUTPUT"
 

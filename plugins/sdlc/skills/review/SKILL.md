@@ -16,6 +16,7 @@ Run this command in a session other than the one that writes the diff.
 A verifier subagent in a fresh context is not that session, and it does not run this command.
 Every pull request gets the same three passes, with Important findings first.
 The tech lead sets what counts as Important in `REVIEW.md`.
+Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it. Each role this command names is the person that `roles:` in `sdlc.yml` names.
 Findings do not approve or block a pull request.
 Branch protection requires a code owner's approval.
 
@@ -105,9 +106,8 @@ When the diff touches authentication, authorization, privacy, billing, data migr
    The correction goes into the guide as part of this review, in this pull request.
    The author adds that line to this pull request, and the code owner approves it with the rest of the change.
    The review reads the guide, so it catches the mistake from the next pull request onward.
-   Also ask the eval owner to run `/sdlc:evals` so the recurring finding becomes a permanent `"source": "review"` eval case.
    This review session writes only the finding.
-   Done when the finding gives the line for the author to add in this pull request and asks the eval owner to add a review eval case, or this is the first time.
+   Done when the finding gives the line for the author to add in this pull request, or this is the first time.
 5. Stop.
    The pull request waits for the code owner.
    Put the pull request URL in the chat, and say that the code owner approves it on GitHub.

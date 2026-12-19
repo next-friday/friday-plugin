@@ -3,7 +3,7 @@
 Friday Plugins is the sdlc plugin from Next Friday.
 It implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic across six stages: Plan, Design, Build, Test, Deploy, and Maintain.
 The host is Claude Code.
-This release is version 1.0.14.
+This release is version 1.0.15.
 The license is MIT.
 
 ## Start here
@@ -20,9 +20,9 @@ Pick your role:
 Each command ends at the human decision named for it.
 A command can hold several decisions before it ends.
 The originator corrects the intent draft.
-The product owner accepts or closes the intent.
+The product owner merges the pull request of the intent to accept it, or closes the pull request.
 Each policy owner decides on a concern in the spec.
-The product owner accepts or closes the spec.
+The product owner merges the pull request of the spec to accept it, or closes the pull request.
 A fresh-context verifier subagent is not the review session.
 The code owner reviews the pull request in a session other than the diff author's.
 The onboarding command for a repository is `/sdlc:install`.
