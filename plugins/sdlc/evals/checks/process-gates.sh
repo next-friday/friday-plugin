@@ -299,11 +299,12 @@ pg_expect 0 "the stop gate blocked a reply that waits for a person" pg_stop 'Wai
 for later in "I'll run the tests now." 'I will commit after the check.' 'The check is still running.'; do
   pg_expect 2 "the stop gate passed: $later" pg_stop "$later"
 done
-for handoff in 'Please run npm test.' 'You need to edit config.json.'; do
+for handoff in 'Please run npm test.' 'You need to edit config.json.' 'Let me know when the CI checks finish.' 'Tell me once the deploy is green.' 'Please open the pull request and check the CI log.'; do
   pg_expect 2 "the stop gate passed a hand-off: $handoff" pg_stop "$handoff"
 done
 pg_expect 0 "the stop gate blocked a plugin command for the person" pg_stop 'You can now run /sdlc:plan.'
 pg_expect 0 "the stop gate blocked an acceptance command" pg_stop 'Please run npx github:next-friday/friday-plugin accept plan.'
+pg_expect 0 "the stop gate blocked the agent opening a pull request" pg_stop 'I opened the pull request and the checks pass.'
 pg_expect 0 "the stop gate blocked a decision" pg_stop 'Do you want the retry limit to be 3 or 5?'
 pg_expect 0 "the stop gate blocked twice in one turn" pg_stop "I'll run the tests now." true
 echo draft > "$ST/intent/topic/notes.md"
