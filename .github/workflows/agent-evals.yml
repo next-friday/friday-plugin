@@ -39,7 +39,7 @@ jobs:
                 plugins/sdlc/evals/check.sh|plugins/sdlc/evals/checks/*|plugins/sdlc/evals/results/*) ;;
                 plugins/sdlc/hooks/*|plugins/sdlc/references/*|plugins/sdlc/agents/*) shared=true ;;
                 plugins/sdlc/skills/*) s=${f#plugins/sdlc/skills/}; tags="$tags ${s%%/*}" ;;
-                plugins/sdlc/evals/*/*) c=${f#plugins/sdlc/evals/}; t=$(sed -n 's/^tags: \[\(.*\)\]$/\1/p' "plugins/sdlc/evals/${c%%/*}/prompt.md" 2> /dev/null | tr ',' ' '); tags="$tags $t" ;;
+                plugins/sdlc/evals/*/*) c=${f#plugins/sdlc/evals/}; [ -f "plugins/sdlc/evals/${c%%/*}/prompt.md" ] || continue; t=$(sed -n 's/^tags: \[\(.*\)\]$/\1/p' "plugins/sdlc/evals/${c%%/*}/prompt.md" | tr ',' ' '); tags="$tags $t" ;;
               esac
             done <<EOF
           $changed

@@ -1,8 +1,8 @@
 # plan.md
 
 Path: `intent/<slug>/plan.md`.
-The hook blocks the write when `spec.md` in the same folder is not accepted.
-When the folder has no `spec.md`, the hook blocks the write when `intent.md` is not accepted.
+The hook blocks the write when `spec.md` in the same folder is not on the default branch.
+When the folder has no `spec.md`, the hook blocks the write when `intent.md` is not on the default branch.
 The hook blocks the write when Files that change, Order of work, Risks, or Proof has no answer.
 Name the files from the repo.
 Under Risks, write what the engineer says could break, which step is risky, and which option the engineer sets aside.

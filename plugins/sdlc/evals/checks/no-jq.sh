@@ -55,10 +55,10 @@ set -e
 
 git init -q -b main "$TMP/nojq-main"
 set +e
-printf '{"tool_input":{"command":"git push"},"cwd":"%s"}' "$TMP/nojq-main" | env PATH="$NOJQ_PERL" bash "$HOOKS/bash/block-main-push.sh" > /dev/null 2>"$TMP/err"
+printf '{"tool_input":{"command":"git push"},"cwd":"%s"}' "$TMP/nojq-main" | env PATH="$NOJQ_PERL" bash "$HOOKS/bash/block-main-push.sh" > "$TMP/out" 2>"$TMP/err"
 code=$?
 set -e
-[ "$code" -eq 2 ] || fail "A bare git push on main passed without jq"
+[ "$code" -eq 0 ] && grep -Fq '"permissionDecision":"ask"' "$TMP/out" || fail "A bare git push on main did not ask without jq"
 
 set +e
 printf '{"tool_input":{"command":"git push -u origin pay"},"cwd":"%s"}' "$TMP/nojq-main" | env PATH="$NOJQ_PERL" bash "$HOOKS/bash/block-main-push.sh" > /dev/null 2>"$TMP/err"
@@ -112,8 +112,8 @@ git init -q -b pay "$NJN" && git -C "$NJN" commit -q --allow-empty -m init
 printf '{\n  "scripts": {\n    "release": "git push origin HEAD:main",\n    "ship": "./scripts/ship-it.sh --live",\n    "test": "jest"\n  }\n}\n' > "$NJN/package.json"
 printf 'deploy:\n  prod:\n    method: manual\n    command: ./scripts/ship-it.sh --live\n    gate: release manager\n' > "$NJN/sdlc.yml"
 nojq_hook() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$2" "$3" | env PATH="$NOJQ_GIT" bash "$HOOKS/bash/$1"; }
-expect 2 "An npm script that pushes to main passed the push hook without jq" nojq_hook block-main-push.sh 'npm run release' "$NJN"
-expect 2 "An npm script that runs the declared prod command passed the production hook without jq" nojq_hook block-production.sh 'npm run ship' "$NJN"
+expect 0 "The shell hook stopped a case that the sandbox and rulesets own: An npm script that pushes to main passed the push hook without jq" nojq_hook block-main-push.sh 'npm run release' "$NJN"
+expect 0 "The shell hook stopped a case that the sandbox and rulesets own: An npm script that runs the declared prod command passed the production hook without jq" nojq_hook block-production.sh 'npm run ship' "$NJN"
 expect 0 "A plain npm test was blocked by the push hook without jq" nojq_hook block-main-push.sh 'npm test' "$NJN"
 expect 0 "A plain npm test was blocked by the production hook without jq" nojq_hook block-production.sh 'npm test' "$NJN"
 

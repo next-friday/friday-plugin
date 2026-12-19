@@ -1,9 +1,9 @@
 # spec.md
 
 Path: `intent/<slug>/spec.md`.
-Status is `ready for product owner review`, `accepted`, or `closed`.
-After a decision, the status line names the deciders: `Status: accepted by <product owner>.`
-The hook blocks the write when `intent.md` in the same folder is not accepted.
+The status line stays `Status: ready for product owner review.`.
+The product owner accepts the file by merging its pull request, or rejects it by closing the pull request.
+The hook blocks the write when `intent.md` in the same folder is not on the default branch.
 Requirements state what the change must do, numbered `R1`, `R2`, and so on.
 Design states the design.
 Under How each constraint in the intent is met, map each constraint to the requirement or design choice that satisfies it (for example in a `Constraint | Met by` table).

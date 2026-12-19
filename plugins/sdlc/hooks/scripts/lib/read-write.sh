@@ -295,6 +295,16 @@ read_write_require_slug_branch() {
   read_write_block "Files under intent/$slug/ live on the branch $slug. The current branch is ${branch:-a detached HEAD}." "Run \`$switch\`. Keep the folder name and the branch name the same."
 }
 
+read_write_default_ref() {
+  for rw_ref in refs/remotes/origin/HEAD refs/remotes/origin/main refs/remotes/origin/master refs/heads/main refs/heads/master; do
+    if git -C "$1" rev-parse --verify -q "$rw_ref^{commit}" > /dev/null 2>&1; then
+      printf '%s' "$rw_ref"
+      return 0
+    fi
+  done
+  return 1
+}
+
 read_write_require_accepted() {
   [ -z "${RW_FORMAT_ONLY:-}" ] || return 0
   sibling=$1
@@ -303,43 +313,30 @@ read_write_require_accepted() {
   name=$(basename "$sibling")
   sib_dir=$(dirname "$sibling")
   sib_top=$(git -C "$sib_dir" rev-parse --show-toplevel 2> /dev/null) || sib_top=
-  sib_src=
-  if [ -n "$sib_top" ] && git -C "$sib_top" rev-parse --verify HEAD > /dev/null 2>&1; then
-    sib_top_p=$(cd "$sib_top" && pwd -P)
-    sib_dir_p=$(cd "$sib_dir" 2> /dev/null && pwd -P) || sib_dir_p=
-    case "$sib_dir_p/" in
-      "$sib_top_p/"*)
-        sib_rel="${sib_dir_p#"$sib_top_p"}/$name"
-        sib_rel=${sib_rel#/}
-        if git -C "$sib_top" cat-file -e "HEAD:$sib_rel" 2> /dev/null; then
-          sib_src=$(git -C "$sib_top" show "HEAD:$sib_rel" 2> /dev/null)
-        elif [ ! -f "$sibling" ]; then
-          read_write_block "$name does not exist next to this file." "Run $next first. This command starts after $owner accepts $name." "Stop now. Tell the person to run $next."
-        else
-          read_write_block "$name is not committed in git, so the hook cannot trust its acceptance status." "Wait for $owner to accept $name and commit it through $next." "Stop now. Tell the person that this command waits for $owner to commit the acceptance of $name."
-        fi
-        ;;
-    esac
-  fi
-  if [ -z "$sib_src" ]; then
-    if [ ! -f "$sibling" ]; then
-      read_write_block "$name does not exist next to this file." "Run $next first. This command starts after $owner accepts $name." "Stop now. Tell the person to run $next."
-    fi
-    found=$(grep -m 1 -E '^(Author:|From:)' "$sibling")
-  else
-    found=$(printf '%s\n' "$sib_src" | grep -m 1 -E '^(Author:|From:)')
-  fi
-  placeholders_load
-  if printf '%s' "$found" | grep -Eiq '^(Author:|From:).*[[:space:]]Status:[[:space:]]*accepted[[:space:]]+by[[:space:]]+[^[:space:].]' && ! printf '%s' "$found" | grep -Eiq "Status:[[:space:]]*accepted[[:space:]]+by[[:space:]]+$placeholder_all([[:space:]]+on[[:space:]].*|[[:space:].,;:]*)\$"; then
+  if [ -z "$sib_top" ]; then
+    [ -f "$sibling" ] || read_write_block "$name does not exist next to this file." "Run $next first. This command starts after $owner merges the pull request of $name." "Stop now. Tell the person to run $next."
     return 0
   fi
-  read_write_block "$name is not accepted. Its status line is: ${found:-missing}" "Wait for $owner to accept $name through $next. The status line then reads \`Status: accepted by <name>.\` Do not edit $name from this command." "Stop now. Tell the person that this command waits for $owner. Write this file only after $name is accepted."
+  sib_top_p=$(cd "$sib_top" && pwd -P)
+  sib_dir_p=$(cd "$sib_dir" 2> /dev/null && pwd -P) || sib_dir_p=
+  case "$sib_dir_p/" in
+    "$sib_top_p/"*) ;;
+    *) return 0 ;;
+  esac
+  sib_rel="${sib_dir_p#"$sib_top_p"}/$name"
+  sib_rel=${sib_rel#/}
+  if [ ! -f "$sibling" ] && ! git -C "$sib_top" cat-file -e "HEAD:$sib_rel" 2> /dev/null; then
+    read_write_block "$name does not exist next to this file." "Run $next first. This command starts after $owner merges the pull request of $name." "Stop now. Tell the person to run $next."
+  fi
+  sib_ref=$(read_write_default_ref "$sib_top") || read_write_block "The repository has no default branch, so the hook cannot see whether $owner merged $name." "Push the default branch, or run \`git fetch origin\`." "Stop now. Tell the person that the hook cannot find the default branch."
+  git -C "$sib_top" cat-file -e "$sib_ref:$sib_rel" 2> /dev/null && return 0
+  read_write_block "$sib_rel is not on the default branch (${sib_ref#refs/}). A merge of its pull request by $owner accepts $name." "Wait for $owner to merge the pull request of $name. Then run \`git fetch origin\` and start this file on a branch from the default branch." "Stop now. Tell the person that this command waits for $owner to merge the pull request of $name."
 }
 
 read_write_require_status() {
-  line=$(grep -m 1 -E "^$1" "$text_file") || read_write_block "The $1 line is missing, so the hook cannot check the status." "Write the line as \`$3\`. After a decision, name the person who decided."
+  line=$(grep -m 1 -E "^$1" "$text_file") || read_write_block "The $1 line is missing, so the hook cannot check the status." "Write the line as \`$3\`."
   printf '%s' "$line" | grep -Eiq "Status:[[:space:]]*($2)( by .*)?\.?[[:space:]]*$" && return 0
-  read_write_block "The status line is not in the template format: $line" "Write the line as \`$3\`. After a decision, name the person who decided, for example \`Status: accepted by <name>.\`"
+  read_write_block "The status line is not in the template format: $line" "Write the line as \`$3\`."
 }
 
 read_write_block_sections() {

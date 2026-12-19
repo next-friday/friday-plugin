@@ -1,7 +1,7 @@
 # Controls outside the plugin
 
 The plugin enforces part of [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook) with hooks, and it only documents the rest.
-Your organization must finish every item on this page.
+Your organization adopts the items one play at a time, as the playbook says. Rows 3, 7, and 13 are optional for a small team or a low-risk repository.
 The plugin installs none of them.
 The plugin does not check that you finished them, except where a row says that `/sdlc:install` reads the item.
 Read [README.md](../README.md) first for the commands.
@@ -9,16 +9,16 @@ Read [README.md](../README.md) first for the commands.
 ## Finish these first
 
 The customer duties and the block recovery steps are in [skills/install/references/customer.md](../skills/install/references/customer.md).
-These thirteen items decide whether the plugin's gates hold.
+These thirteen items decide whether the plugin's gates hold. Rows 3, 7, and 13 are optional.
 Each row names the person who owns the item and the place where it lives.
-Do them in this order.
+Do the rows you adopt in this order.
 
 | # | Item | Owner | Where it lives | If it is missing |
 | --- | --- | --- | --- | --- |
 | 1 | Branch protection on the default branch: require a pull request, one approval, a code owner review, and the checks in row 4. Block direct pushes and force pushes. Give the agent's account no bypass. GitHub does not count the approval of the pull request author, so a one-person team needs a second reviewer or an admin exception. | Repo admin | GitHub, Settings, Branches or Rulesets. `/sdlc:install` reads it. | The push and merge hooks are the only gate, and a person or a script skips them. |
 | 2 | `.github/CODEOWNERS` that covers `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/`. | Code owner | The target repository. | Row 1 has no code owner to ask, so nobody reviews a change to a gate. |
 | 3 | Managed settings that ship the plugin hooks and stop engineers from switching them off. | Platform engineer | MDM or the Claude admin console for Claude Code. | An engineer turns the hooks off in their own settings. |
-| 4 | CI required checks: the full test suite, a secret scan, a commit header check with the rules in [hooks.md](hooks.md), and `artifact-status` from [examples/workflows/artifact-status.yml](../examples/workflows/artifact-status.yml), which fails while an intent or a spec waits for the product owner. | Platform engineer and tech lead | `.github/workflows/`, and the required checks list in the branch rule of row 1. | The hooks see only the agent's session. A person's commit, or a file that a script writes, reaches the pull request unchecked. |
+| 4 | CI required checks: the full test suite, a secret scan, a commit header check with the rules in [hooks.md](hooks.md). The merge of the pull request of an intent or a spec is the acceptance of the product owner. | Platform engineer and tech lead | `.github/workflows/`, and the required checks list in the branch rule of row 1. | The hooks see only the agent's session. A person's commit, or a file that a script writes, reaches the pull request unchecked. |
 | 5 | A production gate: a GitHub environment named for production with required reviewers, and the deploy workflow it protects. | Repo admin and release manager | GitHub, Settings, Environments. `.github/workflows/promote.yml`, or the workflow that `sdlc.yml` names. `/sdlc:install` reads the reviewers. | The production hook matches commands, so a deploy it cannot read passes. |
 | 6 | The `RELEASE_APPROVAL` routine: who exports the commit, in which shell, and where the approval is recorded. | Release manager | The team's release runbook. | Nobody can authorize a deploy through the hook, or the team shares one value. |
 | 7 | The `CHANGE_TICKET` routine: who issues a ticket id, and a CI step that checks that the ticket exists. | Change manager | The change system, such as ServiceNow or Jira, and `.github/workflows/`. | The hook checks the format of the id, so any well-formed id passes. |
@@ -27,7 +27,7 @@ Do them in this order.
 | 10 | `sdlc.yml` that names the deploy path of dev and prod. | Code owner approves | The target repository root. `/sdlc:install` writes it in `setup` mode. | The production hook reads only the words prod and production. |
 | 11 | `jq`, `perl` (5.14+), `bash`, and the GitHub CLI `gh`, signed in with `gh auth login`, on each engineer machine and CI runner (plus `node` 22.18+ when using `visual-diff.ts`, the `friday-sdlc` CLI, or `SDLC_HOOK_ENGINE=ts`), and Git for Windows on native Windows. | Platform engineer | The developer setup and the CI image. [install.md](install.md) lists what each missing tool changes. | Without `jq`, POSIX hooks block every write in a repo they guard. Without `perl`, some POSIX hooks block or read less. |
 | 12 | A default branch that the hooks know: `main`, `master`, `trunk`, or the branch that `git config init.defaultBranch` or `refs/remotes/<remote>/HEAD` names on each engineer machine. | Platform engineer | The developer setup. `git remote set-head origin -a` sets the second one. | The push hook lets a push to a default branch with another name through. |
-| 13 | A staging environment where the release manager rehearses the rollback command before each production release. | Release manager | The team's release runbook and the staging environment. | `/sdlc:release` asks for a rehearsed rollback, and nobody can show one. |
+| 13 | Optional: a staging environment where the agent rehearses the rollback command when it changes. | Release manager | The team's release runbook and the staging environment. | `/sdlc:release` asks for a rehearsed rollback, and nobody can show one. |
 
 Run `/sdlc:install` in `check` mode to see which repo-level rows the target repository has.
 The command reads the files and the GitHub settings, and it names the owner of each missing item.
@@ -128,7 +128,7 @@ The sections below hold the full list from the playbook.
 - A check run on each pull request that publishes the proof output, the findings, and the review severity tally as machine-readable JSON output.
   The platform engineer and the tech lead own that check run, and it is in `.github/workflows/`.
 - Branch protection that requires a code owner's approval and gives the agent no direct push to the default branch.
-- The managed Code Review service or `claude-code-action` in CI, with `@claude` on a review comment, and `@claude review` for a fresh review. [examples/workflows/pr-review-action.yml](../examples/workflows/pr-review-action.yml) shows a starting workflow.
+- The managed Code Review service or `claude-code-action` in CI, with `@claude` on a review comment, and `@claude review` for a fresh review. [examples/workflows/pr-review-action.yml](../examples/workflows/pr-review-action.yml) shows a starting workflow. Pick that workflow or `review-check-tally.yml`, not both, because each one reviews every push.
 - Model calls through Bedrock, Vertex, or Foundry, where needed.
 - A merge gate on the severity tally in the check run's JSON output. The platform engineer or the tech lead may require this gate in the branch rule of row 1.
 - A monthly tune of `REVIEW.md` by the tech lead, who rates findings and caps nits.

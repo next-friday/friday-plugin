@@ -9,18 +9,13 @@ esac
 . "$root/lib/check-command.sh"
 
 block() {
-  {
-    echo "The sdlc plugin hook blocked this $1."
-    echo "Problem: $2"
-    echo "Fix: $3"
-    echo "Retry: ${4:-Do the fix yourself, then run it again.}"
-  } >&2
-  exit 2
+  shell_ask "$(printf 'The sdlc plugin hook asks before this %s.\nProblem: %s\nFix: %s' "$1" "$2" "$3")"
+  exit 0
 }
 
 repo_top() {
   rt_top=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 1
-  [ "${SDLC_HOOK_SCOPE:-all}" != repo ] || shell_is_sdlc_repo_dir "$rt_top" || return 1
+  [ "${SDLC_HOOK_SCOPE:-repo}" != repo ] || shell_is_sdlc_repo_dir "$rt_top" || return 1
   printf '%s' "$rt_top"
 }
 
@@ -43,11 +38,7 @@ default_base() {
 }
 
 remote_commit() {
-  rc_out=$(GIT_TERMINAL_PROMPT=0 git -C "$1" ls-remote origin "$2" 2> /dev/null) || return 3
-  rc_sha=$(printf '%s\n' "$rc_out" | awk 'NR == 1 { print $1 }')
-  [ -n "$rc_sha" ] || return 1
-  git -C "$1" cat-file -e "$rc_sha^{commit}" 2> /dev/null || GIT_TERMINAL_PROMPT=0 git -C "$1" fetch -q origin "$2" 2> /dev/null
-  git -C "$1" cat-file -e "$rc_sha^{commit}" 2> /dev/null || return 2
+  rc_sha=$(git -C "$1" rev-parse -q --verify "refs/remotes/origin/${2#refs/heads/}^{commit}" 2> /dev/null) || return 1
   printf '%s' "$rc_sha"
 }
 
@@ -75,7 +66,7 @@ gate_suppression() {
     gp_status=$?
   fi
   [ $gp_status -eq 0 ] || [ $gp_status -eq 1 ] || block "$2" "The suppression check could not run (exit $gp_status)." "Make sure perl and git work in this repository, run \`git fetch origin\`, then run the command again."
-  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or skips a test: $gp_found" "Fix the code that the tool reports, keep every test running, and commit." "When the suppression is right, stop and tell the person why. Give the person one command, \`git push -u origin $gp_branch\`. After that push, this gate passes."
+  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or a code comment: $gp_found" "Fix the code that the tool reports and commit. When the suppression is right, approve this push."
 }
 
 gate_format() {
@@ -111,7 +102,7 @@ gate_check() {
   if [ -n "$gc_files" ] && ! printf '%s\n' "$gc_files" | grep -qvE '^(intent|incidents)/'; then
     return 0
   fi
-  block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Commit your work, then run \`bash \"$root/process/verify.sh\" && git push\` in this repository, with your push arguments after \`git push\`. It pushes only when the Check command passes. When the check also fails without your change, stop and tell the person. That person decides to fix it first or to push from their own terminal."
+  block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Run \`bash \"$root/process/verify.sh\"\` first. It records a passing Check command for this commit. CI runs the Check command on the pull request too."
 }
 
 templates() {
@@ -174,7 +165,7 @@ META
   fi
   mg_body=$(mktemp)
   printf '%s' "$input" | perl -MJSON::PP -0777 -ne 'binmode STDOUT, ":utf8"; my $d = decode_json($_); print $d->{tool_input}{body} // ""' > "$mg_body"
-  trap 'rm -f "$mg_body"' EXIT
+  trap 'shell_ask_flush; rm -f "$mg_body"' EXIT
   case "$mg_action" in
     merge_pull_request | enable_pr_auto_merge) block "tool call" "$mg_tool merges a pull request. The code owner merges." "Leave the merge to the code owner and say that the pull request is ready." "Stop and show this message to the person." ;;
     push_files | create_or_update_file | delete_file)
