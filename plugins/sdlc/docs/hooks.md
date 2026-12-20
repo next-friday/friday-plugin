@@ -14,7 +14,7 @@ On native Windows without Git Bash, Claude Code runs hooks in PowerShell.
 The `sh`, `bash`, and `perl` commands in `hooks.json` cannot start there, so the hooks with `onFailure: block` block every `Bash`, `mcp__.*`, and file-write call until Git Bash is on `PATH`.
 The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`, and secret scanning and `.git`/`.claude` write guards stay active everywhere.
 Set `SDLC_HOOK_SCOPE=all` to run the workflow hooks in every repository.
-The fourth `PreToolUse` entry (`process/gate.sh`) matches `Bash|mcp__.*` and runs the template gate. On a send it also runs the chained-send check, the suppression gate on the sent diff, the format gate, and the Check gate, and each of them asks the person instead of blocking.
+The fourth `PreToolUse` entry (`process/gate.sh`) matches `Bash|mcp__.*` and runs the template gate. On a send it also runs the chained-send check, the suppression gate on the sent diff, the format gate, and the Check gate, and each of them blocks with a `Fix:` line. The playbook keeps an approval ask for Stage 5: Deploy, so a send during the build gets no ask.
 The fifth `PreToolUse` entry (`process/suppression.pl`) matches `Write|Edit|MultiEdit|NotebookEdit` and runs the suppression gate.
 This page lists what each hook blocks and what it cannot check.
 Read [README.md](../README.md) first for the commands.
@@ -378,13 +378,13 @@ Generated and vendored files are exempt.
 A `@generated` marker exempts a file only when the first five lines of the existing file hold it.
 At a push, the first five lines of a new file can hold it too.
 The gate matches file extensions in any case.
-A person who accepts a finding approves the ask at the push.
+A person who accepts a finding pushes from a terminal, where the hook does not run.
 The gate does not flag `it.todo(...)` or the Rust `#[allow(...)]` attribute.
 The gate does not read lint, compiler, or CI configuration, so a change that turns a rule off needs review.
 
 ### The comment gate
 
-The suppression gate also blocks a write that adds a code comment, and it asks the person before a push that adds one.
+The suppression gate also blocks a write that adds a code comment, and it blocks a push that adds one.
 An agent reads a comment as an instruction, and a stale comment misleads the next agent.
 A comment passes only when ESLint requires it, in a JavaScript, TypeScript, Vue, Svelte, or Astro file:
 

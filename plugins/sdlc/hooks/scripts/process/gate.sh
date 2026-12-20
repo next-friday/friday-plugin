@@ -10,8 +10,8 @@ esac
 . "$root/lib/check-command.sh"
 
 block() {
-  shell_ask "$(printf 'The sdlc plugin hook asks before this %s.\nProblem: %s\nFix: %s' "$1" "$2" "$3")"
-  exit 0
+  printf 'The sdlc plugin hook blocked this %s.\nProblem: %s\nFix: %s\nRetry: %s\n' "$1" "$2" "$3" "${4:-Fix the cause, then run the command again one time. When the same block repeats, stop and show this message to the person.}" >&2
+  exit 2
 }
 
 repo_top() {
@@ -67,7 +67,7 @@ gate_suppression() {
     gp_status=$?
   fi
   [ $gp_status -eq 0 ] || [ $gp_status -eq 1 ] || block "$2" "The suppression check could not run (exit $gp_status)." "Make sure perl and git work in this repository, run \`git fetch origin\`, then run the command again."
-  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or a code comment: $gp_found" "Fix the code that the tool reports and commit. When the suppression is right, approve this push."
+  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or a code comment: $gp_found" "Fix the code that the tool reports and commit. When the suppression is right, stop and show this message to the engineer, who pushes from a terminal."
 }
 
 gate_format() {
