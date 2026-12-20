@@ -4,6 +4,17 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.19] - 2026-12-20
+
+### Fixed
+
+- The `verifier` subagent inherits the session tools, so it reaches a browser MCP tool such as Playwright MCP or Chrome DevTools MCP and saves UI screenshots. It still has no `Write`, `Edit`, `MultiEdit`, or `NotebookEdit`, and the repair hook adds no `tools` line.
+- `/sdlc:build` tests a user interface change as a tester does, with a browser tool that the session has. It clicks through the changed flow, checks each state and the error state, fixes each bug it finds, and tests again, up to three rounds. When a mock exists, it compares each screenshot with the mock.
+- The verifier clicks each changed control, enters a wrong input, and reads each message on the screen. It drives the page with a browser MCP tool, or with a Playwright script that clicks and types. A screenshot of a page that only loads does not count as a test.
+- `/sdlc:intent` writes the proposed title and the Problem line in the same message as the first question, and that message asks nothing else. `references/ask.md` lets a question message carry the facts that the question needs. Before, the rule "The message holds that question and nothing else" made the agent drop the proposed title.
+- `/sdlc:build` does every step under Order of work in one run, and commits and pushes after each step without a stop to report or to ask whether to go on.
+- The pull request loop resolves a merge conflict itself, keeps the changes from both sides, and stops only for a choice between two behaviors. It checks `mergeable` before it reports the pull request green, and turns on a pull request monitor such as Auto-fix when the session has one.
+
 ## [1.0.18] - 2026-12-20
 
 ### Fixed

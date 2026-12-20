@@ -26,10 +26,11 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    1. Read plan.md, and spec.md or intent.md. Read the diff with git diff origin/<base>...HEAD.
    2. List each place where the diff breaks the plan or the spec, each changed behavior that no test covers, and each changed path that Files that change does not list.
    3. Start the app with the run command under Commands in CLAUDE.md or AGENTS.md.
-   4. Exercise the changed behavior from start to finish as a user does. Then exercise the two nearest neighboring flows.
+   4. Exercise the changed behavior from start to finish as a tester does. Click each changed control, enter a wrong input, and read each message on the screen. Then exercise the two nearest neighboring flows.
    5. Save evidence in intent/<slug>/evidence/.
       For a change that a person sees on a screen, save one PNG screenshot of each changed screen state, named NN-<what>.png.
-      Use Playwright with its screenshot command, or an already configured Playwright/Chrome DevTools MCP browser tool when available.
+      Click, type, and wait for each result on the screen. A screenshot of a page that only loads is not a test.
+      Use a browser MCP tool that clicks and types, such as Playwright MCP or Chrome DevTools MCP. When only the Playwright package exists, run a Playwright script with `node -e` that clicks and types.
       From the repository root, run `node <visual-diff> capture <url> intent/<slug>/evidence/NN-<what>.png` to check DOM overflow, clipped text, broken images, and console errors. When a baseline image exists, add `--baseline <base.png> --heatmap intent/<slug>/evidence/NN-diff.png` to check pixel drift.
       When a mock, baseline image, or Figma reference exists, compare each screenshot against it and tag visual drift by severity:
       - P0: broken interaction, wrong state, clipped text, or layout overflow.
