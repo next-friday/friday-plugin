@@ -409,3 +409,7 @@ for engine in sh ts; do
   expect 2 "The $engine engine let another workflow change through on a branch with no intent" rw_run 'git commit -m \"ci(workflows): change ci\"'
 done
 git -C "$RW" reset -q --hard
+for engine in sh ts; do
+  printf '{"cwd":"%s"}' "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) sh "$HOOKS/dispatch/session-start.sh" > "$TMP/out" 2> "$TMP/err" || fail "SessionStart failed in the $engine engine"
+  grep -F ".github/workflows/artifact-status.yml is retired" "$TMP/out" > /dev/null || fail "SessionStart in the $engine engine did not name the retired artifact-status.yml"
+done

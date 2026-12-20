@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The project guide requires Build, Test, Lint, and Check. Run, Deploy dev, and Rollback are optional, and the repair hook no longer inserts them.
 - The default pull request body has five headings: Summary, Proof, Risks, Review, and Next. A repository template still wins.
 - `/sdlc:help` repeats the `Fix:` line of a pasted block and names `accept plan` for a plan acceptance.
+- `SessionStart` names a retired `artifact-status.yml` or `auto-accept-status.yml` in every session, with `git rm` and the ruleset check to remove.
 - `doctor` fails while the retired `artifact-status.yml` or `auto-accept-status.yml` exists, and `accept intent` or `accept spec` names the file to delete. The write hook blocks an edit to either file and names `git rm`, and a branch with no intent commits the deletion.
 - The Check, template, format, and suppression push gates block with a `Fix:` line instead of asking, because the playbook keeps an approval ask for Stage 5: Deploy.
 - The pull request step adds a label from the title type, such as `bug` for `fix` and `enhancement` for `feat`, when the repository has that label.

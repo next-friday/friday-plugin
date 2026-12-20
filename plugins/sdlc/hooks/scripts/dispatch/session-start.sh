@@ -76,6 +76,10 @@ if [ "$ss_is_sdlc" = yes ]; then
     ss_add "SDLC repo on branch $ss_branch: run /sdlc:plan to start a change, /sdlc:intent <idea> for a new product capability, or /sdlc:help for status"
   fi
 
+  for ss_wf in artifact-status.yml auto-accept-status.yml; do
+    [ ! -f "$ss_top/.github/workflows/$ss_wf" ] || ss_add "SDLC: .github/workflows/$ss_wf is retired since 1.0.16 and fails the intent and spec pull requests whose merge accepts them; delete it with git rm on its own branch, and remove its required check from the ruleset"
+  done
+
   [ -z "$(check_command "$ss_top")" ] || ss_add "SDLC push: commit first, then run bash \"$ss_dir/process/verify.sh\" && git push"
 
   if command -v jq > /dev/null 2>&1; then

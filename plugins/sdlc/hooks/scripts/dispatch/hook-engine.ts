@@ -2274,6 +2274,9 @@ export function runSessionStart(raw: string): number {
   if (missing.length) notes.push(`SDLC prerequisite missing on PATH: ${missing.join(', ')} (the gate, the suppression gate, and the Stop hook skip their checks and allow the call; install it and restart Claude Code)`);
   const top = gitTop(cwd);
   if (top && isSdlcRepo(top)) {
+    for (const wf of ['artifact-status.yml', 'auto-accept-status.yml']) {
+      if (fs.existsSync(path.join(top, '.github', 'workflows', wf))) notes.push(`SDLC: .github/workflows/${wf} is retired since 1.0.16 and fails the intent and spec pull requests whose merge accepts them; delete it with git rm on its own branch, and remove its required check from the ruleset`);
+    }
     const branch = runGit(top, ['symbolic-ref', '--short', 'HEAD']).out.replace(/\//g, '-');
     if (!branch) {
       notes.push('SDLC: HEAD is detached; switch to a flat <slug> branch before editing code');
