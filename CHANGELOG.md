@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.18] - 2026-12-20
+
+### Fixed
+
+- `examples/settings/repo-settings.json` lets the sandbox reach `github.com` and `api.github.com`. Before, the sandbox proxy refused `git push` with a 403, the agent ran the push outside the sandbox, and Claude Code asked the person to allow each push. `/sdlc:install` marks a `.claude/settings.json` with the sandbox on and without those hosts as not ready, and prints the file with them.
+
 ## [1.0.17] - 2026-12-20
 
 ### Changed
