@@ -46,7 +46,9 @@ printf '## Why\n\n<!-- the problem -->\n\n## Risk\n\n- [x] low\n' > "$PG/empty.m
 printf '## Why\n\nA user cannot log in.\n\n## Risk\n\n- [ ] low\n- [ ] high\n' > "$PG/unchanged.md"
 printf '### Steps to reproduce\n\nOpen the page.\n' > "$PG/issue.md"
 
-pg_expect 0 "A pull request with an inline body was blocked" pg_bash "$T" 'gh pr create --title t --body "Everything works"'
+pg_expect 2 "A pull request with an inline body passed" pg_bash "$T" 'gh pr create --title t --body "Everything works"'
+pg_expect 2 "A pull request with --fill passed" pg_bash "$T" 'gh pr create --fill'
+pg_expect 2 "A pull request with --web passed" pg_bash "$T" 'gh pr create --web'
 pg_expect 0 "A pull request that follows the template was blocked" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
 git -C "$T" update-ref -d refs/remotes/origin/main
 git init -q --bare "$PG/empty-remote.git"
@@ -54,11 +56,19 @@ git -C "$T" remote set-url origin "$PG/empty-remote.git"
 pg_expect 0 "A pull request to an empty origin was blocked" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
 git -C "$T" remote set-url origin https://github.com/acme/tpl.git
 git -C "$T" update-ref refs/remotes/origin/main HEAD
+pg_expect 2 "A pull request with a missing section passed" pg_bash "$T" "gh pr create --title t -F $PG/missing.md"
+pg_expect 2 "A pull request with an empty section passed" pg_bash "$T" "gh pr create --title t --body-file \"$PG/empty.md\""
+pg_expect 2 "A pull request with untouched template text passed" pg_bash "$T" "gh pr create --title t --body-file=$PG/unchanged.md"
+pg_expect 2 "An edit that replaces the body with free text passed" pg_bash "$T" 'gh pr edit 1 --body "done"'
 pg_expect 0 "An edit of the title was blocked" pg_bash "$T" 'gh pr edit 1 --title new'
 pg_expect 0 "A pull request on another repository was blocked" pg_bash "$T" 'gh pr create -R other/thing --body x'
+pg_expect 2 "A pull request that names this repository passed without the template" pg_bash "$T" 'gh pr create --repo acme/tpl --body x'
 pg_expect 0 "A command that only quotes gh pr create was blocked" pg_bash "$T" 'git log --grep "gh pr create"'
 pg_expect 0 "An issue that fills the required field was blocked" pg_bash "$T" "gh issue create --title t --body-file $PG/issue.md"
+pg_expect 2 "An issue without the required field passed" pg_bash "$T" 'gh issue create --title t --body "it broke"'
 pg_expect 0 "An MCP pull request that follows the template was blocked" pg_mcp "$T" mcp__github__create_pull_request "$(jq -nc --rawfile b "$PG/good.md" '{owner:"acme",repo:"tpl",body:$b}')"
+pg_expect 2 "An MCP pull request with free text passed" pg_mcp "$T" mcp__github__create_pull_request '{"owner":"acme","repo":"tpl","body":"done"}'
+pg_expect 2 "An MCP issue with free text passed" pg_mcp "$T" mcp__github__issue_write '{"method":"create","owner":"acme","repo":"tpl","title":"t"}'
 pg_expect 0 "An MCP issue state change was blocked" pg_mcp "$T" mcp__github__issue_write '{"method":"update","owner":"acme","repo":"tpl","state":"closed"}'
 pg_expect 2 "An MCP merge passed" pg_mcp "$T" mcp__github__merge_pull_request '{"owner":"acme","repo":"tpl","pullNumber":1}'
 pg_expect 0 "An unrelated MCP tool was blocked" pg_mcp "$T" mcp__slack__send_message '{"text":"gh pr create"}'

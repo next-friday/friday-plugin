@@ -13,7 +13,7 @@ Before asking a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follo
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every read-only check first, and route directly from the table and rules in this file.
 
 Reply in the person's language when they ask in chat.
-When replying in a language other than English, keep these tokens verbatim in English: Conventional Commit headers (`docs(intent): add <slug>`, `docs(spec): add <slug>`, `docs(plan): add <slug> plan`, `docs(incident): add lessons`).
+When replying in a language other than English, keep all hook-checked tokens verbatim in English: Conventional Commit headers (`docs(intent): add <slug>`, `docs(spec): add <slug>`, `docs(plan): add <slug> plan`, `docs(incident): add lessons`).
 Put one fact in each sentence, use the present tense, and name the actor.
 
 - **Role:** engineer, product owner, or reviewer asking what to run next.
@@ -67,5 +67,5 @@ Put one fact in each sentence, use the present tense, and name the actor.
 - Keep the repository untouched. Use read-only commands only, and never create, edit, or delete files.
 - Leave merges, approvals, and `grant` to the person. Name the next command, which runs the other git steps itself, such as `git fetch` and `git switch`.
 - Leave acceptance to the named owner. The engineer accepts a plan in plan mode.
-- Keep Conventional Commit headers verbatim in English even when replying in another language.
+- Keep hook-checked tokens verbatim in English (Conventional Commit headers) even when replying in another language.
 - Keep every hook active. Route every hook block through its documented owner and fix instead of suggesting `--no-verify` or editing `.claude/settings.json`.

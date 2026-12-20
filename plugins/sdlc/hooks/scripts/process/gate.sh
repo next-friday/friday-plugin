@@ -91,6 +91,43 @@ gate_check() {
   block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Run \`bash \"$root/process/verify.sh\"\` first. It records a passing Check command for this commit. CI runs the Check command on the pull request too."
 }
 
+templates() {
+  case "$2" in
+    pr) tp_re='^(\.github/|docs/)?pull_request_template(\.md|\.txt)?$|^(\.github/|docs/)?pull_request_template/[^/]+\.md$' ;;
+    issue) tp_re='^(\.github/|docs/)?issue_template\.md$|^\.github/issue_template/[^/]+\.(md|yml|yaml)$' ;;
+  esac
+  git -C "$1" ls-tree -r --name-only HEAD 2> /dev/null | grep -iE "$tp_re" | grep -viE '/config\.ya?ml$'
+}
+
+gate_template() {
+  gt_list=$(templates "$1" "$2")
+  [ -n "$gt_list" ] || return 0
+  gt_names=$(printf '%s' "$gt_list" | tr '\n' ' ')
+  if [ -z "$3" ] || [ ! -f "$3" ]; then
+    block "$4" "This repository has a template, and the hook found no body file to check against it: $gt_names" "Read the template, write the body to a new file with the Write tool, fill each section, and pass it as \`--body-file <path>\`. Write \`none\` under a section that does not apply."
+  fi
+  gt_tmp=$(mktemp)
+  gt_report=
+  while IFS= read -r gt_path; do
+    git -C "$1" show "HEAD:$gt_path" > "$gt_tmp.${gt_path##*.}"
+    gt_gaps=$(perl "$root/process/template-gaps.pl" "$gt_tmp.${gt_path##*.}" "$3")
+    gt_rc=$?
+    rm -f "$gt_tmp.${gt_path##*.}"
+    case "$gt_rc" in
+      0)
+        rm -f "$gt_tmp"
+        return 0
+        ;;
+      1) gt_report="$gt_report $gt_path: $gt_gaps." ;;
+    esac
+  done << LIST
+$gt_list
+LIST
+  rm -f "$gt_tmp"
+  [ -n "$gt_report" ] || return 0
+  block "$4" "The body does not follow the repository template.$gt_report" "Keep the headings of one template, fill each one, and write \`none\` under a section that does not apply. An issue form field becomes a \`### <label>\` heading. Tick only the boxes that are true, and add one line of your own under a section that holds only boxes."
+}
+
 mcp_gate() {
   mg_meta=$(printf '%s' "$input" | perl -MJSON::PP -0777 -ne '
     my $d = eval { decode_json($_) };
@@ -105,23 +142,32 @@ META
   case "$mg_tool" in mcp__*__*) ;; *) exit 0 ;; esac
   mg_action=$(printf '%s' "${mg_tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g; s/-/_/g' | tr 'A-Z' 'a-z')
   case "$mg_action" in
-    create_pull_request | merge_pull_request | enable_pr_auto_merge | create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review) ;;
+    create_pull_request | update_pull_request | issue_write | create_issue | update_issue | merge_pull_request | enable_pr_auto_merge | create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review) ;;
     *) exit 0 ;;
   esac
   mg_top=$(repo_top "${mg_cwd:-$PWD}") || exit 0
   if [ -n "$mg_owner" ] && [ -n "$mg_repo" ] && other_repo "$mg_top" "$mg_owner/$mg_repo"; then
     exit 0
   fi
-  trap 'shell_ask_flush' EXIT
+  mg_body=$(mktemp)
+  printf '%s' "$input" | perl -MJSON::PP -0777 -ne 'binmode STDOUT, ":utf8"; my $d = decode_json($_); print $d->{tool_input}{body} // ""' > "$mg_body"
+  trap 'shell_ask_flush; rm -f "$mg_body"' EXIT
   case "$mg_action" in
     merge_pull_request | enable_pr_auto_merge) block "tool call" "$mg_tool merges a pull request. The code owner merges." "Leave the merge to the code owner and say that the pull request is ready." "Stop and show this message to the person." ;;
     create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review)
       printf '%s' "$input" | grep -Eiq '"event"[[:space:]]*:[[:space:]]*"approve"' && block "tool call" "$mg_tool approves a pull request. The code owner approves." "Leave the approval to the code owner. Post the review as a comment." "Stop and show this message to the person."
       ;;
     create_pull_request)
+      gate_template "$mg_top" pr "$mg_body" "tool call"
       send_base "$mg_top"
       gate_suppression "$mg_top" "tool call"
       gate_check "$mg_top" "tool call"
+      ;;
+    update_pull_request) [ "$mg_has_body" != 1 ] || gate_template "$mg_top" pr "$mg_body" "tool call" ;;
+    *)
+      if [ "$mg_has_body" = 1 ] || [ "$mg_method" = create ] || [ "$mg_action" = create_issue ]; then
+        gate_template "$mg_top" issue "$mg_body" "tool call"
+      fi
       ;;
   esac
   exit 0
@@ -178,6 +224,27 @@ while IFS= read -r seg; do
   top=$(repo_top "$dir") || continue
   if [[ $seg =~ $repo_re ]] && other_repo "$top" "${BASH_REMATCH[3]}"; then
     continue
+  fi
+  body=$(printf '%s' "$seg" | perl -0777 -ne 'while (/\bgh\b[^;&|\n]*?\b(?:pr|issue)\b[^;&|\n]*?\b(?:create|edit)\b([^;&|\n]*)/g) { my $t = $1; print(($t =~ /(?:^|\s)(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s;&|)]+))/ ? ($1 // $2 // $3) : ""), "\n") }' | head -n 1)
+  body_alt=
+  if [ -n "$body" ]; then
+    while IFS= read -r gb_raw; do
+      [ "$(printf "%s" "$gb_raw" | tr " " "_")" = "$body" ] && [ "$gb_raw" != "$body" ] && { body_alt=$gb_raw; break; }
+      [ "${gb_raw%% *}" = "$body" ] && [[ $seg == *"$gb_raw"* ]] && { body=$gb_raw; break; }
+    done << RAWBODY
+$(printf '%s' "$input" | perl -MJSON::PP -0777 -ne 'my $d = eval { decode_json($_) } or exit; my $c = $d->{tool_input}{command} // ""; while ($c =~ /\bgh\b[^;&|\n]*?\b(?:pr|issue)\b[^;&|\n]*?\b(?:create|edit)\b((?:[^;&|\n"\x27]|"[^"]*"|\x27[^\x27]*\x27)*)/g) { my $s = $1; print "$1$2\n" while $s =~ /(?:--body-file|-F)(?:=|\s+)(?:"([^"]*)"|\x27([^\x27]*)\x27)/g }')
+RAWBODY
+  fi
+  [ -z "$body" ] || body=$(shell_resolve_dir "$body" "$dir")
+  [ -z "$body_alt" ] || body_alt=$(shell_resolve_dir "$body_alt" "$dir")
+  if [ -n "$body_alt" ]; then
+    [ ! -e "$body" ] || gate_template "$top" "$kind" "$body" "command"
+    body=$body_alt
+  fi
+  has_body=no
+  [[ " $seg " =~ \ (--body|--body-file|-b|-F)[=\ ] ]] && has_body=yes
+  if [ "$action" = create ] || [ "$has_body" = yes ]; then
+    gate_template "$top" "$kind" "$body" "command"
   fi
   if [ "$kind" = pr ] && [ "$action" = create ]; then
     gate_send "$dir"

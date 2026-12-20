@@ -102,6 +102,8 @@ git -C "$NJG" add src/app.ts
 expect 2 "A code commit with no accepted plan passed without jq" nojq_commit 'git commit -m \"feat(app): x\"' "$NJG"
 printf 'x\n' > "$NJP/src/app.ts"
 git -C "$NJP" add src/app.ts
+expect 2 "A commit with a bad header passed without jq" nojq_commit 'git commit -m \"add app\"' "$NJP"
+grep -F "header" "$TMP/err" > /dev/null || fail "The commit header message is missing without jq"
 expect 0 "A commit with a good header was blocked without jq" nojq_commit 'git commit -m \"feat(app): add app\"' "$NJP"
 
 NJN="$TMP/nojq-npm"

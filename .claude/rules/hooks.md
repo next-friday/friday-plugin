@@ -9,7 +9,7 @@ paths:
 `hooks.json` also registers a `Stop` entry point (`process/stop.sh`).
 When `SDLC_HOOK_ENGINE=ts` is set, the dispatcher delegates to `dispatch/hook-engine.ts`.
 The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
-`process/gate.sh` is the Check gate and runs the suppression gate on a send, and it runs under both engines.
+`process/gate.sh` is the template gate and the Check gate, runs the suppression gate on a send, and it runs under both engines.
 `process/suppression.pl` is the suppression gate for skipped tests, for writes and for the diff that a push sends.
 `process/verify.sh` records a passing Check command in `.git/sdlc-verified`.
 `lib/release-approval.sh` reads `RELEASE_APPROVAL` or the release grant for both production gates.
@@ -20,7 +20,7 @@ The shell hooks are the production gate, the push and merge gate, the plan sync 
 A check script exits 0 for an unrelated path.
 A check script exits 2 to block a write.
 A gate that parses a shell command for a push, a merge, or a production deploy prints a `permissionDecision: "ask"` JSON object and exits 0.
-`process/gate.sh` exits 2 to block a send that fails the Check or suppression gate.
+`process/gate.sh` exits 2 to block a send that fails the Check, template, or suppression gate.
 A write under `intent/<slug>/` stays on the branch `<slug>`.
 `hooks/templates/` is the template a repair script rebuilds.
 Keep a marker line in the reference the same as the line in the skill.

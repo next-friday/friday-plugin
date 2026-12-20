@@ -3,6 +3,7 @@ cps_lib="$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib"
 . "$cps_lib/sdlc-targets.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/plan-context.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/shell-command.sh"
+. "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/commit-message.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/secrets.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/protected.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/check-command.sh"
@@ -42,6 +43,8 @@ fi
 if shell_git_env "$scan" && [ "${#inv_dir[@]}" -gt 0 ]; then
   ask "The command sets a GIT_ environment variable that moves the repository, the index, or the config away from what the plan check reads." "Run git from inside the repository, without GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, or GIT_CONFIG variables."
 fi
+
+commit_message_check "$cmd"
 
 for sub in cherry-pick am commit-tree update-ref revert rebase; do
   shell_invocations "$sub" "$scan"
@@ -429,9 +432,11 @@ EOF
   plan_file=
   if ! accepted_plan; then
     plan_file=$accepted
+    bands_ok=no
+    if printf '%s\n' "${cmc_headers_text:-}" | grep -Eq '^chore\(bands\): '; then bands_ok=yes; fi
     while IFS= read -r file; do
       case "$file" in "$change/"*.md) continue ;; esac
-      [ "$file" = bands.yaml ] && continue
+      [ "$bands_ok" = yes ] && [ "$file" = bands.yaml ] && continue
       outside="${outside}${outside:+, }$file"
     done < "$paths"
     [ -z "$outside" ] || block "$plan_rel is not committed. These paths wait for the plan: $outside." "Unstage those paths. Commit $plan_rel on its own after the engineer approves the plan in plan mode, then commit the code."

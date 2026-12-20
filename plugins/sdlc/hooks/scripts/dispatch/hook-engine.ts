@@ -1430,6 +1430,49 @@ function extractApprovedRunbooks(text: string): string[] {
   return out;
 }
 
+function validateCommitSegment(rawSeg: string, args: string[], types: string[]): { problem: string; fix: string } | null {
+  const hasMsg = args.some((a) => a === '-m' || a.startsWith('--message') || /^-[A-Za-z]*m/.test(a));
+  if (!hasMsg && args.some((a) => a === '--no-edit' || a === '-C' || a.startsWith('--reuse-message'))) return null;
+  if (args.some((a) => a === '-F' || /^-[A-Za-z]*F/.test(a) || a === '--file' || a.startsWith('--file=') || a === '--fixup' || a.startsWith('--fixup=') || a === '--squash' || a.startsWith('--squash='))) {
+    return { problem: 'The commit uses -F, --file, --fixup, or --squash, so the hook cannot check the inline header.', fix: 'Pass the message inline with `git commit -m "<type>(<scope>): <subject>"`.' };
+  }
+  let body = '';
+  const heredoc = rawSeg.match(/(?:-[A-Za-z]*m|--message)(?:\s+|=)"?\$\(\s*cat\s*<<-?\s*(["']?)(\w+)\1\s*\r?\n((?:(?!\r?\n[ \t]*\2[ \t]*(?:\r?\n|\))).)*)\r?\n[ \t]*\2[ \t]*\r?\n?[ \t]*\)"?/s);
+  if (heredoc) {
+    body = heredoc[3];
+  } else {
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i];
+      if ((a === '-m' || a === '--message' || /^-[A-Za-z]*m$/.test(a)) && i + 1 < args.length) {
+        body = args[i + 1];
+        break;
+      }
+      if (/^-[A-Za-z]*m.+$/.test(a)) {
+        const mPos = a.indexOf('m');
+        body = a.slice(mPos + 1);
+        break;
+      }
+      if (a.startsWith('--message=')) {
+        body = a.slice('--message='.length);
+        break;
+      }
+    }
+  }
+  if (!body) {
+    return { problem: 'The commit has no -m message.', fix: 'Commit with `-m "<type>(<scope>): <subject>"`.' };
+  }
+  const firstLine = (body.split(/\r?\n/).find((l) => l.trim().length > 0) || '').trim();
+  const headerRe = new RegExp(`^(${types.join('|')})\\(([^()A-Z]+)\\): ([^\\sA-Z].*)$`);
+  const hm = firstLine.match(headerRe);
+  if (!hm) {
+    return { problem: `The commit header does not have the form \`type(scope): subject\`: ${firstLine}`, fix: 'Use a lower-case type, scope, and subject with no `!` and no trailing period, for example `feat(claim): show pay status`.' };
+  }
+  const subj = hm[3];
+  if (subj.length > 50 || firstLine.length > 100 || subj.endsWith('.')) {
+    return { problem: `The commit subject must be 50 characters or fewer (header <= 100) with no trailing full stop: ${subj}`, fix: 'Shorten the subject to 50 characters or fewer and remove any trailing period.' };
+  }
+  return null;
+}
 
 function expandGitAliases(rawCmd: string, cwd: string): { cmd: string; blocked?: string } {
   if (!/g["'\\]*i["'\\]*t/i.test(rawCmd)) return { cmd: rawCmd };
@@ -1726,6 +1769,11 @@ function runBashChecks(raw: string): number {
       if (g.args.some((a) => /^--no-veri[fy]*$/.test(a) || /^-[aeiopqsvz]*n[a-zA-Z]*$/.test(a))) {
         askBash(cmd, 'git commit --no-verify skips repository commit hooks.', 'Commit without --no-verify or -n so repository hooks run.');
       }
+      const types = readConfigLines('commit-types.txt');
+      const rawCommitSeg = rawSegs[idx] || cmd;
+      const rawCommitArgs = parseGitSubcommand(tokenizeSimple(rawCommitSeg))?.args || g.args;
+      const cErr = validateCommitSegment(rawCommitSeg, rawCommitArgs, types.length ? types : ['build', 'chore', 'ci', 'docs', 'feat', 'fix', 'perf', 'refactor', 'revert', 'style', 'test', 'wip']);
+      if (cErr) return blockBash(cmd, cErr.problem, cErr.fix);
       if (segTop) {
         const staged = runGit(segTop, ['-c', 'core.quotePath=false', 'diff', '--cached', '--no-renames', '--name-only']).out.split(/\r?\n/).filter(Boolean);
         const pathSet = new Set(staged);

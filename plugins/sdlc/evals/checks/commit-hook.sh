@@ -272,6 +272,7 @@ expect 0 "A bands.yaml commit with a chore(bands) header was blocked" run_bash_h
 git -C "$NP" reset -q --hard
 printf 'metric: ci_test_failure_rate\n' > "$NP/bands.yaml"
 git -C "$NP" add bands.yaml
+expect 2 "A bands.yaml commit with another header passed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): raise threshold"' "$NP"
 git -C "$NP" reset -q --hard
 
 R6="$TMP/cm-r6"
@@ -320,6 +321,7 @@ git -C "$R8" add src/a.js
 expect 2 "A staged key hidden by a -diff attribute passed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): x"' "$R8"
 
 expect_ask "A commit from a variable passed the commit hook" run_bash_hook check-plan-sync.sh 'c=commit; git $c -m "feat(app): x"' "$R6"
+expect 2 "A printf-built commit piped to sh passed the commit hook" run_bash_hook check-plan-sync.sh 'printf "git commit -m x" | sh' "$R6"
 expect 0 "The shell hook stopped a case that the sandbox and rulesets own: A variable commit run through sh -c passed the commit hook" run_bash_hook check-plan-sync.sh 'C="git commit -m x"; sh -c "$C"' "$R6"
 expect 0 "The shell hook stopped a case that the sandbox and rulesets own: A whole commit command from a variable passed the commit hook" run_bash_hook check-plan-sync.sh 'C="git commit -m x"; $C' "$R6"
 mv "$R6/intent/pay/plan.md" "$TMP/plan.bak"

@@ -43,9 +43,10 @@ done
 for pr in gate.sh verify.sh; do
   [ -f "$HOOKS/process/$pr" ] && bash -n "$HOOKS/process/$pr" || fail "$HOOKS/process/$pr is missing or fails bash -n."
 done
-for pr in suppression.pl; do
+for pr in suppression.pl template-gaps.pl; do
   [ -f "$HOOKS/process/$pr" ] && perl -c "$HOOKS/process/$pr" > /dev/null 2>&1 || fail "$HOOKS/process/$pr is missing or fails perl -c."
 done
+grep -F 'process/template-gaps.pl' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer runs process/template-gaps.pl."
 grep -F 'process/verify.sh' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer names process/verify.sh."
 runner="$HOOKS/dispatch/run.ts"
 [ -x "$runner" ] || fail "$runner is missing or not executable."
