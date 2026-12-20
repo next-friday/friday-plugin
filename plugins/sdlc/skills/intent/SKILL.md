@@ -29,10 +29,8 @@ Both facts are in the chat before you write `intent.md`.
 The product owner accepts `intent.md` by merging its pull request, and rejects it by closing the pull request without a merge.
 The merge or the closing review records the decision, and the status line keeps `Status: draft.`.
 
-Write every artifact in English, including the body under each heading.
-Put one fact in each sentence.
-Use the present tense.
-Name the actor.
+Read `${CLAUDE_PLUGIN_ROOT}/references/writing.md` before you write the file, and follow it.
+When `${CLAUDE_PLUGIN_ROOT}` is not set, write in English, put one fact in each sentence, use the present tense, and name the actor.
 Keep the headings below in this order.
 The hook rewrites the file to the headings below, in English.
 The hook blocks the write when Problem or Proposed outcome has no answer.
@@ -69,13 +67,13 @@ When no file exists, use these steps. When the originator corrects a draft, use 
    Done when both sections name their fact.
 2. When the branch `<slug>` does not exist, create it.
    Write the file from the template above on that branch.
-   Read the file back.
+   Read the file back, and fix each sentence that breaks a rule in `writing.md`.
    Explain the file in the originator's language, and edit it until the originator confirms that it states their meaning.
    Commit `intent.md` on the branch `<slug>` with the header `docs(intent): <subject>`, for example `docs(intent): add pay intent`.
    The commit records the author and the time.
    Push the branch and open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Put the pull request URL in the chat, and say that the product owner reviews it there.
-   Done when the originator confirms that meaning, the file is committed, and the pull request is open.
+   Done when the originator confirms that meaning, every sentence follows `writing.md`, the file is committed, and the pull request is open.
 3. Stop while the pull request is open.
    Tell the originator that the product owner accepts the intent by merging the pull request, or rejects it by closing the pull request.
    Done when the pull request is open and the originator has that message.

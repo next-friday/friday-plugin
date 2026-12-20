@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan` read `references/writing.md` before they write the file, and check each sentence against it before the commit. The file holds the plain-English rules, such as one fact in each sentence, the named actor, and plain words in place of AI vocabulary.
 - A branch `<slug>-<stream>` uses the accepted `intent/<slug>/plan.md` in both engines, so `/sdlc:steer` splits the accepted plan and a stream needs no plan of its own.
 - A new test file follows the same plan rule as any other path: the agent lists it under Files that change in the same commit, with no new acceptance.
 - The project guide requires Build, Test, and Lint. Check, Run, Deploy dev, and Rollback are optional, and the repair hook no longer inserts them.

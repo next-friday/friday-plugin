@@ -19,10 +19,8 @@ The block lasts until `plan.md` is committed.
 The engineer accepts the plan by approving it through `ExitPlanMode`.
 This command writes `plan.md` only.
 
-Write every artifact in English.
-Put one fact in each sentence.
-Use the present tense.
-Name the actor.
+Read `${CLAUDE_PLUGIN_ROOT}/references/writing.md` before you write the file, and follow it.
+When `${CLAUDE_PLUGIN_ROOT}` is not set, write in English, put one fact in each sentence, use the present tense, and name the actor.
 Keep the headings below in this order.
 The hook rewrites the file to the headings below, in English.
 When `spec.md` exists, the hook blocks the write until `spec.md` is on the default branch.
@@ -77,7 +75,8 @@ When the intent title has a record ID, copy it into the plan title.
    That command runs the checks and exits non-zero when one fails.
    On the `Pass shows:` line, write a result the agent can check without asking, for example `all tests in test_status.py pass`.
    List each test file that the change edits or adds under Files that change.
-   Done when Files that change, Order of work, Risks, and Proof each have an answer.
+   Read the plan back, and fix each sentence that breaks a rule in `writing.md`.
+   Done when Files that change, Order of work, Risks, and Proof each have an answer, and every sentence follows `writing.md`.
 5. Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.
    When `tech_lead` and `engineer` in `roles:` name different people, ask the engineer through the question UI whether the organization classes this change as higher risk.
    For a higher-risk change, the engineer gets the tech lead's agreement to the plan before approving it in plan mode.

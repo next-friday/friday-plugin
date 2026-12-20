@@ -39,7 +39,7 @@ The write hook runs when an agent writes one of the paths that [README.md](../RE
 The write hook rewrites the template headings into their canonical order, except where a rule below says otherwise.
 It keeps the text under each heading as the author writes it.
 The templates are the `hooks/templates/*` files for those paths.
-Each skill states the core writing rules: English, the present tense, one fact in each sentence, and a named actor.
+`/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan` follow `references/writing.md`, which holds the writing rules, such as English, the present tense, one fact in each sentence, and a named actor.
 
 The repairs work as follows:
 
