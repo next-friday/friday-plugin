@@ -136,5 +136,5 @@ binmode STDERR, ':encoding(UTF-8)';
 print STDERR "The sdlc plugin hook blocked this write.\n",
   "Problem: It adds ", join(', ', @names), " to $path.\n",
   "Fix: Keep every test running. Fix the code until the test passes, and never skip or delete a failing test.\n",
-  "Retry: When the finding is wrong, stop and ask the person to add it.\n";
+  "Retry: When the test itself is wrong, stop and show this message to the engineer.\n";
 exit 2;

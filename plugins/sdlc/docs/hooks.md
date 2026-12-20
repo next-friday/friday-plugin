@@ -91,8 +91,7 @@ Four more write hooks run on every write.
 - The test hook reads a file as a test when its name matches a test pattern, such as `*.test.*`, `*_test.*`, `test_*.py`, `*Test.java`, or `*IT.java`. Both engines read the patterns from `hooks/config/test-patterns.txt`.
   It also reads every file under a root `spec/` or `specs/` folder, every file under `test`, `tests`, `__tests__`, `testdata`, `e2e`, or `cypress`, and Ruby, JavaScript, TypeScript, or Python files under nested `*/spec/` or `*/specs/` folders, in any letter case.
   An OpenAPI file named `*.spec.yaml`, `*.spec.yml`, or `*.spec.json` is not a test.
-- On a branch with an `intent/<slug>/` folder, the test hook blocks an edit to a committed test.
-  The edit passes when the accepted plan lists that test and no `test(...)` commit holds it since that acceptance.
+- On a branch with an `intent/<slug>/` folder, the test hook blocks an edit to a committed test that a `test(...)` commit changes after the last commit of `plan.md`.
   A bug fix commits the failing test with that header, so the test freezes during the fix.
 - On an incident-fix branch with `incidents/<slug>.md`, the test hook blocks every edit to a committed test.
 - On a detached HEAD, the hooks cannot find the plan.
@@ -240,17 +239,14 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
   The hook does not read a YAML list under `prod:` or under `command:`.
   It reads a `prod` or `production` key under `deploy:` or at the top, and a comment line between the keys.
   A tab mixed with spaces in the indentation can hide the prod key.
-- The hooks match the acceptance words with ASCII spaces, tabs, and `**` around `Status`.
-  A Unicode space, such as a non-breaking space, between `Status:` and `accepted` passes.
 - A deploy passes the hook until `sdlc.yml` declares it.
 - An approved deploy can still run a program that its command names, such as a helm post-renderer.
 - The hooks do not read Makefiles, package.json scripts, script files, or programs that an interpreter runs inline.
 - The shell hooks do not guard a Bash write to `.claude/settings.json`, `.git/`, or a hook file.
   The sandbox `denyWrite` list guards those paths for Bash, and the write hooks guard the file tools.
-- The hooks block a command that writes the words `Status: accepted` to any file, even when the file is not `intent.md`, `spec.md`, or `plan.md`.
-- The push hook asks before every push shape other than the plain ones above.
-- The push hook asks before a `curl` read of a merge or reviews endpoint, a `gh api` read of a merge endpoint, and a `gh api` call that sends fields or input to a reviews endpoint.
-- A `gh api` read of a reviews endpoint passes.
+- The push hook passes every other push shape.
+- The push hook asks before a `gh api` call to a merge endpoint, and before a `gh api` call that names a reviews endpoint and `approve`.
+- A `curl` call to those endpoints passes.
 - The shell hooks split a command at spaces, so a path that holds a space reads as two words.
 - The shell hooks follow a `cd` inside `( )` as if it changed the directory of the whole command.
 - On a symlinked folder, a symlink chain that resolves outside it can reach a protected path past the protected-path hook.
@@ -297,7 +293,7 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 
 - The shipped hooks return `allow` (with optional `updatedInput` template repairs or `additionalContext` early scope-drift notices), `ask`, or `block`. For an approval gate that prompts a designated approver, add an `ask` hook from [examples/scripts/approval-ask-hook.sh](../examples/scripts/approval-ask-hook.sh).
 - Engineers can turn off the plugin hooks in their own settings, unless managed settings ship them.
-- The process gate reads only the local `refs/remotes/origin` refs and makes no network call, so a stale or forged local ref can hide a suppression from the push ask. CI reads the real remote.
+- The process gate reads only the local `refs/remotes/origin` refs and makes no network call, so a stale or forged local ref can hide a suppression from the push block. CI reads the real remote.
 - `process/gate.sh`, `process/stop.sh`, and `process/suppression.pl` have no TypeScript port, so they always run under `bash` and `perl`.
 - The visual diff reads only 8-bit RGB and RGBA PNG files.
 - `sdlc-accept.sh` and `sdlc-grant.sh` detect an agent only through the `CLAUDECODE` environment variable, so an agent that unsets it, or a harness that does not set it, can run them.
@@ -331,11 +327,11 @@ It blocks a stop when the branch has an accepted plan and a tracked file, or a f
 It blocks a stop when the reply names `/sdlc:spec` or `/sdlc:plan` for a slug whose `intent.md`, or whose `spec.md` for `/sdlc:plan`, is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
 It reads the accepted plan the same way as the other hooks.
 It blocks one time in each turn, so it cannot hold a session.
-It reads the reply for English phrases only.
+It reads the reply only for the command names `/sdlc:spec` and `/sdlc:plan`.
 
 ## The Check gate
 
-The Check gate runs on `git push`, `gh pr create`, and the MCP tools that write commits on GitHub.
+The Check gate runs on `git push`, `gh pr create`, and the MCP tool `create_pull_request`.
 The committed `CLAUDE.md` or `AGENTS.md` names one command on its `- Check:` line.
 The gate blocks the send until that command passes on the commit being sent.
 The agent runs `process/verify.sh`, which runs the command on a clean working tree and records the pass inside `.git`.
@@ -343,7 +339,7 @@ The agent runs `process/verify.sh`, which runs the command on a clean working tr
 A branch that changes only `intent/` or `incidents/` passes without a run.
 A repository with no `- Check:` line has no Check gate.
 The gate cannot see an agent that sends commits through its own script, so keep a required CI check on the default branch.
-The gate also blocks `merge_pull_request` and `enable_pr_auto_merge`, and the camelCase names `mergePullRequest` and `enablePrAutoMerge`.
+The process gate asks before `merge_pull_request`, `enable_pr_auto_merge`, and a pull request review with the event `approve`. It reads the camelCase names, such as `mergePullRequest`, the same way.
 
 ## The suppression gate
 

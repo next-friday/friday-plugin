@@ -1,5 +1,5 @@
 #!/bin/sh
-unset RW_DISPATCH RW_INPUT_FILE RW_FORMAT_ONLY
+unset RW_DISPATCH RW_INPUT_FILE
 dw_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 if [ "${SDLC_HOOK_ENGINE:-}" = ts ]; then
   if command -v node > /dev/null 2>&1; then

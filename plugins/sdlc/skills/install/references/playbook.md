@@ -77,7 +77,7 @@ The agent states the mode in its first reply.
      release_manager: '<handle>'
    ```
 
-   The `gate:` lines are informational only. GitHub enforces the prod environment's required reviewers. The plugin enforces `RELEASE_APPROVAL` and blocks agent production deploy commands.
+   The `gate:` lines are informational only. GitHub enforces the prod environment's required reviewers. The plugin enforces `RELEASE_APPROVAL` and asks before an agent production deploy command.
 
 5. **Write `sdlc.yml`.** Only in `setup` mode.
    Write the file in the shape above. A manual method names its command. A ci method names its workflow file. A platform method names the platform in its gate.

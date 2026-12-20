@@ -70,7 +70,7 @@ pg_expect 0 "An MCP pull request that follows the template was blocked" pg_mcp "
 pg_expect 2 "An MCP pull request with free text passed" pg_mcp "$T" mcp__github__create_pull_request '{"owner":"acme","repo":"tpl","body":"done"}'
 pg_expect 2 "An MCP issue with free text passed" pg_mcp "$T" mcp__github__issue_write '{"method":"create","owner":"acme","repo":"tpl","title":"t"}'
 pg_expect 0 "An MCP issue state change was blocked" pg_mcp "$T" mcp__github__issue_write '{"method":"update","owner":"acme","repo":"tpl","state":"closed"}'
-pg_expect 2 "An MCP merge passed" pg_mcp "$T" mcp__github__merge_pull_request '{"owner":"acme","repo":"tpl","pullNumber":1}'
+pg_expect ask "An MCP merge was not asked" pg_mcp "$T" mcp__github__merge_pull_request '{"owner":"acme","repo":"tpl","pullNumber":1}'
 pg_expect 0 "An unrelated MCP tool was blocked" pg_mcp "$T" mcp__slack__send_message '{"text":"gh pr create"}'
 
 mkdir -p "$T/.github/PULL_REQUEST_TEMPLATE"

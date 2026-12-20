@@ -14,6 +14,11 @@ block() {
   exit 2
 }
 
+ask() {
+  shell_ask "$(printf 'The sdlc plugin hook asks before this %s.\nProblem: %s\nFix: %s' "$1" "$2" "$3")"
+  exit 0
+}
+
 repo_top() {
   rt_top=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 1
   [ "${SDLC_HOOK_SCOPE:-repo}" != repo ] || shell_is_sdlc_repo_dir "$rt_top" || return 1
@@ -153,9 +158,9 @@ META
   printf '%s' "$input" | perl -MJSON::PP -0777 -ne 'binmode STDOUT, ":utf8"; my $d = decode_json($_); print $d->{tool_input}{body} // ""' > "$mg_body"
   trap 'shell_ask_flush; rm -f "$mg_body"' EXIT
   case "$mg_action" in
-    merge_pull_request | enable_pr_auto_merge) block "tool call" "$mg_tool merges a pull request. The code owner merges." "Leave the merge to the code owner and say that the pull request is ready." "Stop and show this message to the person." ;;
+    merge_pull_request | enable_pr_auto_merge) ask "tool call" "$mg_tool merges a pull request. The code owner merges." "Leave the merge to the code owner and say that the pull request is ready." ;;
     create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review)
-      printf '%s' "$input" | grep -Eiq '"event"[[:space:]]*:[[:space:]]*"approve"' && block "tool call" "$mg_tool approves a pull request. The code owner approves." "Leave the approval to the code owner. Post the review as a comment." "Stop and show this message to the person."
+      printf '%s' "$input" | grep -Eiq '"event"[[:space:]]*:[[:space:]]*"approve"' && ask "tool call" "$mg_tool approves a pull request. The code owner approves." "Leave the approval to the code owner. Post the review as a comment."
       ;;
     create_pull_request)
       gate_template "$mg_top" pr "$mg_body" "tool call"

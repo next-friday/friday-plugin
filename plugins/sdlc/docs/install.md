@@ -78,7 +78,7 @@ The repo admin sets the branch rule and the prod environment reviewers in GitHub
 - The policy owner signs off `.claude/skills/<name>/SKILL.md`. `/sdlc:policy` writes it.
 - The product owner accepts each intent under `intent/`. `/sdlc:intent` writes each `intent/<slug>/` folder, and an incident fix adds `incidents/<slug>.md`.
 
-`CLAUDE.md` or `AGENTS.md` names the Build, Test, Lint, and Check commands, each with an example of its healthy output.
+`CLAUDE.md` or `AGENTS.md` names the Build, Test, and Lint commands, each with an example of its healthy output. Check, Run, Deploy dev, and Rollback are optional.
 Run, Deploy dev, and Rollback are optional.
 
 The organization must finish these gates outside the plugin, because the plugin does not enforce them.

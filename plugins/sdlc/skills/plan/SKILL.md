@@ -77,14 +77,14 @@ When the intent title has a record ID, copy it into the plan title.
    That command runs the checks and exits non-zero when one fails.
    On the `Pass shows:` line, write a result the agent can check without asking, for example `all tests in test_status.py pass`.
    List each test file that the change edits or adds under Files that change.
-   Done when Files that change, Order of work, Risks, and Proof each have an answer, and Proof has both lines.
+   Done when Files that change, Order of work, Risks, and Proof each have an answer.
 5. Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.
    When `tech_lead` and `engineer` in `roles:` name different people, ask the engineer through the question UI whether the organization classes this change as higher risk.
    For a higher-risk change, the engineer gets the tech lead's agreement to the plan before approving it in plan mode.
    Done when the engineer has answered, or `roles:` names one person.
 6. Commit `plan.md` on the branch `<slug>` with the header `docs(plan): <subject>`, for example `docs(plan): add pay plan`.
-   That commit is the acceptance record.
-   Write `Accepted by <engineer> in plan mode.` in the commit body, or `Accepted by <engineer> and <tech lead> in plan mode.` for a higher-risk change.
+   The engineer's plan-mode approval is the acceptance, and the commit records it.
+   Name the approver in the commit body, for example `Approved by <engineer> in plan mode.`
    Done when the file is committed.
 7. Stop.
    Name `/sdlc:build` as the next command.

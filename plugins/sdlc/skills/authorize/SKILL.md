@@ -51,6 +51,7 @@ Author: <originator>. Status: draft.
 ```
 
 1. Diagnose from the channel history and the evidence.
+   When you have no evidence to diagnose from, ask one question for the single item that unblocks the diagnosis, and stop. Propose no action until you have it.
    Read the lessons files in `incidents/` for past incidents of the same kind.
    Read the band for the metric in `bands.yaml`.
    When that file has no band for the metric, write that gap under Follow-up in the lessons file, and go on.

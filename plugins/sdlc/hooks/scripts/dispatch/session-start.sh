@@ -24,7 +24,7 @@ ss_add() {
 
 ss_missing=
 command -v jq > /dev/null 2>&1 || ss_missing="${ss_missing:+$ss_missing, }jq"
-command -v perl > /dev/null 2>&1 || ss_missing="${ss_missing:+$ss_missing, }perl"
+command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || ss_missing="${ss_missing:+$ss_missing, }perl >= 5.14"
 command -v bash > /dev/null 2>&1 || ss_missing="${ss_missing:+$ss_missing, }bash"
 if [ -n "$ss_missing" ]; then
   ss_add "SDLC prerequisite missing on PATH: $ss_missing (the hooks skip the checks that need it and allow the call; install it and restart Claude Code)"

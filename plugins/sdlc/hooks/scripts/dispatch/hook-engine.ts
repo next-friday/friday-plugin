@@ -2097,6 +2097,7 @@ export function runSessionStart(raw: string): number {
   }
   const notes: string[] = [];
   const missing = ['perl', 'bash', 'jq'].filter((bin) => spawnSync(bin, ['--version'], { stdio: 'ignore', windowsHide: true }).error);
+  if (!missing.includes('perl') && spawnSync('perl', ['-e', 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)'], { stdio: 'ignore', windowsHide: true }).status !== 0) missing.unshift('perl >= 5.14');
   if (missing.length) notes.push(`SDLC prerequisite missing on PATH: ${missing.join(', ')} (the gate, the suppression gate, and the Stop hook skip their checks and allow the call; install it and restart Claude Code)`);
   const top = gitTop(cwd);
   if (top && isSdlcRepo(top)) {

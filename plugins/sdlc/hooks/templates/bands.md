@@ -12,7 +12,7 @@ The rule set is `western_electric` or a similar rule set.
 The Western Electric rules flag a run of points as well as one far point.
 The service owner writes this file.
 The hook blocks the write when the file names no metric, or lacks a key or a tier action.
-The hook blocks a window, sigma, or rules value outside those forms.
+The hook blocks a window or sigma value outside those forms.
 The service owner lists each approved runbook under the optional `approved_runbooks`, so an agent runs only those runbooks.
 A production MCP tool whose name holds `rollback` or `runbook` counts as a runbook, so the service owner lists its full tool name, such as `mcp__deploy-prod__rollback`.
 

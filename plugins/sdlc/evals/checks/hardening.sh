@@ -26,8 +26,8 @@ expect 2 "A quoted push skipped the gate" hd_cmd 'git pu"sh" -u origin feat' "$A
 git -C "$A" config alias.p push
 expect 2 "A push alias skipped the gate" hd_cmd 'git p -u origin feat' "$A" "$HOOKS/process/gate.sh"
 hd_merge() { jq -nc --arg d "$A" --arg o "$(basename "$HD")" '{tool_name:"mcp__github__merge_pull_request",tool_input:{owner:$o,repo:"gate",pullNumber:1},cwd:$d}' | bash "$HOOKS/process/gate.sh"; }
-expect 2 "An MCP merge was not blocked" hd_merge
-grep -F "merge" "$TMP/err" > /dev/null || fail "The merge block names no merge"
+expect_ask "An MCP merge was not asked" hd_merge
+grep -F "merge" "$TMP/out" > /dev/null || fail "The merge ask names no merge"
 
 B=$(hd_repo body true)
 mkdir -p "$B/.github"
@@ -283,7 +283,7 @@ for c in '/usr/local/bin/gh pr create --title x --body none' 'env FOO=bar gh pr 
 done
 hd_gmcp() { jq -nc --arg n "$1" --argjson i "$2" --arg d "$3" '{tool_name:$n,tool_input:$i,cwd:$d}' | bash "$GH"; }
 T4=$(hd_repo nocheck '<command>')
-expect 2 "An MCP review approval passed" hd_gmcp mcp__github__pull_request_review_write '{"method":"create","event":"APPROVE","pullNumber":1}' "$T3"
+expect_ask "An MCP review approval was not asked" hd_gmcp mcp__github__pull_request_review_write '{"method":"create","event":"APPROVE","pullNumber":1}' "$T3"
 
 hd_supp_json() { jq -nc --arg d "$HD" "$1" | perl "$HOOKS/process/suppression.pl"; }
 expect 2 "A notebook target skipped the suppression gate" hd_supp_json '{cwd:$d,tool_name:"NotebookEdit",tool_input:{target_notebook:($d+"/n.test.ts"),new_source:"it.skip(1)"}}'

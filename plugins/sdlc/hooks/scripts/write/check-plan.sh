@@ -20,26 +20,21 @@ if cp_top=$(git -C "$plan_dir" rev-parse --show-toplevel 2> /dev/null); then
     esac
   fi
 fi
-if [ -n "${RW_FORMAT_ONLY:-}" ]; then
-  :
-elif [ -f "$plan_dir/spec.md" ] || [ "$has_committed_spec" = yes ]; then
+if [ -f "$plan_dir/spec.md" ] || [ "$has_committed_spec" = yes ]; then
   read_write_require_accepted "$plan_dir/spec.md" /sdlc:spec 'the product owner'
 elif [ -f "$plan_dir/intent.md" ]; then
   read_write_require_accepted "$plan_dir/intent.md" /sdlc:intent 'the product owner'
 else
   stream_slug=$(basename "$plan_dir")
   intent_root=$(dirname "$plan_dir")
-  parent_found=no
   parent_probe=$stream_slug
   while case "$parent_probe" in *-*) true ;; *) false ;; esac; do
     parent_probe=${parent_probe%-*}
     if [ -f "$intent_root/$parent_probe/spec.md" ]; then
       read_write_require_accepted "$intent_root/$parent_probe/spec.md" /sdlc:spec 'the product owner'
-      parent_found=yes
       break
     elif [ -f "$intent_root/$parent_probe/intent.md" ]; then
       read_write_require_accepted "$intent_root/$parent_probe/intent.md" /sdlc:intent 'the product owner'
-      parent_found=yes
       break
     fi
   done
