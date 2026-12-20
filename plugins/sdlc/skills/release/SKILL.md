@@ -31,8 +31,7 @@ Show the diff, the check, and the rollback command in the chat.
 
 1. Read the merged pull request with `gh pr view <number> --comments`.
    When the pull request is not merged, stop and say so in the chat.
-   Show its review findings and its checks.
-   When the pull request has no review findings, stop and name `/sdlc:review`.
+   Show its review findings and its checks. When it has no finding, say `Review findings: none`.
    Show the diff.
    Show the check.
    Done when the pull request's findings and checks, the diff, and the check are in the chat.

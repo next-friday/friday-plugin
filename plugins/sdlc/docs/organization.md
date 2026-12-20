@@ -23,9 +23,9 @@ Do the rows you adopt in this order.
 | 6 | The `RELEASE_APPROVAL` routine: who exports the commit, in which shell, and where the approval is recorded. | Release manager | The team's release runbook. | Nobody can authorize a deploy through the hook, or the team shares one value. |
 | 7 | The `CHANGE_TICKET` routine: who issues a ticket id, and a CI step that checks that the ticket exists. | Change manager | The change system, such as ServiceNow or Jira, and `.github/workflows/`. | The hook checks the format of the id, so any well-formed id passes. |
 | 8 | `.claude/protected-paths`, one glob per line, with `ticket` on the lines that need a ticket. A `ticket` line needs the change system of row 7. Without one, migration and infra folders get no line and stay with pull request review and code owner approval. | Code owner | The target repository. | No path is protected. |
-| 9 | `CLAUDE.md` or `AGENTS.md` at the root, with the Build, Test, Lint, Check, Run, Deploy dev, and Rollback commands and an example of each healthy output. | Code owner | The target repository root. `/sdlc:project-guide` writes it. | `/sdlc:release` stops when the `Rollback:` line names no command, and it skips a development deploy that the guide does not name. |
-| 10 | `sdlc.yml` that names the deploy path of dev and prod. | Code owner approves | The target repository root. `/sdlc:install` writes it in `setup` mode. | The production hook reads only the words prod and production. |
-| 11 | `jq`, `perl` (5.14+), `bash`, and the GitHub CLI `gh`, signed in with `gh auth login`, on each engineer machine and CI runner (plus `node` 22.18+ when using `visual-diff.ts`, the `friday-sdlc` CLI, or `SDLC_HOOK_ENGINE=ts`), and Git for Windows on native Windows. | Platform engineer | The developer setup and the CI image. [install.md](install.md) lists what each missing tool changes. | Without `jq`, POSIX hooks block every write in a repo they guard. Without `perl`, some POSIX hooks block or read less. |
+| 9 | `CLAUDE.md` or `AGENTS.md` at the root, with the Build, Test, and Lint commands and an example of each healthy output. Check, Run, Deploy dev, and Rollback are optional. | Code owner | The target repository root. `/sdlc:project-guide` writes it. | `/sdlc:release` stops when the `Rollback:` line names no command, and it skips a development deploy that the guide does not name. |
+| 10 | `sdlc.yml` that names the deploy path of dev and prod. | Code owner approves | The target repository root. `/sdlc:install` writes it in `setup` mode. | The production hook reads only the prod command and workflow that `sdlc.yml` declares. |
+| 11 | `jq`, `perl` (5.14+), `bash`, and the GitHub CLI `gh`, signed in with `gh auth login`, on each engineer machine and CI runner (plus `node` 22.18+ when using `visual-diff.ts`, the `friday-sdlc` CLI, or `SDLC_HOOK_ENGINE=ts`), and Git for Windows on native Windows. | Platform engineer | The developer setup and the CI image. [install.md](install.md) lists what each missing tool changes. | Without `jq`, the write hook checks only secrets. Without `perl`, the hooks allow every call without a check. |
 | 12 | A default branch that the hooks know: `main`, `master`, `trunk`, or the branch that `git config init.defaultBranch` or `refs/remotes/<remote>/HEAD` names on each engineer machine. | Platform engineer | The developer setup. `git remote set-head origin -a` sets the second one. | The push hook lets a push to a default branch with another name through. |
 | 13 | Optional: a staging environment where the agent rehearses the rollback command when it changes. | Release manager | The team's release runbook and the staging environment. | `/sdlc:release` asks for a rehearsed rollback, and nobody can show one. |
 
@@ -159,7 +159,7 @@ The sections below hold the full list from the playbook.
 - A formatter and linter `PostToolUse` hook with the repository's own commands, and a `Stop` hook that runs the `Check:` command before the agent reports done. [examples/settings/repo-settings.json](../examples/settings/repo-settings.json) shows the `.claude/settings.json` template.
 - The full test suite at the commit or the pull request, not in a write hook.
 - A browser tool or a screenshot tool that lets the agent see a user interface it builds.
-  The verifier saves its screenshots and video with Playwright or the repo's browser tool. Without one, the pull request says that no screenshot or video was captured. Add Playwright with `npm install -D playwright && npx playwright install chromium`.
+  The verifier saves its screenshots with Playwright or the repo's browser tool. Without one, the pull request says that no screenshot was captured. Add Playwright with `npm install -D playwright && npx playwright install chromium`.
 - CI agent jobs in containers under a network policy, with short-lived scoped tokens and no production credentials.
 - Deploy, status, and rollback as MCP tools, scoped per environment.
 - CI agent steps that start read-only, such as triaging a failed build, before steps that write behind the gates.
@@ -234,10 +234,8 @@ The gate owner records each decision in the `Decision` column.
 | Pull request and issue template gate | An agent skips template sections | `process/gate.sh` | `process-gates.sh` | Pending |
 | Check gate with a recorded pass | A push sends a commit that fails Check | `process/gate.sh`, `process/verify.sh` | `process-gates.sh` | Pending |
 | No second Check run on a passed tree | The same files run through Check again | `process/verify.sh` | `process-gates.sh` | Pending |
-| Suppression gate | An agent disables a lint rule or skips a test | `process/suppression.pl` | `process-gates.sh` | Pending |
-| Comment gate | An agent adds a code comment that the next agent reads as an instruction | `process/suppression.pl` | `hardening.sh` | Pending |
-| Artifact format check before a push | A shell write skips the write-time format check | `process/gate.sh` | `process-gates.sh` | Pending |
+| Suppression gate | An agent skips, focuses, or disables a test | `process/suppression.pl` | `process-gates.sh` | Pending |
 | Check line guard | An agent weakens the Check command that gates a push | Commit hook | `hardening.sh` | Pending |
-| Stop gate | A turn ends with work left for the person | `process/stop.sh`, matches English phrases | `process-gates.sh` | Pending |
+| Stop gate | A turn ends with planned files uncommitted, or names the next command before a merge | `process/stop.sh` | `process-gates.sh` | Pending |
 | Shell before other tools | Tool manuals cost tokens | Installed rule, text only | None | Pending |
 | Asking a person, evidence before claims, current state, automation-owned checks, constitution changes | Agent behavior that a script cannot judge | Installed rules, text only | None | Pending |

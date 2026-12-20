@@ -8,7 +8,16 @@ change_context() {
   branch=$(git -C "$top" symbolic-ref --short HEAD 2> /dev/null) || return 1
   branch=$(printf "%s" "$branch" | tr "/" "-")
   change="intent/$branch"
-  [ -d "$top/$change" ] || git -C "$top" cat-file -e "HEAD:$change" 2> /dev/null
+  [ -d "$top/$change" ] || git -C "$top" cat-file -e "HEAD:$change" 2> /dev/null && return 0
+  cc_slug=$branch
+  while case "$cc_slug" in *-*) true ;; *) false ;; esac; do
+    cc_slug=${cc_slug%-*}
+    if git -C "$top" cat-file -e "HEAD:intent/$cc_slug/plan.md" 2> /dev/null; then
+      change="intent/$cc_slug"
+      return 0
+    fi
+  done
+  return 1
 }
 
 incident_context() {
@@ -17,20 +26,16 @@ incident_context() {
   branch=$(git -C "$top" symbolic-ref --short HEAD 2> /dev/null) || return 1
   branch=$(printf "%s" "$branch" | tr "/" "-")
   [ -d "$top/intent/$branch" ] && return 1
-  git -C "$top" cat-file -e "HEAD:incidents/$branch.md" 2> /dev/null
+  [ -f "$top/incidents/$branch.md" ] || git -C "$top" cat-file -e "HEAD:incidents/$branch.md" 2> /dev/null
 }
 
 accepted_plan() {
-  accepted_commit=$(git -C "$top" log -1 --format=%H -G '^Accepted by:' -- "$change/plan.md" 2> /dev/null)
+  accepted_commit=$(git -C "$top" log -1 --format=%H -- "$change/plan.md" 2> /dev/null)
   [ -n "${accepted:-}" ] && rm -f "$accepted"
   accepted=
   [ -n "$accepted_commit" ] || return 1
   accepted=$(mktemp)
-  git -C "$top" show "$accepted_commit:$change/plan.md" > "$accepted" 2> /dev/null || { rm -f "$accepted"; return 1; }
-  placeholders_load
-  if grep -Ei "^$accepted_by_re" "$accepted" | grep -Eivq "^Accepted by:[[:space:]]*$placeholder_all([[:space:]]+on[[:space:]].*|[[:space:].,;:]*)\$"; then
-    return 0
-  fi
+  git -C "$top" show "$accepted_commit:$change/plan.md" > "$accepted" 2> /dev/null && return 0
   rm -f "$accepted"
   accepted=
   return 1
@@ -54,8 +59,7 @@ plan_lists() {
 }
 
 test_change_allowed() {
-  accepted_plan || return 1
-  plan_lists "$1" "$accepted" || return 1
+  accepted_plan || return 0
   ! git -C "$top" log --format=%s "$accepted_commit..HEAD" -- "$1" 2> /dev/null | grep -qE '^test(\(|:)'
 }
 

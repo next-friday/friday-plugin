@@ -9,32 +9,31 @@ Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and foll
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 Ask in the originator's language.
 Read what the originator already wrote, in their own words. No formal language is required.
-The file needs four facts. Ask only for a fact that the originator has not given, one question at a time:
+The file needs two facts. Ask only for a fact that the originator has not given, one question at a time:
 
 - What does the originator want, and what is missing today?
-- Who is affected?
 - What does better look like?
-- What limits apply, and what is out of scope?
+
+These two facts are the only questions. When the originator also names who is affected or what limits apply, write that too.
 
 These questions ask for the outcome the originator wants.
 A new capability is not a bug. Name it as the capability to add, such as `Add a LINE sales channel for B2B customers`, not as a failure, such as `B2B customers cannot buy through LINE`.
 Use that capability name in the title and the slug. Under Problem, write what is missing today, such as `The store has no LINE sales channel.`
 For a new capability, do not ask for a bug, a reproduction, or a root cause, because a new capability has no defect to reproduce.
+An intent records a new product capability or a bug that users see. A CI, dependency, config, or tooling change has no intent. For that change, write nothing and name `/sdlc:plan`.
 When the originator reports a bug, record what fails today under Problem and what fixed behavior looks like under Proposed outcome. A scoped bugfix can skip `spec.md` and move directly to `/sdlc:plan` after acceptance.
 
 When an answer is vague, ask for a concrete example.
-The questions end when the four facts are in the chat.
-All four facts are in the chat before you write `intent.md`.
+The questions end when the two facts are in the chat.
+Both facts are in the chat before you write `intent.md`.
 The product owner accepts `intent.md` by merging its pull request, and rejects it by closing the pull request without a merge.
 The merge or the closing review records the decision, and the status line keeps `Status: draft.`.
 
-Write every artifact in English, including the body under each heading.
-Put one fact in each sentence.
-Use the present tense.
-Name the actor.
+Read `${CLAUDE_PLUGIN_ROOT}/references/writing.md` before you write the file, and follow it.
+When `${CLAUDE_PLUGIN_ROOT}` is not set, write in English, put one fact in each sentence, use the present tense, and name the actor.
 Keep the headings below in this order.
 The hook rewrites the file to the headings below, in English.
-The hook blocks the write when Problem, Proposed outcome, Affected users and systems, or Constraints has no answer.
+The hook blocks the write when Problem or Proposed outcome has no answer.
 
 The file path is `intent/<slug>/intent.md`.
 The repo is the source of truth for this file.
@@ -61,23 +60,20 @@ Author: <originator>. Status: draft.
 
 When no file exists, use these steps. When the originator corrects a draft, use them again.
 
-1. Check these four facts in the chat:
+1. Check these two facts in the chat:
    - Problem names what is missing or what fails today.
    - Proposed outcome names what better looks like.
-   - Affected users and systems names a person or a system.
-   - Constraints names a limit.
    Ask for one missing fact at a time.
-   Done when each of those four sections names its fact.
+   Done when both sections name their fact.
 2. When the branch `<slug>` does not exist, create it.
    Write the file from the template above on that branch.
-   Read the file back.
+   Read the file back, and fix each sentence that breaks a rule in `writing.md`.
    Explain the file in the originator's language, and edit it until the originator confirms that it states their meaning.
    Commit `intent.md` on the branch `<slug>` with the header `docs(intent): <subject>`, for example `docs(intent): add pay intent`.
    The commit records the author and the time.
-   Push the branch and open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
+   Push the branch and open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Put the pull request URL in the chat, and say that the product owner reviews it there.
-   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
-   Done when the originator confirms that meaning, the file is committed, the pull request is open, and the pull request is green.
+   Done when the originator confirms that meaning, every sentence follows `writing.md`, the file is committed, and the pull request is open.
 3. Stop while the pull request is open.
    Tell the originator that the product owner accepts the intent by merging the pull request, or rejects it by closing the pull request.
    Done when the pull request is open and the originator has that message.

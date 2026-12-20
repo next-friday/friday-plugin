@@ -45,7 +45,6 @@ json_cwd() {
   printf '%s' "$jc_dir"
 }
 
-accepted_by_re='accepted by:[[:space:]]*[^<[:space:].]'
 template_sections() {
   awk -v mode="$1" '
     /^[[:space:]]*required[[:space:]]*=/ {
@@ -69,4 +68,3 @@ template_sections() {
   ' "$2"
 }
 
-acceptance_line_re="$accepted_by_re|status\**[[:space:]]*:\**[[:space:]]*\**accepted([^[:alnum:]_]|$)"

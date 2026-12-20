@@ -406,12 +406,9 @@ EOF
       nf_outside=
       while IFS= read -r file; do
         case "${branch:-}:$file" in sdlc-install:.github/CODEOWNERS|sdlc-install:.github/PULL_REQUEST_TEMPLATE.md) continue ;; esac
-        case "$file" in intent/*|incidents/*|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml) ;; *) nf_outside="${nf_outside}${nf_outside:+, }$file" ;; esac
+        case "$file" in intent/*|incidents/*|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml|.github/workflows/artifact-status.yml|.github/workflows/auto-accept-status.yml) ;; *) nf_outside="${nf_outside}${nf_outside:+, }$file" ;; esac
       done < "$paths"
-      if [ -n "$nf_outside" ] && [ -n "${branch:-}" ] && [ -f "$top/incidents/$branch.md" ]; then
-        block "incidents/$branch.md exists on disk but is not committed in HEAD yet, so these paths wait: $nf_outside." "Commit incidents/$branch.md first with \`git add incidents/$branch.md && git commit -m \"docs(incident): add lessons\"\`." "Stop now. Tell the engineer to commit the incident file."
-      fi
-      [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch folder, so these paths wait for an intent: $nf_outside." "Unstage those paths. Run /sdlc:intent on the branch. An incident fix has incidents/$branch.md instead." "Stop. Give the person the one command /sdlc:intent, which asks them the intent questions."
+      [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch/plan.md, so these paths wait for an accepted plan: $nf_outside." "Unstage those paths. Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability."
     fi
     continue
   fi
@@ -428,29 +425,9 @@ EOF
         ;;
     esac
   done < "$paths"
-  while IFS= read -r file; do
-    lfile=$(printf '%s' "$file" | tr 'A-Z' 'a-z')
-    lchange=$(printf '%s' "$change" | tr 'A-Z' 'a-z')
-    case "$lfile" in "$lchange/intent.md"|"$lchange/spec.md"|"$lchange/plan.md") ;; *) continue ;; esac
-    if git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null; then
-      acc_added=$(
-        git -C "$top" diff --cached --text --no-textconv -U0 HEAD -- "$file" 2> /dev/null
-        git -C "$top" diff --text --no-textconv -U0 HEAD -- "$file" 2> /dev/null
-      )
-    else
-      acc_added=$(
-        git -C "$top" show ":$file" 2> /dev/null | sed 's/^/+/' || true
-        [ -f "$top/$file" ] && sed 's/^/+/' "$top/$file"
-      )
-    fi
-    if printf '%s\n' "$acc_added" | grep -a '^+' | grep -Eaiq "^\+.*($acceptance_line_re)"; then
-      block "The commit adds an acceptance line to $file. A person writes that line, not an agent." "Unstage $file and remove the acceptance line. Ask the person to write the line and commit it outside this command." "Stop now. Tell the person that the acceptance line is theirs to write."
-    fi
-  done < "$paths"
   plan_rel="$change/plan.md"
   outside=
   tests=
-  test_outside=
   [ -n "${plan_file:-}" ] && [ "$plan_file" != "${accepted:-}" ] && rm -f "$plan_file"
   plan_file=
   if ! accepted_plan; then
@@ -462,7 +439,7 @@ EOF
       [ "$bands_ok" = yes ] && [ "$file" = bands.yaml ] && continue
       outside="${outside}${outside:+, }$file"
     done < "$paths"
-    [ -z "$outside" ] || block "$change has no committed Accepted by line in $plan_rel. These paths wait for the plan: $outside." "Unstage those paths. Run /sdlc:plan, and commit code after the engineer accepts the plan." "Stop now. Tell the person that the change waits for an accepted plan."
+    [ -z "$outside" ] || block "$plan_rel is not committed. These paths wait for the plan: $outside." "Unstage those paths. Commit $plan_rel on its own after the engineer approves the plan in plan mode, then commit the code."
     continue
   fi
   plan_list=$paths
@@ -484,15 +461,9 @@ EOF
       continue
     fi
     [ -n "$plan_file" ] || continue
-    if plan_lists "$file" "$plan_file"; then continue; fi
-    if is_test_path "$file"; then
-      test_outside="${test_outside}${test_outside:+, }$file"
-    else
-      outside="${outside}${outside:+, }$file"
-    fi
+    plan_lists "$file" "$plan_file" || outside="${outside}${outside:+, }$file"
   done < "$paths"
-  [ -z "$tests" ] || block "These paths are committed tests that the accepted $plan_rel does not allow you to change: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When a test is wrong, ask the engineer to add it under Files that change and accept the plan again." "Stop now. Show this message to the engineer."
-  [ -z "$test_outside" ] || block "These test paths are not under Files that change in $plan_rel: $test_outside." "Unstage them with \`git restore --staged <path>\`. Ask the engineer to add them under Files that change and accept the plan again. The engineer writes a new Accepted by line with a new date in its own commit." "Stop now. Show this message to the engineer."
+  [ -z "$tests" ] || block "These paths are failing tests that a test(...) commit added for this fix: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Stop now. Show this message to the engineer."
   [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit."
 done
 exit 0

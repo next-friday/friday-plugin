@@ -375,14 +375,6 @@ shell_var_command() {
   shell_segments "$svc_cmd" | grep -Eq '^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|([^[:space:]]*/)?(env|sudo|command|builtin|nice|nohup|time|exec|xargs|doas)([[:space:]]+-[^[:space:]]+)*)[[:space:]]+)*[^[:space:]=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()'
 }
 
-shell_accept_write() {
-  saw_clean=$(printf '%s\n%s' "$(printf '%s' "$1" | tr -d "'\"\\\\")" "$(printf '%s' "$1" | tr -d "'\"" | tr '\\' ' ')")
-  if ! printf '%s' "$saw_clean" | grep -Eiq "$acceptance_line_re"; then
-    printf '%s' "$saw_clean" | grep -Eiq '(^|[^a-z])accepted([^a-z]|$)' && printf '%s' "$saw_clean" | grep -Eq '(^|[ /=])(intent|incidents)/' || return 1
-  fi
-  printf '%s' "$saw_clean" | sed -E 's#(&|[0-9]*)>>? */dev/null([[:space:];&|)]|$)#\2#g; s#[0-9]*>&[0-9-]([[:space:];&|)]|$)#\1#g' | grep -Eq '>|(^|[ ;&|(])([^[:space:];&|(]*/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|ed|ex)( |$)|([^[:space:];&|(]*/)?sed +([^;&|]* )?(-[a-zA-Z]*i|--in-place)|([^[:space:];&|(]*/)?perl +-[a-zA-Z]*i|([^[:space:];&|(]*/)?(python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk) '
-}
-
 shell_self_auth() {
   ssa_clean=$(printf '%s' "$1" | tr -d "'\"\\\\")
   printf '%s' "$ssa_clean" | grep -Eq '(^|[^A-Za-z0-9_])(unset([[:space:]]+-[a-z]+)*[[:space:]]+([^;&|]*[[:space:]])?CLAUDECODE|-u[[:space:]]*CLAUDECODE|--unset[= ]CLAUDECODE|CLAUDECODE=|env([[:space:]]+-[A-Za-z0-9]+)*[[:space:]]+(-[A-Za-z]*i|--ignore-environment)([[:space:]]|$))' && return 0

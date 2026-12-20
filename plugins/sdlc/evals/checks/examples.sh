@@ -219,12 +219,12 @@ grep -F "uncommitted bands.yaml" "$TMP/err" > /dev/null || fail "check-runbook d
 
 expect 0 "check-incident rejected summary after ID" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-1.md" "# Lessons: INC-1042 payment timeout"
 expect 0 "check-incident rejected #1042 ID" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-2.md" "# Lessons: #1042"
-expect 2 "check-incident accepted title without numeric ID" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-3.md" "# Lessons: payment timeout"
+expect 0 "check-incident blocked an incident name without a record ID" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-3.md" "# Lessons: payment timeout"
+expect 2 "check-incident accepted a placeholder first line" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-3.md" "# Lessons: <record ID>"
 
 git -C "$PK_DIR" switch -q -c hotfix-99
 printf '# Lessons: INC-99\n' > "$PK_DIR/incidents/hotfix-99.md"
-expect 2 "Uncommitted incidents/hotfix-99.md unlocked code edit" send "$HOOKS/write/check-plan-first.sh" "$PK_DIR/src/app.js" "x"
-grep -F "exists on disk but is not committed in HEAD" "$TMP/err" > /dev/null || fail "check-plan-first did not hint to commit incidents/hotfix-99.md"
+expect 0 "An uncommitted incidents/hotfix-99.md blocked the fix" send "$HOOKS/write/check-plan-first.sh" "$PK_DIR/src/app.js" "x"
 
 MD_BLOCK="$TMP/maintain-block"
 mkdir -p "$MD_BLOCK/bin"
@@ -466,9 +466,7 @@ if command -v node > /dev/null 2>&1; then
   expect_ask "TS engine allowed background push bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'echo ok & git push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect_ask "TS engine allowed subshell push bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ '(git push origin main)' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 2 "TS engine allowed commit chaining bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'echo hi > /tmp/x && git commit -m "feat(a): ok"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect_ask "TS engine allowed graphql merge mutation" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'gh api graphql -f query="mutation { mergePullRequest(input:{pullRequestId:\"PR_1\"}) { pullRequest { merged } } }"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect_ask "TS engine allowed force-with-lease= bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git push --force-with-lease=main origin feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect_ask "TS engine allowed GIT_DIR env bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'GIT_DIR=/tmp/.git git push origin feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
 
   TA_DIR="$TMP/trust-anchor"
   mkdir -p "$TA_DIR"
@@ -501,6 +499,7 @@ if command -v node > /dev/null 2>&1; then
   expect_ask "TS engine missed repo git alias push origin main" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git sneak' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
 
   CLI_TS="$(CDPATH= cd "$ROOT/../.." && pwd)/bin/friday-sdlc.ts"
+  VERSION_TS="$(CDPATH= cd "$ROOT/../.." && pwd)/scripts/version.ts"
   [ -x "$CLI_TS" ] || fail "bin/friday-sdlc.ts is missing or not executable"
   EXPECTED_VER=$(jq -r '.version' "$ROOT/../../package.json")
   [ "$(node "$CLI_TS" --version)" = "$EXPECTED_VER" ] || fail "bin/friday-sdlc.ts --version mismatch"
@@ -519,7 +518,12 @@ if command -v node > /dev/null 2>&1; then
   for rs in spec plan build triage authorize policy review; do
     grep -q 'references/roles.md' "$ROOT/skills/$rs/SKILL.md" || fail "skills/$rs/SKILL.md names a role but does not read references/roles.md"
   done
-  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 10 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
+  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '.total == 13 and .passed >= 4' > /dev/null || fail "friday-sdlc.ts doctor --json failed"
+  printf 'name: artifact-status\n' > "$CLI_TMP/.github/workflows/artifact-status.yml"
+  node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '[.checks[] | select(.name == "retired status workflows") | .ok] == [false]' > /dev/null || fail "friday-sdlc.ts doctor passed a repository that keeps artifact-status.yml"
+  cli_retired_out=$(node "$CLI_TS" accept spec "PM Bob" --no-push --dir "$CLI_TMP" 2>&1 || true)
+  printf '%s' "$cli_retired_out" | grep -F ".github/workflows/artifact-status.yml is retired. A repository admin removes its required check" > /dev/null || fail "friday-sdlc.ts accept spec does not name the retired artifact-status.yml"
+  rm "$CLI_TMP/.github/workflows/artifact-status.yml"
   mkdir -p "$CLI_TMP/intent/pay"
   printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\nX.\n' > "$CLI_TMP/intent/pay/intent.md"
   git -C "$CLI_TMP" add -A && git -C "$CLI_TMP" commit -q -m "docs(intent): add pay"
@@ -601,15 +605,15 @@ if command -v node > /dev/null 2>&1; then
   git -C "$BUMP_TMP" switch -q -c docs-only
   printf 'Updated docs.\n' >> "$BUMP_TMP/README.md"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "docs(readme): tweak text"
-  node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump failed on docs-only branch"
+  node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump failed on docs-only branch"
   git -C "$BUMP_TMP" switch -q -c dev-dep main
   jq '.devDependencies = {"@types/node": "1.0.1"}' "$BUMP_TMP/package.json" > "$BUMP_TMP/pkg.tmp" && mv "$BUMP_TMP/pkg.tmp" "$BUMP_TMP/package.json"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "chore(deps): bump types"
-  node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump required a bump for a devDependencies-only package.json change"
+  node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump required a bump for a devDependencies-only package.json change"
   jq '.dependencies = {"left-pad": "1.0.0"}' "$BUMP_TMP/package.json" > "$BUMP_TMP/pkg.tmp" && mv "$BUMP_TMP/pkg.tmp" "$BUMP_TMP/package.json"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "chore(deps): add dep"
   set +e
-  node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null 2>&1
+  node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null 2>&1
   vb_dep=$?
   set -e
   [ "$vb_dep" -ne 0 ] || fail "verify-bump allowed a dependencies change without a version bump"
@@ -617,19 +621,19 @@ if command -v node > /dev/null 2>&1; then
   printf 'Changed skill.\n' >> "$BUMP_TMP/plugins/sdlc/skills/demo/SKILL.md"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "feat(demo): change skill"
   set +e
-  node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null 2>&1
+  node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null 2>&1
   vb_fail=$?
   set -e
   [ "$vb_fail" -ne 0 ] || fail "verify-bump allowed runtime plugin change without version bump"
   set +e
-  node "$CLI_TS" bump 1.0.0 --dir "$BUMP_TMP" > /dev/null 2>&1
+  node "$VERSION_TS" bump 1.0.0 --dir "$BUMP_TMP" > /dev/null 2>&1
   vb_same=$?
   set -e
   [ "$vb_same" -ne 0 ] || fail "bump allowed non-increasing version"
   mkdir -p "$BUMP_TMP/.github/workflows"
   printf '      - uses: actions/checkout@%s # v7.0.1\n' 3d3c42e5aac5ba805825da76410c181273ba90b1 > "$BUMP_TMP/.github/workflows/ci.yml"
   printf '      - uses: actions/checkout@%s # v4\n' 11d5960a326750d5838078e36cf38b85af677262 > "$BUMP_TMP/plugins/sdlc/examples/workflows/pin.yml"
-  node "$CLI_TS" bump patch --dir "$BUMP_TMP" > /dev/null
+  node "$VERSION_TS" bump patch --dir "$BUMP_TMP" > /dev/null
   grep -F 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1' "$BUMP_TMP/plugins/sdlc/examples/workflows/pin.yml" > /dev/null || fail "bump patch did not copy the .github/workflows pin into the examples"
   [ "$(jq -r '.version' "$BUMP_TMP/package.json")" = "1.0.1" ] || fail "bump patch did not update package.json"
   [ "$(jq -r '.version' "$BUMP_TMP/plugins/sdlc/.claude-plugin/plugin.json")" = "1.0.1" ] || fail "bump patch did not update plugin.json"
@@ -639,11 +643,11 @@ if command -v node > /dev/null 2>&1; then
   grep -F '## [1.0.1]' "$BUMP_TMP/CHANGELOG.md" > /dev/null || fail "bump patch did not add CHANGELOG.md heading"
   grep -F 'This release is version 1.0.1.' "$BUMP_TMP/plugins/sdlc/docs/install.md" > /dev/null || fail "bump patch did not update install.md"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "chore(release): bump to 1.0.1"
-  node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump rejected valid bumped branch"
+  node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump rejected valid bumped branch"
   printf '      - run: claude plugin marketplace add "next-friday/friday-plugin#v1.0.0"\n' > "$BUMP_TMP/plugins/sdlc/examples/workflows/agent-ci-workflow.yml"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "ci(examples): stale pin"
   set +e
-  node "$CLI_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null 2>&1
+  node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null 2>&1
   vb_pin=$?
   set -e
   [ "$vb_pin" -ne 0 ] || fail "verify-bump allowed a stale agent-ci-workflow.yml plugin pin"

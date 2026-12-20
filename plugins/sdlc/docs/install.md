@@ -9,7 +9,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.16.
+This release is version 1.0.17.
 The license is MIT.
 
 ## Requirements
@@ -20,22 +20,10 @@ Install `jq`, `perl` (5.14 or newer), `bash`, `git`, and `gh`, and start the edi
 On native Windows, install Git for Windows, because Claude Code runs hooks in PowerShell without it and the hooks then block every tool call.
 For the `friday-sdlc` CLI (`npx github:next-friday/friday-plugin`), `visual-diff.ts`, or `SDLC_HOOK_ENGINE=ts`, install Node.js 22.18 or newer.
 The gate and the suppression gate still need `bash` and `perl` on `PATH` under every engine.
-When `jq` is absent, the hooks behave as follows:
-
-- The commit hook still checks every commit.
-- The secrets hook scans the raw input and still blocks a credential.
-- The protected-path, plan-first, and test hooks block every write in a repository that has `intent/`, `incidents/`, or `.claude/protected-paths`.
-- Each write hook blocks every write to a file the plugin gates: an intent artifact, `CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, a skill, the verifier, `agent-evals.yml`, `.claude/settings.json`, `.claude/settings.local.json`, and `.claude/protected-paths`.
-- Each write hook allows a write to any other file in a repository that has none of those folders or files.
-- The push and production hooks read the command and the working folder with `sed`, and apply the same checks.
-- The MCP production hook reads the whole tool payload, so it blocks every production MCP call that holds a release word.
-
-macOS and most Linux systems ship `perl`.
-When `perl` is absent, the hooks behave as follows:
-
-- The secrets hook blocks each write it cannot check.
-- The artifact hooks block each edit to a file they rebuild.
-- Without Perl 5.14 or newer, the commit, push, production, and runbook command hooks fail closed and block every command.
+When `jq` is absent, the write hook runs only the secrets check.
+The command hooks read the command with `perl` and apply the same checks.
+When Perl 5.14 or newer is absent, every hook allows the call without a check.
+The `SessionStart` hook names each missing tool.
 
 Install `gh` and run `gh auth login`.
 
@@ -75,6 +63,7 @@ The plugin does not create them when it installs.
 Each file has one owner, and that owner writes or approves it.
 `/sdlc:install` checks which of these files the repository has, and it names the owner or the command for each missing file.
 In `setup` mode it writes `sdlc.yml` for the deploy path of each environment. It also writes the rules in `.claude/rules/sdlc/`, which every agent session follows, plus the optional rules from `examples/rules/` that the engineer picks, and opens a pull request for the code owner.
+It replaces a rule file in `.claude/rules/sdlc/` whose text differs from the plugin's copy of the same name.
 It writes each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` into that pull request, and the owners approve them.
 It prints the content of `.claude/settings.json` and `.claude/protected-paths` in the chat.
 The plugin hook blocks an agent write to those files.
@@ -90,8 +79,8 @@ The repo admin sets the branch rule and the prod environment reviewers in GitHub
 - The policy owner signs off `.claude/skills/<name>/SKILL.md`. `/sdlc:policy` writes it.
 - The product owner accepts each intent under `intent/`. `/sdlc:intent` writes each `intent/<slug>/` folder, and an incident fix adds `incidents/<slug>.md`.
 
-`CLAUDE.md` or `AGENTS.md` names the Build, Test, Lint, Check, Run, Deploy dev, and Rollback commands.
-Each command names an example of its healthy output.
+`CLAUDE.md` or `AGENTS.md` names the Build, Test, and Lint commands, each with an example of its healthy output. Check, Run, Deploy dev, and Rollback are optional.
+Run, Deploy dev, and Rollback are optional.
 
 The organization must finish these gates outside the plugin, because the plugin does not enforce them.
 [organization.md](organization.md) lists each item with its owner and the place where it lives.
@@ -186,8 +175,12 @@ node bin/friday-sdlc.ts init --ide cursor --workflows --dir /path/to/your-app-re
 node bin/friday-sdlc.ts doctor --dir /path/to/your-app-repo
 ```
 
+`doctor` fails while `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml` exists.
+Version 1.0.16 removed both, because they fail the intent and spec pull requests whose merge accepts them.
+Delete them in a pull request. The hooks let that commit through on a branch with no intent.
+
 Supported `--ide` values are `claude`, `cursor`, `windsurf`, `codex`, `copilot`, and `all` (or comma-separated lists).
-The same CLI provides plan acceptance (`accept plan`) and short-lived grants (`grant ticket|release`) across macOS, Linux, and Windows.
+The same CLI provides short-lived grants (`grant ticket|release`) across macOS, Linux, and Windows.
 
 You can also install individual skills from `plugins/sdlc/skills/` with `npx skills`:
 

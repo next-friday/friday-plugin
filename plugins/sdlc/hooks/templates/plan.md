@@ -7,9 +7,7 @@ The hook blocks the write when Files that change, Order of work, Risks, or Proof
 Name the files from the repo.
 Under Risks, write what the engineer says could break, which step is risky, and which option the engineer sets aside.
 Under Proof, name the tests that prove the change.
-The hook blocks the write when Proof has no `Command:` line or no `Pass shows:` line.
-`Pass shows:` states a result the agent can check without asking, for example `all tests in test_status.py pass`.
-The engineer adds `Accepted by: <name> on <YYYY-MM-DD HH:MM>.` after accepting, and commits it. The agent does not write that line.
+A `Command:` line and a `Pass shows:` line are optional. `Pass shows:` states a result the agent can check without asking, for example `all tests in test_status.py pass`.
 Use these lines in this order.
 
 ```markdown

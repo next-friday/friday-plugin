@@ -153,11 +153,11 @@ version=$(jq -r '.version // empty' "$work/package.json" 2>/dev/null)
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || note "package.json version '$version' is not valid SemVer."
 lock_version=$(jq -r '.version // empty' "$work/package-lock.json" 2>/dev/null)
 lock_root_version=$(jq -r '.packages[""].version // empty' "$work/package-lock.json" 2>/dev/null)
-[ "$lock_version" = "$version" ] && [ "$lock_root_version" = "$version" ] || notice "package-lock.json ($lock_version/$lock_root_version) does not match package.json version $version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\`."
+[ "$lock_version" = "$version" ] && [ "$lock_root_version" = "$version" ] || notice "package-lock.json ($lock_version/$lock_root_version) does not match package.json version $version. Run \`node scripts/version.ts bump <patch|minor|major>\`."
 claude_version=$(jq -r '.version // empty' "$work/plugins/sdlc/.claude-plugin/plugin.json" 2>/dev/null)
-[ "$claude_version" = "$version" ] || notice "plugins/sdlc/.claude-plugin/plugin.json ($claude_version) does not match package.json version $version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\` to update all synced files atomically."
+[ "$claude_version" = "$version" ] || notice "plugins/sdlc/.claude-plugin/plugin.json ($claude_version) does not match package.json version $version. Run \`node scripts/version.ts bump <patch|minor|major>\` to update all synced files atomically."
 grep -F "placeholder: \"$version\"" "$work/.github/ISSUE_TEMPLATE/bug_report.yml" > /dev/null || notice ".github/ISSUE_TEMPLATE/bug_report.yml does not carry version $version."
-grep -F "next-friday/friday-plugin#v$version\"" "$work/plugins/sdlc/examples/workflows/agent-ci-workflow.yml" > /dev/null || notice "plugins/sdlc/examples/workflows/agent-ci-workflow.yml does not pin the plugin to v$version. Run \`node bin/friday-sdlc.ts bump <patch|minor|major>\`."
+grep -F "next-friday/friday-plugin#v$version\"" "$work/plugins/sdlc/examples/workflows/agent-ci-workflow.yml" > /dev/null || notice "plugins/sdlc/examples/workflows/agent-ci-workflow.yml does not pin the plugin to v$version. Run \`node scripts/version.ts bump <patch|minor|major>\`."
 grep -F "## [$version]" "$work/CHANGELOG.md" > /dev/null || notice "CHANGELOG.md does not have a heading for version $version."
 
 jq -e --arg s ./plugins/sdlc --arg v "$version" '.name == "friday-plugins" and (.plugins[] | select(.name == "sdlc") | .source == $s and .version == $v)' "$work/.claude-plugin/marketplace.json" > /dev/null 2>&1 || notice ".claude-plugin/marketplace.json does not list sdlc@friday-plugins version $version from ./plugins/sdlc."

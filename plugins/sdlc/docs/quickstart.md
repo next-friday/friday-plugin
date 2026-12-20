@@ -23,9 +23,9 @@ claude --version
 
 Fix any missing tool before continuing:
 
-- Windows: install Git for Windows. Claude Code treats it as optional, but the plugin needs it. Git Bash runs the default POSIX shell dispatchers (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) with `jq` and `perl`. The TypeScript engine (`dispatch/run.ts` and `dispatch/hook-engine.ts`, Node.js 22.18 or newer) replaces `jq` only. The gate (`process/gate.sh`), the `Stop` hook (`process/stop.sh`), and the suppression gate (`process/suppression.pl`) always run under `bash` and `perl`, so native PowerShell or CMD without Git Bash blocks every `Bash`, `mcp__.*`, and file-write call until Git Bash and `perl` are on `PATH`.
+- Windows: install Git for Windows. Claude Code treats it as optional, but the plugin needs it. Git Bash runs the default POSIX shell dispatchers (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) with `jq` and `perl`. The TypeScript engine (`dispatch/run.ts` and `dispatch/hook-engine.ts`, Node.js 22.18 or newer) replaces `jq` only. The gate (`process/gate.sh`), the `Stop` hook (`process/stop.sh`), and the suppression gate (`process/suppression.pl`) always run under `bash` and `perl`. Without Git Bash on `PATH`, native PowerShell or CMD blocks every `Bash`, `mcp__.*`, and file-write call.
 - Missing `jq` on macOS: run `brew install jq`, then restart Claude Code from that shell.
-- Missing `perl` on minimal Linux or WSL: install `perl` with your package manager, because missing `perl` blocks commits and writes.
+- Missing `perl` on minimal Linux or WSL: install `perl` with your package manager, because without `perl` the hooks allow every call without a check.
 - Missing `gh`: install GitHub CLI, for example `brew install gh`, then run `gh auth login`.
 - Failing `gh auth status`: run `gh auth login`.
 
@@ -100,7 +100,7 @@ Switch back to Claude Code on branch `pay-status`, and type:
 
 What happens next:
 
-- The agent reads `intent/pay-status/intent.md` and drafts `intent/pay-status/spec.md` with numbered requirements (`R1`, `R2`), design, a constraint table, and areas of concern.
+- The agent reads `intent/pay-status/intent.md` and drafts `intent/pay-status/spec.md` with requirements, design, and areas of concern.
 - If the repository has no policy skills yet, the agent writes `Skills applied: none.` and names `/sdlc:policy` in the pull request.
 - The agent commits `intent/pay-status/spec.md` and opens a pull request for review.
 
@@ -119,13 +119,8 @@ What happens next:
 - The agent enters Plan Mode, reads the repository, and asks one question at a time about files to change, step order, risks, and the proof command.
 - The agent shows the plan. When you approve it, the agent leaves Plan Mode and commits `intent/pay-status/plan.md`.
 
-Accept the plan in your own terminal on branch `pay-status`, so the build hook unlocks code edits:
-
-```sh
-npx github:next-friday/friday-plugin accept plan
-```
-
-The command writes `Accepted by: <your git user.name> on <UTC time>.`, commits it with `docs(plan): accept plan`, and pushes the branch.
+Your plan-mode approval is the acceptance.
+The commit of `plan.md` unlocks code edits.
 
 ### Step 4: build and open a green code pull request
 
@@ -139,8 +134,8 @@ What happens next:
 
 1. The agent checks that `plan.md` is accepted and no open document pull request blocks `pay-status`.
 2. The agent edits only the files listed under `## Files that change` in `plan.md`.
-3. The agent runs the `Command:` under `## Proof` and verifies the `Pass shows:` output.
-4. A fresh-context verifier subagent checks the diff and saves evidence under `intent/pay-status/evidence/`, using screenshots and video for screen changes or `run.txt` for backend and CLI changes.
+3. The agent runs the proof under `## Proof` and verifies its output.
+4. A fresh-context verifier subagent checks the diff and saves evidence under `intent/pay-status/evidence/`, using screenshots for screen changes or `run.txt` for backend and CLI changes.
 5. The agent pushes the branch, opens a new code pull request with proof output and verifier evidence, watches CI checks, and replies to review comments.
 6. The agent prints the pull request URL and stops so the code owner approves and merges it on GitHub.
 
@@ -156,4 +151,4 @@ Read the `Fix:` line first, run `/sdlc:help` and paste the message, or open [che
 - Bookmark [cheatsheet.md](cheatsheet.md) for daily command selection and hook fixes.
 - Read [README.md](../README.md) when you need the remaining commands (`/sdlc:review`, `/sdlc:release`, `/sdlc:triage`, and others).
 - Share [install.md](install.md) and [organization.md](organization.md) with your tech lead or platform administrator to finish repository branch protection and CI rules.
-- Use `npx github:next-friday/friday-plugin` for `doctor`, `accept plan`, and `grant`.
+- Use `npx github:next-friday/friday-plugin` for `doctor` and `grant`.

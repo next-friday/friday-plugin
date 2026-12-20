@@ -32,7 +32,7 @@ The agent states the mode in its first reply.
    | `.claude/skills/<name>/SKILL.md` | at least one exists | policy owner | `/sdlc:policy` | routes |
    | `.github/workflows/agent-evals.yml` | the file exists | team that owns the configuration | `/sdlc:evals` | routes |
    | `.github/workflows/pr-review-action.yml` or `review-check-tally.yml` | automated pull request review workflow exists (optional) | tech lead | `examples/workflows/` | reports status |
-   | `.claude/rules/sdlc/` | each file in `references/rules/` of this skill folder exists there | code owner approves | `/sdlc:install` | writes in `setup` |
+   | `.claude/rules/sdlc/` | each file in `references/rules/` of this skill folder exists there, and each file there with the name of a plugin rule in `references/rules/` or `examples/rules/` matches that plugin file | code owner approves | `/sdlc:install` | names each missing or outdated file, and writes them in `setup` |
    | `.github/PULL_REQUEST_TEMPLATE.md` | the file exists | code owner | none | writes it into the setup pull request |
    | `intent/` | the folder exists | product owner | `/sdlc:intent` | routes |
    | `sdlc.yml` | the file exists and names both environments | code owner approves | this command | writes in `setup` |
@@ -51,6 +51,7 @@ The agent states the mode in its first reply.
    - Write `sdlc.yml` in the shape below.
    - Write each file in `references/rules/` in this skill folder to `.claude/rules/sdlc/` under the same name, when that file is missing.
    - Write each rule the engineer picked from `examples/rules/` to `.claude/rules/sdlc/` under the same name, when that file is missing.
+   - Replace each file in `.claude/rules/sdlc/` whose name matches a plugin rule in `references/rules/` or `examples/rules/` and whose text differs from it. Name each replaced file in the plan, because a newer plugin version changed its text.
    - Commit `sdlc.yml` and `.claude/rules/sdlc/` with the header `chore(sdlc): declare deploy path`.
    - Commit each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` to the same branch, as step 6 says.
    - Push the branch and open a pull request, as step 7 says.
@@ -77,7 +78,7 @@ The agent states the mode in its first reply.
      release_manager: '<handle>'
    ```
 
-   The `gate:` lines are informational only. GitHub enforces the prod environment's required reviewers. The plugin enforces `RELEASE_APPROVAL` and blocks agent production deploy commands.
+   The `gate:` lines are informational only. GitHub enforces the prod environment's required reviewers. The plugin enforces `RELEASE_APPROVAL` and asks before an agent production deploy command.
 
 5. **Write `sdlc.yml`.** Only in `setup` mode.
    Write the file in the shape above. A manual method names its command. A ci method names its workflow file. A platform method names the platform in its gate.
@@ -97,7 +98,7 @@ The agent states the mode in its first reply.
    Done when every missing row has an action in the chat.
 
 7. **Stop.** Read `references/customer.md` in this skill folder. Put its duties in the chat for each row the repo still lacks, with the owner of each duty. Put the blocker table from that file in the chat, so the engineer knows who clears each block.
-   In `setup` mode, push the branch `sdlc-install` and open a pull request against the default branch. Follow `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md` for the push, the body file, and the body headings. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
+   In `setup` mode, push the branch `sdlc-install` and open a pull request against the default branch. Follow `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md` for the push, the body file, and the body headings. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Put the pull request URL in the chat, and name the code owner who approves `sdlc.yml`.
    Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Done when that file's last step is done, or the agent has stopped where it says to stop, and the reply below is in the chat.

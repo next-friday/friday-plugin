@@ -87,7 +87,7 @@ Run only a runbook that `approved_runbooks` lists.
    Done when the answer is one of those three choices, and a dismissal has its reason for the `rationale:` key.
 4. Write the decision, and a dismissal's reason, under Open questions in `intent.md`.
    Commit `intent.md` with the header `docs(intent): add <slug>`.
-   Push the branch `<slug>`. When no open pull request exists for that branch, open a pull request, ready for review, for the product owner. The product owner reviews the file there. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
+   Push the branch `<slug>`. When no open pull request exists for that branch, open a pull request, ready for review, for the product owner. The product owner reviews the file there. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    The product owner accepts the file by merging the pull request, or rejects it by closing the pull request. This command never approves, merges, or closes that pull request.
    Done when `intent.md` holds the decision, is committed, and has a pushed branch with a pull request.
 5. On a dismissal, propose the band change in `bands.yaml` that the reason implies, for the service owner to accept.
@@ -96,7 +96,7 @@ Run only a runbook that `approved_runbooks` lists.
    On schedule, or on fix now at `2sigma`, change no code.
    Say that the product owner must accept `intent.md` first, and name `/sdlc:spec` as the next command after that acceptance.
    On fix now at `3sigma` with the runbook route, run that runbook only when `approved_runbooks` in `bands.yaml` lists it, and show its output.
-   When the production hook blocks that runbook, read the exact commit SHA yourself, and ask the `release_manager` in `roles:` for go with the one command they run in their own terminal: `npx github:next-friday/friday-plugin grant release <exact SHA>`. Never set `RELEASE_APPROVAL` yourself.
+   The service owner approved each listed runbook in advance, so it needs no grant. When a hook asks before it runs, the person answers that prompt. Never set `RELEASE_APPROVAL` yourself.
    On fix now at `3sigma` with the pull request route, change no code before an accepted plan exists on the branch `<slug>`.
    For a small, single-file fix, say that the product owner must accept `intent.md` first, and name `/sdlc:plan` as the next command after that acceptance.
    For a larger fix or a fix that changes a committed test, such as a flaky-test quarantine, require product owner acceptance of `intent.md` first. Name `/sdlc:spec` as the next command after that acceptance.

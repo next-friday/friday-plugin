@@ -22,12 +22,7 @@ BEGIN {
       sub(/^- /, "", item)
       label = item
       sub(/:.*/, "", label)
-      if (label == "Rollback") {
-        rollback = item
-        sub(/^[^:]*:[[:space:]]*/, "", rollback)
-        sub(/ \(healthy output:.*$/, "", rollback)
-      }
-      if (section == 1) cmd[++ncmd] = label
+      if (section == 1 && item !~ /\(optional\)$/) cmd[++ncmd] = label
       continue
     }
     if (section > 0 && refline !~ /^[[:space:]]*$/) body[section] = body[section] (body[section] == "" ? "" : "\n") refline
@@ -41,8 +36,7 @@ BEGIN {
 END {
   for (i = 1; i <= ncmd; i++) {
     if (sec[1] ~ ("- " cmd[i] ":")) continue
-    if (cmd[i] == "Rollback") add = add "- Rollback: <missing: " rollback ">\n"
-    else add = add "- " cmd[i] ": <missing: write this command>\n"
+    add = add "- " cmd[i] ": <missing: write this command>\n"
   }
   sec[1] = add sec[1]
   if (sec[5] !~ /paste the output/) sec[5] = body[5] "\n" sec[5]

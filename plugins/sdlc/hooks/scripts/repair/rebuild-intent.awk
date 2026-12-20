@@ -1,7 +1,7 @@
 function take_title(line) { return line ~ /^# Intent:/ }
 BEGIN {
   nhead = 5
-  required = 4
+  required = 2
   head[1] = "Problem"
   head[2] = "Proposed outcome"
   head[3] = "Affected users and systems"

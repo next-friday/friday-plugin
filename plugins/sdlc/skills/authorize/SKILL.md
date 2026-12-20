@@ -51,6 +51,7 @@ Author: <originator>. Status: draft.
 ```
 
 1. Diagnose from the channel history and the evidence.
+   When you have no evidence to diagnose from, ask one question for the single item that unblocks the diagnosis, and stop. Propose no action until you have it.
    Read the lessons files in `incidents/` for past incidents of the same kind.
    Read the band for the metric in `bands.yaml`.
    When that file has no band for the metric, write that gap under Follow-up in the lessons file, and go on.
@@ -69,7 +70,7 @@ Author: <originator>. Status: draft.
    When no such tool exists, ask the person who authorized to confirm the metric.
    Write the lessons to `incidents/<slug>.md` on the branch `<slug>`.
    This file is the incident record that the playbook calls the lessons file.
-   Write the first line as `# Lessons: <record ID>`, where `<record ID>` holds at least one digit (for example `# Lessons: INC-1042`). The incident hook blocks a lessons file whose first line lacks a record ID with a digit.
+   Write the first line as `# Lessons: <record ID>` when a record system holds the incident, for example `# Lessons: INC-1042`. Otherwise write `# Lessons: <incident name>`.
    Use these headings in this order: `## What happened`, `## Diagnosis`, `## Go and action`, `## Result`, `## Follow-up`.
    The lessons file records three facts: the person who says go, the time of the go, and the action that runs.
    Commit that file with the header `docs(incident): add lessons`, and push the branch `<slug>`.
@@ -85,7 +86,7 @@ Author: <originator>. Status: draft.
    For a small change, make that change on the branch `<slug>`. Commit it with the header `feat(<scope>): <subject>` for new behavior, or `fix(<scope>): <subject>` for a bug fix.
    Open a pull request from the branch `<slug>` with that change and the lessons file.
    Put the record ID in that pull request's title.
-   Write that pull request's body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, keeping its headings in order. Use the incident variant: point at `incidents/<slug>.md` and write `none` for Intent, Spec, and Plan. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Type, Breaking change, Issue, Test plan, Checklist, Artifacts, Proof, Risks, Review, and Next in order.
+   Write that pull request's body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, keeping its headings in order. Use the incident variant: point at `incidents/<slug>.md` and write `none` for Intent, Spec, and Plan. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that change.
    For a larger follow-up, write `intent/<slug>/intent.md` on the branch `<slug>`, commit it with the header `docs(intent): <subject>`, and open its pull request. The product owner reviews it there.

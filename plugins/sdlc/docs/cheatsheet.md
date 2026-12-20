@@ -44,18 +44,17 @@ Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys t
 ## Human acceptance cheatsheet
 
 The agent drafts artifacts. A person records each acceptance.
-Keep the acceptance line and commit header in English even when chatting in another language.
+Keep artifact headings and commit headers in English even when chatting in another language.
 
 | Artifact | How the person accepts it | Record |
 | --- | --- | --- |
 | `intent/<slug>/intent.md` | The product owner merges its pull request, or closes the pull request to reject it. | The merge or the closed review |
 | `intent/<slug>/spec.md` | The product owner merges its pull request, or closes the pull request to reject it. | The merge or the closed review |
-| `intent/<slug>/plan.md` | The engineer runs `npx github:next-friday/friday-plugin accept plan` in their own terminal. | `docs(plan): accept plan` |
+| `intent/<slug>/plan.md` | The engineer approves the plan in plan mode, and the agent commits `plan.md`. | The `plan.md` commit |
 
 To avoid manual editing mistakes, teams can use the TypeScript CLI (`bin/friday-sdlc.ts`) or the POSIX shell scripts under `plugins/sdlc/examples/`:
 
-- `npx github:next-friday/friday-plugin accept plan` and `grant ticket|release` run natively on macOS, Linux, and Windows PowerShell.
-- `scripts/sdlc-accept.sh` accepts `plan` with one POSIX shell command, preserves prefixes, bumps timestamps on re-accept, and commits only the target artifact.
+- `npx github:next-friday/friday-plugin grant ticket|release` runs natively on macOS, Linux, and Windows PowerShell.
 - `scripts/sdlc-grant.sh` writes short-lived, branch-scoped `CHANGE_TICKET` and SHA-scoped `RELEASE_APPROVAL` grants to `.git/sdlc-grant.json` so you never need to restart your editor during an incident.
 
 ## Top 8 hook blocks and fixes
@@ -64,13 +63,13 @@ Hooks protect the workflow and print `Problem:`, `Fix:`, and `Retry:`. Never dis
 
 | Block message you see | Why it happened | Exact fix |
 | --- | --- | --- |
-| `has no intent/<branch> folder` | You edited or committed code on a branch whose name has no `intent/<branch>/` folder, such as `feat/foo`. | Switch to `main` and run `/sdlc:intent` so it creates the flat `<slug>` branch, or switch to the existing `<slug>` branch with `git switch <slug>`. |
+| `has no intent/<branch>/plan.md` | You edited or committed code on a branch with no `intent/<branch>/plan.md`. | Run `/sdlc:plan` on the branch. Run `/sdlc:intent` first only for a new product capability. |
 | `Files under intent/<slug>/ live on the branch` or `HEAD is detached` | Your git branch name does not match `<slug>`. | Run `git switch <slug>`, or `git switch -c <slug>` if the branch does not exist. |
-| `has no accepted plan`, `has no committed Accepted by line`, or `is not accepted` | The previous artifact is not accepted in local `HEAD` yet, often because you edited in GitHub web UI without `git pull` or forgot to commit `Accepted by:`. | For an intent or spec, the product owner merges its pull request, and the agent runs `git fetch origin`. For a plan, the engineer runs `npx github:next-friday/friday-plugin accept plan`. |
+| `plan.md is not committed` or `is not accepted` | The previous artifact is not in local `HEAD` yet. | For an intent or spec, the product owner merges its pull request, and the agent runs `git fetch origin`. For a plan, the engineer approves it in plan mode, and the agent commits `plan.md`. |
 | `These paths are not under Files that change` | The agent tried to commit a non-test file not listed in `plan.md`. | Confirm in chat that the file belongs in scope, then ask the agent to add the path under `## Files that change` in `plan.md` and stage `plan.md` in the same commit. |
 | `changes or removes the Check command` | A commit edits the `- Check:` line that gates each push. | Unstage the file. The repository owner changes the line and commits it in their own terminal. |
 | `bands.yaml is not committed` | A runbook runs before `bands.yaml` is in `HEAD`. | The service owner commits `bands.yaml` with `chore(bands): add bands`. |
-| `is a committed test`, `These paths are committed tests`, or `These test paths are not under Files that change` | The agent tried to modify a frozen existing test or commit a new test file not listed in `plan.md`. | Fix the product code. If the test change is needed, add the test path to `## Files that change` in `plan.md`, bump the timestamp on `Accepted by: <name> on <YYYY-MM-DD HH:MM>.`, and commit only `plan.md` with `git commit -m "docs(plan): accept plan" -- intent/<slug>/plan.md` so the still-staged test file does not trigger the same block. On an `incidents/<slug>.md` branch with no `plan.md`, escalate to the incident commander. |
+| `is the failing test that a test(...) commit added` or `fixes the incident` | The agent tried to modify a test frozen during a fix. | Fix the product code. When the test itself is wrong, the engineer edits it. On an `incidents/<slug>.md` branch, escalate to the incident commander. |
 | `The commit has no -m message`, `The header does not have the form`, or `The subject` | The commit hook requires inline `-m "type(scope): subject"` with a lowercase subject of 50 characters or fewer, no trailing period, and no `!`. | Commit with `-m "<type>(<scope>): <short lowercase subject>"`. Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, `wip`. |
 
 For the complete block table, see [skills/install/references/customer.md](../skills/install/references/customer.md) or [hooks.md](hooks.md).

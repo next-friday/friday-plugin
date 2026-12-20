@@ -109,7 +109,7 @@ function flow(t, rest,    body, n, part, i, k, ch, q, cur, depth) {
 ' "$text_file" > "$flat"
 if grep -Eq '^key=metric$' "$flat"; then
   missing=
-  for key in baseline rules approved_runbooks 1sigma 2sigma 3sigma; do
+  for key in baseline rules 1sigma 2sigma 3sigma; do
     grep -Eq "^key=$key\$" "$flat" > /dev/null || missing="${missing:+$missing, }$key"
   done
   grep -Eq '^1sigma: action: log$' "$flat" > /dev/null || missing="${missing:+$missing, }the log action on 1sigma"
@@ -120,11 +120,9 @@ if grep -Eq '^key=metric$' "$flat"; then
   bad_values=
   win_value=$(grep -E '^window: ' "$flat" | head -n 1 | sed 's/^window: //')
   sigma_value=$(grep -E '^sigma: ' "$flat" | head -n 1 | sed 's/^sigma: //')
-  rules_value=$(grep -E '^rules: ' "$flat" | head -n 1 | sed 's/^rules: //')
   tools_value=$(grep -E '^2sigma: tools: ' "$flat" | sed 's/^2sigma: tools: //' | tr '\n' ',')
   [ -z "$win_value" ] || printf '%s' "$win_value" | grep -Eq '^[1-9][0-9]*[dhw]$' || bad_values="${bad_values:+$bad_values, }window"
   [ -z "$sigma_value" ] || printf '%s' "$sigma_value" | grep -Eq '^[123]$' || bad_values="${bad_values:+$bad_values, }sigma"
-  [ -z "$rules_value" ] || printf '%s' "$rules_value" | grep -Eq '^(western_electric|three_sigma)$' || bad_values="${bad_values:+$bad_values, }rules"
   tools_scrubbed=$(printf '%s' "$tools_value" | sed -E 's/(Write|Edit)\(intent\/\*\)//g')
   if [ -n "$tools_value" ] && printf '%s' "$tools_scrubbed" | grep -Eiq '(^|[[[:space:],])(Write|Edit|MultiEdit|NotebookEdit)($|[][[:space:],(])|(^|[[[:space:],])Bash($|[][[:space:],]|\([[:space:]]*\*[[:space:]]*\))'; then
     bad_values="${bad_values:+$bad_values, }2sigma.tools"
@@ -133,7 +131,7 @@ if grep -Eq '^key=metric$' "$flat"; then
     read_write_block "bands.yaml has no $missing." "Add each missing key. Keep the metric this file already names. The template is hooks/templates/bands.md in the sdlc plugin." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
   fi
   if [ -n "$bad_values" ]; then
-    read_write_block "bands.yaml has invalid values for $bad_values." "Write window as a number followed by d, w, or h. Write sigma as 1, 2, or 3. Write rules as western_electric or three_sigma. Keep 2sigma.tools read-only or scoped to intent/*. The template is hooks/templates/bands.md in the sdlc plugin." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
+    read_write_block "bands.yaml has invalid values for $bad_values." "Write window as a number followed by d, w, or h. Write sigma as 1, 2, or 3. Keep 2sigma.tools read-only or scoped to intent/*. The template is hooks/templates/bands.md in the sdlc plugin." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
   fi
   if git -C "$top" cat-file -e HEAD:bands.yaml 2> /dev/null; then
     extract_rb_list() {

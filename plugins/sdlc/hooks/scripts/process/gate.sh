@@ -1,5 +1,6 @@
 #!/bin/bash
 root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || exit 0
 input=$(cat)
 case "$(printf '%s' "$input" | tr -d '"'\''\\' | tr 'A-Z' 'a-z')" in
   *push* | *gh* | *git* | *mcp__*) ;;
@@ -9,6 +10,11 @@ esac
 . "$root/lib/check-command.sh"
 
 block() {
+  printf 'The sdlc plugin hook blocked this %s.\nProblem: %s\nFix: %s\nRetry: %s\n' "$1" "$2" "$3" "${4:-Fix the cause, then run the command again one time. When the same block repeats, stop and show this message to the person.}" >&2
+  exit 2
+}
+
+ask() {
   shell_ask "$(printf 'The sdlc plugin hook asks before this %s.\nProblem: %s\nFix: %s' "$1" "$2" "$3")"
   exit 0
 }
@@ -66,22 +72,7 @@ gate_suppression() {
     gp_status=$?
   fi
   [ $gp_status -eq 0 ] || [ $gp_status -eq 1 ] || block "$2" "The suppression check could not run (exit $gp_status)." "Make sure perl and git work in this repository, run \`git fetch origin\`, then run the command again."
-  [ $gp_status -ne 1 ] || block "$2" "This branch adds a suppression or a code comment: $gp_found" "Fix the code that the tool reports and commit. When the suppression is right, approve this push."
-}
-
-gate_format() {
-  while IFS= read -r gf_file; do
-    case "$(printf '%s' "$gf_file" | tr 'A-Z' 'a-z')" in
-      intent/*/intent.md) gf_check=check-intent.sh ;;
-      intent/*/spec.md) gf_check=check-spec.sh ;;
-      intent/*/plan.md) gf_check=check-plan.sh ;;
-      incidents/*.md) gf_check=check-incident.sh ;;
-      *) continue ;;
-    esac
-    command -v jq > /dev/null 2>&1 || block "$2" "jq is not installed, so the hook cannot check $gf_file." "Install jq, then run it again."
-    gf_why=$(git -C "$1" show "HEAD:$gf_file" | jq -Rs --arg p "$1/$gf_file" '{tool_input:{file_path:$p,content:.}}' | RW_FORMAT_ONLY=1 sh "$root/write/$gf_check" 2>&1 > /dev/null) ||
-      block "$2" "The committed $gf_file breaks its format. $(printf '%s\n' "$gf_why" | sed -n 's/^Problem: //p')" "$(printf '%s\n' "$gf_why" | sed -n 's/^Fix: //p') Then commit the file." "$(printf '%s\n' "$gf_why" | sed -n 's/^Retry: //p')"
-  done < <(git -C "$1" -c core.quotePath=false diff --name-only --diff-filter=AMR "$gb_base...HEAD" 2> /dev/null)
+  [ $gp_status -ne 1 ] || block "$2" "This branch skips or disables a test: $gp_found" "Run the test again and fix the code until it passes, then commit. When the test itself is wrong, stop and show this message to the engineer."
 }
 
 verified_push() {
@@ -156,7 +147,7 @@ META
   case "$mg_tool" in mcp__*__*) ;; *) exit 0 ;; esac
   mg_action=$(printf '%s' "${mg_tool##*__}" | sed -E 's/([a-z0-9])([A-Z])/\1_\2/g; s/-/_/g' | tr 'A-Z' 'a-z')
   case "$mg_action" in
-    create_pull_request | update_pull_request | issue_write | create_issue | update_issue | push_files | create_or_update_file | delete_file | merge_pull_request | enable_pr_auto_merge | create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review) ;;
+    create_pull_request | update_pull_request | issue_write | create_issue | update_issue | merge_pull_request | enable_pr_auto_merge | create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review) ;;
     *) exit 0 ;;
   esac
   mg_top=$(repo_top "${mg_cwd:-$PWD}") || exit 0
@@ -167,18 +158,14 @@ META
   printf '%s' "$input" | perl -MJSON::PP -0777 -ne 'binmode STDOUT, ":utf8"; my $d = decode_json($_); print $d->{tool_input}{body} // ""' > "$mg_body"
   trap 'shell_ask_flush; rm -f "$mg_body"' EXIT
   case "$mg_action" in
-    merge_pull_request | enable_pr_auto_merge) block "tool call" "$mg_tool merges a pull request. The code owner merges." "Leave the merge to the code owner and say that the pull request is ready." "Stop and show this message to the person." ;;
-    push_files | create_or_update_file | delete_file)
-      block "tool call" "$mg_tool commits on GitHub, so the commit hooks and the Check command never run on that commit." "Commit in the local repository, run \`bash \"$root/process/verify.sh\"\`, and use \`git push\`."
-      ;;
+    merge_pull_request | enable_pr_auto_merge) ask "tool call" "$mg_tool merges a pull request. The code owner merges." "Leave the merge to the code owner and say that the pull request is ready." ;;
     create_pull_request_review | submit_pending_pull_request_review | pull_request_review_write | create_and_submit_pull_request_review)
-      printf '%s' "$input" | grep -Eiq '"event"[[:space:]]*:[[:space:]]*"approve"' && block "tool call" "$mg_tool approves a pull request. The code owner approves." "Leave the approval to the code owner. Post the review as a comment." "Stop and show this message to the person."
+      printf '%s' "$input" | grep -Eiq '"event"[[:space:]]*:[[:space:]]*"approve"' && ask "tool call" "$mg_tool approves a pull request. The code owner approves." "Leave the approval to the code owner. Post the review as a comment."
       ;;
     create_pull_request)
       gate_template "$mg_top" pr "$mg_body" "tool call"
       send_base "$mg_top"
       gate_suppression "$mg_top" "tool call"
-      gate_format "$mg_top" "tool call"
       gate_check "$mg_top" "tool call"
       ;;
     update_pull_request) [ "$mg_has_body" != 1 ] || gate_template "$mg_top" pr "$mg_body" "tool call" ;;
@@ -215,7 +202,6 @@ gate_send() {
   fi
   send_base "$gs_top"
   gate_suppression "$gs_top" "command"
-  gate_format "$gs_top" "command"
   verified_push || gate_check "$gs_top" "command"
 }
 

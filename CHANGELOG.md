@@ -4,6 +4,38 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.17] - 2026-12-20
+
+### Changed
+
+- `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan` read `references/writing.md` before they write the file, and check each sentence against it before the commit. The file holds the plain-English rules, such as one fact in each sentence, the named actor, and plain words in place of AI vocabulary.
+- A branch `<slug>-<stream>` uses the accepted `intent/<slug>/plan.md` in both engines, so `/sdlc:steer` splits the accepted plan and a stream needs no plan of its own.
+- A new test file follows the same plan rule as any other path: the agent lists it under Files that change in the same commit, with no new acceptance.
+- The project guide requires Build, Test, and Lint. Check, Run, Deploy dev, and Rollback are optional, and the repair hook no longer inserts them.
+- The default pull request body has five headings: Summary, Proof, Risks, Review, and Next. A repository template still wins.
+- `/sdlc:help` repeats the `Fix:` line of a pasted block.
+- `SessionStart` names a retired `artifact-status.yml` or `auto-accept-status.yml` in every session. A repository admin removes its required check from the ruleset first, then a pull request deletes it with `git rm`.
+- `doctor` fails while the retired `artifact-status.yml` or `auto-accept-status.yml` exists, and `accept intent` or `accept spec` names the file to delete. The write hook blocks an edit to either file and names `git rm`, and a branch with no intent commits the deletion.
+- The Check, template, and suppression push gates block with a `Fix:` line instead of asking, because the playbook keeps an approval ask for Stage 5: Deploy.
+- The pull request step adds a label from the title type, such as `bug` for `fix` and `enhancement` for `feat`, when the repository has that label.
+- A plan needs an intent only when one exists, as the playbook's plan stage says. `/sdlc:plan` starts a CI, dependency, config, or tooling change with no intent, and `/sdlc:intent` names `/sdlc:plan` for that change. A block on a branch with no plan names `/sdlc:plan`, and names `/sdlc:intent` only for a new product capability.
+- The engineer accepts a plan by approving it in plan mode, as the playbook's build stage says. The commit of `plan.md` opens code, in both engines. The hooks no longer need an `Accepted by:` line and no longer block one. `friday-sdlc accept plan` still writes that line for installs whose hooks are older.
+- `spec.md` has no status line. The merge of its pull request accepts it, and an old `Status:` line still passes.
+- The hook freezes a committed test only during a fix: on an incident branch, or after a `test(...)` commit adds the failing test. A test the plan does not list is no longer frozen on other changes.
+- The suppression gate blocks only a skipped, focused, or disabled test, as the playbook says to never skip a failing test. It no longer blocks code comments, lint suppressions, or type suppressions.
+- No command hands a finding to another person by its type. The product owner decides a spec and consults the tech lead on a higher-risk finding. `keep-pr-green`, `/sdlc:review`, and the verifier step fix a security or high-severity finding and leave the decision to the code owner's approval, and only a scope change stops for the engineer. A higher-risk plan carries the tech lead's agreement before the plan-mode approval, and `/sdlc:build` no longer requests an extra reviewer. `/sdlc:triage` runs a listed runbook with no grant, because `approved_runbooks` is the advance approval.
+- The artifact hooks require only what the playbook's examples show. An intent needs Problem and Proposed outcome. A spec needs Requirements and Design, and `R1` numbering and the constraint table are optional. A plan needs a non-empty Proof, and the `Command:` and `Pass shows:` lines are optional. `bands.yaml` needs no `approved_runbooks` and takes a rule set similar to `western_electric`. The project guide's Check line is optional, and the repair no longer inserts it. A lessons file names a record ID or the incident name.
+- The verifier saves screenshots or `run.txt`, and no longer records a video. After two verifier rounds, `/sdlc:build` opens the pull request and lists each open finding under Review for the code owner, instead of stopping to ask.
+- `/sdlc:authorize` with no evidence asks one question for the item that unblocks the diagnosis, and proposes no action until it has it.
+- `/sdlc:install` names each file in `.claude/rules/sdlc/` whose text differs from the plugin rule of the same name. In `setup` mode it replaces that file in its pull request, so a repository installed earlier drops a rule that names a removed gate, such as the comment gate.
+- `/sdlc:intent` stops once the intent pull request is open, and no longer waits for green checks.
+- `/sdlc:release` no longer stops on a merged pull request with no review findings. It says `Review findings: none`.
+- `friday-sdlc doctor` checks bash as required, and perl and jq as warnings, because the hooks allow actions without perl or jq.
+- `bump` and `verify-bump` move from the `friday-sdlc` CLI to the maintainer script `scripts/version.ts`, which the package does not ship.
+- Push and commit gates beyond the playbook are gone. A push no longer checks artifact formats, and the template and commit-header gates stay as company rules. The `Stop` hook no longer matches reply phrases. The push hook asks only before a push to the default branch, a force, mirror, all, or delete push, and a merge or an approval. A merge or an approval through a GitHub MCP tool also asks. It no longer scans flags, aliases, config, variables, or GraphQL. A GitHub MCP file commit no longer blocks. A detached HEAD no longer blocks a write under `intent/`, the loop config files, or a test edit.
+- An incident branch opens the plan gate as soon as `incidents/<branch>.md` exists on disk, so the fix no longer waits for the lessons commit.
+- Without Perl 5.14 or newer, every hook allows the call, and `SessionStart` names the missing tool. Without `jq`, the write hook checks only secrets.
+
 ## [1.0.16] - 2026-12-19
 
 ### Changed

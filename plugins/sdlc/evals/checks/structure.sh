@@ -37,7 +37,7 @@ done
 [ -x "$HOOKS/process/stop.sh" ] || fail "$HOOKS/process/stop.sh is missing or not executable."
 jq -e '[.hooks.Stop[].hooks[].command | contains("hooks/scripts/process/stop.sh")] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/stop.sh as the one Stop hook."
 for pr in gate.sh:bash suppression.pl:perl; do
-  pr_cmd=$(jq -r '.hooks.PreToolUse[].hooks[].command' "$ROOT/hooks/hooks.json" | grep -c "^${pr#*:} \"\${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/${pr%%:*}\"$" || true)
+  pr_cmd=$(jq -r '.hooks.PreToolUse[].hooks[].command' "$ROOT/hooks/hooks.json" | grep -c "\(^\|; \)${pr#*:} \"\${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/${pr%%:*}\"$" || true)
   [ "$pr_cmd" -eq 1 ] || fail "hooks.json runs process/${pr%%:*} with ${pr#*:} $pr_cmd times. It needs one PreToolUse entry."
 done
 for pr in gate.sh verify.sh; do
