@@ -81,15 +81,11 @@ Four more write hooks run on every write.
     Claude Code sends absolute paths.
   - When two ticket lines match one path, the id must match the pattern of each line.
   - When a plain line and a ticket line match one path, the plain line blocks the write, and no ticket opens it.
-- The plan-first hook blocks an agent write that adds an acceptance line to `intent.md`, `spec.md`, or `plan.md`.
-  An acceptance line, such as `Accepted by:`, `Status: accepted by <name>`, or `Status: accepted.` with no name, counts.
-  A placeholder such as `<name>` does not count.
   - On a branch with an `intent/<slug>/` folder, the hook blocks a write outside the markdown files in that folder and `bands.yaml`.
-    The block lasts until a commit holds the `Accepted by:` line in `plan.md` with a name.
-    After `plan.md` is accepted, editing a code file not listed under `## Files that change` emits a non-blocking `additionalContext` scope-drift notice immediately on `Write` or `Edit`, before commit time.
-    A placeholder such as `<name>`, `TBD`, or `none` is not a name, also when a date follows it.
+    The block lasts until `plan.md` is committed.
+    After `plan.md` is committed, editing a code file not listed under `## Files that change` emits a non-blocking `additionalContext` scope-drift notice immediately on `Write` or `Edit`, before commit time.
     The hook does this even when the folder has only `intent.md`.
-  - On a branch with no `intent/<slug>/` folder, in a repo with `intent/` or `incidents/` folders, the hook blocks a write outside `intent/`, `incidents/`, and loop-command config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/rules/sdlc/*`, `.claude/skills/*`, `.claude/agents/*`, `evals/*`, and `.github/workflows/agent-evals.yml`). It blocks an edit to the retired `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml` on every branch and names `git rm` for the file. On the branch `sdlc-install`, the hook also lets through `.github/CODEOWNERS` and `.github/PULL_REQUEST_TEMPLATE.md`.
+  - On a branch with no `intent/<slug>/` folder, in a repo with `intent/` or `incidents/` folders, the hook blocks a write outside `intent/`, `incidents/`, and loop-command config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/rules/sdlc/*`, `.claude/skills/*`, `.claude/agents/*`, `evals/*`, and `.github/workflows/agent-evals.yml`). It blocks an edit to the retired `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml` on every branch and names `git rm` for the file after a repository admin removes its required check from the branch ruleset. On the branch `sdlc-install`, the hook also lets through `.github/CODEOWNERS` and `.github/PULL_REQUEST_TEMPLATE.md`.
     An incident fix has a committed `incidents/<slug>.md` in `HEAD`, and it passes.
 - The intent, spec, and plan hooks block a write to `intent/<slug>/` files when the current branch is not named `<slug>`.
 - The test hook reads a file as a test when its name matches a test pattern, such as `*.test.*`, `*_test.*`, `test_*.py`, `*Test.java`, or `*IT.java`. Both engines read the patterns from `hooks/config/test-patterns.txt`.
@@ -147,8 +143,7 @@ Four hooks run before a shell command.
   - A git or gh subcommand that a variable or a substitution supplies, such as `git $c`.
   The hook does not read Makefiles, package.json scripts, script files, or text piped into a shell.
   The branch ruleset blocks a push to the default branch, and CI runs the Check command on the pull request.
-  The push hook blocks a command that writes an acceptance line, such as `echo "Accepted by: Ada" >> plan.md`, and a command that runs the accept or grant command.
-- The commit hook blocks a commit that adds an acceptance line to `intent.md`, `spec.md`, or `plan.md`.
+  The push hook blocks a command that runs the accept or grant command.
   It also blocks these commits:
   - A commit that changes or removes a filled `- Check:` line in `CLAUDE.md` or `AGENTS.md`. The person who owns the repository makes that commit.
   - In a repo with `intent/` or `incidents/` folders, a commit outside `intent/`, `incidents/`, and loop-config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/skills/`, `.claude/agents/`, `.claude/rules/sdlc/`, `.github/workflows/agent-evals.yml`, `evals/`, and the retired `artifact-status.yml` and `auto-accept-status.yml` workflows) on a branch with no `intent/<slug>/` folder and no committed `incidents/<slug>.md`. On the branch `sdlc-install`, a commit of `.github/CODEOWNERS` or `.github/PULL_REQUEST_TEMPLATE.md` passes.
@@ -192,7 +187,7 @@ Four hooks run before a shell command.
   - Read `git add -f` and `--pathspec-from-file`.
   - Read a staged binary file as text, so a `-diff` attribute does not hide a credential.
 
-The accepted plan is `plan.md` as of the commit that last changed its `Accepted by:` line.
+The accepted plan is `plan.md` as of the last commit that changed it. The engineer's plan-mode approval comes before that commit.
 
 ## The verifier base branch
 
@@ -216,7 +211,7 @@ These forms pass the hooks:
 - An alias in the user's own `~/.gitconfig` or `gh` config, and a `HOME` or `GH_CONFIG_DIR` that points at another config.
 - A database or remote shell client that names a production host, such as `ssh` or `psql`.
 - The first commit of `bands.yaml`, and a `deploy:` map that `sdlc.yml` writes in flow style.
-- A suppression form that the gate does not list. The gate lists the common forms of each language.
+- A skipped-test form that the gate does not list. The gate lists the common forms of each language.
 
 The hooks stop a mistake by an agent that follows the workflow.
 The hooks do not stop an agent that works to get past them.
@@ -297,9 +292,8 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 
 ### Acceptance
 
-- The hooks block an agent that writes an acceptance line.
-  They do not check who writes it when a person writes it outside the agent.
-- A person who types an `Accepted by:` line in an editor, and commits it, passes the hooks with any name.
+- Plan mode records the engineer's approval before the agent commits `plan.md`.
+  The hooks check that `plan.md` is committed, not who approved it.
 - An incident fix has a committed `incidents/<slug>.md` in `HEAD` and no `intent/<slug>/` folder, so it passes the plan gate without a plan. An uncommitted `incidents/<slug>.md` does not open the plan gate.
 - The agent can add a path to Files that change in `plan.md` and commit it with that path, without a new acceptance.
 - A branch `<slug>-<stream>` with no `intent/<slug>-<stream>/` folder uses the change folder `intent/<slug>/` when `intent/<slug>/plan.md` is in `HEAD`, so a stream from `/sdlc:steer` builds from the accepted plan of `<slug>`.
@@ -352,7 +346,7 @@ It blocks a stop when the reply leaves work for later, such as `I'll run the tes
 It blocks a stop when the reply hands the person a step, such as `Please run npm test`. A line with a `/sdlc:` command or an acceptance command passes, and so does a line that ends with a colon before that command.
 It blocks a stop when the branch has an accepted plan and a tracked file, or a file that the plan lists under `## Files that change`, is uncommitted outside `intent/` and `incidents/`.
 It blocks a stop when the reply names `/sdlc:spec` or `/sdlc:plan` for a slug whose `intent.md`, or whose `spec.md` for `/sdlc:plan`, is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
-It reads the accepted plan the same way as the other hooks, so `Accepted by: TBD` is not an acceptance.
+It reads the accepted plan the same way as the other hooks.
 It blocks one time in each turn, so it cannot hold a session.
 It reads the reply for English phrases only.
 
@@ -370,33 +364,14 @@ The gate also blocks `merge_pull_request` and `enable_pr_auto_merge`, and the ca
 
 ## The suppression gate
 
-The suppression gate blocks a write that adds a lint or type suppression, or that skips or focuses a test.
-It covers JavaScript, TypeScript, Python, Go, Rust, Java, Kotlin, Ruby, and shell files.
-A suppression that the file already holds does not block the write.
-The gate also reads the diff of a branch at `git push` and `gh pr create`, so a suppression written by a shell command does not pass.
+The playbook asks the agent to never skip or delete a failing test.
+The suppression gate blocks a write that skips, focuses, or disables a test.
+It covers JavaScript, TypeScript, Python, Go, Rust, Java, and Kotlin files.
+A skipped test that the file already holds does not block the write.
+The gate also reads the diff of a branch at `git push` and `gh pr create`, so a skipped test written by a shell command does not pass.
 Generated and vendored files are exempt.
 A `@generated` marker exempts a file only when the first five lines of the existing file hold it.
 At a push, the first five lines of a new file can hold it too.
 The gate matches file extensions in any case.
-A person who accepts a finding pushes from a terminal, where the hook does not run.
-The gate does not flag `it.todo(...)` or the Rust `#[allow(...)]` attribute.
-The gate does not read lint, compiler, or CI configuration, so a change that turns a rule off needs review.
-
-### The comment gate
-
-The suppression gate also blocks a write that adds a code comment, and it blocks a push that adds one.
-An agent reads a comment as an instruction, and a stale comment misleads the next agent.
-A comment passes only when ESLint requires it, in a JavaScript, TypeScript, Vue, Svelte, or Astro file:
-
-- A comment that matches `/falls?\s?through/i`, for `no-fallthrough`.
-- A `// no default` comment, for `default-case`.
-- A comment alone in an empty block, for `no-empty`.
-- An ESLint directive and a `@ts-` directive. The suppression rules above still gate `eslint-disable`, `@ts-ignore`, `@ts-nocheck`, and `@ts-expect-error`.
-- A `/** */` JSDoc block, when the ESLint config at the repository root names `jsdoc/require-jsdoc` or a `jsdoc` recommended config.
-- A comment at the top of the file, when the ESLint config names a header rule, such as `header/header` or `notice/notice`.
-
-No ESLint rule requires a comment in another language, so the gate blocks every new comment in Python, shell, Ruby, Perl, R, Go, Rust, Java, Kotlin, C, C++, C#, Swift, Scala, Dart, and PHP files.
-A `#!` line and a Go `//go:` directive pass.
-A comment that the file already holds passes.
-The gate skips strings, Python docstrings, and shell heredocs, so a `#` or a `//` inside them passes.
-The gate reads `eslint.config.*`, `.eslintrc*`, and `package.json` at the repository root as text. It does not run ESLint.
+The gate does not flag `it.todo(...)`.
+The gate does not check code comments, lint suppressions, or type suppressions.

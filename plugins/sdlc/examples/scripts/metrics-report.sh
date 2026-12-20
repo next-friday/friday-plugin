@@ -72,7 +72,7 @@ if [ -d intent ]; then
         later=$(git log --since="@$((plan_ts + 1))" --format=%H -- "$spec_file" 2> /dev/null | wc -l | tr -d ' ')
         [ "${later:-0}" -gt 0 ] && specs_edited_after_plan=$((specs_edited_after_plan + 1))
       fi
-      acc_sha=$(git log --reverse --format=%H -G '^Accepted by:' -- "$plan_file" 2> /dev/null | head -n 1 || true)
+      acc_sha=$(git log --reverse --format=%H -- "$plan_file" 2> /dev/null | head -n 1 || true)
       if [ -n "$acc_sha" ]; then
         post_edits=$(git log --format=%H "${acc_sha}..HEAD" -- "$plan_file" 2> /dev/null | wc -l | tr -d ' ')
         [ "${post_edits:-0}" -gt 0 ] && plans_reworked_after_accept=$((plans_reworked_after_accept + 1))

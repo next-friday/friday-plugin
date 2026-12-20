@@ -32,7 +32,7 @@ When the intent title has a record ID, copy it into the spec title as `# Spec: <
 
 ```markdown
 # Spec: <name>
-From: intent.md (<author>). Status: ready for product owner review.
+From: intent.md (<author>).
 Skills applied: none.
 
 ## Requirements
@@ -90,7 +90,7 @@ Skills applied: none.
    The branch rule of the default branch decides who approves before the merge.
    A finding on security, privacy, auth, billing, data, or migration goes to the `tech_lead` in `roles:` of `sdlc.yml`, as `${CLAUDE_PLUGIN_ROOT}/references/roles.md` says, who decides it.
    The product owner is informed, not the decider.
-   You never approve, merge, or close the pull request, and you never edit the status line to record the decision.
+   You never approve, merge, or close the pull request.
    Check the decision yourself with `gh pr view <pr> --json state,mergedAt`.
    For a `MERGED` pull request, run `git fetch origin` and `git switch -C <slug> origin/<default-branch>`, and name `/sdlc:plan` as the next command.
    For a `CLOSED` pull request, name no next command.

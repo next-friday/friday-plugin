@@ -135,7 +135,7 @@ The owners of these files approve or write them:
 
 The hooks block a write or a command that skips a gate.
 The command hooks are not a security boundary. [docs/hooks.md](docs/hooks.md) names the controls that hold.
-The suppression gate blocks a new code comment unless ESLint requires it.
+The suppression gate blocks a write or a push that skips, focuses, or disables a test.
 The production gate also covers an MCP tool that releases to production.
 [docs/hooks.md](docs/hooks.md) lists each hook, what it blocks, and what it cannot stop.
 

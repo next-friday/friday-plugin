@@ -9,9 +9,6 @@ Implement the accepted plan.
 Change the paths under Files that change in `plan.md`.
 When the implementation departs from the plan, update `plan.md` in the same commit.
 Add a path to Files that change only after the engineer asks for it or agrees in the chat.
-A test file that existed before the change joins Files that change only after the engineer accepts the plan again.
-The engineer accepts the plan again with `npx github:next-friday/friday-plugin accept plan`, which writes a new date on the `Accepted by:` line.
-This command never writes an acceptance line, and the plugin hook blocks an agent that tries.
 When the change fixes a bug, commit the failing test with the header `test(<scope>): <subject>`. That commit freezes the test. Fix product code until the test passes.
 This command keeps the pull request green.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
@@ -38,11 +35,10 @@ Show the pass output in the chat.
 The pull request carries that same output.
 
 1. Read `plan.md`.
-   When the file contains `Accepted by:` with a name and a date, continue.
-   On any other plan, stop and name `/sdlc:plan`.
-   Read each name on that acceptance line as an approver.
+   When `git log -1 -- intent/<slug>/plan.md` shows a commit, continue.
+   On an uncommitted plan, stop and name `/sdlc:plan`.
    Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.
-   When the line names a second approver, that approver is the `tech_lead` in `roles:`. After you open the code pull request, request that person's review with `gh pr edit <pr> --add-reviewer <tech_lead handle without @>`, unless that person opened the pull request.
+   When that commit body says `Higher risk:`, request the `tech_lead` review after you open the pull request with `gh pr edit <pr> --add-reviewer <tech_lead handle without @>`, unless that person opened the pull request.
    Done when the plan is accepted, or you have stopped and named `/sdlc:plan`.
 2. Change the paths under Files that change in `plan.md`.
    When the change fixes a bug:

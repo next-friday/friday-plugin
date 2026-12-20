@@ -428,25 +428,6 @@ EOF
         ;;
     esac
   done < "$paths"
-  while IFS= read -r file; do
-    lfile=$(printf '%s' "$file" | tr 'A-Z' 'a-z')
-    lchange=$(printf '%s' "$change" | tr 'A-Z' 'a-z')
-    case "$lfile" in "$lchange/intent.md"|"$lchange/spec.md"|"$lchange/plan.md") ;; *) continue ;; esac
-    if git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null; then
-      acc_added=$(
-        git -C "$top" diff --cached --text --no-textconv -U0 HEAD -- "$file" 2> /dev/null
-        git -C "$top" diff --text --no-textconv -U0 HEAD -- "$file" 2> /dev/null
-      )
-    else
-      acc_added=$(
-        git -C "$top" show ":$file" 2> /dev/null | sed 's/^/+/' || true
-        [ -f "$top/$file" ] && sed 's/^/+/' "$top/$file"
-      )
-    fi
-    if printf '%s\n' "$acc_added" | grep -a '^+' | grep -Eaiq "^\+.*($acceptance_line_re)"; then
-      block "The commit adds an acceptance line to $file. A person writes that line, not an agent." "Unstage $file and remove the acceptance line. Ask the person to write the line and commit it outside this command." "Stop now. Tell the person that the acceptance line is theirs to write."
-    fi
-  done < "$paths"
   plan_rel="$change/plan.md"
   outside=
   tests=
@@ -461,7 +442,7 @@ EOF
       [ "$bands_ok" = yes ] && [ "$file" = bands.yaml ] && continue
       outside="${outside}${outside:+, }$file"
     done < "$paths"
-    [ -z "$outside" ] || block "$change has no committed Accepted by line in $plan_rel. These paths wait for the plan: $outside." "Unstage those paths. Run /sdlc:plan, and commit code after the engineer accepts the plan." "Stop now. Tell the person that the change waits for an accepted plan."
+    [ -z "$outside" ] || block "$plan_rel is not committed. These paths wait for the plan: $outside." "Unstage those paths. Commit $plan_rel on its own after the engineer approves the plan in plan mode, then commit the code."
     continue
   fi
   plan_list=$paths
@@ -485,7 +466,7 @@ EOF
     [ -n "$plan_file" ] || continue
     plan_lists "$file" "$plan_file" || outside="${outside}${outside:+, }$file"
   done < "$paths"
-  [ -z "$tests" ] || block "These paths are committed tests that the accepted $plan_rel does not allow you to change: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When a test is wrong, ask the engineer to add it under Files that change and accept the plan again." "Stop now. Show this message to the engineer."
+  [ -z "$tests" ] || block "These paths are failing tests that a test(...) commit added for this fix: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Stop now. Show this message to the engineer."
   [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit."
 done
 exit 0

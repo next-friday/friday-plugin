@@ -101,7 +101,7 @@ expect 0 "An intent outside git blocked spec.md" send "$HOOKS/write/check-spec.s
 
 expect 2 "A spec with a placeholder Skills applied line was not blocked" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$(printf '%s' "$FULL_SPEC" | sed 's/^Skills applied: none\./Skills applied: <list>./')"
 expect 2 "A spec with an empty Skills applied line was not blocked" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$(printf '%s' "$FULL_SPEC" | sed 's/^Skills applied: none\./Skills applied:/')"
-expect 2 "A spec status line outside the template was not blocked" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$(printf '%s' "$FULL_SPEC" | sed 's/Status: ready for product owner review\./Status: shipped./')"
+expect 0 "A spec with no status line was blocked" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$(printf '%s' "$FULL_SPEC" | sed 's/ Status: ready for product owner review\.//')"
 mkdir -p "$ART/intent/nointent"
 expect 2 "A spec without intent.md was not blocked" send "$HOOKS/write/check-spec.sh" "$ART/intent/nointent/spec.md" "$FULL_SPEC"
 expect 2 "A spec with Skills applied: TBD was not blocked" send "$HOOKS/write/check-spec.sh" "$ART/intent/pay/spec.md" "$(printf '%s' "$FULL_SPEC" | sed 's/^Skills applied: none\./Skills applied: TBD./')"

@@ -7,7 +7,6 @@ cm_commit() { git -C "$CM" add -A && git -C "$CM" commit -q -m "$1"; }
 
 printf '%s' "$FULL_INTENT" > "$CM/intent/pay/intent.md"
 printf '%s' "$SPEC" > "$CM/intent/pay/spec.md"
-printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/app.ts\n- tests/listed.test.ts|' > "$CM/intent/pay/plan.md"
 printf 'old\n' > "$CM/tests/app.test.ts"
 printf 'old\n' > "$CM/tests/listed.test.ts"
 printf 'old\n' > "$CM/src/app.ts"
@@ -19,13 +18,15 @@ expect 2 "Code was committed before the plan was accepted" run_bash_hook check-p
 git -C "$CM" checkout -q -- . 2> /dev/null || true
 git -C "$CM" reset -q --hard
 
-printf '\nAccepted by: Ada.\n' >> "$CM/intent/pay/plan.md"
-cm_commit accept
+printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/app.ts\n- tests/listed.test.ts|' > "$CM/intent/pay/plan.md"
+cm_commit "docs(plan): add pay plan"
+printf 'failing\n' > "$CM/tests/app.test.ts"
+cm_commit "test(app): add failing test"
 
 printf 'hacked\n' > "$CM/tests/app.test.ts"
 git -C "$CM" add tests/app.test.ts
-expect 2 "A shell edit to a committed test was not blocked at commit" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
-grep -F "committed tests that the accepted intent/pay/plan.md does not allow you to change: tests/app.test.ts." "$TMP/err" > /dev/null || { cat "$TMP/err" >&2; fail "Staged test message missing"; }
+expect 2 "A shell edit to the failing test of a fix was not blocked at commit" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
+grep -F "failing tests that a test(...) commit added for this fix: tests/app.test.ts." "$TMP/err" > /dev/null || { cat "$TMP/err" >&2; fail "Staged test message missing"; }
 git -C "$CM" reset -q --hard
 
 printf 'x\n' > "$CM/src/app.ts"
@@ -259,10 +260,10 @@ NP="$TMP/cm-np"
 mkdir -p "$NP/intent/pay" "$NP/src"
 git init -q -b pay "$NP"
 printf '# Intent: pay\nAuthor: Ada. Status: accepted by Bob.\n' > "$NP/intent/pay/intent.md"
+git -C "$NP" add -A && git -C "$NP" commit -q -m intent
 printf '# Plan: pay\n\n## Files that change\n\n- src/app.ts\n' > "$NP/intent/pay/plan.md"
-git -C "$NP" add -A && git -C "$NP" commit -q -m plan
 printf 'v1\n' > "$NP/src/app.ts"
-expect 2 "A code commit with an unaccepted plan and no spec passed" run_bash_hook check-plan-sync.sh 'git add src/app.ts && git commit -m "feat(app): code"' "$NP"
+expect 2 "A code commit with an uncommitted plan and no spec passed" run_bash_hook check-plan-sync.sh 'git add src/app.ts && git commit -m "feat(app): code"' "$NP"
 git -C "$NP" reset -q
 
 printf 'metric: ci_test_failure_rate\n' > "$NP/bands.yaml"
@@ -334,8 +335,8 @@ mkdir -p "$A11/intent/pay" "$A11/src"
 printf '# Intent: pay\nAuthor: Ada. Status: draft.\n' > "$A11/intent/pay/intent.md"
 git -C "$A11" add -A && git -C "$A11" commit -q -m init
 printf '# Plan: pay\n\nAccepted by: Bob on 2026-11-26 10:00.\n' > "$A11/intent/pay/plan.md"
-expect 2 "A commit added an Accepted by line to plan.md" run_bash_hook check-plan-sync.sh 'git add intent/pay/plan.md && git commit -m "feat(app): plan"' "$A11"
-grep -F "A person writes that line" "$TMP/err" > /dev/null || fail "Acceptance commit message missing"
+expect 0 "A commit of an old Accepted by line in plan.md was blocked" run_bash_hook check-plan-sync.sh 'git add intent/pay/plan.md && git commit -m "docs(plan): add pay plan"' "$A11"
+git -C "$A11" reset -q
 rm "$A11/intent/pay/plan.md"
 git -C "$A11" switch -q -c feat
 printf 'x\n' > "$A11/src/app.ts"
@@ -376,11 +377,6 @@ mkdir -p "$TOCTOU/intent/pay" "$TOCTOU/src"
 git init -q -b pay "$TOCTOU"
 printf '%s' "$GOOD_PLAN" > "$TOCTOU/intent/pay/plan.md"
 git -C "$TOCTOU" add -A && git -C "$TOCTOU" commit -q -m "docs(plan): add pay plan"
-printf '\nAccepted by: Ada on 2026-12-01 10:00.\n' >> "$TOCTOU/intent/pay/plan.md"
-git -C "$TOCTOU" add intent/pay/plan.md
-git -C "$TOCTOU" checkout -q -- intent/pay/plan.md
-expect 2 "A staged acceptance line reverted in the working tree bypassed check-plan-sync" run_bash_hook check-plan-sync.sh 'git commit -m "docs(plan): accept"' "$TOCTOU"
-git -C "$TOCTOU" reset -q --hard
 expect_ask "git commit --amend on an sdlc branch bypassed check-plan-sync" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$TOCTOU"
 
 RW="$TMP/retired-wf"

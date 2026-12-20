@@ -8,7 +8,6 @@ placeholders_load
 read_write_require_slug_branch
 read_write_require_accepted "$(dirname "$path")/intent.md" /sdlc:intent 'the product owner'
 read_write_load
-read_write_require_status 'From:' 'ready for product owner review|accepted|closed' 'From: intent.md (<author>). Status: ready for product owner review.'
 fixed_file=$(mktemp)
 awk -f "$hook_dir/lib/collect-sections.awk" -f "$hook_dir/repair/rebuild-spec.awk" "$text_file" > "$fixed_file" || read_write_rebuild_failed
 ph_body=${placeholder_exact#^}

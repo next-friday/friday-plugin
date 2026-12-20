@@ -9,7 +9,6 @@ Under Risks, write what the engineer says could break, which step is risky, and 
 Under Proof, name the tests that prove the change.
 The hook blocks the write when Proof has no `Command:` line or no `Pass shows:` line.
 `Pass shows:` states a result the agent can check without asking, for example `all tests in test_status.py pass`.
-The engineer adds `Accepted by: <name> on <YYYY-MM-DD HH:MM>.` after accepting, and commits it. The agent does not write that line.
 Use these lines in this order.
 
 ```markdown

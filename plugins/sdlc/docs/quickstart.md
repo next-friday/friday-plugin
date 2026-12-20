@@ -119,13 +119,8 @@ What happens next:
 - The agent enters Plan Mode, reads the repository, and asks one question at a time about files to change, step order, risks, and the proof command.
 - The agent shows the plan. When you approve it, the agent leaves Plan Mode and commits `intent/pay-status/plan.md`.
 
-Accept the plan in your own terminal on branch `pay-status`, so the build hook unlocks code edits:
-
-```sh
-npx github:next-friday/friday-plugin accept plan
-```
-
-The command writes `Accepted by: <your git user.name> on <UTC time>.`, commits it with `docs(plan): accept plan`, and pushes the branch.
+Your plan-mode approval is the acceptance.
+The commit of `plan.md` unlocks code edits.
 
 ### Step 4: build and open a green code pull request
 
@@ -156,4 +151,4 @@ Read the `Fix:` line first, run `/sdlc:help` and paste the message, or open [che
 - Bookmark [cheatsheet.md](cheatsheet.md) for daily command selection and hook fixes.
 - Read [README.md](../README.md) when you need the remaining commands (`/sdlc:review`, `/sdlc:release`, `/sdlc:triage`, and others).
 - Share [install.md](install.md) and [organization.md](organization.md) with your tech lead or platform administrator to finish repository branch protection and CI rules.
-- Use `npx github:next-friday/friday-plugin` for `doctor`, `accept plan`, and `grant`.
+- Use `npx github:next-friday/friday-plugin` for `doctor` and `grant`.

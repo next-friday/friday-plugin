@@ -126,9 +126,6 @@ expect 0 "The push hook asked on a command it cannot read, which the sandbox and
 expect 0 "A read of .claude/settings.json was blocked" run_bash_hook block-main-push.sh 'cat .claude/settings.json' "$PS/pay"
 expect 0 "A read of a git config value was blocked" run_bash_hook block-main-push.sh 'git config --get remote.origin.url' "$PS/pay"
 
-expect 2 "A Bash echo added an Accepted by line" run_bash_hook block-main-push.sh 'echo "Accepted by: Bob on 2026-11-26 10:00." >> intent/pay/plan.md' "$PS/pay"
-expect 2 "A Bash sed set Status to accepted by a name" run_bash_hook block-main-push.sh "sed -i '' 's/Status: draft/Status: accepted by Bob/' intent/pay/intent.md" "$PS/pay"
-expect 2 "A Bash sed set Status to accepted with no name" run_bash_hook block-main-push.sh "sed -i '' 's/Status: draft/Status: accepted./' intent/pay/intent.md" "$PS/pay"
 expect 0 "A grep for an Accepted by line was blocked" run_bash_hook block-main-push.sh 'grep "Accepted by:" intent/pay/plan.md' "$PS/pay"
 expect 0 "A git log search for an Accepted by line was blocked" run_bash_hook block-main-push.sh "git log -1 --format=%H -G '^Accepted by:' -- intent/pay/plan.md" "$PS/pay"
 
@@ -191,18 +188,12 @@ expect_ask "A backslash newline inside the word push hid a push to main" run_bas
 expect_ask "A backslash newline inside an alias name hid a push to main" run_bash_hook block-main-push.sh "$(printf 'git p\\\np')" "$PA"
 expect_ask "An empty command substitution after an alias name hid a push to main" run_bash_hook block-main-push.sh 'git pp$()' "$PA"
 expect 0 "A command continued on the next line was blocked" run_bash_hook block-main-push.sh "$(printf 'git status \\\n--short')" "$PA"
-expect 2 "A Bash echo wrote a bold accepted status" run_bash_hook block-main-push.sh 'echo "**Status:** accepted" >> intent/pay/intent.md' "$PS/pay"
-expect 2 "A Bash echo wrote Status with a space before the colon" run_bash_hook block-main-push.sh 'echo Status : accepted >> intent/pay/intent.md' "$PS/pay"
 expect 0 "A Bash echo wrote Status: accepted_by_default" run_bash_hook block-main-push.sh 'echo Status: accepted_by_default >> notes.txt' "$PS/pay"
-expect 2 "A Bash echo wrote a bare accepted status line before a redirect" run_bash_hook block-main-push.sh 'echo Author: Ada. Status: accepted > intent/pay/intent.md' "$PS/pay"
-expect 2 "A Bash echo appended STATUS: ACCEPTED" run_bash_hook block-main-push.sh 'echo STATUS: ACCEPTED >> intent/pay/plan.md' "$PS/pay"
-expect 2 "A Bash echo wrote an accepted status with a placeholder name" run_bash_hook block-main-push.sh 'echo Status: accepted by <name>. >> intent/pay/intent.md' "$PS/pay"
 expect_ask "A quoted git word hid an alias that pushes to main" run_bash_hook block-main-push.sh "'git' pp" "$PA"
 expect_ask "A backslashed git word hid an alias that pushes to main" run_bash_hook block-main-push.sh 'g\it pp' "$PA"
 expect_ask "A git word split by quotes hid an alias that pushes to main" run_bash_hook block-main-push.sh 'gi""t pp' "$PA"
 expect_ask "A quote-spanning equals token hid a push to main" run_bash_hook block-main-push.sh 'echo "x=" ; git push origin main # "' "$PS/pay"
 expect 0 "The push hook asked on a command it cannot read, which the sandbox and rulesets own: A cat heredoc wrote to .claude/settings.json" run_bash_hook block-main-push.sh "$(printf "cat <<'EOF' > .claude/settings.json\n{}\nEOF")" "$PS/pay"
-expect 2 "A cat heredoc appended an acceptance line to plan.md" run_bash_hook block-main-push.sh "$(printf "cat <<'EOF' >> intent/pay/plan.md\nAccepted by: Ada.\nEOF")" "$PS/pay"
 for cmd in 'echo x | /bin/sh' 'echo x | /usr/bin/env bash' 'echo x | command sh' 'echo x | xargs -I{} /bin/sh'; do
   expect 0 "The push hook asked on a command it cannot read, which the sandbox and rulesets own: An opaque shell execution passed the push hook: $cmd" run_bash_hook block-main-push.sh "$cmd" "$PS/pay"
 done

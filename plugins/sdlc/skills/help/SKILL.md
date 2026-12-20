@@ -13,7 +13,7 @@ Before asking a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follo
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every read-only check first, and route directly from the table and rules in this file.
 
 Reply in the person's language when they ask in chat.
-When replying in a language other than English, keep all hook-checked tokens verbatim in English: `Accepted by: <name> on <YYYY-MM-DD HH:MM>.` and Conventional Commit headers (`docs(intent): add <slug>`, `docs(spec): add <slug>`, `docs(plan): accept plan`, `docs(incident): add lessons`).
+When replying in a language other than English, keep all hook-checked tokens verbatim in English: Conventional Commit headers (`docs(intent): add <slug>`, `docs(spec): add <slug>`, `docs(plan): add <slug> plan`, `docs(incident): add lessons`).
 Put one fact in each sentence, use the present tense, and name the actor.
 
 - **Role:** engineer, product owner, or reviewer asking what to run next.
@@ -51,9 +51,9 @@ Put one fact in each sentence, use the present tense, and name the actor.
    | `intent.md` is on the default branch; `spec.md` and `plan.md` missing | Recommend `/sdlc:spec` (design or policy risk) or `/sdlc:plan` directly (fast track for small changes or scoped bugfixes). |
    | `spec.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `spec.md` to accept it, or closes it to reject it. After the merge, the next command runs `git fetch origin && git switch -C <slug> origin/<default-branch>` itself. |
    | `spec.md` is on the default branch; `plan.md` missing | Recommend `/sdlc:plan`. |
-   | Committed `plan.md` has no `Accepted by:` line | Engineer runs `npx github:next-friday/friday-plugin accept plan` in their own terminal on `<slug>`. |
+   | `plan.md` is written and not committed | The engineer approves the plan in plan mode, then the agent commits `plan.md`. |
    | Code pull request (changes outside `intent/<slug>/`) is merged and no open pull request remains | When `deploy.prod.method` in `sdlc.yml` is `ci` or `platform`, recommend `git switch <default-branch> && git pull`. The merge starts the development deploy, and the agent checks it. Name `deploy.prod.workflow` and its `gate` as the production path, and name no `/sdlc:release` step. Otherwise recommend `/sdlc:release` (deploy flow) or `git switch <default-branch> && git pull` (four-command loop). |
-   | Committed `plan.md` accepted | Recommend `/sdlc:build` (or if a ready code pull request is open and `statusCheckRollup` passes, `/sdlc:review` or code owner approval on GitHub). |
+   | `plan.md` committed | Recommend `/sdlc:build` (or if a ready code pull request is open and `statusCheckRollup` passes, `/sdlc:review` or code owner approval on GitHub). |
 
    Done when one exact next step and human actor are selected from the table.
 
@@ -66,7 +66,7 @@ Put one fact in each sentence, use the present tense, and name the actor.
 ## Guardrails
 
 - Keep the repository untouched. Use read-only commands only, and never create, edit, or delete files.
-- Leave merges, approvals, `accept plan`, and `grant` to the person. Name the next command, which runs the other git steps itself, such as `git fetch` and `git switch`.
-- Leave acceptance to the named owner. Name `npx github:next-friday/friday-plugin accept plan` for a plan, and never write an acceptance line yourself.
-- Keep hook-checked tokens verbatim in English (`Accepted by:`, Conventional Commit headers) even when replying in another language.
+- Leave merges, approvals, and `grant` to the person. Name the next command, which runs the other git steps itself, such as `git fetch` and `git switch`.
+- Leave acceptance to the named owner. The engineer accepts a plan in plan mode.
+- Keep hook-checked tokens verbatim in English (Conventional Commit headers) even when replying in another language.
 - Keep every hook active. Route every hook block through its documented owner and fix instead of suggesting `--no-verify` or editing `.claude/settings.json`.

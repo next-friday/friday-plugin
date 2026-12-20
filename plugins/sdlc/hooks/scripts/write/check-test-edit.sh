@@ -16,4 +16,4 @@ change_context "$dir" || exit 0
 accepted=
 trap '[ -n "${accepted:-}" ] && rm -f "$accepted"' EXIT
 test_change_allowed "$rel" && exit 0
-read_write_block "$rel is a committed test. The accepted intent/$branch/plan.md does not list it, or a test(...) commit holds it since the engineer accepted the plan." "Fix the code, not the test. When the test itself is wrong, stop and ask the engineer. The engineer adds the test under Files that change and accepts the plan again." "Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer."
+read_write_block "$rel is the failing test that a test(...) commit added for this fix." "Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer."

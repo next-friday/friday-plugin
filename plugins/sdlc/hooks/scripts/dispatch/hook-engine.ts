@@ -67,7 +67,6 @@ const HOOKS_ROOT = path.resolve(HERE, '..', '..');
 const CONFIG_DIR = path.join(HOOKS_ROOT, 'config');
 const TEMPLATES_DIR = path.join(HOOKS_ROOT, 'templates');
 
-const ACCEPT_LINE_RE = /(?:accepted[ \t]+by[ \t]*:[ \t]*[^<\s.]|status\**[ \t]*:\**[ \t]*\**accepted\b)/i;
 const DEFAULT_TICKET_RE = /^[A-Za-z]{2,}[A-Za-z0-9]*-?[0-9]+$/;
 
 function blockWrite(target: string, problem: string, fix: string, retry?: string): number {
@@ -464,17 +463,6 @@ function isTestPath(rel: string): boolean {
   return false;
 }
 
-function isPlaceholderName(name: string): boolean {
-  const n = String(name || '').trim().toLowerCase();
-  if (!n) return true;
-  if (/^<.*>$/.test(n)) return true;
-  const rules = readPlaceholderRules();
-  if (rules.accepted && rules.accepted.test(n)) return true;
-  if (rules.exact && rules.exact.test(n)) return true;
-  if (rules.prefix && rules.prefix.test(n)) return true;
-  return false;
-}
-
 function defaultRef(top: string): string {
   for (const ref of ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/heads/main', 'refs/heads/master']) {
     if (runGit(top, ['rev-parse', '--verify', '-q', `${ref}^{commit}`]).ok) return ref;
@@ -502,15 +490,11 @@ function changeSlug(top: string, branch: string): string {
 
 function acceptedPlanCommit(top: string, slug: string): AcceptedPlan | null {
   const rel = `intent/${slug}/plan.md`;
-  const r = runGit(top, ['log', '-1', '--format=%H', '-G', '^Accepted by:', '--', rel]);
+  const r = runGit(top, ['log', '-1', '--format=%H', '--', rel]);
   if (!r.ok || !r.out) return null;
   const sha = r.out.split(/\r?\n/)[0].trim();
   const content = runGit(top, ['show', `${sha}:${rel}`]);
   if (!content.ok) return null;
-  const m = content.out.match(/^Accepted by:[ \t]*([^\r\n.]+)/m);
-  if (!m) return null;
-  const who = m[1].replace(/\s+on\s+.*$/i, '').trim();
-  if (isPlaceholderName(who)) return null;
   return { sha, text: content.out };
 }
 
@@ -592,9 +576,8 @@ function hasLiveSubstitution(cmd: string): boolean {
 
 function testChangeAllowed(top: string, slug: string, rel: string): boolean {
   const acc = acceptedPlanCommit(top, slug);
-  if (!acc) return false;
+  if (!acc) return true;
   const norm = toPosix(rel).replace(/^\.\//, '');
-  if (!planLists(acc.text, norm)) return false;
   const later = runGit(top, ['log', `${acc.sha}..HEAD`, '--format=%s', '--', norm]);
   return later.ok && !later.out.split(/\r?\n/).some((subject) => /^test(\(|:)/.test(subject));
 }
@@ -768,7 +751,7 @@ export function runWrite(raw: string): number {
     }
 
     if (/^\.github\/workflows\/(artifact-status|auto-accept-status)\.yml$/i.test(rel)) {
-      return blockWrite(canon, `Version 1.0.16 retired ${rel}, because it fails the intent and spec pull requests whose merge accepts them.`, `Delete the file with \`git rm ${rel}\` and commit it. That commit needs no intent.`, 'Stop editing the file. Delete it instead.');
+      return blockWrite(canon, `Version 1.0.16 retired ${rel}, because it fails the intent and spec pull requests whose merge accepts them.`, `A repository admin first removes its required check from the branch ruleset. Then delete the file with \`git rm ${rel}\` and commit it. That commit needs no intent.`, 'Stop editing the file. Delete it instead.');
     }
 
     if (/^intent\/[^/]+\/[^/]+\/.+$/i.test(rel) && !/^intent\/[^/]+\/evidence\//i.test(rel)) {
@@ -776,13 +759,6 @@ export function runWrite(raw: string): number {
     }
 
     if (/^intent\/[^/]+\/(intent|spec|plan)\.md$/i.test(rel) && applied.ok) {
-      const oldLines = new Set(fs.existsSync(canon) ? fs.readFileSync(canon, 'utf8').split(/\r?\n/) : []);
-      const newLines = applied.text.split(/\r?\n/);
-      for (const l of newLines) {
-        if (ACCEPT_LINE_RE.test(l) && !oldLines.has(l)) {
-          return blockWrite(canon, `The edit adds an acceptance line to ${lbase}. A person writes that line, not an agent.`, 'Remove the acceptance line from this edit. Ask the person to write it and commit it outside this command.', 'Stop now. Tell the person that the acceptance line is theirs to write.');
-        }
-      }
       const slug = rel.split('/')[1];
       if (branch !== slug) {
         return blockWrite(canon, `Files under intent/${slug}/ live on the branch ${slug}. The current branch is ${branch || 'a detached HEAD'}.`, `Run \`git switch -c ${slug}\` or \`git switch ${slug}\`. Keep the folder name and the branch name the same.`);
@@ -811,7 +787,7 @@ export function runWrite(raw: string): number {
       if (!inChangeMd && rel.toLowerCase() !== 'bands.yaml') {
         const acc = acceptedPlanCommit(top, chSlug);
         if (!acc) {
-          return blockWrite(canon, `${changeDir} has no accepted plan, so code waits for the plan. ${changeDir}/plan.md has no committed Accepted by line.`, 'Run /sdlc:plan. The engineer accepts the plan, and the engineer commits the Accepted by line.', 'Stop now. Tell the person that the change waits for an accepted plan.');
+          return blockWrite(canon, `${changeDir}/plan.md is not committed, so code waits for the plan.`, `Run /sdlc:plan. After the engineer approves the plan in plan mode, commit ${changeDir}/plan.md on its own, then write the code.`);
         }
         const skipDriftNames = new Set(['intent.md', 'spec.md', 'plan.md', 'claude.md', 'agents.md', 'skill.md', 'verifier.md', 'review.md', 'agent-evals.yml', 'bands.yaml']);
         if (!skipDriftNames.has(lbase) && !/(^|\/)incidents\/[^/]+\.md$/i.test(rel) && !rel.startsWith(`${changeDir}/evidence/`)) {
@@ -833,7 +809,7 @@ export function runWrite(raw: string): number {
         return blockWrite(canon, `${rel} is a committed test, and the branch ${branch} fixes the incident in incidents/${branch}.md.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the incident commander.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the incident commander.');
       }
       if (inChange && !testChangeAllowed(top, chSlug, rel)) {
-        return blockWrite(canon, `${rel} is a committed test. The accepted ${changeDir}/plan.md does not list it, or a test(...) commit holds it since the engineer accepted the plan.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the engineer. The engineer adds the test under Files that change and accepts the plan again.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer.');
+        return blockWrite(canon, `${rel} is the failing test that a test(...) commit added for this fix.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the engineer.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer.');
       }
     }
     if (pendingDriftMsg) {
@@ -1607,10 +1583,6 @@ function runBashChecks(raw: string): number {
   const writeOpRe = />|(^|[ ;&|(])(?:[^\s;&|(]*\/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|ed|ex|set-content|out-file|add-content|copy-item|move-item|remove-item|python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk)( |$)|(?:[^\s;&|(]*\/)?sed\s+([^;&|]*\s)?(-[a-z]*i|--in-place)|(?:[^\s;&|(]*\/)?perl\s+-[a-z]*i/i;
 
   const rawUnquoted = unquoteToken(cmd);
-  const acceptText = ACCEPT_LINE_RE.test(cmd) || ACCEPT_LINE_RE.test(rawUnquoted) || (/(^|[^a-z])accepted([^a-z]|$)/i.test(rawUnquoted) && /(^|[ /=])(intent|incidents)\//.test(rawUnquoted));
-  if (acceptText && (writeOpRe.test(dropNullRedirects(cmd)) || writeOpRe.test(dropNullRedirects(rawUnquoted)))) {
-    return blockBash(cmd, 'The command writes an acceptance line, such as Accepted by or Status: accepted by. A person writes that line, not an agent.', 'Remove the line. Ask the person to write it and commit it outside this command.', 'Stop now. Tell the person that the acceptance line is theirs to write.');
-  }
 
   if (/(^|[^A-Za-z0-9_])(unset(\s+-[a-z]+)*\s+([^;&|]*\s)?CLAUDECODE|-u\s*CLAUDECODE|--unset[= ]CLAUDECODE|CLAUDECODE=|env(\s+-[A-Za-z0-9]+)*\s+(-[A-Za-z]*i|--ignore-environment)(\s|$))/.test(rawUnquoted)) {
     return blockBash(cmd, 'The command removes CLAUDECODE from the environment. The accept and grant commands read CLAUDECODE to refuse an agent.', 'Stop now and ask the person to run the accept or grant command in their own terminal.', 'Stop now. Show this message to the person.');
@@ -2101,20 +2073,12 @@ function runBashChecks(raw: string): number {
                 return blockBash(cmd, `The commit deletes ${f}. The plan check reads that file as a gate.`, 'Restore it with `git restore --staged <path>` and `git restore <path>`.');
               }
             }
-            if (lf === `${lChange}/intent.md` || lf === `${lChange}/spec.md` || lf === `${lChange}/plan.md`) {
-              const fDiff = runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok
-                ? `${runGit(segTop, ['diff', '--cached', '--text', '--no-textconv', '-U0', 'HEAD', '--', f]).out}\n${runGit(segTop, ['diff', '--text', '--no-textconv', '-U0', 'HEAD', '--', f]).out}`
-                : (fs.existsSync(path.join(segTop, f)) ? fs.readFileSync(path.join(segTop, f), 'utf8').split(/\r?\n/).map((l) => `+${l}`).join('\n') : '');
-              if (fDiff.split(/\r?\n/).some((l) => l.startsWith('+') && !l.startsWith('+++') && ACCEPT_LINE_RE.test(l.slice(1)))) {
-                return blockBash(cmd, `The commit adds an acceptance line to ${f}. A person writes that line, not an agent.`, 'Unstage the file and ask the person to write and commit the acceptance line.');
-              }
-            }
           }
           const acc = acceptedPlanCommit(segTop, chSlug);
           if (!acc) {
             const outside = files.filter((f) => !(f.startsWith(`${changeDir}/`) && f.toLowerCase().endsWith('.md')) && f.toLowerCase() !== 'bands.yaml');
             if (outside.length) {
-              return blockBash(cmd, `${changeDir} has no committed Accepted by line in ${changeDir}/plan.md. These paths wait: ${outside.join(', ')}.`, 'Unstage those paths and wait for the engineer to accept the plan.');
+              return blockBash(cmd, `${changeDir}/plan.md is not committed. These paths wait: ${outside.join(', ')}.`, `Unstage those paths. Commit ${changeDir}/plan.md on its own after the engineer approves the plan in plan mode, then commit the code.`);
             }
           } else {
             const planRel = `${changeDir}/plan.md`;
@@ -2131,8 +2095,9 @@ function runBashChecks(raw: string): number {
                 }
                 continue;
               }
-              if (isTestPath(f) && runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok && !testChangeAllowed(segTop, chSlug, f)) {
-                return blockBash(cmd, `${f} is a committed test not approved in the accepted plan.`, 'Restore the test and fix the code, not the test.');
+              if (isTestPath(f) && runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok) {
+                if (testChangeAllowed(segTop, chSlug, f)) continue;
+                return blockBash(cmd, `${f} is the failing test that a test(...) commit added for this fix.`, 'Restore the test and fix the code, not the test.');
               }
               const norm = toPosix(f).replace(/^\.\//, '');
               if (!planLists(acc.text, norm) && !(extraPlanText && planLists(extraPlanText, norm))) {
@@ -2275,7 +2240,7 @@ export function runSessionStart(raw: string): number {
   const top = gitTop(cwd);
   if (top && isSdlcRepo(top)) {
     for (const wf of ['artifact-status.yml', 'auto-accept-status.yml']) {
-      if (fs.existsSync(path.join(top, '.github', 'workflows', wf))) notes.push(`SDLC: .github/workflows/${wf} is retired since 1.0.16 and fails the intent and spec pull requests whose merge accepts them; delete it with git rm on its own branch, and remove its required check from the ruleset`);
+      if (fs.existsSync(path.join(top, '.github', 'workflows', wf))) notes.push(`SDLC: .github/workflows/${wf} is retired since 1.0.16 and fails the intent and spec pull requests whose merge accepts them; a repository admin first removes its required check from the branch ruleset, then the file is deleted with git rm on its own branch`);
     }
     const branch = runGit(top, ['symbolic-ref', '--short', 'HEAD']).out.replace(/\//g, '-');
     if (!branch) {
@@ -2284,9 +2249,9 @@ export function runSessionStart(raw: string): number {
       const acc = acceptedPlanCommit(top, branch);
       if (acc) {
         const files = extractPlanFiles(acc.text).join(', ');
-        notes.push(`SDLC branch ${branch}: plan.md accepted; planned files: ${files || `see intent/${branch}/plan.md`}; next: /sdlc:build or /sdlc:review`);
+        notes.push(`SDLC branch ${branch}: plan.md committed; planned files: ${files || `see intent/${branch}/plan.md`}; next: /sdlc:build or /sdlc:review`);
       } else if (fs.existsSync(path.join(top, 'intent', branch, 'plan.md'))) {
-        notes.push(`SDLC branch ${branch}: plan.md awaiting human Accepted by commit`);
+        notes.push(`SDLC branch ${branch}: plan.md uncommitted; commit it after the engineer approves the plan`);
       } else if (fs.existsSync(path.join(top, 'intent', branch, 'spec.md'))) {
         notes.push(`SDLC branch ${branch}: spec.md present; next after acceptance: /sdlc:plan`);
       } else {

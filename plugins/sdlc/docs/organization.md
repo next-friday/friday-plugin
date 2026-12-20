@@ -234,8 +234,7 @@ The gate owner records each decision in the `Decision` column.
 | Pull request and issue template gate | An agent skips template sections | `process/gate.sh` | `process-gates.sh` | Pending |
 | Check gate with a recorded pass | A push sends a commit that fails Check | `process/gate.sh`, `process/verify.sh` | `process-gates.sh` | Pending |
 | No second Check run on a passed tree | The same files run through Check again | `process/verify.sh` | `process-gates.sh` | Pending |
-| Suppression gate | An agent disables a lint rule or skips a test | `process/suppression.pl` | `process-gates.sh` | Pending |
-| Comment gate | An agent adds a code comment that the next agent reads as an instruction | `process/suppression.pl` | `hardening.sh` | Pending |
+| Suppression gate | An agent skips, focuses, or disables a test | `process/suppression.pl` | `process-gates.sh` | Pending |
 | Artifact format check before a push | A shell write skips the write-time format check | `process/gate.sh` | `process-gates.sh` | Pending |
 | Check line guard | An agent weakens the Check command that gates a push | Commit hook | `hardening.sh` | Pending |
 | Stop gate | A turn ends with work left for the person | `process/stop.sh`, matches English phrases | `process-gates.sh` | Pending |

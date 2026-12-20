@@ -43,11 +43,7 @@ if [ "$ss_is_sdlc" = yes ]; then
   if [ -z "$ss_branch" ]; then
     ss_add "SDLC: HEAD is detached; switch to a flat <slug> branch before editing code"
   elif [ -d "$ss_top/intent/$ss_branch" ] || git -C "$ss_top" cat-file -e "HEAD:intent/$ss_branch" 2> /dev/null; then
-    ss_plan_sha=$(git -C "$ss_top" log -1 --format=%H -G '^Accepted by:' -- "intent/$ss_branch/plan.md" 2> /dev/null || true)
-    if [ -n "$ss_plan_sha" ]; then
-      placeholders_load
-      git -C "$ss_top" show "$ss_plan_sha:intent/$ss_branch/plan.md" 2> /dev/null | tr -d '\r' | grep -Ei "^$accepted_by_re" | grep -Eivq "^Accepted by:[[:space:]]*$placeholder_all([[:space:]]+on[[:space:]].*|[[:space:].,;:]*)\$" || ss_plan_sha=
-    fi
+    ss_plan_sha=$(git -C "$ss_top" log -1 --format=%H -- "intent/$ss_branch/plan.md" 2> /dev/null || true)
     if [ -n "$ss_plan_sha" ]; then
       ss_files=$(git -C "$ss_top" show "$ss_plan_sha:intent/$ss_branch/plan.md" 2> /dev/null | awk '
         /^##[[:space:]]+Files that change[[:space:]]*$/ { on = 1; next }
@@ -60,9 +56,9 @@ if [ "$ss_is_sdlc" = yes ]; then
         }
         END { print out }
       ')
-      ss_add "SDLC branch $ss_branch: plan.md accepted; planned files: ${ss_files:-see intent/$ss_branch/plan.md}; next: /sdlc:build or /sdlc:review"
+      ss_add "SDLC branch $ss_branch: plan.md committed; planned files: ${ss_files:-see intent/$ss_branch/plan.md}; next: /sdlc:build or /sdlc:review"
     elif [ -f "$ss_top/intent/$ss_branch/plan.md" ]; then
-      ss_add "SDLC branch $ss_branch: plan.md awaiting human Accepted by commit"
+      ss_add "SDLC branch $ss_branch: plan.md uncommitted; commit it after the engineer approves the plan"
     elif [ -f "$ss_top/intent/$ss_branch/spec.md" ]; then
       ss_add "SDLC branch $ss_branch: spec.md present; next after acceptance: /sdlc:plan"
     else
@@ -77,7 +73,7 @@ if [ "$ss_is_sdlc" = yes ]; then
   fi
 
   for ss_wf in artifact-status.yml auto-accept-status.yml; do
-    [ ! -f "$ss_top/.github/workflows/$ss_wf" ] || ss_add "SDLC: .github/workflows/$ss_wf is retired since 1.0.16 and fails the intent and spec pull requests whose merge accepts them; delete it with git rm on its own branch, and remove its required check from the ruleset"
+    [ ! -f "$ss_top/.github/workflows/$ss_wf" ] || ss_add "SDLC: .github/workflows/$ss_wf is retired since 1.0.16 and fails the intent and spec pull requests whose merge accepts them; a repository admin first removes its required check from the branch ruleset, then the file is deleted with git rm on its own branch"
   done
 
   [ -z "$(check_command "$ss_top")" ] || ss_add "SDLC push: commit first, then run bash \"$ss_dir/process/verify.sh\" && git push"

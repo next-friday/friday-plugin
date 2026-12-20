@@ -179,7 +179,7 @@ Version 1.0.16 removed both, because they fail the intent and spec pull requests
 Delete them in a pull request. The hooks let that commit through on a branch with no intent.
 
 Supported `--ide` values are `claude`, `cursor`, `windsurf`, `codex`, `copilot`, and `all` (or comma-separated lists).
-The same CLI provides plan acceptance (`accept plan`) and short-lived grants (`grant ticket|release`) across macOS, Linux, and Windows.
+The same CLI provides short-lived grants (`grant ticket|release`) across macOS, Linux, and Windows.
 
 You can also install individual skills from `plugins/sdlc/skills/` with `npx skills`:
 

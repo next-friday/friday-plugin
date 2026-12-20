@@ -17,7 +17,6 @@ block() {
   shell_ask "$(printf "The sdlc plugin hook asks before this command: %s\nProblem: %s\nFix: %s" "$(printf "%s" "$cmd" | sed -E "s#://[^/@ ]+@#://***@#g")" "$1" "${2:-Push with \`git push -u origin <slug>\`, and open a pull request. The code owner approves and merges it.}")"
 }
 scan=$(shell_strip_messages "$cmd")
-shell_accept_write "$cmd" && hard_block "The command writes an acceptance line, such as Accepted by or Status: accepted by. A person writes that line, not an agent." "Remove the line. Ask the person to write it and commit it outside this command."
 shell_self_auth "$scan" && hard_block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal."
 segments=$(shell_segments "$scan")
 lower_segments=$(printf '%s\n' "$segments" | tr 'A-Z' 'a-z')

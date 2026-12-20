@@ -1,7 +1,6 @@
 # spec.md
 
 Path: `intent/<slug>/spec.md`.
-The status line stays `Status: ready for product owner review.`.
 The product owner accepts the file by merging its pull request, or rejects it by closing the pull request.
 The hook blocks the write when `intent.md` in the same folder is not on the default branch.
 Requirements state what the change must do, numbered `R1`, `R2`, and so on.
@@ -15,7 +14,7 @@ Use these lines in this order.
 
 ```markdown
 # Spec: <name>
-From: intent.md (<author>). Status: ready for product owner review.
+From: intent.md (<author>).
 Skills applied: none.
 
 ## Requirements

@@ -523,7 +523,7 @@ if command -v node > /dev/null 2>&1; then
   printf 'name: artifact-status\n' > "$CLI_TMP/.github/workflows/artifact-status.yml"
   node "$CLI_TS" doctor --dir "$CLI_TMP" --json | jq -e '[.checks[] | select(.name == "retired status workflows") | .ok] == [false]' > /dev/null || fail "friday-sdlc.ts doctor passed a repository that keeps artifact-status.yml"
   cli_retired_out=$(node "$CLI_TS" accept spec "PM Bob" --no-push --dir "$CLI_TMP" 2>&1 || true)
-  printf '%s' "$cli_retired_out" | grep -F "Delete .github/workflows/artifact-status.yml in a pull request." > /dev/null || fail "friday-sdlc.ts accept spec does not name the retired artifact-status.yml"
+  printf '%s' "$cli_retired_out" | grep -F ".github/workflows/artifact-status.yml is retired. A repository admin removes its required check" > /dev/null || fail "friday-sdlc.ts accept spec does not name the retired artifact-status.yml"
   rm "$CLI_TMP/.github/workflows/artifact-status.yml"
   mkdir -p "$CLI_TMP/intent/pay"
   printf '# Intent: pay\nAuthor: Ada. Status: draft.\n\n## Problem\nX.\n' > "$CLI_TMP/intent/pay/intent.md"

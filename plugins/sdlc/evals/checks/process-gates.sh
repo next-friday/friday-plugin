@@ -111,7 +111,7 @@ send_bash "bash \"$HOOKS/process/verify.sh\"" || fail "The Bash hooks block veri
 
 pg_repo sup
 U="$PG/sup"
-printf '// eslint-disable-next-line\nconst old = 1\n' > "$U/legacy.ts"
+printf "it.skip('old', () => {})\nconst old = 1\n" > "$U/legacy.test.ts"
 pg_commit "$U"
 git -C "$U" update-ref refs/remotes/origin/main HEAD
 pg_write() {
@@ -119,26 +119,24 @@ pg_write() {
 }
 pg_new() { pg_write Write "$(jq -nc --arg p "$U/$1" --arg c "$2" '{file_path:$p,content:$c}')"; }
 
-pg_expect 2 "A new eslint-disable passed" pg_new a.ts '// eslint-disable-next-line'
-pg_expect 2 "A new @ts-ignore passed" pg_new a.tsx '  // @ts-ignore'
+pg_expect 0 "A new eslint-disable was blocked" pg_new a.ts '// eslint-disable-next-line'
+pg_expect 0 "A new code comment was blocked" pg_new a.ts 'const a = 1 // set a'
 pg_expect 2 "A new skipped test passed" pg_new a.test.ts "it.skip('x', () => {})"
 pg_expect 2 "A new focused test passed" pg_new tests/a.ts "describe.only('x', () => {})"
-pg_expect 2 "A new noqa passed" pg_new a.py 'import os  # noqa'
+pg_expect 2 "A new skipped Python test passed" pg_new test_a.py '@pytest.mark.skip'
 pg_expect 2 "A new skipped Go test passed" pg_new a_test.go 't.Skip("later")'
-pg_expect 2 "A new shellcheck disable passed" pg_new a.sh '# shellcheck disable=SC2086'
-pg_expect 2 "An edit that adds a suppression passed" pg_write Edit "$(jq -nc --arg p "$U/legacy.ts" '{file_path:$p,old_string:"const old = 1",new_string:"// @ts-nocheck\nconst old = 1"}')"
-pg_expect 0 "An edit that keeps an old suppression was blocked" pg_write Edit "$(jq -nc --arg p "$U/legacy.ts" '{file_path:$p,old_string:"// eslint-disable-next-line\nconst old = 1",new_string:"// eslint-disable-next-line\nconst old = 2"}')"
-pg_expect 0 "A rewrite that keeps an old suppression was blocked" pg_new legacy.ts "$(printf '// eslint-disable-next-line\nconst old = 3')"
-pg_expect 0 "A document that names eslint-disable was blocked" pg_new notes.md '// eslint-disable'
-pg_expect 0 "A string that names eslint-disable was blocked" pg_new a.ts "const name = 'eslint-disable'"
-pg_expect 0 "A generated file was blocked" pg_new src/routeTree.gen.ts '// eslint-disable'
+pg_expect 2 "An edit that adds a skipped test passed" pg_write Edit "$(jq -nc --arg p "$U/legacy.test.ts" '{file_path:$p,old_string:"const old = 1",new_string:"it.skip(\"new\", () => {})\nconst old = 1"}')"
+pg_expect 0 "An edit that keeps an old skipped test was blocked" pg_write Edit "$(jq -nc --arg p "$U/legacy.test.ts" '{file_path:$p,old_string:"const old = 1",new_string:"const old = 2"}')"
+pg_expect 0 "A rewrite that keeps an old skipped test was blocked" pg_new legacy.test.ts "$(printf "it.skip('old', () => {})\nconst old = 3")"
+pg_expect 0 "A document that names it.skip was blocked" pg_new notes.md "it.skip('x')"
+pg_expect 0 "A generated test file was blocked" pg_new src/routeTree.gen.test.ts "it.skip('x', () => {})"
 pg_expect 0 "A method named skip was blocked" pg_new a.ts 'query.skip(10)'
 
 pg_expect 0 "A clean push was blocked" pg_bash "$U" 'git push origin feature'
-printf '// eslint-disable\nconst a = 1\n' > "$U/a.ts"
+printf "it.skip('a', () => {})\n" > "$U/a.test.ts"
 pg_commit "$U" "fix(eval): hide"
-pg_expect 2 "A push that sends a suppression written outside the editor passed" pg_bash "$U" 'git push origin feature'
-pg_expect 2 "An MCP pull request that sends a suppression passed" pg_mcp "$U" mcp__github__create_pull_request '{"owner":"acme","repo":"sup","body":"x"}'
+pg_expect 2 "A push that sends a skipped test written outside the editor passed" pg_bash "$U" 'git push origin feature'
+pg_expect 2 "An MCP pull request that sends a skipped test passed" pg_mcp "$U" mcp__github__create_pull_request '{"owner":"acme","repo":"sup","body":"x"}'
 
 for engine in sh ts; do
   [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
@@ -219,17 +217,17 @@ git init -q --bare -b main "$PG/pushed.git" && git init -q -b main "$PG/pushed"
 git -C "$PG/pushed" remote add origin "$PG/pushed.git"
 git -C "$PG/pushed" commit -q --allow-empty -m 'chore(x): init' && git -C "$PG/pushed" push -q origin main
 git -C "$PG/pushed" switch -qc topic
-printf '// eslint-disable-next-line\nexport const c = 3\n' > "$PG/pushed/c.js"
+printf "it.skip('c', () => {})\n" > "$PG/pushed/c.test.js"
 git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): c'
 pg_push() { jq -nc --arg d "$PG/pushed" '{cwd:$d,tool_name:"Bash",tool_input:{command:"git push -u origin topic"}}' | bash "$HOOKS/process/gate.sh" > "$PG/out" 2> "$PG/err"; }
-pg_expect 2 "a new suppression was pushed" pg_push
+pg_expect 2 "a new skipped test was pushed" pg_push
 git -C "$PG/pushed" push -q origin topic
 git -C "$PG/pushed" commit -q --allow-empty -m 'chore(x): more'
-pg_expect 0 "a suppression the person pushed still blocks" pg_push
+pg_expect 0 "a skipped test the person pushed still blocks" pg_push
 
-printf '// eslint-disable-next-line\nexport const d = 4\n' > "$PG/pushed/d.js"
+printf "it.skip('d', () => {})\n" > "$PG/pushed/d.test.js"
 git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): d'
-pg_expect 2 "a second suppression after a pushed one passed" pg_push
+pg_expect 2 "a second skipped test after a pushed one passed" pg_push
 git -C "$PG/pushed" update-ref refs/remotes/origin/topic HEAD
 git -C "$PG/pushed" update-ref refs/remotes/origin/main HEAD
 
@@ -237,7 +235,7 @@ git clone -q "$PG/pushed.git" "$PG/other"
 git -C "$PG/other" commit -q --allow-empty -m 'chore(x): moved'
 git -C "$PG/other" push -q origin main
 git -C "$PG/pushed" switch -qc topic2 main
-printf '// eslint-disable-next-line\nexport const e = 5\n' > "$PG/pushed/e.js"
+printf "it.skip('e', () => {})\n" > "$PG/pushed/e.test.js"
 git -C "$PG/pushed" add -A && git -C "$PG/pushed" commit -qm 'feat(src): e'
 git -C "$PG/pushed" update-ref refs/remotes/origin/main HEAD
 
@@ -289,9 +287,6 @@ git -C "$ST" add -A && git -C "$ST" commit -qm 'docs(plan): add plan'
 pg_stop() {
   jq -nc --arg d "${3:-$ST}" --arg m "$1" --argjson a "${2:-false}" '{cwd:$d,last_assistant_message:$m,stop_hook_active:$a}' | sh "$HOOKS/process/stop.sh" > "$PG/out" 2> "$PG/err"
 }
-echo b > "$ST/src/a"
-pg_expect 0 "the stop gate blocked dirty files before the plan is accepted" pg_stop 'Done.'
-git -C "$ST" checkout -q src/a
 printf '# Plan\n\nAccepted by: p on 2026-01-01 10:00.\n' > "$ST/intent/topic/plan.md"
 git -C "$ST" add -A && git -C "$ST" commit -qm 'docs(plan): accept plan'
 pg_expect 0 "the stop gate blocked a finished turn" pg_stop 'Done.'

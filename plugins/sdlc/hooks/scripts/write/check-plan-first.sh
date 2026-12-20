@@ -13,30 +13,12 @@ rel=$(repo_relative "$path") || exit 0
 lrel=$(printf '%s' "$rel" | tr 'A-Z' 'a-z')
 case "$lrel" in
   .github/workflows/artifact-status.yml|.github/workflows/auto-accept-status.yml)
-    read_write_block "Version 1.0.16 retired $rel, because it fails the intent and spec pull requests whose merge accepts them." "Delete the file with \`git rm $rel\` and commit it. That commit needs no intent." "Stop editing the file. Delete it instead."
+    read_write_block "Version 1.0.16 retired $rel, because it fails the intent and spec pull requests whose merge accepts them." "A repository admin first removes its required check from the branch ruleset. Then delete the file with \`git rm $rel\` and commit it. That commit needs no intent." "Stop editing the file. Delete it instead."
     ;;
   intent/*/evidence/*) ;;
   intent/*/*/*)
     flat_slug=$(printf '%s' "$rel" | sed -E 's#^intent/##; s#/[^/]+$##; s#/#-#g' | tr 'A-Z_' 'a-z-')
     read_write_block "Files under intent/ must live in one flat folder intent/<slug>/, not nested under $rel." "Write under \`intent/$flat_slug/\`. A branch such as feat/x maps to the folder intent/feat-x/." "Stop now. Show this message to the engineer."
-    ;;
-esac
-case "$lbase" in
-  intent.md|spec.md|plan.md)
-    case "$lrel" in
-      intent/*/intent.md|intent/*/spec.md|intent/*/plan.md)
-        read_write_load
-        trap 'rm -f "${accepted:-}" "$text_file" "$fixed_file" "$plain_a" "$plain_b"' EXIT
-        acc_list=$(tr -d '\r' < "$text_file" | grep -Eai "$acceptance_line_re" || true)
-        if [ -n "$acc_list" ]; then
-          acc_old=$(mktemp)
-          [ -f "$path" ] && tr -d '\r' < "$path" > "$acc_old"
-          acc_added=$(printf '%s\n' "$acc_list" | grep -vxFf "$acc_old" || true)
-          rm -f "$acc_old"
-          [ -z "$acc_added" ] || read_write_block "The edit adds an acceptance line to $lbase. A person writes that line, not an agent." "Remove the acceptance line from this edit. Ask the person to write it and commit it outside this command." "Stop now. Tell the person that the acceptance line is theirs to write."
-        fi
-        ;;
-    esac
     ;;
 esac
 if ! change_context "$dir"; then
@@ -67,4 +49,4 @@ if accepted_plan; then
   fi
   exit 0
 fi
-read_write_block "$change has no accepted plan, so code waits for the plan. $change/plan.md has no committed Accepted by line." "Run /sdlc:plan. The engineer accepts the plan, and the engineer commits the Accepted by line." "Stop now. Tell the person that the change waits for an accepted plan."
+read_write_block "$change/plan.md is not committed, so code waits for the plan." "Run /sdlc:plan. After the engineer approves the plan in plan mode, commit $change/plan.md on its own, then write the code."

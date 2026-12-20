@@ -12,12 +12,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A new test file follows the same plan rule as any other path: the agent lists it under Files that change in the same commit, with no new acceptance.
 - The project guide requires Build, Test, Lint, and Check. Run, Deploy dev, and Rollback are optional, and the repair hook no longer inserts them.
 - The default pull request body has five headings: Summary, Proof, Risks, Review, and Next. A repository template still wins.
-- `/sdlc:help` repeats the `Fix:` line of a pasted block and names `accept plan` for a plan acceptance.
-- `SessionStart` names a retired `artifact-status.yml` or `auto-accept-status.yml` in every session, with `git rm` and the ruleset check to remove.
+- `/sdlc:help` repeats the `Fix:` line of a pasted block.
+- `SessionStart` names a retired `artifact-status.yml` or `auto-accept-status.yml` in every session. A repository admin removes its required check from the ruleset first, then a pull request deletes it with `git rm`.
 - `doctor` fails while the retired `artifact-status.yml` or `auto-accept-status.yml` exists, and `accept intent` or `accept spec` names the file to delete. The write hook blocks an edit to either file and names `git rm`, and a branch with no intent commits the deletion.
 - The Check, template, format, and suppression push gates block with a `Fix:` line instead of asking, because the playbook keeps an approval ask for Stage 5: Deploy.
 - The pull request step adds a label from the title type, such as `bug` for `fix` and `enhancement` for `feat`, when the repository has that label.
 - A plan needs an intent only when one exists, as the playbook's plan stage says. `/sdlc:plan` starts a CI, dependency, config, or tooling change with no intent, and `/sdlc:intent` names `/sdlc:plan` for that change. A block on a branch with no plan names `/sdlc:plan`, and names `/sdlc:intent` only for a new product capability.
+- The engineer accepts a plan by approving it in plan mode, as the playbook's build stage says. The commit of `plan.md` opens code, in both engines. The hooks no longer need an `Accepted by:` line and no longer block one. `friday-sdlc accept plan` still writes that line for installs whose hooks are older.
+- `spec.md` has no status line. The merge of its pull request accepts it, and an old `Status:` line still passes.
+- The hook freezes a committed test only during a fix: on an incident branch, or after a `test(...)` commit adds the failing test. A test the plan does not list is no longer frozen on other changes.
+- The suppression gate blocks only a skipped, focused, or disabled test, as the playbook says to never skip a failing test. It no longer blocks code comments, lint suppressions, or type suppressions.
 - Without Perl 5.14 or newer, every hook allows the call, and `SessionStart` names the missing tool. Without `jq`, the write hook checks only secrets and the format gate skips its check.
 
 ## [1.0.16] - 2026-12-19
