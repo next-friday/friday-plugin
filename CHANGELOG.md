@@ -9,7 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - The `verifier` subagent inherits the session tools, so it reaches a browser MCP tool such as Playwright MCP or Chrome DevTools MCP and saves UI screenshots. It still has no `Write`, `Edit`, `MultiEdit`, or `NotebookEdit`, and the repair hook adds no `tools` line.
-- `/sdlc:build` takes the UI screenshot with a browser tool that the session has before it compares the screenshot with the mock.
+- `/sdlc:build` tests a user interface change as a tester does, with a browser tool that the session has. It clicks through the changed flow, checks each state and the error state, fixes each bug it finds, and tests again, up to three rounds. When a mock exists, it compares each screenshot with the mock.
+- The verifier clicks each changed control, enters a wrong input, and reads each message on the screen.
 
 ## [1.0.17] - 2026-12-20
 

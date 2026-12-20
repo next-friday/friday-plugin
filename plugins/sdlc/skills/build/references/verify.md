@@ -26,7 +26,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    1. Read plan.md, and spec.md or intent.md. Read the diff with git diff origin/<base>...HEAD.
    2. List each place where the diff breaks the plan or the spec, each changed behavior that no test covers, and each changed path that Files that change does not list.
    3. Start the app with the run command under Commands in CLAUDE.md or AGENTS.md.
-   4. Exercise the changed behavior from start to finish as a user does. Then exercise the two nearest neighboring flows.
+   4. Exercise the changed behavior from start to finish as a tester does. Click each changed control, enter a wrong input, and read each message on the screen. Then exercise the two nearest neighboring flows.
    5. Save evidence in intent/<slug>/evidence/.
       For a change that a person sees on a screen, save one PNG screenshot of each changed screen state, named NN-<what>.png.
       Use Playwright with its screenshot command, or an already configured Playwright/Chrome DevTools MCP browser tool when available.

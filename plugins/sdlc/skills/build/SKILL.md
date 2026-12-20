@@ -47,8 +47,12 @@ The pull request carries that same output.
    When the change creates new behavior:
      Do not ask the engineer for a bug, a reproduction, or a root cause.
      Write the test that proves the new behavior.
-   When the change has a user interface, take a screenshot with a browser tool that the session has, and compare it with the mock.
-   Adjust and compare again, up to three rounds.
+   When the change has a user interface, test it as a tester does, with a browser tool that the session has.
+     Open each changed screen, and click through the changed flow from start to finish.
+     Check each state that `spec.md` or the mock shows, and the error state.
+     Take a screenshot of each state. When a mock exists, compare the screenshot with it.
+     Fix each bug you find, such as a broken click, a wrong state, clipped text, a layout overflow, or a console error. Then test again.
+     Stop after three rounds.
    Commit the diff and its tests on the branch `<slug>` with the header `feat(<scope>): <subject>` for a new behavior, or `fix(<scope>): <subject>` for a bug fix.
    The scope is lower case and names the area changed.
    Push the branch.
@@ -56,7 +60,7 @@ The pull request carries that same output.
    - Each changed path is listed.
    - A bug's test is committed before its fix.
    - The diff is committed and pushed.
-   - The interface matches the mock, or three rounds are spent.
+   - The interface test finds no open bug, or three rounds are spent.
 3. Run the command under Proof in `plan.md`.
    Show the pass output in the chat.
    Confirm the command exits 0, and that the output shows the result on the `Pass shows:` line when Proof has one.
