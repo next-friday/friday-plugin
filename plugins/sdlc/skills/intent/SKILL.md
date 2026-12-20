@@ -14,7 +14,7 @@ The file needs two facts. Ask only for a fact that the originator has not given,
 - What does the originator want, and what is missing today?
 - What does better look like?
 
-Write who is affected and what limits apply when the originator gives them. Do not ask for them.
+These two facts are the only questions. When the originator also names who is affected or what limits apply, write that too.
 
 These questions ask for the outcome the originator wants.
 A new capability is not a bug. Name it as the capability to add, such as `Add a LINE sales channel for B2B customers`, not as a failure, such as `B2B customers cannot buy through LINE`.
