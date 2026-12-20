@@ -48,7 +48,7 @@ The pull request carries that same output.
      Do not ask the engineer for a bug, a reproduction, or a root cause.
      Write the test that proves the new behavior.
    When the change has a user interface, test it as a tester does, with a browser tool that the session has.
-     Open each changed screen, and click through the changed flow from start to finish.
+     Open each changed screen, and click, type, and wait for each result through the changed flow from start to finish, the way a person does. A screenshot of a page that only loads is not a test.
      Check each state that `spec.md` or the mock shows, and the error state.
      Take a screenshot of each state. When a mock exists, compare the screenshot with it.
      Fix each bug you find, such as a broken click, a wrong state, clipped text, a layout overflow, or a console error. Then test again.
