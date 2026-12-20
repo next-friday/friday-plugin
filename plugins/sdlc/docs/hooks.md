@@ -211,7 +211,7 @@ The hooks stop a mistake by an agent that follows the workflow.
 The hooks do not stop an agent that works to get past them.
 Branch protection, code owner review, and the production environment on GitHub stop that agent.
 The Claude Code docs say the same: a rule that matches command text is not a security boundary.
-The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings.json`, `.claude/settings.local.json`, `.git/hooks`, `.git/config`, `.git/sdlc-grant.json`, `.git/sdlc-verified`, and `.husky` blocks a Bash write to those paths in any form. [examples/settings/repo-settings.json](../examples/settings/repo-settings.json) holds that list. The sandbox limits Bash commands only, so the write hooks still guard the file tools.
+The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings.json`, `.claude/settings.local.json`, `.git/hooks`, `.git/config`, `.git/sdlc-grant.json`, `.git/sdlc-verified`, and `.husky` blocks a Bash write to those paths in any form. [examples/settings/repo-settings.json](../examples/settings/repo-settings.json) holds that list. Its `sandbox.network.allowedDomains` lists `github.com` and `api.github.com`, so `git push` and `gh` run inside the sandbox and Claude Code does not ask to run them outside it. The sandbox limits Bash commands only, so the write hooks still guard the file tools.
 
 ### Commands and writes
 
