@@ -13,6 +13,7 @@ if [ "${SDLC_HOOK_ENGINE:-}" = ts ]; then
   echo "SDLC_HOOK_ENGINE=ts requires node (>= 22.18) on PATH." >&2
   exit 2
 fi
+command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || exit 0
 . "$db_dir/lib/shell-command.sh"
 
 input=$(cat)

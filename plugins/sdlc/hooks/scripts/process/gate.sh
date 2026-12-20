@@ -1,5 +1,6 @@
 #!/bin/bash
 root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || exit 0
 input=$(cat)
 case "$(printf '%s' "$input" | tr -d '"'\''\\' | tr 'A-Z' 'a-z')" in
   *push* | *gh* | *git* | *mcp__*) ;;
@@ -78,7 +79,7 @@ gate_format() {
       incidents/*.md) gf_check=check-incident.sh ;;
       *) continue ;;
     esac
-    command -v jq > /dev/null 2>&1 || block "$2" "jq is not installed, so the hook cannot check $gf_file." "Install jq, then run it again."
+    command -v jq > /dev/null 2>&1 || continue
     gf_why=$(git -C "$1" show "HEAD:$gf_file" | jq -Rs --arg p "$1/$gf_file" '{tool_input:{file_path:$p,content:.}}' | RW_FORMAT_ONLY=1 sh "$root/write/$gf_check" 2>&1 > /dev/null) ||
       block "$2" "The committed $gf_file breaks its format. $(printf '%s\n' "$gf_why" | sed -n 's/^Problem: //p')" "$(printf '%s\n' "$gf_why" | sed -n 's/^Fix: //p') Then commit the file." "$(printf '%s\n' "$gf_why" | sed -n 's/^Retry: //p')"
   done < <(git -C "$1" -c core.quotePath=false diff --name-only --diff-filter=AMR "$gb_base...HEAD" 2> /dev/null)

@@ -27,7 +27,7 @@ command -v jq > /dev/null 2>&1 || ss_missing="${ss_missing:+$ss_missing, }jq"
 command -v perl > /dev/null 2>&1 || ss_missing="${ss_missing:+$ss_missing, }perl"
 command -v bash > /dev/null 2>&1 || ss_missing="${ss_missing:+$ss_missing, }bash"
 if [ -n "$ss_missing" ]; then
-  ss_add "SDLC prerequisite missing on PATH: $ss_missing (install and restart Claude Code, or set SDLC_HOOK_ENGINE=ts with Node >= 22.18)"
+  ss_add "SDLC prerequisite missing on PATH: $ss_missing (the hooks skip the checks that need it and allow the call; install it and restart Claude Code)"
 fi
 
 ss_top=$(git -C "$ss_cwd" rev-parse --show-toplevel 2> /dev/null || true)
@@ -73,7 +73,7 @@ if [ "$ss_is_sdlc" = yes ]; then
   elif [ -f "$ss_top/incidents/$ss_branch.md" ]; then
     ss_add "SDLC branch $ss_branch: incidents/$ss_branch.md uncommitted on disk; commit before editing code"
   else
-    ss_add "SDLC repo on branch $ss_branch: run /sdlc:intent <idea> to start a change or /sdlc:help for status"
+    ss_add "SDLC repo on branch $ss_branch: run /sdlc:plan to start a change, /sdlc:intent <idea> for a new product capability, or /sdlc:help for status"
   fi
 
   [ -z "$(check_command "$ss_top")" ] || ss_add "SDLC push: commit first, then run bash \"$ss_dir/process/verify.sh\" && git push"

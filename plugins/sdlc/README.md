@@ -99,7 +99,7 @@ The agent asks in the originator's language and writes `intent.md`, `spec.md`, `
 The agent commits each file, and each decision, on that branch.
 Each commit header names its type and scope, for example `docs(intent): add pay intent`.
 On macOS, Linux, and WSL, the POSIX commit hook requires `perl`.
-The hook blocks a header that breaks the convention, and it blocks every commit when `perl` is missing.
+The hook blocks a header that breaks the convention, and it allows every commit without a check when `perl` is missing.
 When `SDLC_HOOK_ENGINE=ts` is set, the TypeScript hook engine (`dispatch/hook-engine.ts`) runs the write, command, and MCP gates without `jq`.
 The gate (`process/gate.sh`), the `Stop` hook (`process/stop.sh`), and the suppression gate (`process/suppression.pl`) have no TypeScript port, so they always run under `bash` and `perl`.
 Every engine needs `bash` and `perl`, and native Windows needs Git Bash or WSL for them.

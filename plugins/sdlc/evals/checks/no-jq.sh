@@ -132,3 +132,15 @@ noperl_hook() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$2" "$3" | 
 expect 2 "A configured alias got a push to main through without perl" noperl_hook block-main-push.sh 'git pp' "$NPA"
 expect 2 "A configured shell alias got a push to main through without perl" noperl_hook block-main-push.sh 'git sp' "$NPA"
 expect 2 "A plain git status was allowed without perl" noperl_hook block-main-push.sh 'git status' "$NPA"
+noperl_dispatch() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$2" "$3" | env PATH="$NOPERL" bash "$HOOKS/$1"; }
+expect 0 "The command dispatcher blocked a call without perl instead of allowing it" noperl_dispatch dispatch/bash.sh 'git pp' "$NPA"
+expect 0 "The gate blocked a call without perl instead of allowing it" noperl_dispatch process/gate.sh 'git push origin main' "$NPA"
+expect 0 "The MCP dispatcher blocked a call without perl instead of allowing it" noperl_dispatch dispatch/mcp.sh 'x' "$NPA"
+noperl_wdispatch() { printf '{"tool_input":{"file_path":"%s","content":"x"}}' "$1" | env PATH="$NOPERL" sh "$HOOKS/dispatch/write.sh"; }
+expect 0 "The write dispatcher blocked a write without perl instead of allowing it" noperl_wdispatch "$NJG/src/app.ts"
+nojq_wdispatch() { printf '{"tool_input":{"file_path":"%s","content":"%s"}}' "$1" "$2" | env PATH="$NOJQ_GIT" sh "$HOOKS/dispatch/write.sh"; }
+expect 0 "The write dispatcher blocked a write without jq in a guarded repo instead of allowing it" nojq_wdispatch "$NJG/src/app.ts" x
+expect 2 "The write dispatcher let a credential through without jq" nojq_wdispatch "$NJG/src/k.ts" "key = $AWS_KEY"
+mkdir -p "$NPA/intent"
+printf '{"cwd":"%s"}' "$NPA" | env PATH="$NOPERL" sh "$HOOKS/dispatch/session-start.sh" > "$TMP/out" 2> "$TMP/err" || fail "SessionStart failed without perl"
+grep -F "SDLC prerequisite missing on PATH: perl" "$TMP/out" > /dev/null || fail "SessionStart did not name the missing perl"

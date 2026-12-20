@@ -13,6 +13,7 @@ if [ "${SDLC_HOOK_ENGINE:-}" = ts ]; then
   echo "SDLC_HOOK_ENGINE=ts requires node (>= 22.18) on PATH." >&2
   exit 2
 fi
+command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || exit 0
 . "$dw_dir/lib/read-write.sh"
 
 dw_in=$(mktemp)
@@ -24,22 +25,8 @@ if [ ! -s "$dw_in" ]; then
 fi
 
 if ! command -v jq > /dev/null 2>&1; then
-  if [ "${SDLC_HOOK_SCOPE:-repo}" = repo ]; then
-    dw_file=$(perl -MJSON::PP -0777 -ne 'my $d = eval { decode_json($_) } or exit; my $t = $d->{tool_input} // {}; print $t->{file_path} // $t->{notebook_path} // ""' "$dw_in" 2> /dev/null | tr '\\' '/')
-    dw_probe=$(dirname "${dw_file:-.}")
-    while [ -n "$dw_probe" ] && [ ! -d "$dw_probe" ]; do dw_probe=$(dirname "$dw_probe"); done
-    dw_top=$(git -C "${dw_probe:-.}" rev-parse --show-toplevel 2> /dev/null) || dw_top=
-    if [ -z "$dw_top" ] || { [ ! -f "$dw_top/sdlc.yml" ] && [ ! -d "$dw_top/intent" ] && [ ! -d "$dw_top/incidents" ] && [ ! -f "$dw_top/.claude/protected-paths" ]; }; then
-      for dw_chk in check-secrets.sh check-protected.sh; do
-        sh "$dw_dir/write/$dw_chk" < "$dw_in" || exit $?
-      done
-      exit 0
-    fi
-  fi
-  for dw_chk in check-secrets.sh check-protected.sh check-plan-first.sh check-test-edit.sh check-intent.sh check-spec.sh check-plan.sh check-project-guide.sh check-skill.sh check-verifier.sh check-review.sh check-agent-evals.sh check-bands.sh check-incident.sh; do
-    sh "$dw_dir/write/$dw_chk" < "$dw_in" || exit $?
-  done
-  exit 0
+  sh "$dw_dir/write/check-secrets.sh" < "$dw_in"
+  exit $?
 fi
 
 rw_meta=$(jq -r '
