@@ -135,7 +135,7 @@ What happens next:
 1. The agent checks that `plan.md` is accepted and no open document pull request blocks `pay-status`.
 2. The agent edits only the files listed under `## Files that change` in `plan.md`.
 3. The agent runs the `Command:` under `## Proof` and verifies the `Pass shows:` output.
-4. A fresh-context verifier subagent checks the diff and saves evidence under `intent/pay-status/evidence/`, using screenshots and video for screen changes or `run.txt` for backend and CLI changes.
+4. A fresh-context verifier subagent checks the diff and saves evidence under `intent/pay-status/evidence/`, using screenshots for screen changes or `run.txt` for backend and CLI changes.
 5. The agent pushes the branch, opens a new code pull request with proof output and verifier evidence, watches CI checks, and replies to review comments.
 6. The agent prints the pull request URL and stops so the code owner approves and merges it on GitHub.
 

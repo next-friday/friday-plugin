@@ -36,7 +36,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: node bin/friday-sdlc.ts verify-bump --base "origin/${BASE_REF}"
+        run: node scripts/version.ts verify-bump --base "origin/${BASE_REF}"
       - name: Install jq and perl
         run: sudo apt-get update && sudo apt-get install -y jq perl
       - name: Install Claude Code

@@ -75,8 +75,7 @@ When no file exists, use these steps. When the originator corrects a draft, use 
    The commit records the author and the time.
    Push the branch and open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Put the pull request URL in the chat, and say that the product owner reviews it there.
-   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
-   Done when the originator confirms that meaning, the file is committed, the pull request is open, and the pull request is green.
+   Done when the originator confirms that meaning, the file is committed, and the pull request is open.
 3. Stop while the pull request is open.
    Tell the originator that the product owner accepts the intent by merging the pull request, or rejects it by closing the pull request.
    Done when the pull request is open and the originator has that message.
