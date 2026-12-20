@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.20] - 2026-12-20
+
+### Changed
+
+- `examples/rules/platform-and-library-first.md` checks seven options in order. It skips a need that no requirement asks for, reuses code in the repository, and uses the standard library, the platform, and an installed dependency before a new library or custom code. It bans an interface with one implementation, a factory for one product, and a setting for a value that never changes. It fixes a bug in the shared function. `/sdlc:install` replaces an older copy of the rule in a repository that picked it.
+
 ## [1.0.19] - 2026-12-20
 
 ### Fixed
