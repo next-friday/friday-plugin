@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The project guide requires Build, Test, Lint, and Check. Run, Deploy dev, and Rollback are optional, and the repair hook no longer inserts them.
 - The default pull request body has five headings: Summary, Proof, Risks, Review, and Next. A repository template still wins.
 - `/sdlc:help` repeats the `Fix:` line of a pasted block and names `accept plan` for a plan acceptance.
+- `doctor` fails while the retired `artifact-status.yml` or `auto-accept-status.yml` exists, and `accept intent` or `accept spec` names the file to delete. The write hook blocks an edit to either file and names `git rm`, and a branch with no intent commits the deletion.
+- A plan needs an intent only when one exists, as the playbook's plan stage says. `/sdlc:plan` starts a CI, dependency, config, or tooling change with no intent, and `/sdlc:intent` names `/sdlc:plan` for that change. A block on a branch with no plan names `/sdlc:plan`, and names `/sdlc:intent` only for a new product capability.
+- Without Perl 5.14 or newer, every hook allows the call, and `SessionStart` names the missing tool. Without `jq`, the write hook checks only secrets and the format gate skips its check.
 
 ## [1.0.16] - 2026-12-19
 

@@ -64,7 +64,7 @@ Hooks protect the workflow and print `Problem:`, `Fix:`, and `Retry:`. Never dis
 
 | Block message you see | Why it happened | Exact fix |
 | --- | --- | --- |
-| `has no intent/<branch> folder` | You edited or committed code on a branch whose name has no `intent/<branch>/` folder, such as `feat/foo`. | Switch to `main` and run `/sdlc:intent` so it creates the flat `<slug>` branch, or switch to the existing `<slug>` branch with `git switch <slug>`. |
+| `has no intent/<branch>/plan.md` | You edited or committed code on a branch with no `intent/<branch>/plan.md`. | Run `/sdlc:plan` on the branch. Run `/sdlc:intent` first only for a new product capability. |
 | `Files under intent/<slug>/ live on the branch` or `HEAD is detached` | Your git branch name does not match `<slug>`. | Run `git switch <slug>`, or `git switch -c <slug>` if the branch does not exist. |
 | `has no accepted plan`, `has no committed Accepted by line`, or `is not accepted` | The previous artifact is not accepted in local `HEAD` yet, often because you edited in GitHub web UI without `git pull` or forgot to commit `Accepted by:`. | For an intent or spec, the product owner merges its pull request, and the agent runs `git fetch origin`. For a plan, the engineer runs `npx github:next-friday/friday-plugin accept plan`. |
 | `These paths are not under Files that change` | The agent tried to commit a non-test file not listed in `plan.md`. | Confirm in chat that the file belongs in scope, then ask the agent to add the path under `## Files that change` in `plan.md` and stage `plan.md` in the same commit. |

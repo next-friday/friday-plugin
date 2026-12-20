@@ -8,10 +8,10 @@ Those two dispatchers route each tool event through all eighteen checks with no 
 `dispatch/mcp.sh` matches `mcp__.*` and runs the production gate on those tool calls.
 When `SDLC_HOOK_ENGINE=ts` is set, those dispatchers delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts` (requiring Node.js >= 22.18, with no `jq` required).
 The TypeScript engine checks fewer file formats than the shell engine. It does not check the `Skills applied:` line, and it checks fewer `bands.yaml` keys, such as `sigma` and `window`. The shell engine is the default and the reference for those format checks.
-The gate (`process/gate.sh`), the suppression gate (`process/suppression.pl`), and the `Stop` hook still run under `bash` and `perl`, so every engine needs them.
+The gate (`process/gate.sh`), the suppression gate (`process/suppression.pl`), and the `Stop` hook still run under `bash` and `perl` under every engine.
+When Perl 5.14 or newer is missing, each hook allows the call without a check, and the `SessionStart` hook names the missing tool.
 On native Windows without Git Bash, Claude Code runs hooks in PowerShell.
-The `sh`, `bash`, and `perl` commands in `hooks.json` cannot start there, so the hooks with `onFailure: block` block every `Bash`, `mcp__.*`, and file-write call until Git Bash and `perl` are on `PATH`.
-The suppression gate (`process/suppression.pl`) cannot start there either, so it blocks every `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` call until `perl` is on `PATH`.
+The `sh`, `bash`, and `perl` commands in `hooks.json` cannot start there, so the hooks with `onFailure: block` block every `Bash`, `mcp__.*`, and file-write call until Git Bash is on `PATH`.
 The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`, and secret scanning and `.git`/`.claude` write guards stay active everywhere.
 Set `SDLC_HOOK_SCOPE=all` to run the workflow hooks in every repository.
 The fourth `PreToolUse` entry (`process/gate.sh`) matches `Bash|mcp__.*` and runs the template gate. On a send it also runs the chained-send check, the suppression gate on the sent diff, the format gate, and the Check gate, and each of them asks the person instead of blocking.
@@ -89,7 +89,7 @@ Four more write hooks run on every write.
     After `plan.md` is accepted, editing a code file not listed under `## Files that change` emits a non-blocking `additionalContext` scope-drift notice immediately on `Write` or `Edit`, before commit time.
     A placeholder such as `<name>`, `TBD`, or `none` is not a name, also when a date follows it.
     The hook does this even when the folder has only `intent.md`.
-  - On a branch with no `intent/<slug>/` folder, in a repo with `intent/` or `incidents/` folders, the hook blocks a write outside `intent/`, `incidents/`, and loop-command config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/rules/sdlc/*`, `.claude/skills/*`, `.claude/agents/*`, `evals/*`, and `.github/workflows/agent-evals.yml`). On the branch `sdlc-install`, the hook also lets through `.github/CODEOWNERS` and `.github/PULL_REQUEST_TEMPLATE.md`.
+  - On a branch with no `intent/<slug>/` folder, in a repo with `intent/` or `incidents/` folders, the hook blocks a write outside `intent/`, `incidents/`, and loop-command config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/rules/sdlc/*`, `.claude/skills/*`, `.claude/agents/*`, `evals/*`, and `.github/workflows/agent-evals.yml`). It blocks an edit to the retired `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml` on every branch and names `git rm` for the file. On the branch `sdlc-install`, the hook also lets through `.github/CODEOWNERS` and `.github/PULL_REQUEST_TEMPLATE.md`.
     An incident fix has a committed `incidents/<slug>.md` in `HEAD`, and it passes.
 - The intent, spec, and plan hooks block a write to `intent/<slug>/` files when the current branch is not named `<slug>`.
 - The test hook reads a file as a test when its name matches a test pattern, such as `*.test.*`, `*_test.*`, `test_*.py`, `*Test.java`, or `*IT.java`. Both engines read the patterns from `hooks/config/test-patterns.txt`.
@@ -151,7 +151,7 @@ Four hooks run before a shell command.
 - The commit hook blocks a commit that adds an acceptance line to `intent.md`, `spec.md`, or `plan.md`.
   It also blocks these commits:
   - A commit that changes or removes a filled `- Check:` line in `CLAUDE.md` or `AGENTS.md`. The person who owns the repository makes that commit.
-  - In a repo with `intent/` or `incidents/` folders, a commit outside `intent/`, `incidents/`, and loop-config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/skills/`, `.claude/agents/`, `.claude/rules/sdlc/`, `.github/workflows/agent-evals.yml`, `evals/`) on a branch with no `intent/<slug>/` folder and no committed `incidents/<slug>.md`. On the branch `sdlc-install`, a commit of `.github/CODEOWNERS` or `.github/PULL_REQUEST_TEMPLATE.md` passes.
+  - In a repo with `intent/` or `incidents/` folders, a commit outside `intent/`, `incidents/`, and loop-config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/skills/`, `.claude/agents/`, `.claude/rules/sdlc/`, `.github/workflows/agent-evals.yml`, `evals/`, and the retired `artifact-status.yml` and `auto-accept-status.yml` workflows) on a branch with no `intent/<slug>/` folder and no committed `incidents/<slug>.md`. On the branch `sdlc-install`, a commit of `.github/CODEOWNERS` or `.github/PULL_REQUEST_TEMPLATE.md` passes.
   - A commit of any path outside that folder's markdown, on a branch with an `intent/<slug>/` folder and no accepted `plan.md`.
   - A commit with a path outside Files that change, on a branch with an accepted `plan.md`.
     The commit passes when the staged `plan.md` lists that path.
@@ -272,14 +272,11 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 - A password value that holds only letters passes the secrets hook.
 - A password, secret, API key, or token value passes the secrets hook unless it is a quoted literal, such as `password = "hunter2abc9"`, or a whole unquoted `.env` or YAML value, such as `DB_PASSWORD=hunter2abc9`.
 - A Stripe test key, `sk_test_...`, passes the secrets hook.
-- Without `perl`, the secrets hook cannot check any write, so it blocks every write, also a write that holds no credential.
+- Without Perl 5.14 or newer, every hook allows the call without a check.
 - Claude Code before 2.1.295 lets the action through when a hook times out or crashes, because it ignores `onFailure: block`.
   The plugin sets a 15-second timeout on each of the five `PreToolUse` entries, so a normal check finishes first.
-- Without Perl 5.14 or newer, the commit, push, production, and runbook command hooks fail closed and block every command.
 - Without `jq`, the commit hook still checks every commit.
-- Without `jq`, the protected-path, plan-first, and test hooks block every write in a repo that has `intent/`, `incidents/`, or `.claude/protected-paths`.
-  They read the folder from `cwd`, and they follow a file symlink up to ten links.
-  In any other repo, they block each write to a file the plugin gates and allow every other write.
+- Without `jq`, the write dispatcher runs only the secrets hook, so it allows every write that holds no credential.
   [install.md](install.md) lists each one.
 
 ### Files and tests
@@ -345,7 +342,7 @@ It runs the write checks on each `intent.md`, `spec.md`, `plan.md`, and incident
 It reads the committed file, so it also checks a file that a shell command writes.
 It checks the format only. The write hook keeps the branch and acceptance checks.
 It blocks and does not apply the repairs of the write hook.
-It needs `jq`.
+Without `jq`, it skips the format check.
 
 ## The stop gate
 

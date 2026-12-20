@@ -12,6 +12,9 @@ fi
 rel=$(repo_relative "$path") || exit 0
 lrel=$(printf '%s' "$rel" | tr 'A-Z' 'a-z')
 case "$lrel" in
+  .github/workflows/artifact-status.yml|.github/workflows/auto-accept-status.yml)
+    read_write_block "Version 1.0.16 retired $rel, because it fails the intent and spec pull requests whose merge accepts them." "Delete the file with \`git rm $rel\` and commit it. That commit needs no intent." "Stop editing the file. Delete it instead."
+    ;;
   intent/*/evidence/*) ;;
   intent/*/*/*)
     flat_slug=$(printf '%s' "$rel" | sed -E 's#^intent/##; s#/[^/]+$##; s#/#-#g' | tr 'A-Z_' 'a-z-')
@@ -43,7 +46,7 @@ if ! change_context "$dir"; then
     if [ -n "${branch:-}" ] && [ -f "$top/incidents/$branch.md" ]; then
       read_write_block "incidents/$branch.md exists on disk but is not committed in HEAD yet, so code waits for the incident commit." "Commit incidents/$branch.md first with \`git add incidents/$branch.md && git commit -m \"docs(incident): add lessons\"\`." "Stop now. Tell the engineer to commit the incident file."
     fi
-    read_write_block "The branch $branch has no intent/$branch folder, so code waits for an intent." "Run /sdlc:intent on the branch. An incident fix has incidents/$branch.md instead." "Stop. Give the person the one command /sdlc:intent, which asks them the intent questions."
+    read_write_block "The branch $branch has no intent/$branch/plan.md, so code waits for an accepted plan." "Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability."
   fi
   exit 0
 fi

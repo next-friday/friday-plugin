@@ -257,6 +257,8 @@ function isPlaceholderName(name: string): boolean {
   return (exact !== '' && new RegExp(exact, 'i').test(text)) || (accepted !== '' && new RegExp(`^(${accepted})$`, 'i').test(text));
 }
 
+const RETIRED_WORKFLOWS = ['.github/workflows/artifact-status.yml', '.github/workflows/auto-accept-status.yml'];
+
 function cmdDoctor(argv: string[]): number {
   const { flags } = parseArgs(argv);
   const targetDir = path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd());
@@ -285,7 +287,8 @@ function cmdDoctor(argv: string[]): number {
     { name: 'REVIEW.md', ok: exists('REVIEW.md'), required: false, detail: 'review rubric' },
     { name: 'bands.yaml', ok: exists('bands.yaml'), required: false, detail: 'control bands and approved runbooks' },
     { name: '.claude/protected-paths', ok: exists('.claude/protected-paths'), required: false, detail: 'protected and ticketed globs' },
-    { name: '.github/CODEOWNERS', ok: exists('.github/CODEOWNERS') || exists('CODEOWNERS'), required: false, detail: 'code owner review routing' }
+    { name: '.github/CODEOWNERS', ok: exists('.github/CODEOWNERS') || exists('CODEOWNERS'), required: false, detail: 'code owner review routing' },
+    { name: 'retired status workflows', ok: !RETIRED_WORKFLOWS.some(exists), required: true, detail: RETIRED_WORKFLOWS.some(exists) ? `delete ${RETIRED_WORKFLOWS.filter(exists).join(' and ')}; version 1.0.16 removed them, because they fail the intent and spec pull requests whose merge accepts them` : 'none' }
   ];
   const warnings = checks.filter((c) => !c.ok && !c.required);
   const passed = checks.filter((c) => c.ok).length;
@@ -330,6 +333,10 @@ function cmdAccept(argv: string[]): number {
   const second = (pos[1] || '').trim();
   if (kind === 'intent' || kind === 'spec') {
     process.stderr.write(`The product owner accepts ${kind}.md by merging its pull request, so accept takes only plan.\n`);
+    const acTop = runCmd('git', ['rev-parse', '--show-toplevel'], path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd()));
+    for (const wf of RETIRED_WORKFLOWS) {
+      if (acTop.ok && fs.existsSync(path.join(acTop.stdout, wf))) process.stderr.write(`Delete ${wf} in a pull request. Version 1.0.16 removed it, because it fails the pull request whose merge accepts ${kind}.md.\n`);
+    }
     return 1;
   }
   if (kind !== 'plan') {

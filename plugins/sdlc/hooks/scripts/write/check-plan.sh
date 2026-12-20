@@ -43,7 +43,6 @@ else
       break
     fi
   done
-  [ "$parent_found" = yes ] || read_write_block "No accepted intent.md or spec.md exists next to plan.md, so the hook cannot check the source of this change." "Run /sdlc:intent or /sdlc:spec first. The product owner accepts that file before this command writes plan.md."
 fi
 read_write_load
 fixed_file=$(mktemp)

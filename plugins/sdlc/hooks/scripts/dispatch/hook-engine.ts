@@ -767,6 +767,10 @@ export function runWrite(raw: string): number {
       return blockWrite(canon, 'HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted.', 'Run `git switch -c <slug>` with a flat name, or switch to the branch of the change, then write the file.');
     }
 
+    if (/^\.github\/workflows\/(artifact-status|auto-accept-status)\.yml$/i.test(rel)) {
+      return blockWrite(canon, `Version 1.0.16 retired ${rel}, because it fails the intent and spec pull requests whose merge accepts them.`, `Delete the file with \`git rm ${rel}\` and commit it. That commit needs no intent.`, 'Stop editing the file. Delete it instead.');
+    }
+
     if (/^intent\/[^/]+\/[^/]+\/.+$/i.test(rel) && !/^intent\/[^/]+\/evidence\//i.test(rel)) {
       return blockWrite(canon, `Files under intent/ must live in one flat folder intent/<slug>/, not nested under ${rel}.`, 'Write under one flat folder intent/<slug>/. A branch such as feat/x maps to the folder intent/feat-x/.', 'Stop now. Show this message to the engineer.');
     }
@@ -799,7 +803,7 @@ export function runWrite(raw: string): number {
           if (branch && fs.existsSync(path.join(top, `incidents/${branch}.md`))) {
             return blockWrite(canon, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so code waits for the incident commit.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`, 'Stop now. Tell the engineer to commit the incident file.');
           }
-          return blockWrite(canon, `The branch ${branch} has no intent/${branch} folder, so code waits for an intent.`, 'Run /sdlc:intent on the branch. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the one command /sdlc:intent, which asks them the intent questions.');
+          return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
         }
       }
     } else {
@@ -884,10 +888,7 @@ export function runWrite(raw: string): number {
         else if (pIntent.ok) gateSib = { name: `intent/${parentSlug}/intent.md`, rel: `intent/${parentSlug}/intent.md`, cmd: '/sdlc:intent', sib: { exists: true, committed: true, text: pIntent.out } };
       }
     }
-    if (!gateSib.sib.exists) {
-      return blockWrite(canon, 'Neither spec.md nor intent.md exists next to this plan.', 'Run /sdlc:intent (and /sdlc:spec when needed) first, and wait for acceptance before writing plan.md.');
-    }
-    const planGate = top && rel ? mergedGate(top, gateSib.rel, gateSib.name, gateSib.cmd) : null;
+    const planGate = gateSib.sib.exists && top && rel ? mergedGate(top, gateSib.rel, gateSib.name, gateSib.cmd) : null;
     if (planGate) return blockWrite(canon, planGate[0], planGate[1]);
     const missing = ['Files that change', 'Order of work', 'Proof', 'Risks'].filter((h) => isSectionMissing(sectionContent(applied.text, h)));
     if (missing.length) {
@@ -2140,13 +2141,13 @@ function runBashChecks(raw: string): number {
             }
           }
         } else if (hasIntent || hasInc) {
-          const allowedNonChange = /^(intent\/|incidents\/|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/agent-evals\.yml$)/i;
+          const allowedNonChange = /^(intent\/|incidents\/|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/(agent-evals|artifact-status|auto-accept-status)\.yml$)/i;
           const outside = files.filter((f) => !allowedNonChange.test(f) && !(branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(f)));
           if (outside.length) {
             if (branch && fs.existsSync(path.join(segTop, `incidents/${branch}.md`))) {
               return blockBash(cmd, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so these paths wait: ${outside.join(', ')}.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`);
             }
-            return blockBash(cmd, `The branch ${branch} has no intent/${branch} folder, so these paths wait for an intent: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:intent on the branch. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the one command /sdlc:intent, which asks them the intent questions.');
+            return blockBash(cmd, `The branch ${branch} has no intent/${branch}/plan.md, so these paths wait for an accepted plan: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
           }
         }
       }
@@ -2270,7 +2271,7 @@ export function runSessionStart(raw: string): number {
   }
   const notes: string[] = [];
   const missing = ['perl', 'bash', 'jq'].filter((bin) => spawnSync(bin, ['--version'], { stdio: 'ignore', windowsHide: true }).error);
-  if (missing.length) notes.push(`SDLC prerequisite missing on PATH: ${missing.join(', ')} (the gate, the suppression gate, and the Stop hook need them)`);
+  if (missing.length) notes.push(`SDLC prerequisite missing on PATH: ${missing.join(', ')} (the gate, the suppression gate, and the Stop hook skip their checks and allow the call; install it and restart Claude Code)`);
   const top = gitTop(cwd);
   if (top && isSdlcRepo(top)) {
     const branch = runGit(top, ['symbolic-ref', '--short', 'HEAD']).out.replace(/\//g, '-');
@@ -2293,7 +2294,7 @@ export function runSessionStart(raw: string): number {
     } else if (fs.existsSync(path.join(top, 'incidents', `${branch}.md`))) {
       notes.push(`SDLC branch ${branch}: incidents/${branch}.md uncommitted on disk; commit before editing code`);
     } else {
-      notes.push(`SDLC repo on branch ${branch}: run /sdlc:intent <idea> to start a change or /sdlc:help for status`);
+      notes.push(`SDLC repo on branch ${branch}: run /sdlc:plan to start a change, /sdlc:intent <idea> for a new product capability, or /sdlc:help for status`);
     }
     const hasCheck = (text: string) => {
       const fence = { mark: '' };

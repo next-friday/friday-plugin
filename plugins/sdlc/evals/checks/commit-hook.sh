@@ -382,3 +382,30 @@ git -C "$TOCTOU" checkout -q -- intent/pay/plan.md
 expect 2 "A staged acceptance line reverted in the working tree bypassed check-plan-sync" run_bash_hook check-plan-sync.sh 'git commit -m "docs(plan): accept"' "$TOCTOU"
 git -C "$TOCTOU" reset -q --hard
 expect_ask "git commit --amend on an sdlc branch bypassed check-plan-sync" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$TOCTOU"
+
+RW="$TMP/retired-wf"
+mkdir -p "$RW/intent/other" "$RW/.github/workflows"
+git -C "$RW" init -q
+git -C "$RW" symbolic-ref HEAD refs/heads/drop-status
+printf 'x\n' > "$RW/intent/other/intent.md"
+printf 'name: artifact-status\n' > "$RW/.github/workflows/artifact-status.yml"
+printf 'name: ci\n' > "$RW/.github/workflows/ci.yml"
+git -C "$RW" add -A && git -C "$RW" commit -q -m base
+for engine in sh ts; do
+  rw_write() { printf '{"tool_input":{"file_path":"%s","content":"x"},"cwd":"%s"}' "$RW/.github/workflows/artifact-status.yml" "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) sh "$HOOKS/dispatch/write.sh"; }
+  expect 2 "The $engine engine let an edit to the retired artifact-status.yml through" rw_write
+  grep -F "git rm .github/workflows/artifact-status.yml" "$TMP/err" > /dev/null || fail "The $engine engine does not name git rm for the retired artifact-status.yml"
+done
+git -C "$RW" rm -q .github/workflows/artifact-status.yml
+for engine in sh ts; do
+  rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) bash "$HOOKS/dispatch/bash.sh"; }
+  expect 0 "The $engine engine blocked the removal of the retired artifact-status.yml on a branch with no intent" rw_run 'git commit -m \"ci(workflows): remove artifact status\"'
+done
+git -C "$RW" reset -q --hard
+printf 'name: ci2\n' > "$RW/.github/workflows/ci.yml"
+git -C "$RW" add -A
+for engine in sh ts; do
+  rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) bash "$HOOKS/dispatch/bash.sh"; }
+  expect 2 "The $engine engine let another workflow change through on a branch with no intent" rw_run 'git commit -m \"ci(workflows): change ci\"'
+done
+git -C "$RW" reset -q --hard

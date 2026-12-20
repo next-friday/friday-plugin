@@ -263,3 +263,10 @@ set -e
 [ ! -s "$TMP/out" ] || fail "A valid incident file was rewritten"
 expect 2 "An incident file with no incident ID was not blocked" send "$HOOKS/write/check-incident.sh" "$ART/incidents/inc-43.md" "$(printf '# Lessons: untitled\n\n## What happened\n\nNothing.\n')"
 grep -F "has no incident ID" "$TMP/err" > /dev/null || fail "Incident ID message missing"
+
+NOI="$TMP/no-intent"
+mkdir -p "$NOI/intent/node-22-ci"
+git -C "$NOI" init -q -b node-22-ci && git -C "$NOI" commit -q --allow-empty -m init
+expect 0 "A plan with no intent.md or spec.md was blocked, but the playbook needs an intent only when one exists" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$GOOD_PLAN"
+noi_ts() { printf '%s' "$GOOD_PLAN" | jq -Rs --arg p "$NOI/intent/node-22-ci/plan.md" '{tool_input:{file_path:$p, content:.}}' | SDLC_HOOK_ENGINE=ts sh "$HOOKS/dispatch/write.sh"; }
+expect 0 "The ts engine blocked a plan with no intent.md or spec.md" noi_ts
