@@ -374,8 +374,8 @@ printf 'deploy:\n  prod: {method: manual}\n' > "$V/sdlc.yml"
 git -C "$V" add sdlc.yml
 expect 2 "A commit removed a flow-map prod command" hd_cmd 'git commit -m "chore(sdlc): drop prod"' "$V" "$HOOKS/dispatch/bash.sh"
 git -C "$V" checkout -q HEAD -- sdlc.yml
-hd_write "$V/docs/incidents/overview.md" "$(printf '# Overview\n\ntext\n')" "$V" 2>&1 | grep -q "no incident ID" && fail "A docs/incidents page was gated as an incident"
-hd_write "$V/incidents/x.md" "$(printf '# Overview\n\ntext\n')" "$V" 2>&1 | grep -q "no incident ID" || fail "A root incident file with no ID was not gated"
+hd_write "$V/docs/incidents/overview.md" "$(printf '# Overview\n\ntext\n')" "$V" 2>&1 | grep -q "has no name in its first line" && fail "A docs/incidents page was gated as an incident"
+hd_write "$V/incidents/x.md" "$(printf '# Overview\n\ntext\n')" "$V" 2>&1 | grep -q "has no name in its first line" || fail "A root incident file with no Lessons line was not gated"
 printf '## Summary\nx\n\n## Files\n- a\n' > "$V/a good.md"
 echo bad > "$V/a_bad.md"
 expect 2 "A body file named in an echo replaced the real body file" hd_cmd "echo '--body-file \"a good.md\"' && gh pr edit 1 --body-file a_bad.md" "$V" "$HOOKS/process/gate.sh"

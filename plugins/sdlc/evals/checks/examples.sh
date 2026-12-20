@@ -219,12 +219,12 @@ grep -F "uncommitted bands.yaml" "$TMP/err" > /dev/null || fail "check-runbook d
 
 expect 0 "check-incident rejected summary after ID" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-1.md" "# Lessons: INC-1042 payment timeout"
 expect 0 "check-incident rejected #1042 ID" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-2.md" "# Lessons: #1042"
-expect 2 "check-incident accepted title without numeric ID" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-3.md" "# Lessons: payment timeout"
+expect 0 "check-incident blocked an incident name without a record ID" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-3.md" "# Lessons: payment timeout"
+expect 2 "check-incident accepted a placeholder first line" send "$HOOKS/write/check-incident.sh" "$PK_DIR/incidents/inc-3.md" "# Lessons: <record ID>"
 
 git -C "$PK_DIR" switch -q -c hotfix-99
 printf '# Lessons: INC-99\n' > "$PK_DIR/incidents/hotfix-99.md"
-expect 2 "Uncommitted incidents/hotfix-99.md unlocked code edit" send "$HOOKS/write/check-plan-first.sh" "$PK_DIR/src/app.js" "x"
-grep -F "exists on disk but is not committed in HEAD" "$TMP/err" > /dev/null || fail "check-plan-first did not hint to commit incidents/hotfix-99.md"
+expect 0 "An uncommitted incidents/hotfix-99.md blocked the fix" send "$HOOKS/write/check-plan-first.sh" "$PK_DIR/src/app.js" "x"
 
 MD_BLOCK="$TMP/maintain-block"
 mkdir -p "$MD_BLOCK/bin"

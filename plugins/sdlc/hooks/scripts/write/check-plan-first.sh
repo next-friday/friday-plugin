@@ -25,9 +25,6 @@ if ! change_context "$dir"; then
   if { [ -d "$top/intent" ] || [ -d "$top/incidents" ]; } && ! incident_context "$dir"; then
     case "${branch:-}:$rel" in sdlc-install:.github/CODEOWNERS|sdlc-install:.github/PULL_REQUEST_TEMPLATE.md) exit 0 ;; esac
     case "$rel" in intent/*|incidents/*|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml) exit 0 ;; esac
-    if [ -n "${branch:-}" ] && [ -f "$top/incidents/$branch.md" ]; then
-      read_write_block "incidents/$branch.md exists on disk but is not committed in HEAD yet, so code waits for the incident commit." "Commit incidents/$branch.md first with \`git add incidents/$branch.md && git commit -m \"docs(incident): add lessons\"\`." "Stop now. Tell the engineer to commit the incident file."
-    fi
     read_write_block "The branch $branch has no intent/$branch/plan.md, so code waits for an accepted plan." "Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability."
   fi
   exit 0

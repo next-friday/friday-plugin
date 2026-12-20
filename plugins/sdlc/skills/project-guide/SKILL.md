@@ -21,7 +21,7 @@ Keep the headings below in this order.
 
 The file is `CLAUDE.md` or `AGENTS.md` at the repo root.
 Keep it under a page.
-Build, Test, Lint, and Check each name an example of healthy output.
+Build, Test, and Lint each name an example of healthy output. Check is optional.
 Run, Deploy dev, and Rollback are optional. Write them only when the repository has them.
 The hook rewrites the file to the headings below, in English.
 
@@ -33,7 +33,7 @@ The hook rewrites the file to the headings below, in English.
 - Build: <command> (healthy output: <example>)
 - Test: <command> (healthy output: <example>)
 - Lint: <command> (healthy output: <example>)
-- Check: <one command that runs Build, Test, and Lint, and exits non-zero when any of them fails> (healthy output: <example>)
+- Check: <one command that runs Build, Test, and Lint, and exits non-zero when any of them fails> (optional)
 - Run: <command that starts the app> (optional)
 - Deploy dev: <command that deploys to development> (optional)
 - Rollback: <one rehearsed command that rolls back production> (optional)
@@ -46,7 +46,7 @@ The hook rewrites the file to the headings below, in English.
 
 ## Verifying your work
 
-Run Check before reporting any task complete, and paste the output.
+Run the tests before reporting any task complete, and paste the output.
 If a test fails, fix the code, not the test.
 Never skip or delete a failing test.
 ```
@@ -62,10 +62,10 @@ When the same mistake happens a second time, add one line under Things Claude ge
    In Claude Code, when you create `CLAUDE.md`, you may run `/init` and cut the result to the headings above.
    When you create `AGENTS.md`, write the file from the headings above.
    Cut the file to what a new joiner needs on day one.
-   Run only Build, Test, Lint, and Check.
-   Copy one line of the healthy output of Build, Test, Lint, and Check.
+   Run only Build, Test, Lint, and Check when it exists.
+   Copy one line of the healthy output of Build, Test, and Lint.
    Write Run, Deploy dev, and Rollback only when the repository already has those commands.
-   Done when the single root file matches the headings above, the repo commands, and the healthy output of Build, Test, Lint, and Check.
+   Done when the single root file matches the headings above, the repo commands, and the healthy output of Build, Test, and Lint.
 2. On the default branch, create a branch first, for example `git switch -c project-guide`.
    Commit the change on that branch with the header `docs(guide): <subject>`, push it, and open it as a pull request. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Done when the pull request is open.

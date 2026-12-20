@@ -137,7 +137,7 @@ expect 0 "A branch with no change folder was blocked from writing REVIEW.md" sen
 expect 0 "A branch with no change folder was blocked from writing a policy skill" send "$HOOKS/write/check-plan-first.sh" "$A11/.claude/skills/sec/SKILL.md" 'x'
 mkdir -p "$A11/incidents"
 printf '# Lessons: INC-99\n' > "$A11/incidents/feat.md"
-expect 2 "An uncommitted incidents/<branch>.md bypassed the plan gate" send "$HOOKS/write/check-plan-first.sh" "$A11/src/app.ts" 'x'
+expect 0 "An uncommitted incidents/<branch>.md blocked the fix" send "$HOOKS/write/check-plan-first.sh" "$A11/src/app.ts" 'x'
 rm -rf "$A11/incidents"
 git -C "$A11" switch -q pay
 expect 0 "bands.yaml on a change branch before accepted plan was blocked" send "$HOOKS/write/check-plan-first.sh" "$A11/bands.yaml" 'metric: m'

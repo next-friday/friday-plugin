@@ -100,7 +100,7 @@ Switch back to Claude Code on branch `pay-status`, and type:
 
 What happens next:
 
-- The agent reads `intent/pay-status/intent.md` and drafts `intent/pay-status/spec.md` with numbered requirements (`R1`, `R2`), design, a constraint table, and areas of concern.
+- The agent reads `intent/pay-status/intent.md` and drafts `intent/pay-status/spec.md` with requirements, design, and areas of concern.
 - If the repository has no policy skills yet, the agent writes `Skills applied: none.` and names `/sdlc:policy` in the pull request.
 - The agent commits `intent/pay-status/spec.md` and opens a pull request for review.
 

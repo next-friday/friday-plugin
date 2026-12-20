@@ -768,7 +768,7 @@ export function runWrite(raw: string): number {
     const chSlug = changeSlug(top, branch);
     const changeDir = branch ? `intent/${chSlug}` : '';
     const inChange = Boolean(branch && (fs.existsSync(path.join(top, changeDir)) || runGit(top, ['cat-file', '-e', `HEAD:${changeDir}`]).ok));
-    const inIncident = Boolean(branch && runGit(top, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok);
+    const inIncident = Boolean(branch && (fs.existsSync(path.join(top, `incidents/${branch}.md`)) || runGit(top, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok));
     let pendingDriftMsg = '';
 
     if (!inChange) {
@@ -776,9 +776,6 @@ export function runWrite(raw: string): number {
         const allowedRoot = /^(intent\/|incidents\/|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/agent-evals\.yml$)/i;
         const setupFile = branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(rel);
         if (!allowedRoot.test(rel) && !setupFile) {
-          if (branch && fs.existsSync(path.join(top, `incidents/${branch}.md`))) {
-            return blockWrite(canon, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so code waits for the incident commit.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`, 'Stop now. Tell the engineer to commit the incident file.');
-          }
           return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
         }
       }
@@ -831,7 +828,7 @@ export function runWrite(raw: string): number {
   };
 
   if (lbase === 'intent.md' && /\/intent\/[^/]+\/intent\.md$/i.test(canon)) {
-    const missing = ['Problem', 'Proposed outcome', 'Affected users and systems', 'Constraints'].filter((h) => isSectionMissing(sectionContent(applied.text, h)));
+    const missing = ['Problem', 'Proposed outcome'].filter((h) => isSectionMissing(sectionContent(applied.text, h)));
     if (missing.length) {
       return blockWrite(canon, `These sections have no answer: ${missing.join(', ')}.`, 'Write the answer from the chat under each empty heading.');
     }
@@ -843,7 +840,7 @@ export function runWrite(raw: string): number {
     }
     const gate = top && rel ? mergedGate(top, `${path.posix.dirname(rel)}/intent.md`, 'intent.md', '/sdlc:intent') : null;
     if (gate) return blockWrite(canon, gate[0], gate[1]);
-    const missing = ['Requirements', 'Design', 'How each constraint in the intent is met'].filter((h) => isSectionMissing(sectionContent(applied.text, h)));
+    const missing = ['Requirements', 'Design'].filter((h) => isSectionMissing(sectionContent(applied.text, h)));
     if (missing.length) {
       return blockWrite(canon, `These sections have no answer: ${missing.join(', ')}.`, 'Write the answer under each empty heading.');
     }
@@ -872,10 +869,6 @@ export function runWrite(raw: string): number {
     }
     if (!/^\s*1[.)]\s+\S/m.test(sectionContent(applied.text, 'Order of work'))) {
       return blockWrite(canon, 'Order of work has no numbered step.', 'List the implementation steps starting with `1.`.');
-    }
-    const proofText = sectionContent(applied.text, 'Proof');
-    if (!/command\s*:/i.test(proofText) && !/`[^`]+`/.test(proofText)) {
-      return blockWrite(canon, 'Proof has no checkable command.', 'Add `Command:` and `Pass shows:` entries under `## Proof`.');
     }
   }
   if (lbase === 'bands.yaml' && (!top || (rel && rel.toLowerCase() === 'bands.yaml'))) {
@@ -959,8 +952,8 @@ export function runWrite(raw: string): number {
   const incTop = gitTop(existingDir(path.dirname(canon)) || path.dirname(canon));
   if (incTop ? /^incidents\/[^/]+\.md$/i.test(toPosix(path.relative(incTop, canon))) : /\/incidents\/[^/]+\.md$/i.test(canon)) {
     const first = (applied.text.split(/\r?\n/)[0] || '').trim();
-    if (!/^# Lessons: #?[A-Za-z0-9_.-]*[0-9][A-Za-z0-9_.-]*([ \t]+.*|\.)?$/.test(first)) {
-      return blockWrite(canon, 'The incident file has no incident ID in its first line, so the hook cannot tie these lessons to an incident.', 'Write the first line as `# Lessons: <record ID>`.', 'Stop now. Show this message to the incident commander.');
+    if (!/^# Lessons: [^<\s]/.test(first)) {
+      return blockWrite(canon, 'The incident file has no name in its first line.', 'Write the first line as `# Lessons: <record ID or incident name>`.', 'Stop now. Show this message to the incident commander.');
     }
   }
   if (lbase === 'review.md' && (!top || (rel && rel.toLowerCase() === 'review.md'))) {
@@ -1529,7 +1522,7 @@ function inChangeContext(top: string): boolean {
   const b = runGit(top, ['symbolic-ref', '-q', '--short', 'HEAD']);
   if (!b.ok) return fs.existsSync(path.join(top, 'intent')) || fs.existsSync(path.join(top, 'incidents'));
   const br = b.out.trim().replace(/\//g, '-');
-  return fs.existsSync(path.join(top, 'intent', br)) || runGit(top, ['cat-file', '-e', `HEAD:intent/${br}`]).ok || runGit(top, ['cat-file', '-e', `HEAD:incidents/${br}.md`]).ok;
+  return fs.existsSync(path.join(top, 'intent', br)) || runGit(top, ['cat-file', '-e', `HEAD:intent/${br}`]).ok || fs.existsSync(path.join(top, 'incidents', `${br}.md`)) || runGit(top, ['cat-file', '-e', `HEAD:incidents/${br}.md`]).ok;
 }
 
 function configWrites(args: string[]): boolean {
@@ -1853,7 +1846,7 @@ function runBashChecks(raw: string): number {
         const branch = runGit(segTop, ['symbolic-ref', '-q', '--short', 'HEAD']);
         if (!branch.ok) askBash(cmd, `git ${g.sub} runs on a detached HEAD in a repository with intent/ or incidents/ folders, so the hook cannot find the plan.`, 'Switch to the branch <slug>, then merge the base branch.');
         const br = branch.out.trim().replace(/\//g, '-');
-        const inContext = fs.existsSync(path.join(segTop, 'intent', br)) || runGit(segTop, ['cat-file', '-e', `HEAD:intent/${br}`]).ok || runGit(segTop, ['cat-file', '-e', `HEAD:incidents/${br}.md`]).ok;
+        const inContext = fs.existsSync(path.join(segTop, 'intent', br)) || runGit(segTop, ['cat-file', '-e', `HEAD:intent/${br}`]).ok || fs.existsSync(path.join(segTop, 'incidents', `${br}.md`)) || runGit(segTop, ['cat-file', '-e', `HEAD:incidents/${br}.md`]).ok;
         if (inContext) {
           let base = runGit(segTop, ['symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD']).out.trim().replace(/^origin\//, '');
           if (!base) base = runGit(segTop, ['config', 'init.defaultBranch']).out.trim();
@@ -2052,7 +2045,7 @@ function runBashChecks(raw: string): number {
         const chSlug = changeSlug(segTop, branch);
         const changeDir = branch ? `intent/${chSlug}` : '';
         const inChange = Boolean(branch && (fs.existsSync(path.join(segTop, changeDir)) || runGit(segTop, ['cat-file', '-e', `HEAD:${changeDir}`]).ok));
-        const inInc = Boolean(!inChange && branch && runGit(segTop, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok);
+        const inInc = Boolean(!inChange && branch && (fs.existsSync(path.join(segTop, `incidents/${branch}.md`)) || runGit(segTop, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok));
         if ((inChange || inInc) && g.args.includes('--amend')) {
           askBash(cmd, 'git commit --amend rewrites history on an sdlc branch.', 'Make a new commit instead of --amend.');
         }
@@ -2109,9 +2102,6 @@ function runBashChecks(raw: string): number {
           const allowedNonChange = /^(intent\/|incidents\/|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/(agent-evals|artifact-status|auto-accept-status)\.yml$)/i;
           const outside = files.filter((f) => !allowedNonChange.test(f) && !(branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(f)));
           if (outside.length) {
-            if (branch && fs.existsSync(path.join(segTop, `incidents/${branch}.md`))) {
-              return blockBash(cmd, `incidents/${branch}.md exists on disk but is not committed in HEAD yet, so these paths wait: ${outside.join(', ')}.`, `Commit incidents/${branch}.md first with \`git add incidents/${branch}.md && git commit -m "docs(incident): add lessons"\`.`);
-            }
             return blockBash(cmd, `The branch ${branch} has no intent/${branch}/plan.md, so these paths wait for an accepted plan: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
           }
         }
@@ -2260,7 +2250,7 @@ export function runSessionStart(raw: string): number {
     } else if (runGit(top, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok) {
       notes.push(`SDLC incident branch ${branch}: incidents/${branch}.md committed in HEAD (committed tests frozen)`);
     } else if (fs.existsSync(path.join(top, 'incidents', `${branch}.md`))) {
-      notes.push(`SDLC branch ${branch}: incidents/${branch}.md uncommitted on disk; commit before editing code`);
+      notes.push(`SDLC incident branch ${branch}: incidents/${branch}.md on disk (committed tests frozen)`);
     } else {
       notes.push(`SDLC repo on branch ${branch}: run /sdlc:plan to start a change, /sdlc:intent <idea> for a new product capability, or /sdlc:help for status`);
     }

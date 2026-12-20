@@ -7,7 +7,7 @@ When that branch does not exist, create it.
 Write this file on that branch.
 The status line stays `Status: draft.`.
 The product owner accepts the file by merging its pull request, or rejects it by closing the pull request.
-Problem, Proposed outcome, Affected users and systems, and Constraints each need an answer.
+Problem and Proposed outcome each need an answer. The other sections are optional.
 Use these lines in this order.
 
 ```markdown

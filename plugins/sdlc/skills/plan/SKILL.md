@@ -29,7 +29,6 @@ When `spec.md` exists, the hook blocks the write until `spec.md` is on the defau
 When only `intent.md` exists, the hook blocks the write until `intent.md` is on the default branch.
 The product owner accepts each of those files by merging its pull request.
 The hook blocks the write when Files that change, Order of work, Risks, or Proof has no answer.
-The hook blocks the write when Proof has no `Command:` line or no `Pass shows:` line.
 
 The person who runs this command passes the slug as the argument, such as `/sdlc:plan pay-status`.
 When the person passes no argument, the slug is the current git branch name, when that name is a slug.

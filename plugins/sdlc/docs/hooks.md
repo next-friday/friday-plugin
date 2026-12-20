@@ -56,8 +56,8 @@ The repairs work as follows:
 - The skill repair turns a second `# ` title into a `## ` heading, and it keeps blank lines inside a code fence.
 
 The bands hook blocks a `bands.yaml` that names no metric, so the service owner writes that file.
-It also blocks a `bands.yaml` that lacks `baseline`, `rules`, `approved_runbooks`, a tier, the `log` action on `1sigma`, the `diagnose` action and the `tools` key on `2sigma`, or the `propose` action and the `routes` key on `3sigma`.
-It blocks an invalid `window`, `sigma`, or `rules` value, and a `Write`, `Edit`, `MultiEdit`, or `NotebookEdit` entry in `2sigma` `tools` other than `Write(intent/*)` and `Edit(intent/*)`, and a bare `Bash` or `Bash(*)` entry there.
+It also blocks a `bands.yaml` that lacks `baseline`, `rules`, a tier, the `log` action on `1sigma`, the `diagnose` action and the `tools` key on `2sigma`, or the `propose` action and the `routes` key on `3sigma`.
+It blocks an invalid `window` or `sigma` value, and a `Write`, `Edit`, `MultiEdit`, or `NotebookEdit` entry in `2sigma` `tools` other than `Write(intent/*)` and `Edit(intent/*)`, and a bare `Bash` or `Bash(*)` entry there.
 `examples/scripts/maintain-detect.sh` accepts a narrower allow-list, so it refuses some `tools` entries that this hook accepts, such as `Bash(npm test *)`.
 It blocks a write that adds a runbook to `approved_runbooks` that committed `HEAD:bands.yaml` does not list, so an agent cannot approve its own runbook.
 
@@ -86,7 +86,7 @@ Four more write hooks run on every write.
     After `plan.md` is committed, editing a code file not listed under `## Files that change` emits a non-blocking `additionalContext` scope-drift notice immediately on `Write` or `Edit`, before commit time.
     The hook does this even when the folder has only `intent.md`.
   - On a branch with no `intent/<slug>/` folder, in a repo with `intent/` or `incidents/` folders, the hook blocks a write outside `intent/`, `incidents/`, and loop-command config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/rules/sdlc/*`, `.claude/skills/*`, `.claude/agents/*`, `evals/*`, and `.github/workflows/agent-evals.yml`). It blocks an edit to the retired `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml` on every branch and names `git rm` for the file after a repository admin removes its required check from the branch ruleset. On the branch `sdlc-install`, the hook also lets through `.github/CODEOWNERS` and `.github/PULL_REQUEST_TEMPLATE.md`.
-    An incident fix has a committed `incidents/<slug>.md` in `HEAD`, and it passes.
+    An incident fix has `incidents/<slug>.md` on disk or in `HEAD`, and it passes.
 - The intent, spec, and plan hooks block a write to `intent/<slug>/` files when the current branch is not named `<slug>`.
 - The test hook reads a file as a test when its name matches a test pattern, such as `*.test.*`, `*_test.*`, `test_*.py`, `*Test.java`, or `*IT.java`. Both engines read the patterns from `hooks/config/test-patterns.txt`.
   It also reads every file under a root `spec/` or `specs/` folder, every file under `test`, `tests`, `__tests__`, `testdata`, `e2e`, or `cypress`, and Ruby, JavaScript, TypeScript, or Python files under nested `*/spec/` or `*/specs/` folders, in any letter case.
@@ -281,7 +281,7 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 - The plan hook checks that Order of work holds a numbered step.
   It does not check that the steps are right or that they cover the files.
 - The skill hook blocks a skill folder whose name is not lower-case words joined by hyphens.
-- The bands hook checks the keys of `bands.yaml`, including `approved_runbooks`.
+- The bands hook checks the keys of `bands.yaml`. `approved_runbooks` is optional.
   It does not check that the service owner chose the thresholds or listed the right runbooks.
 - The artifact repairs can move a heading before `## Commands`, or a list in another bullet style.
 - The agent-evals hook checks that `.github/workflows/agent-evals.yml` contains the required non-comment markers (`evals/*.json`, `claude -p`, `.prompt`, `CLAUDE.md` or `AGENTS.md`, `.claude/**`, and `schedule:`).
@@ -294,7 +294,7 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 
 - Plan mode records the engineer's approval before the agent commits `plan.md`.
   The hooks check that `plan.md` is committed, not who approved it.
-- An incident fix has a committed `incidents/<slug>.md` in `HEAD` and no `intent/<slug>/` folder, so it passes the plan gate without a plan. An uncommitted `incidents/<slug>.md` does not open the plan gate.
+- An incident fix has `incidents/<slug>.md` on disk or in `HEAD` and no `intent/<slug>/` folder, so it passes the plan gate without a plan.
 - The agent can add a path to Files that change in `plan.md` and commit it with that path, without a new acceptance.
 - A branch `<slug>-<stream>` with no `intent/<slug>-<stream>/` folder uses the change folder `intent/<slug>/` when `intent/<slug>/plan.md` is in `HEAD`, so a stream from `/sdlc:steer` builds from the accepted plan of `<slug>`.
   The code owner sees that change in the pull request.

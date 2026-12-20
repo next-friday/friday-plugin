@@ -42,8 +42,7 @@ Put one fact in each sentence, use the present tense, and name the actor.
    | --- | --- |
    | `jq` or `perl` missing | Engineer installs `jq` (`brew install jq`) or `perl` and restarts Claude Code from that shell. |
    | `HEAD` detached | Ask the person for the slug. The next `/sdlc:` command runs `git switch <slug>`. |
-   | `incidents/<branch>.md` uncommitted on disk, no `intent/<branch>/` | Engineer commits it: `git add incidents/<branch>.md && git commit -m "docs(incident): add lessons" && git push -u origin <branch>`. |
-   | `incidents/<branch>.md` committed in `HEAD`, no `intent/<branch>/` | Incident branch: recommend `/sdlc:authorize` or the incident pull request. Keep off `/sdlc:intent`. |
+   | `incidents/<branch>.md` on disk or in `HEAD`, no `intent/<branch>/` | Incident branch: recommend `/sdlc:authorize` or the incident pull request. Keep off `/sdlc:intent`. |
    | On default branch | Recommend `/sdlc:intent <idea>` (and `/sdlc:install` if `sdlc.yml` is missing during onboarding). |
    | On `<slug>`, neither `intent.md` nor `plan.md` exists (a stream branch `<slug>-<stream>` of an accepted `intent/<slug>/plan.md` skips this) | Recommend `/sdlc:intent`. Warn if branch contains `/` (must be flat lowercase-with-hyphens). |
    | The pull request of `intent.md` or `spec.md` is closed without a merge | Report that the product owner closed it, and recommend `git switch <default-branch>`. |

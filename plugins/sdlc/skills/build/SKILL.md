@@ -59,9 +59,9 @@ The pull request carries that same output.
    - The interface matches the mock, or three rounds are spent.
 3. Run the command under Proof in `plan.md`.
    Show the pass output in the chat.
-   Confirm the command exits 0 and the output shows the result on the `Pass shows:` line.
+   Confirm the command exits 0, and that the output shows the result on the `Pass shows:` line when Proof has one.
    When the command has not run, say that and stop.
-   When the command exits 0 but the output lacks the `Pass shows:` result, stop and ask the engineer.
+   When the command exits 0 but the output lacks that result, stop and ask the engineer.
    Done when the pass output is in the chat, the exit code is 0, and the output shows that result, or you have stopped and asked.
 4. When the diff changes only markdown files, go to step 5.
    Otherwise read `references/verify.md` in this skill folder and follow it.

@@ -19,7 +19,7 @@ Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and foll
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 Keep the headings below in this order.
 The hook rewrites the file to the headings below, in English.
-It blocks the write when `intent.md` is not on the default branch, or when Requirements, Design, or How each constraint in the intent is met has no answer.
+It blocks the write when `intent.md` is not on the default branch, or when Requirements or Design has no answer.
 
 The person who runs this command passes the slug as the argument, such as `/sdlc:spec pay-status`.
 When the person passes no argument, the slug is the current git branch name, when that name is a slug.
@@ -64,10 +64,9 @@ Skills applied: none.
    Done when each matching skill is on `Skills applied`, and each conflict names both skills, an owner, and an open choice.
 3. Write `spec.md` from the template above.
    Under Requirements, state what the change must do.
-   Number each requirement `R1`, `R2`, and so on, so `plan.md` can cite it in Order of work.
    Under Design, state the design.
    Read the existing code the design touches, and name the files and patterns it builds on.
-   Under How each constraint in the intent is met, map each constraint to the requirement or design choice that satisfies it (for example in a `Constraint | Met by` table).
+   When the intent has constraints, under How each constraint in the intent is met, map each constraint to the requirement or design choice that satisfies it (for example in a `Constraint | Met by` table).
    Answer each open question from the intent under Open questions from the intent.
    When you cannot answer one question, copy that question there.
    Say that question is carried forward.

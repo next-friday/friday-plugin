@@ -8,12 +8,12 @@ The file names one metric, a baseline, a window, a sigma value, a rule set, and 
 The baseline is a stable rolling window, so one bad day does not move it.
 The window is the span the metric uses, written as a number followed by `d`, `w`, or `h`.
 The sigma value is the threshold, written as `1`, `2`, or `3`.
-The rule set is `western_electric` or `three_sigma`.
+The rule set is `western_electric` or a similar rule set.
 The Western Electric rules flag a run of points as well as one far point.
 The service owner writes this file.
 The hook blocks the write when the file names no metric, or lacks a key or a tier action.
 The hook blocks a window, sigma, or rules value outside those forms.
-The service owner lists each approved runbook under `approved_runbooks`, so an agent runs only those runbooks.
+The service owner lists each approved runbook under the optional `approved_runbooks`, so an agent runs only those runbooks.
 A production MCP tool whose name holds `rollback` or `runbook` counts as a runbook, so the service owner lists its full tool name, such as `mcp__deploy-prod__rollback`.
 
 ```yaml

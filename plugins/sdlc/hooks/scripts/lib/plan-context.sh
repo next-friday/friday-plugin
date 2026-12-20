@@ -26,7 +26,7 @@ incident_context() {
   branch=$(git -C "$top" symbolic-ref --short HEAD 2> /dev/null) || return 1
   branch=$(printf "%s" "$branch" | tr "/" "-")
   [ -d "$top/intent/$branch" ] && return 1
-  git -C "$top" cat-file -e "HEAD:incidents/$branch.md" 2> /dev/null
+  [ -f "$top/incidents/$branch.md" ] || git -C "$top" cat-file -e "HEAD:incidents/$branch.md" 2> /dev/null
 }
 
 accepted_plan() {

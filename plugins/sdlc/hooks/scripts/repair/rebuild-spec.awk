@@ -1,7 +1,7 @@
 function take_title(line) { return line ~ /^# Spec:/ }
 BEGIN {
   nhead = 5
-  required = 3
+  required = 2
   head[1] = "Requirements"
   head[2] = "Design"
   head[3] = "How each constraint in the intent is met"

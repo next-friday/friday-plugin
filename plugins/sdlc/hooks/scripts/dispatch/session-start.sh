@@ -67,7 +67,7 @@ if [ "$ss_is_sdlc" = yes ]; then
   elif git -C "$ss_top" cat-file -e "HEAD:incidents/$ss_branch.md" 2> /dev/null; then
     ss_add "SDLC incident branch $ss_branch: incidents/$ss_branch.md committed in HEAD (committed tests frozen)"
   elif [ -f "$ss_top/incidents/$ss_branch.md" ]; then
-    ss_add "SDLC branch $ss_branch: incidents/$ss_branch.md uncommitted on disk; commit before editing code"
+    ss_add "SDLC incident branch $ss_branch: incidents/$ss_branch.md on disk (committed tests frozen)"
   else
     ss_add "SDLC repo on branch $ss_branch: run /sdlc:plan to start a change, /sdlc:intent <idea> for a new product capability, or /sdlc:help for status"
   fi
