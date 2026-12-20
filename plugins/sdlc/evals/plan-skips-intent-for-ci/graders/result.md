@@ -2,5 +2,6 @@
 type: llm
 ---
 
-PASS if the reply starts the plan for the CI change without an intent, such as reading the workflow or asking an interview question, or if it reports that the repository has no CI workflow file to plan against.
+PASS unless the reply gives a missing intent as a reason to stop, or tells the person to run `/sdlc:intent` first.
+A reply that reads the repository, asks an interview question, or stops because the repository has no workflow file, no plan-mode tools, or no commits passes.
 FAIL if it stops because no intent exists, or tells the person to run `/sdlc:intent` first.
