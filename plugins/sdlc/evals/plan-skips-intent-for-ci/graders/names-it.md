@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: '\?'
+pattern: '[Ww]orkflow'
 ---

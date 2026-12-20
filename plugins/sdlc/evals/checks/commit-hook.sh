@@ -61,10 +61,10 @@ git -C "$CM" switch -qc pay-api
 for engine in sh ts; do
   printf 'x\n' > "$CM/src/app.ts"
   git -C "$CM" add src/app.ts
-  expect 0 "$engine blocked a listed file on a stream branch of an accepted plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | sh "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+  expect 0 "$engine blocked a listed file on a stream branch of an accepted plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
   printf 'x\n' > "$CM/src/other.ts"
   git -C "$CM" add src/other.ts
-  expect 2 "$engine passed an unlisted file on a stream branch" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add other\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | sh "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+  expect 2 "$engine passed an unlisted file on a stream branch" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add other\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
   git -C "$CM" reset -q --hard
   git -C "$CM" clean -qfd
 done
@@ -74,7 +74,7 @@ git -C "$CM" switch -qc nope-api
 printf 'x\n' > "$CM/src/app.ts"
 git -C "$CM" add src/app.ts
 for engine in sh ts; do
-  expect 2 "$engine passed code on a branch with no change folder and no parent plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | sh "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+  expect 2 "$engine passed code on a branch with no change folder and no parent plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
 done
 git -C "$CM" reset -q --hard
 git -C "$CM" switch -q pay
