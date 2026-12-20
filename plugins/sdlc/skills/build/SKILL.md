@@ -40,6 +40,8 @@ The pull request carries that same output.
    Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.
    Done when the plan is accepted, or you have stopped and named `/sdlc:plan`.
 2. Change the paths under Files that change in `plan.md`.
+   Do every step under Order of work in one run. After each step, commit, push, and start the next step in the same turn.
+   Do not end the turn to report a step or to ask whether to go on. End the turn only at a stop that this file names.
    When the change fixes a bug:
      Write a test that reproduces the bug first.
      Run that test and confirm it fails for the reason the engineer confirms in the chat.
