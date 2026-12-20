@@ -66,7 +66,7 @@ The pull request carries that same output.
 4. When the diff changes only markdown files, go to step 5.
    Otherwise read `references/verify.md` in this skill folder and follow it.
    A verifier in a fresh context reviews the diff, runs the app, and saves screenshots (or `run.txt` for headless backend or CLI changes) as evidence.
-   Open the pull request after the evidence is pushed. A finding still open after two verifier rounds goes under the Review heading.
+   Open the pull request after you push the evidence. A finding still open after two verifier rounds goes under the Review heading.
    Done when that file's last step is done, or you have stopped where it says to stop.
 5. Open a pull request from the branch `<slug>`.
    When the plan title has a record ID, put it in the pull request title.
