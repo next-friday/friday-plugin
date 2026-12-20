@@ -38,7 +38,6 @@ The pull request carries that same output.
    When `git log -1 -- intent/<slug>/plan.md` shows a commit, continue.
    On an uncommitted plan, stop and name `/sdlc:plan`.
    Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.
-   When that commit body says `Higher risk:`, request the `tech_lead` review after you open the pull request with `gh pr edit <pr> --add-reviewer <tech_lead handle without @>`, unless that person opened the pull request.
    Done when the plan is accepted, or you have stopped and named `/sdlc:plan`.
 2. Change the paths under Files that change in `plan.md`.
    When the change fixes a bug:

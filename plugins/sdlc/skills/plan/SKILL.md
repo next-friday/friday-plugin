@@ -81,11 +81,11 @@ When the intent title has a record ID, copy it into the plan title.
    Done when Files that change, Order of work, Risks, and Proof each have an answer, and Proof has both lines.
 5. Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.
    When `tech_lead` and `engineer` in `roles:` name different people, ask the engineer through the question UI whether the organization classes this change as higher risk.
-   For a higher-risk change, the tech lead accepts the plan by approving the pull request that holds `plan.md`. `/sdlc:build` requests that review.
+   For a higher-risk change, the engineer gets the tech lead's agreement to the plan before approving it in plan mode.
    Done when the engineer has answered, or `roles:` names one person.
 6. Commit `plan.md` on the branch `<slug>` with the header `docs(plan): <subject>`, for example `docs(plan): add pay plan`.
    That commit is the acceptance record.
-   Write `Accepted by <engineer> in plan mode.` in the commit body, and `Higher risk: <tech lead> reviews.` for a higher-risk change.
+   Write `Accepted by <engineer> in plan mode.` in the commit body, or `Accepted by <engineer> and <tech lead> in plan mode.` for a higher-risk change.
    Done when the file is committed.
 7. Stop.
    Name `/sdlc:build` as the next command.

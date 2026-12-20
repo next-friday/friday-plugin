@@ -88,8 +88,7 @@ Skills applied: none.
 5. Stop.
    The product owner accepts `spec.md` by merging the pull request, or rejects it by closing the pull request without a merge.
    The branch rule of the default branch decides who approves before the merge.
-   A finding on security, privacy, auth, billing, data, or migration goes to the `tech_lead` in `roles:` of `sdlc.yml`, as `${CLAUDE_PLUGIN_ROOT}/references/roles.md` says, who decides it.
-   The product owner is informed, not the decider.
+   The product owner decides, and consults the `tech_lead` in `roles:` of `sdlc.yml` on a finding that the organization classes as higher risk, as `${CLAUDE_PLUGIN_ROOT}/references/roles.md` says.
    You never approve, merge, or close the pull request.
    Check the decision yourself with `gh pr view <pr> --json state,mergedAt`.
    For a `MERGED` pull request, run `git fetch origin` and `git switch -C <slug> origin/<default-branch>`, and name `/sdlc:plan` as the next command.

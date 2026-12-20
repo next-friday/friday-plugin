@@ -96,7 +96,7 @@ Run only a runbook that `approved_runbooks` lists.
    On schedule, or on fix now at `2sigma`, change no code.
    Say that the product owner must accept `intent.md` first, and name `/sdlc:spec` as the next command after that acceptance.
    On fix now at `3sigma` with the runbook route, run that runbook only when `approved_runbooks` in `bands.yaml` lists it, and show its output.
-   When the production hook blocks that runbook, read the exact commit SHA yourself, and ask the `release_manager` in `roles:` for go with the one command they run in their own terminal: `npx github:next-friday/friday-plugin grant release <exact SHA>`. Never set `RELEASE_APPROVAL` yourself.
+   A listed runbook was approved in advance, so it needs no grant. When a hook asks before it runs, the person answers that prompt. Never set `RELEASE_APPROVAL` yourself.
    On fix now at `3sigma` with the pull request route, change no code before an accepted plan exists on the branch `<slug>`.
    For a small, single-file fix, say that the product owner must accept `intent.md` first, and name `/sdlc:plan` as the next command after that acceptance.
    For a larger fix or a fix that changes a committed test, such as a flaky-test quarantine, require product owner acceptance of `intent.md` first. Name `/sdlc:spec` as the next command after that acceptance.

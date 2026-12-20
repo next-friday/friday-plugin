@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `spec.md` has no status line. The merge of its pull request accepts it, and an old `Status:` line still passes.
 - The hook freezes a committed test only during a fix: on an incident branch, or after a `test(...)` commit adds the failing test. A test the plan does not list is no longer frozen on other changes.
 - The suppression gate blocks only a skipped, focused, or disabled test, as the playbook says to never skip a failing test. It no longer blocks code comments, lint suppressions, or type suppressions.
+- No command hands a finding to another person by its type. The product owner decides a spec and consults the tech lead on a higher-risk finding. `keep-pr-green`, `/sdlc:review`, and the verifier step fix a security or high-severity finding and leave the decision to the code owner's approval, and only a scope change stops for the engineer. A higher-risk plan carries the tech lead's agreement before the plan-mode approval, and `/sdlc:build` no longer requests an extra reviewer. `/sdlc:triage` runs a listed runbook with no grant, because `approved_runbooks` is the advance approval.
 - Without Perl 5.14 or newer, every hook allows the call, and `SessionStart` names the missing tool. Without `jq`, the write hook checks only secrets and the format gate skips its check.
 
 ## [1.0.16] - 2026-12-19
