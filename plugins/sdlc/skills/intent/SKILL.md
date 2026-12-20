@@ -19,6 +19,7 @@ These two facts are the only questions. When the originator also names who is af
 These questions ask for the outcome the originator wants.
 A new capability is not a bug. Name it as the capability to add, such as `Add a LINE sales channel for B2B customers`, not as a failure, such as `B2B customers cannot buy through LINE`.
 Use that capability name in the title and the slug. Under Problem, write what is missing today, such as `The store has no LINE sales channel.`
+Write the proposed title and the Problem line in the same message as the first question, above that question. That message asks nothing else, so a doubt about whether the request is a bug waits for a later question.
 For a new capability, do not ask for a bug, a reproduction, or a root cause, because a new capability has no defect to reproduce.
 An intent records a new product capability or a bug that users see. A CI, dependency, config, or tooling change has no intent. For that change, write nothing and name `/sdlc:plan`.
 When the originator reports a bug, record what fails today under Problem and what fixed behavior looks like under Proposed outcome. A scoped bugfix can skip `spec.md` and move directly to `/sdlc:plan` after acceptance.

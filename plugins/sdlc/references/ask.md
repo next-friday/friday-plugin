@@ -12,7 +12,7 @@ Each item has a `label` and a `description`.
 When the command names the choices, those choices are the labels.
 The person can type their own answer in Other.
 Wait until the answer is in the chat.
-The message holds that question and nothing else.
+The message holds that question and only the facts that the question needs, such as a proposed title.
 
 Before the question, the agent does every step that it can do itself.
 The agent reads the files, runs the checks, and reads the results first.
