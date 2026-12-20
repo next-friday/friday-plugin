@@ -12,6 +12,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `/sdlc:build` tests a user interface change as a tester does, with a browser tool that the session has. It clicks through the changed flow, checks each state and the error state, fixes each bug it finds, and tests again, up to three rounds. When a mock exists, it compares each screenshot with the mock.
 - The verifier clicks each changed control, enters a wrong input, and reads each message on the screen. It drives the page with a browser MCP tool, or with a Playwright script that clicks and types. A screenshot of a page that only loads does not count as a test.
 - `/sdlc:intent` writes the proposed title and the Problem line in the same message as the first question, and that message asks nothing else. `references/ask.md` lets a question message carry the facts that the question needs. Before, the rule "The message holds that question and nothing else" made the agent drop the proposed title.
+
+## [1.0.18] - 2026-12-20
+
+### Fixed
+
+- `examples/settings/repo-settings.json` lets the sandbox reach `github.com` and `api.github.com`. Before, the sandbox proxy refused `git push` with a 403, the agent ran the push outside the sandbox, and Claude Code asked the person to allow each push. `/sdlc:install` marks a `.claude/settings.json` with the sandbox on and without those hosts as not ready, and prints the file with them.
+
 ## [1.0.17] - 2026-12-20
 
 ### Changed
