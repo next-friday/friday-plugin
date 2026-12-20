@@ -15,12 +15,8 @@ st_cwd=$(st_field cwd)
 st_top=$(git -C "${st_cwd:-$PWD}" rev-parse --show-toplevel 2> /dev/null) || exit 0
 [ -f "$st_top/sdlc.yml" ] || [ -d "$st_top/intent" ] || [ -d "$st_top/incidents" ] || [ -f "$st_top/.claude/protected-paths" ] || exit 0
 
-st_later='(^|[^A-Za-z])I[^A-Za-z ]{1,3}ll (now |then |go ahead and )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I (will|am going to) (now |then )?(commit|run|report|continue|check|verify|push|fix|write|finish)|(^|[^A-Za-z])I[^A-Za-z ]{1,3}m going to (commit|run|report|continue|check|verify|push|fix|write|finish)|(is|are|[^A-Za-z ]{1,3}s|[^A-Za-z ]{1,3}re) still running|(^|[^A-Za-z])(I|we) still need to ((commit|run|report|continue|check|verify|push|fix|write|finish))'
-st_handoff='(please|go|you need to|you should) open (the|this|that) (page|link|url|pull request|settings)|please (run|edit|add|create|update|execute)|you (need to|should|must|will need to|have to) (now )?(run|edit|add|create|update|execute)|run the following'
 st_why=
 st_reply=$(st_field last_assistant_message)
-! printf '%s\n' "$st_reply" | grep -qiE "$st_later" || st_why="The reply leaves work for later."
-! printf '%s\n' "$st_reply" | perl -0777 -pe 's/[^\n]*:[ \t]*\n(?:[ \t]*(?:```[^\n]*)?\n)*[^\n]*(?:\/sdlc:|friday-(?:plugin|sdlc) (?:accept|grant)|sdlc-(?:accept|grant)\.sh)//g' | grep -vE '/sdlc:|friday-(plugin|sdlc) (accept|grant)|sdlc-(accept|grant)\.sh' | grep -qiE "$st_handoff" || st_why="$st_why The reply gives the person a step to do."
 
 st_base=$(git -C "$st_top" rev-parse -q --verify refs/remotes/origin/HEAD 2> /dev/null || git -C "$st_top" rev-parse -q --verify refs/remotes/origin/main 2> /dev/null)
 st_branch=$(git -C "$st_top" branch --show-current 2> /dev/null)

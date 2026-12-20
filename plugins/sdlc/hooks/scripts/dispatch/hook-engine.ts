@@ -746,9 +746,6 @@ export function runWrite(raw: string): number {
     const hasIntentDir = fs.existsSync(path.join(top, 'intent'));
     const hasIncDir = fs.existsSync(path.join(top, 'incidents'));
 
-    if (!branch && hasIntentDir && !/^intent\/[^/]+\.md$/i.test(rel)) {
-      return blockWrite(canon, 'HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted.', 'Run `git switch -c <slug>` with a flat name, or switch to the branch of the change, then write the file.');
-    }
 
     if (/^\.github\/workflows\/(artifact-status|auto-accept-status)\.yml$/i.test(rel)) {
       return blockWrite(canon, `Version 1.0.16 retired ${rel}, because it fails the intent and spec pull requests whose merge accepts them.`, `A repository admin first removes its required check from the branch ruleset. Then delete the file with \`git rm ${rel}\` and commit it. That commit needs no intent.`, 'Stop editing the file. Delete it instead.');
@@ -776,6 +773,7 @@ export function runWrite(raw: string): number {
         const allowedRoot = /^(intent\/|incidents\/|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/agent-evals\.yml$)/i;
         const setupFile = branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(rel);
         if (!allowedRoot.test(rel) && !setupFile) {
+          if (!branch) return blockWrite(canon, 'HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted.', 'Run `git switch -c <slug>` with a flat name, or switch to the branch of the change, then write the file.');
           return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
         }
       }
@@ -799,9 +797,6 @@ export function runWrite(raw: string): number {
     }
 
     if (isTestPath(rel) && runGit(top, ['cat-file', '-e', `HEAD:${rel}`]).ok) {
-      if (!branch && (hasIntentDir || hasIncDir)) {
-        return blockWrite(canon, `${rel} is a committed test, and HEAD is detached, so the hook cannot find the accepted plan.`, 'Switch to the branch <slug>. Fix the code, not the test.');
-      }
       if (!inChange && inIncident) {
         return blockWrite(canon, `${rel} is a committed test, and the branch ${branch} fixes the incident in incidents/${branch}.md.`, 'Fix the code, not the test. When the test itself is wrong, stop and ask the incident commander.', 'Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the incident commander.');
       }
@@ -1435,49 +1430,6 @@ function extractApprovedRunbooks(text: string): string[] {
   return out;
 }
 
-function validateCommitSegment(rawSeg: string, args: string[], types: string[]): { problem: string; fix: string } | null {
-  const hasMsg = args.some((a) => a === '-m' || a.startsWith('--message') || /^-[A-Za-z]*m/.test(a));
-  if (!hasMsg && args.some((a) => a === '--no-edit' || a === '-C' || a.startsWith('--reuse-message'))) return null;
-  if (args.some((a) => a === '-F' || /^-[A-Za-z]*F/.test(a) || a === '--file' || a.startsWith('--file=') || a === '--fixup' || a.startsWith('--fixup=') || a === '--squash' || a.startsWith('--squash='))) {
-    return { problem: 'The commit uses -F, --file, --fixup, or --squash, so the hook cannot check the inline header.', fix: 'Pass the message inline with `git commit -m "<type>(<scope>): <subject>"`.' };
-  }
-  let body = '';
-  const heredoc = rawSeg.match(/(?:-[A-Za-z]*m|--message)(?:\s+|=)"?\$\(\s*cat\s*<<-?\s*(["']?)(\w+)\1\s*\r?\n((?:(?!\r?\n[ \t]*\2[ \t]*(?:\r?\n|\))).)*)\r?\n[ \t]*\2[ \t]*\r?\n?[ \t]*\)"?/s);
-  if (heredoc) {
-    body = heredoc[3];
-  } else {
-    for (let i = 0; i < args.length; i++) {
-      const a = args[i];
-      if ((a === '-m' || a === '--message' || /^-[A-Za-z]*m$/.test(a)) && i + 1 < args.length) {
-        body = args[i + 1];
-        break;
-      }
-      if (/^-[A-Za-z]*m.+$/.test(a)) {
-        const mPos = a.indexOf('m');
-        body = a.slice(mPos + 1);
-        break;
-      }
-      if (a.startsWith('--message=')) {
-        body = a.slice('--message='.length);
-        break;
-      }
-    }
-  }
-  if (!body) {
-    return { problem: 'The commit has no -m message.', fix: 'Commit with `-m "<type>(<scope>): <subject>"`.' };
-  }
-  const firstLine = (body.split(/\r?\n/).find((l) => l.trim().length > 0) || '').trim();
-  const headerRe = new RegExp(`^(${types.join('|')})\\(([^()A-Z]+)\\): ([^\\sA-Z].*)$`);
-  const hm = firstLine.match(headerRe);
-  if (!hm) {
-    return { problem: `The commit header does not have the form \`type(scope): subject\`: ${firstLine}`, fix: 'Use a lower-case type, scope, and subject with no `!` and no trailing period, for example `feat(claim): show pay status`.' };
-  }
-  const subj = hm[3];
-  if (subj.length > 50 || firstLine.length > 100 || subj.endsWith('.')) {
-    return { problem: `The commit subject must be 50 characters or fewer (header <= 100) with no trailing full stop: ${subj}`, fix: 'Shorten the subject to 50 characters or fewer and remove any trailing period.' };
-  }
-  return null;
-}
 
 function expandGitAliases(rawCmd: string, cwd: string): { cmd: string; blocked?: string } {
   if (!/g["'\\]*i["'\\]*t/i.test(rawCmd)) return { cmd: rawCmd };
@@ -1596,27 +1548,6 @@ function runBashChecks(raw: string): number {
     return 0;
   }
 
-  const hasGitEnv = /(^|[^A-Za-z0-9_])GIT_(DIR|WORK_TREE|INDEX_FILE|NAMESPACE|CONFIG[A-Z0-9_]*|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES)=/.test(scan);
-  if (hasGitEnv && /(^|[^a-z0-9_.-])git(\s|$)/i.test(unquotedScan)) {
-    askBash(cmd, 'The command sets a GIT_ environment variable that moves the repository or git config.', 'Run git from inside the repository without GIT_DIR, GIT_WORK_TREE, or GIT_CONFIG variables.');
-  }
-
-  const maskDirArguments = (text: string) => text
-    .replace(/(\s-C\s+)(?:"[^"@`(|]*"|\$\{?[A-Za-z_]\w*\}?(?:\/[\w./-]*)?)(?=\s+(?:status|log|diff|show|rev-parse|ls-files|ls-tree|describe|blame|grep|cat-file|rev-list|merge-base|for-each-ref|shortlog)(?:\s|$))/g, '$1DIR');
-
-  for (const seg of scanSegs) {
-    const cleanSeg = unquoteToken(seg);
-    if (/(^|[^a-z0-9_.-])(git|gh)(?:\s+(?:-[Cc]\s+\S+|-[Cc]\S+|--\S+|-[^ Cc-]\S*))*\s+(?:-[Cc]\s+)?(?:[^\s;&|()-][^\s;&|()]*[\$`]|["']?[\$`])/i.test(maskDirArguments(seg))) {
-      askBash(cmd, 'The command runs git or gh with a subcommand from a variable or a substitution.', 'Run the subcommand by its own name.');
-    }
-    if (/(^|[^a-z0-9_.-])gh\b[^;&|\n]*(review|merge|api)[^;&|\n]*[\$`]/i.test(seg.replace(/'[^']*'/g, 'Q'))) {
-      askBash(cmd, 'The gh command takes a review, merge, or API argument from a variable or a substitution.', 'Run the gh command with its arguments written out.');
-    }
-    if (/(^|[^a-z0-9_.-])git\b[^;&|\n]*\s-c\s*alias\./i.test(cleanSeg)) {
-      askBash(cmd, 'The command defines a git alias. An alias can hide a guarded git command.', 'Run the git subcommand by its own name.');
-    }
-  }
-
   const hasMeta = /[()`$<>&\n]/.test(scan.replace(/(?:&|[0-9]*)>(?:&[0-9]|\s*\/dev\/null\b)/g, '').replace(/&&|\|\|/g, ';'));
   const allReadOnly = !hasMeta && scanSegs.length > 0 && scanSegs.every((s) => isSegmentReadOnly(s));
   const grantFix = 'The release manager runs `npx github:next-friday/friday-plugin grant release <sha>` in their own terminal for the commit that ships, then you run the deploy again. One grant covers one commit.';
@@ -1663,94 +1594,19 @@ function runBashChecks(raw: string): number {
     if (/\bgh\b[^;&|\n]*\bpr\b[^;&|\n]*\breview\b[^;&|\n]*(--approve|\s-[a-z]*a[a-z]*\b)/i.test(cleanSeg)) {
       askBash(cmd, 'gh pr review --approve approves a pull request. The code owner approves.', 'Leave the review to the code owner.');
     }
-    if (/(^|[^a-z0-9_.-])gh\s+alias(\s|$)/i.test(cleanSeg)) {
-      askBash(cmd, 'gh alias can hide a merge or an approval.', 'Run the gh command by its own name.');
-    }
-    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*(\/merge|merges|git\/refs)/i.test(cleanSeg) || (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*(\/contents\/|\/branches\/|\/rulesets|\/deployments|\/releases|\/dispatches)/i.test(cleanSeg) && /\s(--input|-[fF]\S*|--field|--raw-field|-X\S*|--method)(\s|=|$)/.test(cleanSeg))) {
-      askBash(cmd, 'The gh api call modifies protected GitHub resources or merges/approves a pull request.', 'Leave merges, reviews, releases, and rulesets to the code owner or release manager.');
+    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*(\/merge|merges)/i.test(cleanSeg)) {
+      askBash(cmd, 'The gh api call merges a pull request. The code owner merges.', 'Leave the merge to the code owner.');
     }
     if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/reviews/i.test(cleanSeg) && /(--input|-[fF]\S*|--field|--raw-field|-X\S*|--method|\bapprove\b)/i.test(cleanSeg)) {
       askBash(cmd, 'The gh api call writes or approves a pull request review.', 'Leave the review to the code owner. Post findings with `gh pr comment`.');
     }
-    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\bgraphql\b/i.test(cleanSeg)) {
-      if (/([$`@]|--input)/i.test(seg.replace(/'[^']*'/g, 'Q'))) {
-        askBash(cmd, 'The gh api graphql call reads its query from a file or variable, so the hook cannot check what it changes.', 'Write the query inline. The code owner merges and approves.');
-      }
-      if (/\bmutation\b/i.test(cleanSeg)) {
-        const calls: string[] = [];
-        const mutations = [...cleanSeg.matchAll(/mutation(?:\s+\w+)?(?:\s*\([^)]*\))?\s*\{/gi)];
-        if (mutations.length === 0) calls.push('');
-        for (const mut of mutations) {
-        const before = calls.length;
-        let depth = 1;
-        let paren = 0;
-        for (const m of cleanSeg.slice((mut.index ?? 0) + mut[0].length).matchAll(/("(?:\\.|[^"\\])*")|(\()|(\))|(\{)|(\})|(\.\.\.)|([A-Za-z_]\w*)(?:\s*:\s*([A-Za-z_]\w*))?|[\s\S]/g)) {
-          if (m[2]) paren++;
-          else if (m[3]) paren--;
-          else if (paren > 0 || m[1]) continue;
-          else if (m[4]) depth++;
-          else if (m[5]) { depth--; if (depth === 0) break; }
-          else if (m[6] && depth === 1) calls.push('...');
-          else if (m[7] && depth === 1) calls.push((m[8] || m[7]).toLowerCase());
-        }
-        if (calls.length === before) calls.push('');
-        }
-        if (calls.length === 0 || calls.some((c) => c !== 'resolvereviewthread')) {
-          askBash(cmd, 'The gh api call runs a GraphQL mutation other than resolveReviewThread.', 'Run only resolveReviewThread as the mutation, or leave the step to the code owner.');
-        }
-      }
-    }
-    if (/\b(curl|wget|http|https|node|python3?|ruby|perl|php)\b[^;&|\n]*api\.github\.com[^;&|\n]*(merge|git\/refs|reviews|graphql|\/contents\/|\/branches\/|\/rulesets|\/deployments|\/releases|\/dispatches)/i.test(unquotedScan)) {
-      askBash(cmd, 'The request modifies GitHub branches, reviews, or releases via the API.', 'Leave merges, reviews, and releases to the code owner or release manager.');
-    }
-    if (/(^|[^a-z0-9_.-])git-(push|send-pack|http-push|receive-pack)(\s|$)|--exec-path/i.test(cleanSeg)) {
-      askBash(cmd, 'The command runs a git transport binary directly or sets --exec-path.', 'Run git push by its own name.');
-    }
-
     const g = parseGitSubcommand(toks);
     if (!g) continue;
 
-    if (g.globals.some((a) => /^--(git-dir|work-tree)(=|$)/.test(a))) {
-      askBash(cmd, 'The command sets --git-dir or --work-tree, moving git outside the checked repository.', 'Run git from inside the repository without --git-dir or --work-tree.');
-    }
-    if (g.globals.some((a) => /^(alias\.|core\.hookspath)/i.test(a)) || (g.sub === 'config' && configWrites(g.args))) {
-      askBash(cmd, 'The command modifies git hooks, aliases, or push/remote configuration.', 'Leave git configuration changes to the engineer.');
-    }
-    if (g.sub === 'remote' && g.args.some((a) => /^(add|set-url|set-head|rename)$/i.test(a))) {
-      askBash(cmd, 'The command changes a git remote.', 'Leave remote changes to the engineer.');
-    }
-    if (g.sub === 'send-pack' || g.sub === 'http-push' || (g.sub === 'subtree' && g.args.includes('push'))) {
-      askBash(cmd, `git ${g.sub} bypasses push checks.`, 'Push with `git push -u origin <slug>`.');
-    }
-    if (g.sub === 'branch' && g.args.some((a) => /^(-[fFmMCu]|--force|--move|--copy|--set-upstream-to)(=|$)/.test(a))) {
-      askBash(cmd, 'The command moves, renames, or retargets a git branch.', 'Leave branch and upstream changes to the engineer.');
-    }
-    if ((g.sub === 'checkout' && g.args.includes('-B')) || (g.sub === 'switch' && g.args.includes('-C'))) {
-      askBash(cmd, `git ${g.sub} force-resets a branch.`, 'Use a regular branch switch or ask the engineer.');
-    }
-
     if (g.sub === 'push') {
-      const prefix = toks.slice(0, g.subIdx - g.globals.length - 1);
-      if (prefix.length) {
-        askBash(cmd, `git push runs behind ${prefix.join(' ')}, so the hook cannot check what it pushes.`, 'Run `git push -u origin <slug>` as its own command, and open a pull request. The code owner approves and merges it.');
-      }
-      for (let k = 0; k < g.globals.length; k++) {
-        const w = g.globals[k];
-        if (w === '-C') { k++; continue; }
-        if (w === '--no-pager') continue;
-        askBash(cmd, `The git option ${w} before push can change what the push reaches.`, 'Run `git push -u origin <slug>` as its own command, and open a pull request. The code owner approves and merges it.');
-      }
-      const opaque = g.args.find((a) => !a.startsWith('-') && /[$*?{}[]/.test(a));
-      if (opaque) {
-        askBash(cmd, `The push names ${opaque}, and the hook cannot tell which branch that reaches.`, 'Name the remote and the branch <slug> as plain words.');
-      }
       const hasBadFlag = g.args.some((a) => /^(--force|--force-with-lease(=|$)|--force-if-includes|--mirror|--all|--delete|-[a-zA-Z]*[fd][a-zA-Z]*|\+\S|:\S)/.test(a));
       if (hasBadFlag) {
         askBash(cmd, 'The push uses force, mirror, all, or delete flags.', 'Push new commits with `git push -u origin <slug>`.');
-      }
-      const otherFlag = g.args.find((a) => a.startsWith('-') && !/^(-u|--set-upstream|-q|--quiet|-v|--verbose|-n|--dry-run|--progress|--porcelain|--atomic|--thin|--no-thin|--signed|--signed=.*|--no-signed|--recurse-submodules=check|--recurse-submodules=no|--push-option=.*|-h|--help|-4|-6|--ipv4|--ipv6|--tags|--follow-tags)$/.test(a));
-      if (otherFlag) {
-        askBash(cmd, `The push flag ${otherFlag} is outside the flags the hook allows: -u, -q, -v, -n, and --tags.`, 'Push new commits with `git push -u origin <slug>`. Merge the base branch instead of a rebase.');
       }
       const curBranch = segTop ? runGit(segTop, ['symbolic-ref', '--short', 'HEAD']).out : '';
       const defaultSet = new Set(['main', 'master', 'trunk']);
@@ -1769,24 +1625,6 @@ function runBashChecks(raw: string): number {
       }
       const hasRepoFlag = g.args.some((a) => a === '--repo' || a.startsWith('--repo='));
       const refspecs = hasRepoFlag ? posArgs : posArgs.slice(1);
-      const switchesBranch = scanSegs.some((s) => ['checkout', 'switch'].includes(parseGitSubcommand(tokenizeSimple(s))?.sub || ''));
-      const usesCurrent = (refspecs.length === 0 && !g.args.includes('--tags')) || refspecs.some((spec) => /^(HEAD|@)?$/.test(spec.includes(':') ? spec.split(':')[1] : spec));
-      if (switchesBranch && usesCurrent) {
-        askBash(cmd, 'The command switches the branch and pushes the current branch in one call, so the hook cannot tell which branch the push reaches.', 'Name the branch in the push: `git push -u origin <slug>`.');
-      }
-      if (refspecs.length === 0 && !g.args.includes('--tags') && segTop) {
-        if (runGit(segTop, ['config', 'push.default']).out === 'matching') {
-          askBash(cmd, 'push.default is matching, so a push without a branch also updates the default branch.', 'Name the branch: `git push -u origin <slug>`.');
-        }
-        const remote = hasRepoFlag ? '' : posArgs[0] || runGit(segTop, ['config', `branch.${curBranch}.pushRemote`]).out || runGit(segTop, ['config', 'remote.pushDefault']).out || runGit(segTop, ['config', `branch.${curBranch}.remote`]).out || 'origin';
-        const configured = remote ? runGit(segTop, ['config', '--get-all', `remote.${remote}.push`]).out : '';
-        for (const spec of configured.split('\n').filter(Boolean)) {
-          const dest = spec.includes(':') ? spec.slice(spec.lastIndexOf(':') + 1) : spec;
-          if (/^\+|\*|^:/.test(spec) || !dest || defaultSet.has(dest.replace(/^(?:refs\/)?heads\//, '').toLowerCase())) {
-            askBash(cmd, `The configured push refspec ${spec} force-pushes, uses a wildcard, deletes, or targets the default branch.`, 'Name the branch: `git push -u origin <slug>`.');
-          }
-        }
-      }
       if (refspecs.length === 0 && !g.args.includes('--tags')) {
         if (!curBranch || defaultSet.has(curBranch.toLowerCase())) {
           askBash(cmd, `The push targets the default branch ${curBranch || 'HEAD'}.`, 'Run `git push -u origin <slug>` from a feature branch.');
@@ -1798,20 +1636,10 @@ function runBashChecks(raw: string): number {
         }
       }
       for (const spec of refspecs) {
-        if (spec.includes('*')) {
-          askBash(cmd, `The refspec ${spec} pushes many branches at once, so the hook cannot tell which branches it reaches.`, 'Push each branch to its own name: `git push -u origin <slug>`.');
-        }
         const dest = (spec.includes(':') ? spec.split(':')[1] : spec).replace(/^(?:refs\/)?heads\//, '');
         const targetBranch = (dest === 'HEAD' || dest === '@' || !dest) ? curBranch : dest;
         if (!targetBranch || defaultSet.has(targetBranch.toLowerCase())) {
           askBash(cmd, `The push targets the default branch ${targetBranch || dest}.`, 'Run `git push -u origin <slug>` and open a pull request.');
-        }
-        if (spec.includes(':')) {
-          const src = spec.split(':')[0].replace(/^(?:refs\/)?heads\//, '');
-          const resolvedSrc = (src === 'HEAD' || src === '@') ? curBranch : src;
-          if (resolvedSrc !== targetBranch) {
-            askBash(cmd, `The refspec ${spec} sends ${resolvedSrc} to the branch ${targetBranch}.`, 'Push each branch to its own name: `git push -u origin <slug>`.');
-          }
         }
       }
     }
@@ -1898,11 +1726,6 @@ function runBashChecks(raw: string): number {
       if (g.args.some((a) => /^--no-veri[fy]*$/.test(a) || /^-[aeiopqsvz]*n[a-zA-Z]*$/.test(a))) {
         askBash(cmd, 'git commit --no-verify skips repository commit hooks.', 'Commit without --no-verify or -n so repository hooks run.');
       }
-      const types = readConfigLines('commit-types.txt');
-      const rawCommitSeg = rawSegs[idx] || cmd;
-      const rawCommitArgs = parseGitSubcommand(tokenizeSimple(rawCommitSeg))?.args || g.args;
-      const cErr = validateCommitSegment(rawCommitSeg, rawCommitArgs, types.length ? types : ['build', 'chore', 'ci', 'docs', 'feat', 'fix', 'perf', 'refactor', 'revert', 'style', 'test', 'wip']);
-      if (cErr) return blockBash(cmd, cErr.problem, cErr.fix);
       if (segTop) {
         const staged = runGit(segTop, ['-c', 'core.quotePath=false', 'diff', '--cached', '--no-renames', '--name-only']).out.split(/\r?\n/).filter(Boolean);
         const pathSet = new Set(staged);

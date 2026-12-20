@@ -18,7 +18,7 @@ Do the rows you adopt in this order.
 | 1 | Branch protection on the default branch: require a pull request, one approval, a code owner review, and the checks in row 4. Block direct pushes and force pushes. Give the agent's account no bypass. GitHub does not count the approval of the pull request author, so a one-person team needs a second reviewer or an admin exception. | Repo admin | GitHub, Settings, Branches or Rulesets. `/sdlc:install` reads it. | The push and merge hooks are the only gate, and a person or a script skips them. |
 | 2 | `.github/CODEOWNERS` that covers `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/`. | Code owner | The target repository. | Row 1 has no code owner to ask, so nobody reviews a change to a gate. |
 | 3 | Managed settings that ship the plugin hooks and stop engineers from switching them off. | Platform engineer | MDM or the Claude admin console for Claude Code. | An engineer turns the hooks off in their own settings. |
-| 4 | CI required checks: the full test suite, a secret scan, a commit header check with the rules in [hooks.md](hooks.md). The merge of the pull request of an intent or a spec is the acceptance of the product owner. | Platform engineer and tech lead | `.github/workflows/`, and the required checks list in the branch rule of row 1. | The hooks see only the agent's session. A person's commit, or a file that a script writes, reaches the pull request unchecked. |
+| 4 | CI required checks: the full test suite, a secret scan. The merge of the pull request of an intent or a spec is the acceptance of the product owner. | Platform engineer and tech lead | `.github/workflows/`, and the required checks list in the branch rule of row 1. | The hooks see only the agent's session. A person's commit, or a file that a script writes, reaches the pull request unchecked. |
 | 5 | A production gate: a GitHub environment named for production with required reviewers, and the deploy workflow it protects. | Repo admin and release manager | GitHub, Settings, Environments. `.github/workflows/promote.yml`, or the workflow that `sdlc.yml` names. `/sdlc:install` reads the reviewers. | The production hook matches commands, so a deploy it cannot read passes. |
 | 6 | The `RELEASE_APPROVAL` routine: who exports the commit, in which shell, and where the approval is recorded. | Release manager | The team's release runbook. | Nobody can authorize a deploy through the hook, or the team shares one value. |
 | 7 | The `CHANGE_TICKET` routine: who issues a ticket id, and a CI step that checks that the ticket exists. | Change manager | The change system, such as ServiceNow or Jira, and `.github/workflows/`. | The hook checks the format of the id, so any well-formed id passes. |
@@ -228,15 +228,12 @@ The gate owner records each decision in the `Decision` column.
 
 | Addition | Problem it answers | Enforced by | Test | Decision |
 | --- | --- | --- | --- | --- |
-| Commit header convention | A history without a type and a scope | Commit hook | `commit-message.sh` | Pending |
 | Branch name equals the change slug | A hook cannot find the plan of a change | Write and commit hooks | `artifacts.sh` | Pending |
 | Scope drift notice | An edit outside Files that change shows up late | Write hook, notice only | `examples.sh` | Pending |
-| Pull request and issue template gate | An agent skips template sections | `process/gate.sh` | `process-gates.sh` | Pending |
 | Check gate with a recorded pass | A push sends a commit that fails Check | `process/gate.sh`, `process/verify.sh` | `process-gates.sh` | Pending |
 | No second Check run on a passed tree | The same files run through Check again | `process/verify.sh` | `process-gates.sh` | Pending |
 | Suppression gate | An agent skips, focuses, or disables a test | `process/suppression.pl` | `process-gates.sh` | Pending |
-| Artifact format check before a push | A shell write skips the write-time format check | `process/gate.sh` | `process-gates.sh` | Pending |
 | Check line guard | An agent weakens the Check command that gates a push | Commit hook | `hardening.sh` | Pending |
-| Stop gate | A turn ends with work left for the person | `process/stop.sh`, matches English phrases | `process-gates.sh` | Pending |
+| Stop gate | A turn ends with planned files uncommitted, or names the next command before a merge | `process/stop.sh` | `process-gates.sh` | Pending |
 | Shell before other tools | Tool manuals cost tokens | Installed rule, text only | None | Pending |
 | Asking a person, evidence before claims, current state, automation-owned checks, constitution changes | Agent behavior that a script cannot judge | Installed rules, text only | None | Pending |

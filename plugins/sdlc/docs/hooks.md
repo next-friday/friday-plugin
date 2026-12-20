@@ -14,7 +14,7 @@ On native Windows without Git Bash, Claude Code runs hooks in PowerShell.
 The `sh`, `bash`, and `perl` commands in `hooks.json` cannot start there, so the hooks with `onFailure: block` block every `Bash`, `mcp__.*`, and file-write call until Git Bash is on `PATH`.
 The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`, and secret scanning and `.git`/`.claude` write guards stay active everywhere.
 Set `SDLC_HOOK_SCOPE=all` to run the workflow hooks in every repository.
-The fourth `PreToolUse` entry (`process/gate.sh`) matches `Bash|mcp__.*` and runs the template gate. On a send it also runs the chained-send check, the suppression gate on the sent diff, the format gate, and the Check gate, and each of them blocks with a `Fix:` line. The playbook keeps an approval ask for Stage 5: Deploy, so a send during the build gets no ask.
+The fourth `PreToolUse` entry (`process/gate.sh`) matches `Bash|mcp__.*` and runs on a send. It runs the chained-send check, the suppression gate on the sent diff, and the Check gate, and each of them blocks with a `Fix:` line. The playbook keeps an approval ask for Stage 5: Deploy, so a send during the build gets no ask.
 The fifth `PreToolUse` entry (`process/suppression.pl`) matches `Write|Edit|MultiEdit|NotebookEdit` and runs the suppression gate.
 This page lists what each hook blocks and what it cannot check.
 Read [README.md](../README.md) first for the commands.
@@ -22,7 +22,7 @@ Read [README.md](../README.md) first for the commands.
 ## Block or ask
 
 A hook that checks an artifact blocks with exit code 2.
-The artifacts are `intent.md`, `spec.md`, `plan.md`, incident files, `bands.yaml`, protected paths, credentials, acceptance lines, and commit headers.
+The artifacts are `intent.md`, `spec.md`, `plan.md`, incident files, `bands.yaml`, protected paths, and credentials.
 A hook that reads a shell command for a push, a merge, a production deploy, or a history rewrite returns a Claude Code `permissionDecision` of `ask`.
 Claude Code then shows the reason to the person, and the person decides.
 In auto mode, an `ask` goes to the permission prompt.
@@ -96,8 +96,8 @@ Four more write hooks run on every write.
   A bug fix commits the failing test with that header, so the test freezes during the fix.
 - On an incident-fix branch with `incidents/<slug>.md`, the test hook blocks every edit to a committed test.
 - On a detached HEAD, the hooks cannot find the plan.
-  The plan-first hook blocks there in a repo with an `intent/` folder.
-  The test and commit hooks block there in a repo with an `intent/` or `incidents/` folder.
+  The plan-first hook blocks a code write there in a repo with an `intent/` or `incidents/` folder. A write under `intent/` and the loop config files passes.
+  The test hook passes there, and the commit hook asks.
 
 ## The MCP production hook
 
@@ -131,16 +131,10 @@ Four hooks run before a shell command.
   The ask leads with `npx github:next-friday/friday-plugin grant release <sha>`.
   It also asks when the working tree holds uncommitted changes, when the command runs other steps with the deploy, or when it cannot read `sdlc.yml`.
 - The push hook asks the person before a push or a pull request action that leaves the plain path.
-  The plain path is `git push [-u] [-q] [-v] [-n] [--tags] <remote> [branches]` to a branch other than the default.
   The hook treats `main`, `master`, `trunk`, the branch that `refs/remotes/<remote>/HEAD` names, and the branch that `init.defaultBranch` names as the default.
   It asks before these actions:
-  - A push to the default branch, a force push, a delete, a wildcard or variable refspec, and push config changes.
-  - `gh pr merge`, an approving `gh pr review`, and a merge through `gh api` or `curl`.
-  - A refspec that sends one branch to another, such as `side:pay`.
-  - A `gh api` write to a reviews, contents, branches, rulesets, deployments, releases, or workflow-dispatch endpoint, and any GraphQL mutation with a top-level field other than `resolveReviewThread`.
-  - A git command that sets `GIT_DIR`, `GIT_WORK_TREE`, or a `GIT_CONFIG` variable, or defines a git alias.
-  - `git remote add`, `git remote set-url`, `--mirror`, and a remote mirror setting.
-  - A git or gh subcommand that a variable or a substitution supplies, such as `git $c`.
+  - A push to the default branch, a force push, a mirror push, a push of every branch, and a delete.
+  - `gh pr merge`, an approving `gh pr review`, and a merge or an approval through `gh api`.
   The hook does not read Makefiles, package.json scripts, script files, or text piped into a shell.
   The branch ruleset blocks a push to the default branch, and CI runs the Check command on the pull request.
   The push hook blocks a command that runs the accept or grant command.
@@ -158,18 +152,7 @@ Four hooks run before a shell command.
     The agent runs the two commands one after the other.
   A command that commits may hold only `cd`, `git add`, `git rm`, `git mv`, and git reads, because the hook reads the files before the command runs.
   The hook reads a commit message as text, not as paths.
-- The commit hook blocks a commit whose header breaks the commit convention.
-  The header has the form `type(scope): subject`.
-  The type is one of `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, and `wip`.
-  The hook defines that list, so a change to `.claude/rules/commits.md` does not change it.
-  The scope is lower case.
-  The header has 100 characters or fewer.
-  The subject has 50 characters or fewer, does not start with a capital letter, and has no full stop.
-  A subject that starts with a digit passes.
-  The header holds no `!`.
-  The hook reads the first `-m` message of each commit, so the hook blocks a commit with `-F` or an editor.
-  A commit with `--no-edit`, `-C`, or `--reuse-message` and no `-m` or `-F` keeps the message of an earlier commit, and the hook does not read that message.
-  A message that holds `$(...)` or a backtick outside single quotes runs code, so the hook blocks the commit.
+- The commit hook blocks a commit whose message holds `$(...)` or a backtick outside single quotes, because that message runs code.
   In a repo with an `intent/` or `incidents/` folder, the hook asks before these actions:
   - A `git reset` to a commit that is not on the branch, `git branch -f`, `git checkout -B`, and `git switch -C`.
   - A git alias.
@@ -233,7 +216,7 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
   The hooks expand the command once for each definition, up to four times. Because of that, a read-only alias can block a command that git would run without writing to the remote.
   The hooks block a command when an alias name is still a git subcommand after those passes.
   An alias name that reaches git through `xargs` or another program's input is not expanded.
-- The push and commit hooks ask before a git subcommand that a shell variable supplies, as in `SUB=push; git $SUB`.
+- The commit hook asks before a git subcommand that a shell variable supplies, as in `SUB=push; git $SUB`.
 - A directory variable after `git -C` passes before a read command, as in `git -C "$dir" status`. The hooks ask before a command that writes, as in `git -C "$dir" push`.
 - A command that the hooks cannot read passes, such as `C='git push origin main'; $C`, `eval "$x"`, or a pipe into a shell.
   The branch ruleset, the CI checks, and the sandbox stop what such a command does.
@@ -318,32 +301,10 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 - Branch protection and code owner review on the base branch are the gates that hold.
   The organization sets those gates up. [organization.md](organization.md) lists them.
 
-## The template gate
-
-The template gate runs when an agent opens or edits a pull request or an issue with `gh` or a GitHub MCP tool.
-It reads the templates from the last commit.
-A pull request body keeps each heading of one pull request template and writes text under it.
-An issue body answers each required field of one issue form, or each heading of one Markdown issue template.
-A section that is empty or still holds the template text blocks the call.
-With `gh`, the body comes from `--body-file`.
-A repository with no template has no template gate.
-The gate does not judge whether the text is true or useful.
-
-## The format gate
-
-The format gate runs on `git push`, `gh pr create`, and the pull request tool call.
-It runs the write checks on each `intent.md`, `spec.md`, `plan.md`, and incident file that the branch adds or changes.
-It reads the committed file, so it also checks a file that a shell command writes.
-It checks the format only. The write hook keeps the branch and acceptance checks.
-It blocks and does not apply the repairs of the write hook.
-Without `jq`, it skips the format check.
-
 ## The stop gate
 
 One `Stop` hook (`process/stop.sh`) keeps the agent from ending a turn with work it can finish.
 It runs only in a repository with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
-It blocks a stop when the reply leaves work for later, such as `I'll run the tests`.
-It blocks a stop when the reply hands the person a step, such as `Please run npm test`. A line with a `/sdlc:` command or an acceptance command passes, and so does a line that ends with a colon before that command.
 It blocks a stop when the branch has an accepted plan and a tracked file, or a file that the plan lists under `## Files that change`, is uncommitted outside `intent/` and `incidents/`.
 It blocks a stop when the reply names `/sdlc:spec` or `/sdlc:plan` for a slug whose `intent.md`, or whose `spec.md` for `/sdlc:plan`, is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
 It reads the accepted plan the same way as the other hooks.

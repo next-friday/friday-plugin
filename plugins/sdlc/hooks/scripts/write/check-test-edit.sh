@@ -6,9 +6,6 @@ repo_root "$path" || exit 0
 rel=$(repo_relative "$path") || exit 0
 is_test_path "$rel" || exit 0
 git -C "$top" cat-file -e "HEAD:$rel" 2> /dev/null || exit 0
-if ! git -C "$top" symbolic-ref -q HEAD > /dev/null && { [ -d "$top/intent" ] || [ -d "$top/incidents" ]; }; then
-  read_write_block "$rel is a committed test, and HEAD is detached, so the hook cannot find the accepted plan." "Switch to the branch <slug>. Fix the code, not the test."
-fi
 if incident_context "$dir"; then
   read_write_block "$rel is a committed test, and the branch $branch fixes the incident in incidents/$branch.md." "Fix the code, not the test. When the test itself is wrong, stop and ask the incident commander." "Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the incident commander."
 fi

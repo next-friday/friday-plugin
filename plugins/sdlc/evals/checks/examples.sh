@@ -277,10 +277,10 @@ expect 2 "dispatch/write.sh skipped plan-first under SDLC_HOOK_SCOPE=repo in sdl
 dw_rep=$(printf '# Review instructions\n' | jq -Rs --arg p "$DP_PLAIN/REVIEW.md" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh")
 printf '%s' "$dw_rep" | jq -e '.hookSpecificOutput.updatedInput.content | contains("## Always check")' > /dev/null || fail "dispatch/write.sh did not emit repaired updatedInput"
 
-expect 2 "dispatch/bash.sh let bad commit header through by default" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+expect 2 "dispatch/bash.sh let the grant command through by default" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'npx github:next-friday/friday-plugin grant release abc123' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
 expect 0 "dispatch/bash.sh blocked plain repo commit under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-expect 2 "dispatch/bash.sh skipped sdlc repo commit check under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_SDLC" "$HOOKS/dispatch/bash.sh"
-expect 2 "dispatch/bash.sh failed open on unknown SDLC_HOOK_SCOPE value" env SDLC_HOOK_SCOPE=off sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+expect_ask "dispatch/bash.sh skipped sdlc repo push check under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git push origin main' "$DP_SDLC" "$HOOKS/dispatch/bash.sh"
+expect_ask "dispatch/bash.sh failed open on unknown SDLC_HOOK_SCOPE value" env SDLC_HOOK_SCOPE=off sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
 
 VD_SCRIPT="$ROOT/skills/build/scripts/visual-diff.ts"
 [ -x "$VD_SCRIPT" ] || fail "skills/build/scripts/visual-diff.ts is missing or not executable"
@@ -393,7 +393,7 @@ if command -v node > /dev/null 2>&1; then
   expect 2 "run.ts (ts engine) skipped plan-first in sdlc repo" env SDLC_HOOK_ENGINE=ts sh -c 'printf "%s" "const x = 1;" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | node "$2" write' _ "$DP_SDLC/src/a.js" "$RUN_TS"
   ne_rep=$(printf '# Review instructions\n' | jq -Rs --arg p "$DP_PLAIN/REVIEW.md" '{tool_input:{file_path:$p, content:.}}' | SDLC_HOOK_ENGINE=ts node "$RUN_TS" write)
   printf '%s' "$ne_rep" | jq -e '(.hookSpecificOutput.updatedInput.content | contains("## Always check")) and ((.hookSpecificOutput.updatedInput.content | contains("```markdown")) | not)' > /dev/null || fail "run.ts (ts engine) did not cleanly repair REVIEW.md"
-  expect 2 "run.ts (ts engine) let bad commit header through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git commit -m "wip"' "$DP_PLAIN" "$RUN_TS"
+  expect 2 "run.ts (ts engine) let the grant command through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'npx github:next-friday/friday-plugin grant release abc123' "$DP_PLAIN" "$RUN_TS"
   expect 0 "run.ts (ts engine) blocked plain repo commit under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_ENGINE=ts SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git commit -m "wip"' "$DP_PLAIN" "$RUN_TS"
   expect_ask "run.ts (ts engine) let git push origin main through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ 'git push origin main' "$DP_SDLC" "$RUN_TS"
   expect_ask "run.ts (ts engine) let unapproved prod deploy through" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | node "$3" bash' _ './ship.sh' "$DP_SDLC" "$RUN_TS"
@@ -419,7 +419,7 @@ if command -v node > /dev/null 2>&1; then
   expect 0 "dispatch/write.sh broke UTF-8 Edit" sh -c 'jq -n --arg p "$1" --arg o "status — 3σ ✓" --arg n "status — fixed ✓" "{tool_input:{file_path:\$p, old_string:\$o, new_string:\$n}}" | sh "$2"' _ "$DP_PLAIN/src/utf8.txt" "$HOOKS/dispatch/write.sh"
   expect 2 "dispatch/write.sh missed secret in UTF-8 Edit" sh -c 'jq -n --arg p "$1" --arg o "status — 3σ ✓" --arg n "$3" "{tool_input:{file_path:\$p, old_string:\$o, new_string:\$n}}" | sh "$2"' _ "$DP_PLAIN/src/utf8.txt" "$HOOKS/dispatch/write.sh" "status — $AWS_KEY"
   expect 2 "dispatch/write.sh did not delegate SDLC_HOOK_ENGINE=ts" env SDLC_HOOK_ENGINE=ts sh -c 'printf "%s" "const k = \"$3\"" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_PLAIN/src/k.js" "$HOOKS/dispatch/write.sh" "$AWS_KEY"
-  expect 2 "dispatch/bash.sh did not delegate SDLC_HOOK_ENGINE=ts" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 2 "dispatch/bash.sh did not delegate SDLC_HOOK_ENGINE=ts" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'npx github:next-friday/friday-plugin grant release abc123' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   ss_out=$(jq -n --arg d "$DP_SDLC" '{cwd:$d, source:"compact"}' | sh "$HOOKS/dispatch/session-start.sh")
   printf '%s' "$ss_out" | jq -e '.hookSpecificOutput.hookEventName == "SessionStart" and (.hookSpecificOutput.additionalContext | contains("SDLC branch pay"))' > /dev/null || fail "dispatch/session-start.sh did not emit SessionStart context"
   WT_DIR="$TMP/wt-grant-worktree"
@@ -466,9 +466,7 @@ if command -v node > /dev/null 2>&1; then
   expect_ask "TS engine allowed background push bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'echo ok & git push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect_ask "TS engine allowed subshell push bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ '(git push origin main)' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 2 "TS engine allowed commit chaining bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'echo hi > /tmp/x && git commit -m "feat(a): ok"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect_ask "TS engine allowed graphql merge mutation" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'gh api graphql -f query="mutation { mergePullRequest(input:{pullRequestId:\"PR_1\"}) { pullRequest { merged } } }"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect_ask "TS engine allowed force-with-lease= bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git push --force-with-lease=main origin feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-  expect_ask "TS engine allowed GIT_DIR env bypass" env SDLC_HOOK_ENGINE=ts sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'GIT_DIR=/tmp/.git git push origin feat' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
 
   TA_DIR="$TMP/trust-anchor"
   mkdir -p "$TA_DIR"

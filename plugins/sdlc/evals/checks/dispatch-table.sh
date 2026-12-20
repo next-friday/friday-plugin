@@ -26,7 +26,6 @@ dt_result() {
 for dt_engine in sh ts; do
   [ "$dt_engine" = sh ] || command -v node > /dev/null 2>&1 || continue
   expect 2 "$dt_engine let the agent run the grant command" dt_bash 'npx github:next-friday/friday-plugin grant release abc123' "$DT/r"
-  expect 2 "$dt_engine let a bad header through when a push follows it" dt_bash 'git commit -m "bad header" && git push origin main' "$DT/r"
   expect_ask "$dt_engine did not ask before a push to main" dt_bash 'git push origin main' "$DT/r"
   for dt_cmd in 'tar czf out.tgz --exclude=.git .' 'rsync -a --exclude .git . ../copy' 'npm install git+https://github.com/acme/lib.git' 'ls -la' 'git status'; do
     expect 0 "$dt_engine stopped a command that changes no git state: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"

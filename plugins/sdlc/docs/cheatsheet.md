@@ -44,7 +44,7 @@ Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys t
 ## Human acceptance cheatsheet
 
 The agent drafts artifacts. A person records each acceptance.
-Keep the acceptance line and commit header in English even when chatting in another language.
+Keep artifact headings and commit headers in English even when chatting in another language.
 
 | Artifact | How the person accepts it | Record |
 | --- | --- | --- |
@@ -70,6 +70,5 @@ Hooks protect the workflow and print `Problem:`, `Fix:`, and `Retry:`. Never dis
 | `changes or removes the Check command` | A commit edits the `- Check:` line that gates each push. | Unstage the file. The repository owner changes the line and commits it in their own terminal. |
 | `bands.yaml is not committed` | A runbook runs before `bands.yaml` is in `HEAD`. | The service owner commits `bands.yaml` with `chore(bands): add bands`. |
 | `is the failing test that a test(...) commit added` or `fixes the incident` | The agent tried to modify a test frozen during a fix. | Fix the product code. When the test itself is wrong, the engineer edits it. On an `incidents/<slug>.md` branch, escalate to the incident commander. |
-| `The commit has no -m message`, `The header does not have the form`, or `The subject` | The commit hook requires inline `-m "type(scope): subject"` with a lowercase subject of 50 characters or fewer, no trailing period, and no `!`. | Commit with `-m "<type>(<scope>): <short lowercase subject>"`. Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, `wip`. |
 
 For the complete block table, see [skills/install/references/customer.md](../skills/install/references/customer.md) or [hooks.md](hooks.md).

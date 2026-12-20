@@ -20,7 +20,7 @@ Install `jq`, `perl` (5.14 or newer), `bash`, `git`, and `gh`, and start the edi
 On native Windows, install Git for Windows, because Claude Code runs hooks in PowerShell without it and the hooks then block every tool call.
 For the `friday-sdlc` CLI (`npx github:next-friday/friday-plugin`), `visual-diff.ts`, or `SDLC_HOOK_ENGINE=ts`, install Node.js 22.18 or newer.
 The gate and the suppression gate still need `bash` and `perl` on `PATH` under every engine.
-When `jq` is absent, the write hook runs only the secrets check, and the format gate skips its check.
+When `jq` is absent, the write hook runs only the secrets check.
 The command hooks read the command with `perl` and apply the same checks.
 When Perl 5.14 or newer is absent, every hook allows the call without a check.
 The `SessionStart` hook names each missing tool.

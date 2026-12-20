@@ -1,6 +1,6 @@
 # Commits
 
-Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) (`type(scope): subject`, matching `@next-friday/commitlint-config-friday`, enforced by the commit hook):
+Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) (`type(scope): subject`, matching `@next-friday/commitlint-config-friday`):
 
 - **Types:** `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, `wip`.
 - **Format:** required lowercase scope; lowercase present-tense subject <= 50 chars; no trailing period; no `!` in header (use `BREAKING CHANGE:` footer).

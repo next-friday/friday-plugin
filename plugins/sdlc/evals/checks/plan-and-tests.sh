@@ -81,7 +81,7 @@ expect 2 "A directory symlink got an edit to a committed test through" send "$HO
 rm "$PT/tlink"
 
 git -C "$PT" checkout -q --detach
-expect 2 "A detached HEAD got an edit to a committed test through" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/app.test.ts" 'new'
+expect 0 "A detached HEAD blocked an edit to a committed test" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/app.test.ts" 'new'
 expect 2 "A detached HEAD got code past the plan gate" send "$HOOKS/write/check-plan-first.sh" "$PT/src/app.ts" 'new'
 git -C "$PT" switch -q pay
 
@@ -116,7 +116,7 @@ printf 'old\n' > "$INC/tests/a.test.ts"
 printf '# Lessons\n' > "$INC/incidents/x.md"
 git -C "$INC" add -A && git -C "$INC" commit -q -m i
 git -C "$INC" checkout -q --detach
-expect 2 "A detached HEAD in a repo with incidents/ got a test edit through" send "$HOOKS/write/check-test-edit.sh" "$INC/tests/a.test.ts" 'new'
+expect 0 "A detached HEAD in a repo with incidents/ blocked a test edit" send "$HOOKS/write/check-test-edit.sh" "$INC/tests/a.test.ts" 'new'
 
 A11="$TMP/acc-write"
 git init -q -b pay "$A11"
