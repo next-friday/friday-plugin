@@ -4,6 +4,13 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The `verifier` subagent inherits the session tools, so it reaches a browser MCP tool such as Playwright MCP or Chrome DevTools MCP and saves UI screenshots. It still has no `Write`, `Edit`, `MultiEdit`, or `NotebookEdit`, and the repair hook adds no `tools` line.
+- `/sdlc:build` takes the UI screenshot with a browser tool that the session has before it compares the screenshot with the mock.
+
 ## [1.0.17] - 2026-12-20
 
 ### Changed

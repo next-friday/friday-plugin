@@ -1,7 +1,6 @@
 ---
 name: verifier
 description: Runs the app and checks the change works before the session reports done.
-tools: Bash, Read, Grep, Glob
 disallowedTools: Write, Edit, MultiEdit, NotebookEdit
 maxTurns: 25
 ---

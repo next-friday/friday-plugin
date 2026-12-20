@@ -50,7 +50,7 @@ The repairs work as follows:
 - The agent-evals repair writes the whole template when the workflow lacks one of its markers.
   The repair leaves an existing workflow alone when that workflow already lacks a marker.
 - The skill repair removes `disable-model-invocation`, so a policy skill loads whenever the task matches it.
-- The verifier repair removes the edit tools, so the verifier keeps tools such as Bash and Read but not Edit or Write.
+- The verifier repair removes the edit tools from a `tools:` list. A verifier with no `tools:` line inherits the session tools, such as a browser MCP tool, and `disallowedTools` keeps Edit and Write out.
   The repair reads a `tools:` list in flow style, and in block style with or without an indent.
 - The intent, spec, and plan repairs read `Author:`, `From:`, and `Skills applied:` only above the first heading, so a later line with one of those words stays in its section.
 - The skill repair turns a second `# ` title into a `## ` heading, and it keeps blank lines inside a code fence.

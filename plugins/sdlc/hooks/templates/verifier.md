@@ -4,7 +4,6 @@ Path: `.claude/agents/verifier.md` in a repo.
 A plugin ships the same file at `agents/verifier.md`.
 `name` is `verifier`.
 The description says the verifier runs the app and checks the change before the session reports done.
-`tools` is `Bash, Read, Grep, Glob`.
 `disallowedTools` is `Write, Edit, MultiEdit, NotebookEdit`.
 `maxTurns` is `25`.
 The body is the lines below.
@@ -14,7 +13,6 @@ Use these lines in this order.
 ---
 name: verifier
 description: Runs the app and checks the change works before the session reports done.
-tools: Bash, Read, Grep, Glob
 disallowedTools: Write, Edit, MultiEdit, NotebookEdit
 maxTurns: 25
 ---

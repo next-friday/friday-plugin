@@ -47,7 +47,7 @@ The pull request carries that same output.
    When the change creates new behavior:
      Do not ask the engineer for a bug, a reproduction, or a root cause.
      Write the test that proves the new behavior.
-   When the change has a user interface, compare a screenshot with the mock.
+   When the change has a user interface, take a screenshot with a browser tool that the session has, and compare it with the mock.
    Adjust and compare again, up to three rounds.
    Commit the diff and its tests on the branch `<slug>` with the header `feat(<scope>): <subject>` for a new behavior, or `fix(<scope>): <subject>` for a bug fix.
    The scope is lower case and names the area changed.

@@ -121,7 +121,7 @@ END {
   print "name: " name
   print "description: " desc
   printf "%s", front_nest["description"]
-  print "tools: " tools
+  if (tools != "") print "tools: " tools
   for (i = 1; i <= nfront; i++) {
     key = front_key[i]
     if (key == "name" || key == "description" || key == "tools" || key == "") continue
