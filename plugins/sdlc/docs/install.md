@@ -63,6 +63,7 @@ The plugin does not create them when it installs.
 Each file has one owner, and that owner writes or approves it.
 `/sdlc:install` checks which of these files the repository has, and it names the owner or the command for each missing file.
 In `setup` mode it writes `sdlc.yml` for the deploy path of each environment. It also writes the rules in `.claude/rules/sdlc/`, which every agent session follows, plus the optional rules from `examples/rules/` that the engineer picks, and opens a pull request for the code owner.
+It replaces a rule file in `.claude/rules/sdlc/` whose text differs from the plugin's copy of the same name.
 It writes each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` into that pull request, and the owners approve them.
 It prints the content of `.claude/settings.json` and `.claude/protected-paths` in the chat.
 The plugin hook blocks an agent write to those files.

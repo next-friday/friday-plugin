@@ -32,7 +32,7 @@ The agent states the mode in its first reply.
    | `.claude/skills/<name>/SKILL.md` | at least one exists | policy owner | `/sdlc:policy` | routes |
    | `.github/workflows/agent-evals.yml` | the file exists | team that owns the configuration | `/sdlc:evals` | routes |
    | `.github/workflows/pr-review-action.yml` or `review-check-tally.yml` | automated pull request review workflow exists (optional) | tech lead | `examples/workflows/` | reports status |
-   | `.claude/rules/sdlc/` | each file in `references/rules/` of this skill folder exists there | code owner approves | `/sdlc:install` | writes in `setup` |
+   | `.claude/rules/sdlc/` | each file in `references/rules/` of this skill folder exists there, and each file there with the name of a plugin rule in `references/rules/` or `examples/rules/` matches that plugin file | code owner approves | `/sdlc:install` | names each missing or outdated file, and writes them in `setup` |
    | `.github/PULL_REQUEST_TEMPLATE.md` | the file exists | code owner | none | writes it into the setup pull request |
    | `intent/` | the folder exists | product owner | `/sdlc:intent` | routes |
    | `sdlc.yml` | the file exists and names both environments | code owner approves | this command | writes in `setup` |
@@ -51,6 +51,7 @@ The agent states the mode in its first reply.
    - Write `sdlc.yml` in the shape below.
    - Write each file in `references/rules/` in this skill folder to `.claude/rules/sdlc/` under the same name, when that file is missing.
    - Write each rule the engineer picked from `examples/rules/` to `.claude/rules/sdlc/` under the same name, when that file is missing.
+   - Replace each file in `.claude/rules/sdlc/` whose name matches a plugin rule in `references/rules/` or `examples/rules/` and whose text differs from it. Name each replaced file in the plan, because a newer plugin version changed its text.
    - Commit `sdlc.yml` and `.claude/rules/sdlc/` with the header `chore(sdlc): declare deploy path`.
    - Commit each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` to the same branch, as step 6 says.
    - Push the branch and open a pull request, as step 7 says.
