@@ -66,7 +66,7 @@ Skills applied: none.
    Under Requirements, state what the change must do.
    Under Design, state the design.
    Read the existing code the design touches, and name the files and patterns it builds on.
-   When the intent has constraints, under How each constraint in the intent is met, map each constraint to the requirement or design choice that satisfies it (for example in a `Constraint | Met by` table).
+   When the intent has constraints, fill the section How each constraint in the intent is met. Map each constraint to the requirement or design choice that satisfies it, such as in a `Constraint | Met by` table.
    Answer each open question from the intent under Open questions from the intent.
    When you cannot answer one question, copy that question there.
    Say that question is carried forward.
