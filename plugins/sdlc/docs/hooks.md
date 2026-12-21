@@ -330,6 +330,16 @@ It reads the accepted plan the same way as the other hooks.
 It blocks one time in each turn, so it cannot hold a session.
 It reads the reply only for the command names `/sdlc:spec` and `/sdlc:plan`.
 
+## The post-push hook
+
+One `PostToolUse` hook (`process/watch.sh`) keeps the pull request checks running after every push.
+It runs only in a repository with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
+It runs after a `git push` or a `gh pr create` that succeeds.
+A dry run, a tags-only push, and a delete push pass with no context.
+It adds context that tells the agent to follow `references/pull-request-checks.md` for the open pull request.
+The agent then watches the checks, fixes a failed check, and answers every review thread without a prompt from the person.
+It never blocks a command.
+
 ## The Check gate
 
 The Check gate runs on `git push`, `gh pr create`, and the MCP tool `create_pull_request`.

@@ -182,3 +182,11 @@ for cmd in 'echo x | /bin/sh' 'echo x | /usr/bin/env bash' 'echo x | command sh'
 done
 expect_ask "Attached git -C without space bypassed the push hook" run_bash_hook block-main-push.sh "git -C$PS/other push" "$PS/pay"
 expect 0 "A single-quoted PR thread reply with backticks was blocked" run_bash_hook block-main-push.sh 'gh api repos/o/r/pulls/1/comments/42/replies -f body='"'"'Fixed `foo` in abc123.'"'"'' "$PS/pay"
+run_watch() { bash_input "$1" "$2" | bash "$HOOKS/process/watch.sh"; }
+mkdir -p "$PS/plain" && git init -q "$PS/plain" && mkdir -p "$PS/pay/intent"
+run_watch 'git push origin pay' "$PS/pay" | grep -Fq 'references/pull-request-checks.md' || fail "The post-push hook added no context after a push"
+run_watch 'gh pr create --fill' "$PS/pay" | grep -Fq '"hookEventName":"PostToolUse"' || fail "The post-push hook added no context after gh pr create"
+[ -z "$(run_watch 'git push --dry-run origin pay' "$PS/pay")" ] || fail "The post-push hook added context after a dry run"
+[ -z "$(run_watch 'git push origin --tags' "$PS/pay")" ] || fail "The post-push hook added context after a tags-only push"
+[ -z "$(run_watch 'git log --grep push' "$PS/pay")" ] || fail "The post-push hook added context after a git log"
+[ -z "$(run_watch 'git push origin main' "$PS/plain")" ] || fail "The post-push hook added context outside an sdlc repository"
