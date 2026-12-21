@@ -4,6 +4,17 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.24] - 2026-12-21
+
+### Fixed
+
+- `skills/install/references/rules/sdlc-agent.md` tells the agent to watch the checks of every pull request it opens or pushes to, including one that no sdlc command opened, until every check has ended. Before, the agent opened a pull request outside an sdlc command, reported that the checks had not started, and ended the turn. When a check fails, the agent fixes the cause, pushes, and watches again. It reports a pull request as ready only after every check has passed.
+- `examples/settings/repo-settings.json` and `examples/settings/managed-settings.json` add `git fetch *`, `git pull *`, `git switch *`, and `git merge *` to `sandbox.excludedCommands`. Claude Code protects its `.claude` settings files from sandboxed writes. Before, a sandboxed `git switch` to a branch whose `.claude/settings.json` differed printed `unable to unlink old`, switched anyway, and left the old file in the working tree. `/sdlc:install` checks the new entries.
+- `sdlc-agent.md` keeps `git fetch`, `git pull`, `git push`, `git switch`, `git merge`, and `gh` on with the sandbox, in call shapes that the sandbox settings cover. The agent reads a sandbox error before it retries outside the sandbox, and never retries `git push` there. Before, these rules lived only in `references/pull-request.md`, which loads inside an sdlc command.
+- `asking-a-person.md` makes the agent check each precondition and run each side-effect-free part of a script before it gives the script to a person. A block no longer ends the work: the agent opens the page at the person's step or gives one tested script. When the person said to finish without questions, the agent takes the recommended option for a choice that can be undone, and still asks before a force push, a deletion, a merge, a production deploy, or a payment.
+- `constitution-changes.md` lets a constitution file that the task needs change in the same pull request as the task. The pull request names the file, and the code owner reviews it. Before, the change waited on a separate pull request and its merge.
+- `examples/rules/github-workflows.md` makes the agent check that each `secrets.<NAME>` a workflow reads exists in the repository or the job's environment before it opens the pull request. A missing secret goes under Risks, and the agent opens the secret settings page at the step that adds it.
+
 ## [1.0.23] - 2026-12-21
 
 ### Fixed

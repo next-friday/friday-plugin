@@ -14,3 +14,5 @@ Write a workflow under `.github/` as the Next.js guide does ([`vercel/next.js` `
 - Pass an untrusted value, such as a branch name or a pull request title, through an environment variable, never inside `${{ }}` in a `run:` block. Start a multi-line `run:` block that can fail midway with `set -euo pipefail`.
 
 Record an accepted zizmor finding in `.github/zizmor.yml`, with an owner and a reason.
+
+When a workflow reads `secrets.<NAME>`, check that the secret exists before you open the pull request. Run `gh secret list` for the repository, and `gh secret list --env "<environment>"` for the environment of the job. When a secret is missing, list it under Risks in the pull request, open the repository's secret settings page at the step that adds it with a browser tool, and name the one control that the person clicks.
