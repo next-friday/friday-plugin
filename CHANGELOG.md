@@ -4,6 +4,15 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.23] - 2026-12-21
+
+### Fixed
+
+- The installed rule `sdlc-agent.md` tells the agent to update each document that a change makes outdated in the same commit. The agent searches `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` for the old text, and names each updated document in the pull request body. Before, no rule that loads in every session asked for a document update, so documents in adopting repositories fell behind the code. Decision records, `intent/`, `incidents/`, and `CHANGELOG.md` stay as they are, because they record the past. `.claude/rules/sdlc/` stays as `/sdlc:install` writes it.
+- `/sdlc:plan` lists each document that the change makes outdated under Files that change. Before, `/sdlc:build` could not edit those documents without asking, because they were not in the plan.
+- `/sdlc:review` writes a compliance finding for an outdated line in a `README.md`, a file under `docs/`, or a file under `.claude/rules/`, as well as in `CLAUDE.md` and `AGENTS.md`.
+- New eval case `plan-lists-outdated-docs`.
+
 ## [1.0.22] - 2026-12-21
 
 ### Fixed

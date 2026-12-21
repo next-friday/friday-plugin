@@ -75,6 +75,7 @@ When the intent title has a record ID, copy it into the plan title.
    That command runs the checks and exits non-zero when one fails.
    On the `Pass shows:` line, write a result the agent can check without asking, for example `all tests in test_status.py pass`.
    List each test file that the change edits or adds under Files that change.
+   Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` with `grep -rn` for each behavior, command, path, name, and setting that the change alters. List each document that the change makes outdated under Files that change. Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
    Read the plan back, and fix each sentence that breaks a rule in `writing.md`.
    Done when Files that change, Order of work, Risks, and Proof each have an answer, and every sentence follows `writing.md`.
 5. Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.

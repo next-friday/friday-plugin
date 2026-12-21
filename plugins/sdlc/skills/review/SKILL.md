@@ -66,7 +66,7 @@ Check the diff against these sources during the compliance pass:
 - Each installed plugin skill named on `Skills applied:` in `spec.md`, and each skill named under `## Review` in the pull request body.
 
 Read only those repository skills, spec-listed plugin skills, and pull-request-listed skills. Ignore other installed plugin skills.
-When the diff makes a line in `CLAUDE.md` or `AGENTS.md` outdated, write a compliance finding that names that line.
+When the diff makes a line in `CLAUDE.md`, `AGENTS.md`, a `README.md`, a file under `docs/`, or a file under `.claude/rules/` outdated, and the diff leaves that line unchanged, write a compliance finding that names that file and line. Skip decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
 
 A nit is a style comment.
 Keep at most five nits.
