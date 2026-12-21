@@ -91,7 +91,7 @@ When a draft exists and the product owner decides, use these steps.
    Check the decision yourself with `gh pr view <pr> --json state,mergedAt`.
    Done when the pull request state is `MERGED` or `CLOSED`.
 3. Stop.
-   For a `MERGED` pull request, run `git fetch origin` and `git switch -C <slug> origin/<default-branch>` so the next file starts from the merged intent.
+   For a `MERGED` pull request, run `git fetch origin` and `git switch --no-track -C <slug> origin/<default-branch>` so the next file starts from the merged intent.
    Name `/sdlc:spec` for features with design or policy concerns, or `/sdlc:plan` directly as the fast track for small changes and scoped bugfixes.
    For a `CLOSED` pull request, the intent stays out of the default branch, and you name no next command.
    Done when you have named the next command or stated that the product owner closed the intent.
