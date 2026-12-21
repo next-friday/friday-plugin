@@ -190,3 +190,5 @@ run_watch 'gh pr create --fill' "$PS/pay" | grep -Fq '"hookEventName":"PostToolU
 [ -z "$(run_watch 'git push origin --tags' "$PS/pay")" ] || fail "The post-push hook added context after a tags-only push"
 [ -z "$(run_watch 'git log --grep push' "$PS/pay")" ] || fail "The post-push hook added context after a git log"
 [ -z "$(run_watch 'git push origin main' "$PS/plain")" ] || fail "The post-push hook added context outside an sdlc repository"
+expect 0 "An inline review finding was asked" run_bash_hook block-main-push.sh 'gh api repos/o/r/pulls/1/comments --input /tmp/finding.json' "$PS/pay"
+expect 0 "A summary comment edit was asked" run_bash_hook block-main-push.sh 'gh api -X PATCH repos/o/r/issues/comments/9 -F body=@/tmp/summary.md' "$PS/pay"

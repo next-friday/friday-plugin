@@ -129,6 +129,8 @@ The sections below hold the full list from the playbook.
   The platform engineer and the tech lead own that check run, and it is in `.github/workflows/`.
 - Branch protection that requires a code owner's approval and gives the agent no direct push to the default branch.
 - The managed Code Review service or `claude-code-action` in CI, with `@claude` on a review comment, and `@claude review` for a fresh review. [examples/workflows/pr-review-action.yml](../examples/workflows/pr-review-action.yml) shows a starting workflow. Pick that workflow or `review-check-tally.yml`, not both, because each one reviews every push.
+  `pr-review-action.yml` and `/sdlc:review` post each finding on a changed line as an inline thread with 🔴 Important or 🟡 Nit, keep one summary comment with the tally, and resolve their own threads once a later push fixes them.
+  Turn on "Require conversation resolution before merging" in the default branch rule, so a pull request merges only after every thread is resolved.
 - Model calls through Bedrock, Vertex, or Foundry, where needed.
 - A merge gate on the severity tally in the check run's JSON output. The platform engineer or the tech lead may require this gate in the branch rule of row 1.
 - A monthly tune of `REVIEW.md` by the tech lead, who rates findings and caps nits.

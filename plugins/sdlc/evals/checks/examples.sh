@@ -739,3 +739,13 @@ perl -e '
   }, $ARGV[0]);
   if (@errs) { print STDERR join("\n", @errs) . "\n"; exit 1; }
 ' "$REPO_ROOT" || fail "Markdownlint check failed"
+for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml" "$ROOT/skills/review/SKILL.md"; do
+  [ -f "$cr" ] || continue
+  grep -F 'sdlc-review:finding' "$cr" > /dev/null || fail "$cr does not mark each review finding thread, so a later review cannot resolve it"
+  grep -F 'resolveReviewThread' "$cr" > /dev/null || fail "$cr does not resolve a fixed finding thread"
+  grep -F 'sdlc-review:summary' "$cr" > /dev/null || fail "$cr does not keep one summary comment"
+done
+for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml"; do
+  [ -f "$cr" ] || continue
+  grep -F 'mcp__github_inline_comment__create_inline_comment' "$cr" > /dev/null || fail "$cr does not allow inline review comments"
+done
