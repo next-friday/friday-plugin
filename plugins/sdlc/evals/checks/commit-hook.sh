@@ -344,6 +344,17 @@ expect 2 "A commit of code on a branch with no change folder passed" run_bash_ho
 printf 'deploy: {}\n' > "$A11/sdlc.yml"
 expect 0 "A commit of the root sdlc.yml on a branch with no change folder was blocked" run_bash_hook check-plan-sync.sh 'git add sdlc.yml && git commit -m "feat(app): config"' "$A11"
 expect 2 "A commit mixing sdlc.yml with code on a branch with no change folder passed" run_bash_hook check-plan-sync.sh 'git add sdlc.yml src/app.ts && git commit -m "feat(app): mixed"' "$A11"
+mkdir -p "$A11/docs"
+printf '# Guide\n' > "$A11/docs/guide.md"
+expect 0 "A commit of a document on a branch with no change folder was blocked" run_bash_hook check-plan-sync.sh 'git add docs/guide.md && git commit -m "docs(guide): sync"' "$A11"
+expect 2 "A commit mixing a document with code on a branch with no change folder passed" run_bash_hook check-plan-sync.sh 'git add docs/guide.md src/app.ts && git commit -m "docs(guide): mixed"' "$A11"
+for engine in sh ts; do
+  expect 0 "$engine blocked a document write on a branch with no change folder" env SDLC_HOOK_ENGINE=$engine sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/docs/guide.md" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
+  expect 0 "$engine blocked a document commit on a branch with no change folder" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git add docs/guide.md && git commit -m \"docs(guide): sync\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$A11" "$HOOKS"
+  expect 2 "$engine passed a code write on a branch with no change folder" env SDLC_HOOK_ENGINE=$engine sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/src/app.ts" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
+done
+git -C "$A11" reset -q
+rm -rf "$A11/docs"
 
 SI="$TMP/setup-install"
 mkdir -p "$SI/intent" "$SI/.claude/rules/sdlc"
@@ -361,11 +372,11 @@ git -C "$SI" clean -qfd
 mkdir -p "$SI/.claude/rules"
 printf 'other\n' > "$SI/.claude/rules/other.md"
 git -C "$SI" add .claude/rules/other.md
-expect 2 "A rules file outside .claude/rules/sdlc/ passed the setup commit" run_bash_hook check-plan-sync.sh 'git commit -m "chore(sdlc): other"' "$SI"
+expect 0 "A rules document outside .claude/rules/sdlc/ was blocked from the setup commit, though markdown needs no plan" run_bash_hook check-plan-sync.sh 'git commit -m "chore(sdlc): other"' "$SI"
 git -C "$SI" reset -q --hard
 git -C "$SI" clean -qfd
 expect 0 "A write of a rules file in .claude/rules/sdlc/ on the setup branch was blocked" send "$HOOKS/write/check-plan-first.sh" "$SI/.claude/rules/sdlc/sdlc-agent.md" 'rules'
-expect 2 "A write of another rules file on the setup branch passed" send "$HOOKS/write/check-plan-first.sh" "$SI/.claude/rules/other.md" 'other'
+expect 0 "A write of another rules document on the setup branch was blocked, though markdown needs no plan" send "$HOOKS/write/check-plan-first.sh" "$SI/.claude/rules/other.md" 'other'
 printf '# Guide\n' > "$SI/CLAUDE.md"
 git -C "$SI" add CLAUDE.md
 expect 0 "A loop-command commit to CLAUDE.md on a non-change branch was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "docs(guide): add guide"' "$SI"

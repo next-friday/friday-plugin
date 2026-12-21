@@ -406,7 +406,7 @@ EOF
       nf_outside=
       while IFS= read -r file; do
         case "${branch:-}:$file" in sdlc-install:.github/CODEOWNERS|sdlc-install:.github/PULL_REQUEST_TEMPLATE.md) continue ;; esac
-        case "$file" in intent/*|incidents/*|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml|.github/workflows/artifact-status.yml|.github/workflows/auto-accept-status.yml) ;; *) nf_outside="${nf_outside}${nf_outside:+, }$file" ;; esac
+        case "$file" in intent/*|incidents/*|*.md|*.MD|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml|.github/workflows/artifact-status.yml|.github/workflows/auto-accept-status.yml) ;; *) nf_outside="${nf_outside}${nf_outside:+, }$file" ;; esac
       done < "$paths"
       [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch/plan.md, so these paths wait for an accepted plan: $nf_outside." "Unstage those paths. Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability."
     fi
@@ -435,7 +435,7 @@ EOF
     bands_ok=no
     if printf '%s\n' "${cmc_headers_text:-}" | grep -Eq '^chore\(bands\): '; then bands_ok=yes; fi
     while IFS= read -r file; do
-      case "$file" in "$change/"*.md) continue ;; esac
+      case "$file" in "$change/"*.md|*.md|*.MD) continue ;; esac
       [ "$bands_ok" = yes ] && [ "$file" = bands.yaml ] && continue
       outside="${outside}${outside:+, }$file"
     done < "$paths"
@@ -455,7 +455,7 @@ EOF
     plan_file=$accepted
   fi
   while IFS= read -r file; do
-    case "$file" in "$change/"*.md|"$change/evidence/"*.png|"$change/evidence/"*.jpg|"$change/evidence/"*.webm|"$change/evidence/"*.mp4|"$change/evidence/"*.txt) continue ;; esac
+    case "$file" in *.md|*.MD|"$change/evidence/"*.png|"$change/evidence/"*.jpg|"$change/evidence/"*.webm|"$change/evidence/"*.mp4|"$change/evidence/"*.txt) continue ;; esac
     if is_test_path "$file" && git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null; then
       test_change_allowed "$file" || tests="${tests}${tests:+, }$file"
       continue

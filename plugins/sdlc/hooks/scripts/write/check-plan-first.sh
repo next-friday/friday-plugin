@@ -16,6 +16,7 @@ case "$lrel" in
     read_write_block "Files under intent/ must live in one flat folder intent/<slug>/, not nested under $rel." "Write under \`intent/$flat_slug/\`. A branch such as feat/x maps to the folder intent/feat-x/." "Stop now. Show this message to the engineer."
     ;;
 esac
+case "$lrel" in intent/*|incidents/*) ;; *.md) exit 0 ;; esac
 if ! change_context "$dir"; then
   if { [ -d "$top/intent" ] || [ -d "$top/incidents" ]; } && ! incident_context "$dir"; then
     case "${branch:-}:$rel" in sdlc-install:.github/CODEOWNERS|sdlc-install:.github/PULL_REQUEST_TEMPLATE.md) exit 0 ;; esac

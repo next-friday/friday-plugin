@@ -30,7 +30,8 @@ rb_read_only() {
   [ $# -gt 0 ] || return 0
   rb_cmd=${1##*/}
   case "$rb_cmd" in
-    cat|head|tail|less|more|ls|stat|wc|file|grep|egrep|fgrep|rg|bat|chmod|shellcheck|shfmt) return 0 ;;
+    cat|head|tail|less|more|ls|stat|wc|file|grep|egrep|fgrep|rg|bat|nl|chmod|shellcheck|shfmt) return 0 ;;
+    sed) [ "${2:-}" = -n ] && printf '%s' "${3:-}" | tr -d "'\"" | grep -Eq '^[0-9,$]+p$' && return 0 ;;
     git)
       shift
       while [ $# -gt 0 ]; do

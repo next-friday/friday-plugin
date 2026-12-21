@@ -212,6 +212,11 @@ expect_ask "Revoked sdlc-grant still unlocked prod deploy" run_bash_hook block-p
 
 expect 0 "check-runbook blocked read-only cat on runbook" run_bash_hook check-runbook.sh 'cat runbooks/unlisted.sh' "$PK_DIR"
 expect 0 "check-runbook blocked read-only git diff on runbook" run_bash_hook check-runbook.sh 'git diff runbooks/unlisted.sh' "$PK_DIR"
+expect 0 "check-runbook blocked a print-only sed on a runbook document" run_bash_hook check-runbook.sh "sed -n '1,80p' docs/runbooks/README.md" "$PK_DIR"
+expect 2 "check-runbook allowed a sed that edits a runbook" run_bash_hook check-runbook.sh "sed -i 's/a/b/' runbooks/unlisted.sh" "$PK_DIR"
+for engine in sh ts; do
+  expect 0 "$engine blocked a print-only sed on a runbook document" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "sed -n 1,80p docs/runbooks/README.md" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$PK_DIR" "$HOOKS"
+done
 expect 2 "check-runbook allowed executing unlisted runbook" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
 printf 'metric: err_rate\nbaseline: rolling_30d\napproved_runbooks:\n  - safe-rb\n  - unlisted\n' > "$PK_DIR/bands.yaml"
 expect 2 "check-runbook allowed uncommitted bands.yaml approval" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
