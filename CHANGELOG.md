@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.21] - 2026-12-21
+
+### Changed
+
+- The shared reference `keep-pr-green.md` is now `pull-request-checks.md` in `plugins/sdlc/references/`. The name is a noun like `pull-request.md`, `ask.md`, and `roles.md`. Six skill files and two eval checks cite the new name. The steps in the file do not change.
+
 ## [1.0.20] - 2026-12-20
 
 ### Changed

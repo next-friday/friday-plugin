@@ -1,4 +1,4 @@
-# Keep the pull request green
+# Pull request checks
 
 Keep the pull request that this command opens green.
 Stop where a person's decision begins.

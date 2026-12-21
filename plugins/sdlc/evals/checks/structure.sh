@@ -22,8 +22,8 @@ for skill in "$ROOT"/skills/*/SKILL.md; do
       [ -f "$dir/$ref" ] || fail "$doc names $ref, which is missing from that skill folder"
     done
   done
-  if grep -F '${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md' "$skill" > /dev/null; then
-    [ -f "$ROOT/references/ask.md" ] || fail "$skill runs keep-pr-green.md, which asks a person, but references/ask.md is missing"
+  if grep -F '${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md' "$skill" > /dev/null; then
+    [ -f "$ROOT/references/ask.md" ] || fail "$skill runs pull-request-checks.md, which asks a person, but references/ask.md is missing"
   fi
   sk_name=$(basename "$dir")
   grep -Eq "^name:[[:space:]]*$sk_name[[:space:]]*$" "$skill" || fail "$skill frontmatter name does not match folder $sk_name"

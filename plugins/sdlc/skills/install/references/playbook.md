@@ -100,7 +100,7 @@ The agent states the mode in its first reply.
 7. **Stop.** Read `references/customer.md` in this skill folder. Put its duties in the chat for each row the repo still lacks, with the owner of each duty. Put the blocker table from that file in the chat, so the engineer knows who clears each block.
    In `setup` mode, push the branch `sdlc-install` and open a pull request against the default branch. Follow `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md` for the push, the body file, and the body headings. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Put the pull request URL in the chat, and name the code owner who approves `sdlc.yml`.
-   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Done when that file's last step is done, or the agent has stopped where it says to stop, and the reply below is in the chat.
 
 ## Never
