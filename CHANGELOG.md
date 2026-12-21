@@ -4,6 +4,16 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.27] - 2026-12-21
+
+### Changed
+
+- `/sdlc:review` and `examples/workflows/pr-review-action.yml` post each finding on a changed line as its own inline review thread. The body starts with `🔴 Important` or `🟡 Nit` and ends with the marker `<!-- sdlc-review:finding -->`. Before, the review posted one top-level comment, so no thread existed to resolve, and a new comment piled up on each push. GitHub's "Require conversation resolution before merging" rule now holds the merge until the author fixes or answers each finding.
+- The next review reads the earlier finding threads. It replies `Fixed in <sha>.` and resolves each thread that the diff fixes, leaves a thread open while its finding holds, and posts no duplicate. It never resolves a thread that a person opened.
+- The review keeps one summary comment that starts with `<!-- sdlc-review:summary -->` and edits it on each run. The summary holds the findings with no changed line and the line `Tally: Important <n>. Nit <n>.`, which counts every open finding.
+- `pr-review-action.yml` also runs on `synchronize`, so each push gets a review that resolves the fixed threads. Its allowed tools add `mcp__github_inline_comment__create_inline_comment` and `gh api`.
+- `references/pull-request-checks.md` says where the review findings are: inline threads, plus the summary comment for findings with no changed line.
+
 ## [1.0.26] - 2026-12-21
 
 ### Added

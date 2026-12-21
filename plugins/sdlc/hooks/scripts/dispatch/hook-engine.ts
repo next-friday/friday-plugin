@@ -1643,7 +1643,7 @@ function runBashChecks(raw: string): number {
       askBash(cmd, 'The gh api call merges a pull request. The code owner merges.', 'Leave the merge to the code owner.');
     }
     if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/reviews/i.test(cleanSeg) && /(--input|-[fF]\S*|--field|--raw-field|-X\S*|--method|\bapprove\b)/i.test(cleanSeg)) {
-      askBash(cmd, 'The gh api call writes or approves a pull request review.', 'Leave the review to the code owner. Post findings with `gh pr comment`.');
+      askBash(cmd, 'The gh api call writes or approves a pull request review.', 'Leave the review to the code owner. Post a finding as an inline thread with `gh api repos/<owner>/<repo>/pulls/<pr>/comments --input <file>`, or as a summary with `gh pr comment`.');
     }
     const g = parseGitSubcommand(toks);
     if (!g) continue;

@@ -5,7 +5,7 @@ argument-hint: "[<pr-number>]"
 disable-model-invocation: true
 context: fork
 background: false
-allowed-tools: Read, Grep, Glob, Agent, AskUserQuestion, Write, Bash(git show:*), Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(git branch --show-current), Bash(git symbolic-ref --short refs/remotes/origin/HEAD), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checks:*), Bash(gh pr comment:*), Bash(gh pr list:*), Bash(gh run view:*)
+allowed-tools: Read, Grep, Glob, Agent, AskUserQuestion, Write, Bash(git show:*), Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(git branch --show-current), Bash(git symbolic-ref --short refs/remotes/origin/HEAD), Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr checks:*), Bash(gh pr comment:*), Bash(gh pr list:*), Bash(gh run view:*), Bash(gh repo view:*), Bash(gh api:*)
 ---
 
 Write findings for the code owner.
@@ -92,23 +92,39 @@ When the diff touches authentication, authorization, privacy, billing, data migr
    When that pull request is missing, stop.
    Name `/sdlc:build`.
    Done when the pull request exists, or you have stopped and named that command.
-3. Write the findings under those three passes.
+3. Read the earlier review threads.
+   Run `gh repo view --json owner,name` to get the owner and the repository name.
+   Read every inline thread with this read-only query. Fill in the owner, the repository name, and the pull request number: `gh api graphql -f query='query { repository(owner: "<owner>", name: "<repo>") { pullRequest(number: <pr>) { reviewThreads(first: 100) { nodes { id isResolved path line comments(first: 1) { nodes { databaseId body } } } } } } }'`.
+   A thread whose first comment holds the line `<!-- sdlc-review:finding -->` is a finding from an earlier review.
+   For each open finding thread, check the current diff.
+   When the diff fixes the finding, reply in the thread with `gh api repos/<owner>/<repo>/pulls/<pr>/comments/<databaseId>/replies -f body='Fixed in <short sha>.'`, then resolve it with `gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "<thread id>"}) { thread { isResolved } } }'`.
+   When the finding still holds, leave the thread open and post no second thread for it.
+   Never resolve a thread that a person opened.
+   Done when each open finding thread is resolved with a reply, or stays open because the finding still holds.
+4. Write the findings under those three passes.
    Each pass has findings, or the sentence `No finding.`
    Tag each finding `Important` or `Nit`, and list Important findings first.
-   End the comment with the line `Tally: Important <n>. Nit <n>.`
-   Write the findings to a new file outside the repository with the Write tool.
-   Post that file as one comment with `gh pr comment <pr> --body-file <path>`.
+   Post each new finding on a line that the diff changes as one inline thread, so the author resolves it before the merge.
+   Write the thread body to a new JSON file outside the repository with the Write tool. The file holds `body`, `commit_id` (the head commit from `gh pr view <pr> --json headRefOid`), `path`, `line`, and `side` set to `RIGHT`.
+   Start the body with `🔴 Important` or `🟡 Nit`, then the pass name, then the finding and its fix. End the body with the line `<!-- sdlc-review:finding -->`.
+   Post the file with `gh api repos/<owner>/<repo>/pulls/<pr>/comments --input <path>`.
+   A finding with no changed line, such as a missing policy skill or an outdated line in a file that the diff leaves unchanged, goes in the summary under its pass.
+   Write the summary to a new file outside the repository with the Write tool. The summary lists each finding, with a link to its thread or its full text, under the three pass headings.
+   End the summary with the line `Tally: Important <n>. Nit <n>.`, where the counts cover every open finding, including earlier threads that still hold.
+   The first line of the summary is `<!-- sdlc-review:summary -->`.
+   When an earlier comment on the pull request starts with that line, edit it with `gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id> -F body=@<path>`. Read its id with `gh api repos/<owner>/<repo>/issues/<pr>/comments --jq '.[] | select(.body | startswith("<!-- sdlc-review:summary -->")) | .id'`.
+   Otherwise post the summary with `gh pr comment <pr> --body-file <path>`.
    The hooks read a heredoc body as commands.
    Ask no person to rate the findings.
    The tech lead rates findings once a month in replies on the pull requests, and caps the nits in `REVIEW.md`.
-   Done when each pass has its findings or `No finding.`, and the comment is on the pull request.
-4. When the same mistake appears in a second review, post a finding that gives the exact line to add under `## Things Claude gets wrong` in the root `CLAUDE.md` or `AGENTS.md`.
+   Done when each pass has its findings or `No finding.`, each finding on a changed line has its own thread, and the summary is on the pull request.
+5. When the same mistake appears in a second review, post a finding that gives the exact line to add under `## Things Claude gets wrong` in the root `CLAUDE.md` or `AGENTS.md`.
    The correction goes into the guide as part of this review, in this pull request.
    The author adds that line to this pull request, and the code owner approves it with the rest of the change.
    The review reads the guide, so it catches the mistake from the next pull request onward.
    This review session writes only the finding.
    Done when the finding gives the line for the author to add in this pull request, or this is the first time.
-5. Stop.
+6. Stop.
    The pull request waits for the code owner.
    Put the pull request URL in the chat, and say that the code owner approves it on GitHub.
    Read `deploy.prod.method` in `sdlc.yml` at the repo root.
