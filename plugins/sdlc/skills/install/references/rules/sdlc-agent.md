@@ -10,7 +10,12 @@ The agent follows these rules in every session:
 - When a hook blocks an action and its message asks you to do the fix yourself, do the fix and run the action again. For every other block, stop, report the hook's message, and wait for the person the message names.
 - Do not work around a hook with another tool or another command.
 - When `deploy.prod.method` in `sdlc.yml` is `ci` or `platform`, a merge starts the development deploy. After a merge, the agent watches that deploy itself and reports its result. The agent names `deploy.prod.workflow` and its `gate` as the production path in one line, and names no `/sdlc:release` step.
-- The agent watches pull request checks and deploy runs itself, in a background shell, and never asks a person for their status.
+- After the agent opens a pull request or pushes to one, it watches the checks itself, in a background shell, until every check has ended. This holds for every pull request the agent opens, including one that no sdlc command opened.
+- When a check fails, the agent reads the failed log, fixes the cause, pushes, and watches the checks again. The agent reports a pull request as ready only after every check has passed.
+- The agent watches deploy runs itself, in a background shell. The agent never asks a person for the status of a check or a deploy.
+- The agent runs `git fetch`, `git pull`, `git push`, `git switch`, `git merge`, and `gh` with the sandbox on. `sandbox.network.allowedDomains` lets `git push` reach GitHub, and `sandbox.excludedCommands` runs the other commands outside the sandbox. Write each such call with no `cd`, `git -C`, pipe, redirection, or command substitution, and chain it with `&&` only to another command from that list. Otherwise Claude Code keeps the call inside the sandbox, where it fails.
+- When a command fails inside the sandbox, the agent reads the error before it retries. It retries outside the sandbox only for a sandbox denial that no setting covers, and never for `git push`.
+- When `git switch` or `git merge` prints `unable to unlink old`, the agent stops, runs `git status`, and restores each file it names with `git checkout HEAD -- <path>` outside the sandbox before any other git command.
 - The agent opens each web page that a step needs with a browser tool that the session has, such as the built-in browser or Claude in Chrome. For a step on the page that belongs to a person, the agent opens the page at that step and names the one control that the person clicks.
 - Reply to every review thread on a pull request so no thread stays unanswered:
   - For a wrong finding, explain why it is wrong with the proving file and line, then resolve the thread.

@@ -9,7 +9,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.22.
+This release is version 1.0.23.
 The license is MIT.
 
 ## Requirements
