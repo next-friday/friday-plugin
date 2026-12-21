@@ -1,7 +1,7 @@
 {
   "sandbox": {
     "enabled": true,
-    "excludedCommands": ["gh *"],
+    "excludedCommands": ["gh *", "git fetch *", "git pull *", "git switch *", "git merge *"],
     "network": {
       "allowedDomains": ["github.com", "api.github.com"]
     },

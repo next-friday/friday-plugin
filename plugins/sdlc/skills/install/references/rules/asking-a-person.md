@@ -7,6 +7,8 @@
 - Each question explains what it decides and why the answer matters. Each option says what happens when the person picks it, with the recommended option first.
 - Put the full command, file, or text ready to copy in the question.
 - Finish every step you can do before you reply. A reply lists what you did and the decisions that remain. It holds a step for the person only when a rule reserves that action for a person.
-- When a rule reserves an action for a person, verify every precondition first. Write the whole script in one block, with the output that confirms success, so that the person runs it once.
+- When a rule reserves an action for a person, verify every precondition first, such as the folder, the branch, installed dependencies like `node_modules`, and each tool the script calls. Run every part that has no side effect, such as a read or a `--dry-run`, and fix what fails. Then write the whole script in one block, with the output that confirms success, so that the person runs it once.
+- A block does not end the work. Prepare the person's step so that the person only decides: open the page at that step with a browser tool and name the one control the person clicks, or give the one tested script.
+- When the person told you to finish without questions, pick the recommended option for a choice that can be undone, do it, and name the choice in the reply. A force push, a deletion, a merge, a production deploy, and a payment are not such choices.
 
 _Completion criterion_: Every request to the person is a decision or an action a rule reserves for a person, and a check in this turn shows it is needed.
