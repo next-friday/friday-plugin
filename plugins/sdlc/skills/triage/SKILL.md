@@ -102,7 +102,7 @@ Run only a runbook that `approved_runbooks` lists.
    For a larger fix or a fix that changes a committed test, such as a flaky-test quarantine, require product owner acceptance of `intent.md` first. Name `/sdlc:spec` as the next command after that acceptance.
    For an active production incident that needs an immediate rollback or hotfix, name `/sdlc:authorize`.
    Done when a dismissal has a proposed band change, a `3sigma` runbook has its output, or you have named `/sdlc:plan`, `/sdlc:spec`, or `/sdlc:authorize`.
-6. When a pull request is open for the branch `<slug>`, read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
+6. When a pull request is open for the branch `<slug>`, read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that pull request.
    Done when that file's last step is done, you have stopped where it says to stop, or no pull request exists.
 7. On fix now, write `evals/<slug>.json` with `"source": "incident"` from `intent/<slug>/intent.md`, in the shape that `/sdlc:evals` names, and commit it on the branch `<slug>` with the header `test(evals): add incident case <slug>`.

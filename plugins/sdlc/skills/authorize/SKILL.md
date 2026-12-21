@@ -87,7 +87,7 @@ Author: <originator>. Status: draft.
    Open a pull request from the branch `<slug>` with that change and the lessons file.
    Put the record ID in that pull request's title.
    Write that pull request's body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, keeping its headings in order. Use the incident variant: point at `incidents/<slug>.md` and write `none` for Intent, Spec, and Plan. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
-   Read `${CLAUDE_PLUGIN_ROOT}/references/keep-pr-green.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that change.
    For a larger follow-up, write `intent/<slug>/intent.md` on the branch `<slug>`, commit it with the header `docs(intent): <subject>`, and open its pull request. The product owner reviews it there.
    Name `/sdlc:intent` as the next command for that follow-up.

@@ -5,7 +5,7 @@ if ! command -v fail >/dev/null 2>&1; then
 fi
 
 check_generated_references() {
-  for file in ask.md keep-pr-green.md pull-request.md; do
+  for file in ask.md pull-request-checks.md pull-request.md; do
     canonical="$ROOT/references/$file"
     [ -f "$canonical" ] || fail "Missing shared reference: $canonical"
     for copy in "$ROOT"/skills/*/references/"$file"; do
