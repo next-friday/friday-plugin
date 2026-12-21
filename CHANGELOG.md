@@ -4,6 +4,13 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.26] - 2026-12-21
+
+### Added
+
+- A `PostToolUse` hook (`hooks/scripts/process/watch.sh`) runs after a `git push` or a `gh pr create` that succeeds in an sdlc repository. It adds context that tells the agent to follow `references/pull-request-checks.md` for the open pull request. The agent then watches the checks, fixes a failed check, and answers every review thread without a prompt from the person. Before, only a push inside an sdlc command started that loop, and the 1.0.24 rule in `sdlc-agent.md` held only while the agent remembered it. The hook never blocks a command.
+- Step 6 of `references/pull-request-checks.md` names the Claude desktop app tools for Auto-fix: `mcp__ccd_pr__get_status`, then `mcp__ccd_pr__set_monitor` with `auto_fix: true`. The app asks the person to approve the switch. Auto-fix wakes the session on a failed check, a merge conflict, or a review comment after the checks pass.
+
 ## [1.0.25] - 2026-12-21
 
 ### Fixed

@@ -1,0 +1,21 @@
+#!/bin/bash
+command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || exit 0
+. "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/shell-command.sh"
+input=$(cat)
+shell_command_read "$input"
+[ -n "$cmd" ] || exit 0
+shell_is_sdlc_repo_dir "$cwd" || exit 0
+shell_prime_cache
+segments=$(printf '%s\n' "$SDLC_BASH_SEGMENTS" | tr 'A-Z' 'a-z')
+seg_has() { printf '%s\n' "$segments" | grep -Eq "$1"; }
+
+wt_pr=no
+seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +pr( +-[^ ]+( +[^ -][^ ]*)?)* +create( |$)' && wt_pr=yes
+if [ "$wt_pr" = no ]; then
+  printf '%s\n' "$segments" | grep -E "(^|[^a-z0-9_.-])git($SHELL_GIT_GLOBALS)* +push( |$)" | grep -Evq '( )(--dry-run|-n|--delete|-d|--tags)( |$)' || exit 0
+fi
+
+wt_root=${CLAUDE_PLUGIN_ROOT:-$(CDPATH= cd "$hook_dir/../.." && pwd)}
+wt_msg="The sdlc plugin hook saw a push or a new pull request. When the branch has an open pull request, read $wt_root/references/pull-request-checks.md and follow it now. Start the check watch in the background, fix a failed check, and answer every review thread. Never ask the person for the check status."
+printf '%s' "$wt_msg" | perl -MJSON::PP -0777 -ne 'print JSON::PP->new->canonical->encode({hookSpecificOutput => {hookEventName => "PostToolUse", additionalContext => $_}}), "\n"'
+exit 0
