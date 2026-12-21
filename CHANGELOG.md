@@ -4,6 +4,13 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.24] - 2026-12-21
+
+### Fixed
+
+- A write or a commit of a markdown document (`*.md`) outside `intent/` and `incidents/` needs no plan. Before, in a repository with `intent/` folders, the plan gate blocked an edit to `CONTRIBUTING.md` or `docs/runbooks/*.md` on a branch with no `plan.md`, and on a branch with a plan it blocked a commit of a document that Files that change did not list. That blocked the document updates that 1.0.23 asks for. The playbook plans code (p19), and code still needs an accepted plan.
+- The runbook gate lets `nl` and a print-only `sed -n '<lines>p'` read a runbook file. Before, `sed -n '1,80p' docs/runbooks/README.md` was blocked as if it ran the runbook `README`.
+
 ## [1.0.23] - 2026-12-21
 
 ### Fixed

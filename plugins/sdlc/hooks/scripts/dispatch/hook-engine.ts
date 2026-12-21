@@ -767,8 +767,9 @@ export function runWrite(raw: string): number {
     const inChange = Boolean(branch && (fs.existsSync(path.join(top, changeDir)) || runGit(top, ['cat-file', '-e', `HEAD:${changeDir}`]).ok));
     const inIncident = Boolean(branch && (fs.existsSync(path.join(top, `incidents/${branch}.md`)) || runGit(top, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok));
     let pendingDriftMsg = '';
+    const isDoc = /\.md$/i.test(rel) && !/^(intent|incidents)\//i.test(rel);
 
-    if (!inChange) {
+    if (!inChange && !isDoc) {
       if ((hasIntentDir || hasIncDir) && !inIncident) {
         const allowedRoot = /^(intent\/|incidents\/|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/agent-evals\.yml$)/i;
         const setupFile = branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(rel);
@@ -777,7 +778,7 @@ export function runWrite(raw: string): number {
           return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
         }
       }
-    } else {
+    } else if (inChange && !isDoc) {
       const inChangeMd = rel.startsWith(`${changeDir}/`) && rel.toLowerCase().endsWith('.md');
       if (!inChangeMd && rel.toLowerCase() !== 'bands.yaml') {
         const acc = acceptedPlanCommit(top, chSlug);
@@ -1213,6 +1214,7 @@ function isSegmentReadOnly(seg: string): boolean {
   const rest = toks.slice(1);
   if (bin === 'rg') return !rest.some((t) => /^--pre(=|$)/.test(t));
   if (bin === 'bat') return !rest.some((t) => /^--pager(=|$)/.test(t));
+  if (bin === 'sed') return rest[0] === '-n' && /^[0-9,$]+p$/.test(unquoteToken(rest[1] || ''));
   if (['cd', 'pushd', 'cat', 'type', 'get-content', 'head', 'tail', 'less', 'more', 'ls', 'dir', 'get-childitem', 'grep', 'echo', 'printf', 'wc', 'diff', 'jq', 'stat', 'pwd', 'true'].includes(bin)) {
     return true;
   }
@@ -1940,7 +1942,7 @@ function runBashChecks(raw: string): number {
           }
           const acc = acceptedPlanCommit(segTop, chSlug);
           if (!acc) {
-            const outside = files.filter((f) => !(f.startsWith(`${changeDir}/`) && f.toLowerCase().endsWith('.md')) && f.toLowerCase() !== 'bands.yaml');
+            const outside = files.filter((f) => !f.toLowerCase().endsWith('.md') && f.toLowerCase() !== 'bands.yaml');
             if (outside.length) {
               return blockBash(cmd, `${changeDir}/plan.md is not committed. These paths wait: ${outside.join(', ')}.`, `Unstage those paths. Commit ${changeDir}/plan.md on its own after the engineer approves the plan in plan mode, then commit the code.`);
             }
@@ -1952,7 +1954,7 @@ function runBashChecks(raw: string): number {
             const planUnstaged = planInCommit && runGit(segTop, ['diff', '--cached', '--quiet', '--', planRel]).ok && fs.existsSync(wtPlan);
             const extraPlanText = planInCommit ? (planUnstaged ? fs.readFileSync(wtPlan, 'utf8') : (stagedPlan || (fs.existsSync(wtPlan) ? fs.readFileSync(wtPlan, 'utf8') : ''))) : '';
             for (const f of files) {
-              if (f.startsWith(`${changeDir}/`) && f.toLowerCase().endsWith('.md')) continue;
+              if (f.toLowerCase().endsWith('.md')) continue;
               if (f.startsWith(`${changeDir}/evidence/`)) {
                 if (!/\.(png|jpg|webm|mp4|txt)$/i.test(f)) {
                   return blockBash(cmd, `Unsupported file in ${changeDir}/evidence/: ${f}.`, 'Store only screenshot, video, or text evidence under evidence/.');
@@ -1970,7 +1972,7 @@ function runBashChecks(raw: string): number {
             }
           }
         } else if (hasIntent || hasInc) {
-          const allowedNonChange = /^(intent\/|incidents\/|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/(agent-evals|artifact-status|auto-accept-status)\.yml$)/i;
+          const allowedNonChange = /^(intent\/|incidents\/|.*\.md$|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/(agent-evals|artifact-status|auto-accept-status)\.yml$)/i;
           const outside = files.filter((f) => !allowedNonChange.test(f) && !(branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(f)));
           if (outside.length) {
             return blockBash(cmd, `The branch ${branch} has no intent/${branch}/plan.md, so these paths wait for an accepted plan: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');

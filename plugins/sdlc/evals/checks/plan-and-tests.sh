@@ -135,6 +135,8 @@ expect 2 "A branch with no change folder got a nested sdlc.yml past the plan gat
 expect 0 "A branch with no change folder was blocked from writing CLAUDE.md" send "$HOOKS/write/check-plan-first.sh" "$A11/CLAUDE.md" '# repo'
 expect 0 "A branch with no change folder was blocked from writing REVIEW.md" send "$HOOKS/write/check-plan-first.sh" "$A11/REVIEW.md" '# Review instructions'
 expect 0 "A branch with no change folder was blocked from writing a policy skill" send "$HOOKS/write/check-plan-first.sh" "$A11/.claude/skills/sec/SKILL.md" 'x'
+expect 0 "A branch with no change folder was blocked from writing a runbook document" send "$HOOKS/write/check-plan-first.sh" "$A11/docs/runbooks/rollback.md" '# Rollback'
+expect 0 "A branch with no change folder was blocked from writing CONTRIBUTING.md" send "$HOOKS/write/check-plan-first.sh" "$A11/CONTRIBUTING.md" '# Contributing'
 mkdir -p "$A11/incidents"
 printf '# Lessons: INC-99\n' > "$A11/incidents/feat.md"
 expect 0 "An uncommitted incidents/<branch>.md blocked the fix" send "$HOOKS/write/check-plan-first.sh" "$A11/src/app.ts" 'x'
