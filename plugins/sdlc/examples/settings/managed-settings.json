@@ -32,6 +32,7 @@
     "enabled": true,
     "failIfUnavailable": true,
     "allowUnsandboxedCommands": false,
+    "excludedCommands": ["gh *"],
     "network": {
       "allowedDomains": [
         "api.anthropic.com",

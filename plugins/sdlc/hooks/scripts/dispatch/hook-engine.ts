@@ -1649,7 +1649,7 @@ function runBashChecks(raw: string): number {
     if (g.sub === 'push') {
       const hasBadFlag = g.args.some((a) => /^(--force|--force-with-lease(=|$)|--force-if-includes|--mirror|--all|--delete|-[a-zA-Z]*[fd][a-zA-Z]*|\+\S|:\S)/.test(a));
       if (hasBadFlag) {
-        askBash(cmd, 'The push uses force, mirror, all, or delete flags.', 'Push new commits with `git push -u origin <slug>`.');
+        askBash(cmd, 'The push uses force, mirror, all, or delete flags.', 'Push new commits with `git push origin <slug>`.');
       }
       const curBranch = segTop ? runGit(segTop, ['symbolic-ref', '--short', 'HEAD']).out : '';
       const defaultSet = new Set(['main', 'master', 'trunk']);
@@ -1670,19 +1670,19 @@ function runBashChecks(raw: string): number {
       const refspecs = hasRepoFlag ? posArgs : posArgs.slice(1);
       if (refspecs.length === 0 && !g.args.includes('--tags')) {
         if (!curBranch || defaultSet.has(curBranch.toLowerCase())) {
-          askBash(cmd, `The push targets the default branch ${curBranch || 'HEAD'}.`, 'Run `git push -u origin <slug>` from a feature branch.');
+          askBash(cmd, `The push targets the default branch ${curBranch || 'HEAD'}.`, 'Run `git push origin <slug>` from a feature branch.');
         }
         const pushTo = segTop ? runGit(segTop, ['rev-parse', '--abbrev-ref', '@{push}']).out.trim() : '';
         const pushBranch = pushTo.includes('/') ? pushTo.slice(pushTo.indexOf('/') + 1) : pushTo;
         if (pushBranch && defaultSet.has(pushBranch.toLowerCase())) {
-          askBash(cmd, `The push targets the default branch ${pushBranch}.`, 'Run `git push -u origin <slug>` from a feature branch.');
+          askBash(cmd, `The push targets the default branch ${pushBranch}.`, 'Run `git push origin <slug>` from a feature branch.');
         }
       }
       for (const spec of refspecs) {
         const dest = (spec.includes(':') ? spec.split(':')[1] : spec).replace(/^(?:refs\/)?heads\//, '');
         const targetBranch = (dest === 'HEAD' || dest === '@' || !dest) ? curBranch : dest;
         if (!targetBranch || defaultSet.has(targetBranch.toLowerCase())) {
-          askBash(cmd, `The push targets the default branch ${targetBranch || dest}.`, 'Run `git push -u origin <slug>` and open a pull request.');
+          askBash(cmd, `The push targets the default branch ${targetBranch || dest}.`, 'Run `git push origin <slug>` and open a pull request.');
         }
       }
     }
@@ -2140,7 +2140,7 @@ export function runSessionStart(raw: string): number {
       return !res.error && res.status === 0 ? res.stdout || '' : '';
     };
     if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].some((file) => hasCheck(showRaw(file)))) {
-      notes.push(`SDLC push: commit first, then run bash "${path.join(HERE, '..', 'process', 'verify.sh')}" && git push`);
+      notes.push(`SDLC push: commit first, then run bash "${path.join(HERE, '..', 'process', 'verify.sh')}" && git push origin HEAD`);
     }
     const tk = activeGrantTicket(top);
     const rel = activeGrantRelease(top);

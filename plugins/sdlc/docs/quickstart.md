@@ -84,7 +84,7 @@ After the merge, the agent starts the next file on a branch from the default bra
 
 ```sh
 git fetch origin
-git switch -C pay-status origin/main
+git switch --no-track -C pay-status origin/main
 ```
 
 **Fast track for small changes or scoped bugfixes.** If the change needs no design document or policy review, skip Step 2. Jump straight to Step 3 (`/sdlc:plan`) after the merge of `intent.md`.

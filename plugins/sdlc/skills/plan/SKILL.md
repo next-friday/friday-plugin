@@ -56,7 +56,7 @@ When the intent title has a record ID, copy it into the plan title.
 1. Read `spec.md` when it exists, or else `intent.md` when it exists.
    When neither file exists, take the change from the engineer's request, and go to step 2. Name `/sdlc:intent` only when the request adds a new product capability.
    Run `git fetch origin`, and check that the file is on the default branch with `git cat-file -e origin/HEAD:intent/<slug>/<file>`.
-   When the file is on the default branch and the branch `<slug>` does not hold it, run `git switch -C <slug> origin/<default-branch>`, then continue.
+   When the file is on the default branch and the branch `<slug>` does not hold it, run `git switch --no-track -C <slug> origin/<default-branch>`, then continue.
    Otherwise, stop.
    Name `/sdlc:spec` or `/sdlc:intent` and the open pull request of that file.
    Done when you can continue, or you have stopped and named that command.

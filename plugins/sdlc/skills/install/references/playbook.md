@@ -26,7 +26,7 @@ The agent states the mode in its first reply.
    | `REVIEW.md` | the file exists at the root | tech lead | none | writes it into the setup pull request |
    | `bands.yaml` | the file exists at the root | service owner | none | writes it into the setup pull request |
    | `.github/CODEOWNERS` | the file exists and covers `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/` | code owner | none | writes it into the setup pull request |
-   | `.claude/settings.json` | the file exists, and when `sandbox.enabled` is true, `sandbox.network.allowedDomains` lists `github.com` and `api.github.com` | code owner or repo admin | `docs/install.md` | prints the content |
+   | `.claude/settings.json` | the file exists, and when `sandbox.enabled` is true, `sandbox.network.allowedDomains` lists `github.com` and `api.github.com`, `sandbox.excludedCommands` lists `gh *`, and `sandbox.filesystem.denyWrite` does not list `.git/sdlc-verified` | code owner or repo admin | `docs/install.md` | prints the content |
    | `.claude/protected-paths` | the file exists | code owner | none | prints the content |
    | `.claude/agents/verifier.md` | the file exists, or the plugin's `sdlc:verifier` covers the repo | engineer steering the change | `/sdlc:steer` | reports covered or routes |
    | `.claude/skills/<name>/SKILL.md` | at least one exists | policy owner | `/sdlc:policy` | routes |

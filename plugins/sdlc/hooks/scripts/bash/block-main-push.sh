@@ -14,7 +14,7 @@ hard_block() {
   exit 2
 }
 block() {
-  shell_ask "$(printf "The sdlc plugin hook asks before this command: %s\nProblem: %s\nFix: %s" "$(printf "%s" "$cmd" | sed -E "s#://[^/@ ]+@#://***@#g")" "$1" "${2:-Push with \`git push -u origin <slug>\`, and open a pull request. The code owner approves and merges it.}")"
+  shell_ask "$(printf "The sdlc plugin hook asks before this command: %s\nProblem: %s\nFix: %s" "$(printf "%s" "$cmd" | sed -E "s#://[^/@ ]+@#://***@#g")" "$1" "${2:-Push with \`git push origin <slug>\`, and open a pull request. The code owner approves and merges it.}")"
 }
 scan=$(shell_strip_messages "$cmd")
 shell_self_auth "$scan" && hard_block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal."
@@ -64,7 +64,7 @@ for i in "${!inv_args[@]}"; do
     case "$word" in
       --tags) tags=yes; continue ;;
       --follow-tags) continue ;;
-      -f|--fo*|--mi*|--al*|-d|--de*) block "The push flag $word force-pushes, mirrors, pushes every branch, or deletes." "Push new commits with \`git push -u origin <slug>\`." ;;
+      -f|--fo*|--mi*|--al*|-d|--de*) block "The push flag $word force-pushes, mirrors, pushes every branch, or deletes." "Push new commits with \`git push origin <slug>\`." ;;
       -*) continue ;;
     esac
     if [ -z "$remote" ]; then

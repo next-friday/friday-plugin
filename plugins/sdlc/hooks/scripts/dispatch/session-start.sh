@@ -76,7 +76,7 @@ if [ "$ss_is_sdlc" = yes ]; then
     [ ! -f "$ss_top/.github/workflows/$ss_wf" ] || ss_add "SDLC: .github/workflows/$ss_wf is retired since 1.0.16 and fails the intent and spec pull requests whose merge accepts them; a repository admin first removes its required check from the branch ruleset, then the file is deleted with git rm on its own branch"
   done
 
-  [ -z "$(check_command "$ss_top")" ] || ss_add "SDLC push: commit first, then run bash \"$ss_dir/process/verify.sh\" && git push"
+  [ -z "$(check_command "$ss_top")" ] || ss_add "SDLC push: commit first, then run bash \"$ss_dir/process/verify.sh\" && git push origin HEAD"
 
   if command -v jq > /dev/null 2>&1; then
     ss_gdir=$(git -C "$ss_top" rev-parse --git-common-dir 2> /dev/null || git -C "$ss_top" rev-parse --git-dir 2> /dev/null || true)

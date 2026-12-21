@@ -46,7 +46,7 @@ Skills applied: none.
 
 1. Run `git fetch origin`, and check that `intent.md` is on the default branch with `git cat-file -e origin/HEAD:intent/<slug>/intent.md`.
    A merged pull request of `intent.md` is the acceptance of the product owner.
-   When the file is on the default branch and the branch `<slug>` does not hold it, run `git switch -C <slug> origin/<default-branch>`, then continue.
+   When the file is on the default branch and the branch `<slug>` does not hold it, run `git switch --no-track -C <slug> origin/<default-branch>`, then continue.
    Otherwise, stop.
    Name `/sdlc:intent` and the open pull request of `intent.md`.
    Done when `intent.md` is on the default branch, or you have stopped and named that command.
@@ -90,7 +90,7 @@ Skills applied: none.
    The product owner decides, and consults the `tech_lead` in `roles:` of `sdlc.yml` on a finding that the organization classes as higher risk, as `${CLAUDE_PLUGIN_ROOT}/references/roles.md` says.
    You never approve, merge, or close the pull request.
    Check the decision yourself with `gh pr view <pr> --json state,mergedAt`.
-   For a `MERGED` pull request, run `git fetch origin` and `git switch -C <slug> origin/<default-branch>`, and name `/sdlc:plan` as the next command.
+   For a `MERGED` pull request, run `git fetch origin` and `git switch --no-track -C <slug> origin/<default-branch>`, and name `/sdlc:plan` as the next command.
    For a `CLOSED` pull request, name no next command.
    Done when you have stopped and named `/sdlc:plan` after a merge, or stated that the product owner closed the spec.
 

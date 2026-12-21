@@ -1,6 +1,7 @@
 {
   "sandbox": {
     "enabled": true,
+    "excludedCommands": ["gh *"],
     "network": {
       "allowedDomains": ["github.com", "api.github.com"]
     },
@@ -11,7 +12,6 @@
         "./.git/hooks",
         "./.git/config",
         "./.git/sdlc-grant.json",
-        "./.git/sdlc-verified",
         "./.husky"
       ]
     }

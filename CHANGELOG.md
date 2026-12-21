@@ -4,6 +4,18 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.22] - 2026-12-21
+
+### Fixed
+
+- `examples/settings/repo-settings.json` no longer lists `.git/sdlc-verified` in `sandbox.filesystem.denyWrite`. Before, `process/verify.sh` failed inside the sandbox with `Operation not permitted`, the agent ran the push outside the sandbox, and Claude Code asked the person to allow each push. An agent can now write that file with Bash, so the CI check is the gate for the Check command.
+- `examples/settings/repo-settings.json` lists `gh *` in `sandbox.excludedCommands`. On macOS the sandbox blocks the service that verifies TLS certificates, so `gh` fails inside it. A call that holds only `gh` commands now runs outside the sandbox and goes through the permission rules.
+- The push command that the plugin names is `git push origin HEAD`, with no `-u`. Before, `git push -u` printed `could not write config file .git/config` inside the sandbox. `references/pull-request.md`, `references/pull-request-checks.md`, the session note, and the push hook messages name the new command.
+- `references/pull-request.md` keeps `git push` inside the sandbox and runs each `gh` command alone in its own call, with no `cd`, `&&`, pipe, redirection, or command substitution.
+- `examples/settings/managed-settings.json` lists `gh *` in `sandbox.excludedCommands`. With `allowUnsandboxedCommands` set to false in managed settings, Claude Code ignores that entry in a repository file.
+- `/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:help`, and `docs/quickstart.md` name `git switch --no-track -C <slug> origin/<default-branch>`. Before, the command printed `could not write config file .git/config` inside the sandbox.
+- `/sdlc:install` marks a `.claude/settings.json` with the sandbox on as not ready when it lacks `gh *` in `sandbox.excludedCommands` or lists `.git/sdlc-verified` in `denyWrite`.
+
 ## [1.0.21] - 2026-12-21
 
 ### Changed
