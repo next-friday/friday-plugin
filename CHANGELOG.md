@@ -4,6 +4,14 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.34] - 2026-12-22
+
+### Fixed
+
+- A review finding that waits for a person's decision no longer blocks the merge. The agent replies with the decision that is needed and the person's name, resolves the thread, and names the decision in the chat. The person decides by merging or by not merging.
+- A thread that a person opened still stays open while it waits for a decision.
+- A repository that already ran `/sdlc:install` keeps its old copy of `.claude/rules/sdlc/sdlc-agent.md`. Run `/sdlc:install` again to get the new rule.
+
 ## [1.0.33] - 2026-12-22
 
 ### Fixed
