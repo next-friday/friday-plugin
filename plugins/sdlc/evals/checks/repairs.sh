@@ -80,6 +80,26 @@ rewrites "An extra AGENTS.md heading was dropped" "## Team notes" send "$HOOKS/w
 rewrites "AGENTS.md was not rebuilt to its headings" "## Things Claude gets wrong" send "$HOOKS/write/check-project-guide.sh" "$REP/AGENTS.md" '# build'
 rewrites "AGENTS.md was not rebuilt with a Test command" "- Test:" send "$HOOKS/write/check-project-guide.sh" "$REP/AGENTS.md" '# build'
 rewrites "CLAUDE.md was not rebuilt to its headings" "## Things Claude gets wrong" send "$HOOKS/write/check-project-guide.sh" "$REP/CLAUDE.md" '# build'
+PG="$TMP/guide-edit"
+mkdir -p "$PG"
+git -C "$PG" init -q
+printf 'deploy: {}\n' > "$PG/sdlc.yml"
+pg_write() { jq -n --arg p "$PG/CLAUDE.md" --arg c "$1" --arg d "$PG" '{tool_name:"Write",tool_input:{file_path:$p,content:$c},cwd:$d}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/write.sh" > "$TMP/out" 2> "$TMP/err"; }
+pg_edit() { jq -n --arg p "$PG/CLAUDE.md" --arg o "$1" --arg n "$2" --arg d "$PG" '{tool_name:"Edit",tool_input:{file_path:$p,old_string:$o,new_string:$n},cwd:$d}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/write.sh" > "$TMP/out" 2> "$TMP/err"; }
+for engine in sh ts; do
+  rm -f "$PG/CLAUDE.md"
+  pg_write "$(printf '# build\n\nIntro line.\n\n```sh\nmake demo\n```\n\n## Commands\n\n- Test: make test\n')" || fail "$engine blocked a new CLAUDE.md"
+  pg_intro=$(jq -r '.hookSpecificOutput.updatedInput.content // empty' "$TMP/out" | sed '/^## Commands/,$d')
+  [ "$pg_intro" = "$(printf '# build\n\nIntro line.\n\n```sh\nmake demo\n```')" ] || fail "$engine moved the intro of a new CLAUDE.md"
+  printf '\n' > "$PG/CLAUDE.md"
+  pg_write '# build' || fail "$engine blocked a write to an empty CLAUDE.md"
+  jq -r '.hookSpecificOutput.updatedInput.content // empty' "$TMP/out" | grep -Fx '## Things Claude gets wrong' > /dev/null || fail "$engine did not rebuild an empty CLAUDE.md"
+  printf '# app\n\nIntro line.\n\n## Commands\n\n- Test: pnpm test\n\n## Architecture\n\nOld line.\n\n## Things Claude gets wrong\n\nStuff.\n' > "$PG/CLAUDE.md"
+  pg_edit 'Old line.' 'New line.' || fail "$engine blocked an edit of an existing CLAUDE.md"
+  [ -z "$(jq -r '.hookSpecificOutput.updatedInput // empty' "$TMP/out")" ] || fail "$engine rewrote an edit of an existing CLAUDE.md"
+  pg_edit "$(printf '## Architecture\n\nOld line.\n\n')" '' || fail "$engine blocked an edit that removes a section of CLAUDE.md"
+  [ -z "$(jq -r '.hookSpecificOutput.updatedInput // empty' "$TMP/out")" ] || fail "$engine put back a section that an edit removes from CLAUDE.md"
+done
 rewrites "AGENTS.md with Build only did not get Test" "- Test: <missing" send "$HOOKS/write/check-project-guide.sh" "$REP/AGENTS.md" "$(printf '# build\n\n## Commands\n\n- Build: make\n')"
 ! jq -r '.hookSpecificOutput.updatedInput.content // empty' "$TMP/out" | grep -E -- "- (Run|Deploy dev|Rollback): <missing" > /dev/null || fail "The guide repair inserted an optional command"
 

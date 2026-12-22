@@ -8,5 +8,5 @@ case "$lbase" in
 esac
 repo_root "$path" || exit 0
 [ "$top" = "$dir" ] || exit 0
-[ ! -f "$path" ] || { grep -q '^## Commands' "$path" && grep -q '^## Things Claude gets wrong' "$path"; } || exit 0
+[ -f "$path" ] && grep -q '[^[:space:]]' "$path" && exit 0
 read_write_finish rebuild-project-guide.awk
