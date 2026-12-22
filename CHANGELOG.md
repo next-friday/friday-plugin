@@ -4,6 +4,14 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.39] - 2026-12-22
+
+### Changed
+
+- `/sdlc:help`, `/sdlc:doubt`, and `/sdlc:spec` give their instructions in plain, complete sentences. The steps and the outputs stay the same.
+- `/sdlc:spec` no longer says that four conditions close a step that lists five.
+- The READMEs and the pages under `plugins/sdlc/docs/` split long sentences and drop figurative words. `docs/install.md` no longer repeats the line on optional commands.
+
 ## [1.0.38] - 2026-12-22
 
 ### Fixed

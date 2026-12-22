@@ -72,7 +72,7 @@ The gates in this file hold before the pipeline writes, because the pipeline run
 | Write steps run behind the existing gates. Every write arrives as a pull request through branch protection. | Platform engineer | `.github/workflows/` and the branch rule | No workflow pushes to the default branch, and the check run publishes the proof output and the review severity tally as machine-readable JSON output that the branch rule can gate on. |
 | A production gate holds for everyone. The repo admin names required reviewers on the production environment, and the deploy workflow uses that environment. | Repo admin and release manager | GitHub Settings, Environments, and `.github/workflows/` | `/sdlc:install` reports the environment with `required_reviewers`, and the deploy workflow names that environment. |
 | Agent jobs run in a sandbox. Containers run under a network policy with short-lived scoped tokens and no production credentials by default. | Platform engineer | CI runner configuration and managed settings | A job fails when the sandbox cannot start, and the token expires after the run. |
-| Deploy, status, and rollback are MCP tools. Each tool is scoped per environment, so the agent's powers are an allowlist. | Platform engineer | MCP server settings | The agent calls a named tool and holds no deploy script with standing credentials. |
+| Deploy, status, and rollback are MCP tools. Each tool is scoped per environment, so an allowlist limits what the agent can do. | Platform engineer | MCP server settings | The agent calls a named tool and holds no deploy script with standing credentials. |
 | Each non-interactive run has one identity. The pipeline log separates what the agent did from what the engineer who started it did. | Platform engineer | CI configuration and the OpenTelemetry export | Each run names the agent identity and the engineer who triggered it. |
 
 [examples/workflows/agent-ci-workflow.yml](../examples/workflows/agent-ci-workflow.yml) starts a spec draft when an intent pull request merges.
@@ -105,7 +105,9 @@ The sections below hold the full list from the playbook.
 - The team adopts one play at a time and follows the play dependency graph on page 9 of the playbook.
 - The team runs each play's prompt by hand before adopting the command.
 - An intent template skill that a lead signs off before teams write intents from it.
-- Defined subagents (the plugin ships `verifier`, edit-tool-restricted to evidence capture, and read-only `security-reviewer` built in, and `/sdlc:steer` writes repository-specific overrides), a current `CLAUDE.md` or `AGENTS.md`, and policy skills, committed before `/sdlc:review`.
+- Defined subagents, a current `CLAUDE.md` or `AGENTS.md`, and policy skills, committed before `/sdlc:review`.
+  The plugin ships `verifier`, which has no edit tools and saves evidence, and `security-reviewer`, which is read-only.
+  `/sdlc:steer` writes the overrides for one repository.
 - Layers of agentic review on every pull request.
   The playbook reserves human review for regulated, critical, or higher-risk code once AI review layers and CI gates hold, so routine work does not wait on line-by-line human review.
   This plugin defaults to a code owner's approval on every pull request.
@@ -114,7 +116,7 @@ The sections below hold the full list from the playbook.
 - A log of skill invocations, for the policy owner to see where a skill loads.
 - Claude access through claude.ai or Cowork for people who are not engineers.
 - A single product keeps `intent/` in its product repository, and a monorepo keeps one `intent/` directory.
-  A dedicated intent repo pays off only across many repos.
+  A dedicated intent repo is useful only across many repos.
   The hooks read `intent/` in the product repo, so a separate intent repo gets no hook checks.
   A technical team member sets up the home and decides who can write to it.
   The product owner watches that home for new drafts.
@@ -129,7 +131,9 @@ The sections below hold the full list from the playbook.
   The platform engineer and the tech lead own that check run, and it is in `.github/workflows/`.
 - Branch protection that requires a code owner's approval and gives the agent no direct push to the default branch.
 - The managed Code Review service or `claude-code-action` in CI, with `@claude` on a review comment, and `@claude review` for a fresh review. [examples/workflows/pr-review-action.yml](../examples/workflows/pr-review-action.yml) shows a starting workflow. Pick that workflow or `review-check-tally.yml`, not both, because each one reviews every push.
-  `pr-review-action.yml` and `/sdlc:review` post each finding as a review thread with 🔴 Important or 🟡 Nit, keep one summary comment that links the open threads, answer the author's replies, and resolve their own threads once a later push fixes them.
+  `pr-review-action.yml` and `/sdlc:review` post each finding as a review thread with 🔴 Important or 🟡 Nit.
+  They keep one summary comment that links the open threads.
+  They answer the author's replies, and they resolve their own threads once a later push fixes them.
   Turn on "Require conversation resolution before merging" in the default branch rule, so a pull request merges only after every thread is resolved.
 - Model calls through Bedrock, Vertex, or Foundry, where needed.
 - A merge gate on the severity tally in the check run's JSON output. The platform engineer or the tech lead may require this gate in the branch rule of row 1.
@@ -153,7 +157,7 @@ The sections below hold the full list from the playbook.
 - Permission settings that pre-approve safe commands. The platform engineer owns the `permissions.allow` and `permissions.deny` keys in managed settings. `examples/settings/managed-settings.json` shows the keys.
 - Auto mode as the default for routine work, once the controls have a track record.
   Auto mode uses Claude Code's permission classifier to allow routine tool calls and block high-risk actions, instead of `acceptEdits` or bypass-permissions mode.
-  The platform engineer owns the policy and sets permission guardrails in managed settings, so an engineer cannot widen them.
+  The platform engineer owns the policy and sets the permission limits in managed settings, so an engineer cannot widen them.
   The controls are a tuned `CLAUDE.md` or `AGENTS.md`, policy skills, hooks that block unsafe actions, and a test suite Claude can run.
   Routine work has a tight `spec.md`, a narrow scope, and code the tests already cover.
   The engineer prepares each control with `/sdlc:project-guide`, `/sdlc:policy`, the plugin hooks, and the `## Proof` command in `plan.md`.
@@ -202,7 +206,7 @@ The sections below hold the full list from the playbook.
 
 The platform engineer reports each pair below to leadership as a process metric.
 Each row names the play, the leading measure, the lagging measure, and the record the measure comes from.
-[examples/scripts/metrics-report.sh](../examples/scripts/metrics-report.sh) and [examples/workflows/metrics-report.yml](../examples/workflows/metrics-report.yml) provide a starting collector and weekly workflow with configurable drift thresholds.
+[examples/scripts/metrics-report.sh](../examples/scripts/metrics-report.sh) and [examples/workflows/metrics-report.yml](../examples/workflows/metrics-report.yml) are a starting collector and a weekly workflow. The platform engineer sets the drift thresholds.
 
 | Stage | Play | Leading | Lagging | Record |
 | --- | --- | --- | --- | --- |

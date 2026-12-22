@@ -8,12 +8,12 @@ allowed-tools: Read, Grep, Glob, AskUserQuestion, Bash(git branch --show-current
 
 Act as the read-only router for all fifteen sdlc commands.
 Read the repository state before replying, then name the single next command or human action.
-Every other sdlc command is user-invoked, so name the exact `/sdlc:*` command for the person to run rather than invoking it yourself.
+The person runs every other sdlc command, so name the exact `/sdlc:*` command and do not invoke it yourself.
 Before asking a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every read-only check first, and route directly from the table and rules in this file.
 
 Reply in the person's language when they ask in chat.
-When replying in a language other than English, keep all hook-checked tokens verbatim in English: Conventional Commit headers (`docs(intent): add <slug>`, `docs(spec): add <slug>`, `docs(plan): add <slug> plan`, `docs(incident): add lessons`).
+When you reply in another language, keep these Conventional Commit headers in English, because the hooks check them: `docs(intent): add <slug>`, `docs(spec): add <slug>`, `docs(plan): add <slug> plan`, and `docs(incident): add lessons`.
 Put one fact in each sentence, use the present tense, and name the actor.
 
 - **Role:** engineer, product owner, or reviewer asking what to run next.
@@ -24,16 +24,25 @@ Put one fact in each sentence, use the present tense, and name the actor.
 
 1. **Inspect prerequisites and repository state using read-only commands.**
    Run these checks before replying:
-   - `command -v jq`, `command -v perl`, and `gh auth status` (skip GitHub API calls when offline or unauthenticated).
-   - `git branch --show-current` (detect detached `HEAD`) and default branch from `git symbolic-ref --short refs/remotes/origin/HEAD` (fallback `main`, `master`, `trunk`).
-   - Existence of `sdlc.yml`, root `CLAUDE.md` or `AGENTS.md`, `intent/<branch>/`, and `incidents/<branch>.md` in committed `HEAD` (`git cat-file -e "HEAD:incidents/<branch>.md"`) versus working tree.
-   - Committed `HEAD` artifacts (`git show HEAD:intent/<slug>/intent.md`, `spec.md`, `plan.md`) and `git status --short intent/<slug>/`, because hooks read committed `HEAD`.
-   - When `gh` is authenticated, `gh pr list --head <slug> --state all --json url,state,isDraft,title,files,statusCheckRollup`.
+   - Run `command -v jq`, `command -v perl`, and `gh auth status`. Skip the GitHub API calls when the machine is offline or `gh` is not signed in.
+   - Run `git branch --show-current`. An empty answer means a detached `HEAD`. Read the default branch from `git symbolic-ref --short refs/remotes/origin/HEAD`, then fall back to `main`, `master`, or `trunk`.
+   - Check whether `sdlc.yml`, the root `CLAUDE.md` or `AGENTS.md`, `intent/<branch>/`, and `incidents/<branch>.md` exist in committed `HEAD`, for example with `git cat-file -e "HEAD:incidents/<branch>.md"`. Check the same paths in the working tree.
+   - Read `intent.md`, `spec.md`, and `plan.md` from committed `HEAD`, for example with `git show HEAD:intent/<slug>/intent.md`, because the hooks read committed `HEAD`. Run `git status --short intent/<slug>/` for the uncommitted edits.
+   - When `gh` is signed in, run `gh pr list --head <slug> --state all --json url,state,isDraft,title,files,statusCheckRollup`.
    Done when every applicable read-only check has run and branch, `HEAD` artifacts, working-tree edits, and pull request state are known.
 
 2. **Route a pasted hook block or a non-core task.**
    - **Hook block pasted:** when `${CLAUDE_PLUGIN_ROOT}` is set, read `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` and `${CLAUDE_PLUGIN_ROOT}/skills/install/references/customer.md`. When `${CLAUDE_PLUGIN_ROOT}` is not set, as in a standalone skill install, route directly from the table below. State the cause in one sentence, name who clears it, and give the fix from the row for that exact block message. The block message carries its own `Fix:` line, so repeat that line. For `These paths are not under Files that change`, write the words `the engineer agrees`.
-   - **Non-core task asked** (red-team or pre-mortem check -> `/sdlc:doubt`, onboarding -> `/sdlc:install`, project guide -> `/sdlc:project-guide`, policy skill -> `/sdlc:policy`, parallel streams -> `/sdlc:steer`, evals -> `/sdlc:evals`, alerts or scans -> `/sdlc:triage`, active incident -> `/sdlc:authorize`, release -> `/sdlc:release`): read `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set. Name the exact `/sdlc:*` command and decider.
+   - **Non-core task asked:** read `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set. Name the exact `/sdlc:*` command from this list and the person who decides:
+     - `/sdlc:doubt` for a red-team or pre-mortem check.
+     - `/sdlc:install` for onboarding.
+     - `/sdlc:project-guide` for the project guide.
+     - `/sdlc:policy` for a policy skill.
+     - `/sdlc:steer` for parallel streams.
+     - `/sdlc:evals` for evals.
+     - `/sdlc:triage` for an alert or a scan.
+     - `/sdlc:authorize` for an active incident.
+     - `/sdlc:release` for a release.
    Done when a pasted block or non-core task is answered with its owner and command, or neither applies and you proceed to step 3.
 
 3. **Pick the first matching state from step 1.**
@@ -56,11 +65,11 @@ Put one fact in each sentence, use the present tense, and name the actor.
 
    Done when one exact next step and human actor are selected from the table.
 
-4. **Print a concise guide.**
-   - **Where you are.** State branch, committed `HEAD` artifact status, and pull request state if `gh` is authenticated (or say if `gh auth login` is needed).
-   - **Next step.** Give one exact command or complete copy-paste block naming the actor. A git step that the next command runs is not a step for the person.
-   - **Core loop.** Remind that four commands cover daily work (`/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`) and cite `${CLAUDE_PLUGIN_ROOT}/docs/quickstart.md` and `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set.
-   Done when all three items are in chat and zero repository files or git refs changed.
+4. **Print these three items.**
+   - **Where you are.** State the branch and the status of each artifact in committed `HEAD`. State the pull request state when `gh` is signed in. Otherwise say that the person needs `gh auth login`.
+   - **Next step.** Give one exact command or one complete block to copy, and name the person who runs it. A git step that the next command runs is not a step for the person.
+   - **Core loop.** Say that four commands cover daily work: `/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, and `/sdlc:build`. Cite `${CLAUDE_PLUGIN_ROOT}/docs/quickstart.md` and `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set.
+   Done when all three items are in the chat and no repository file or git ref has changed.
 
 ## Guardrails
 

@@ -3,7 +3,7 @@
 Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) (`type(scope): subject`, matching `@next-friday/commitlint-config-friday`, enforced by the commit hook):
 
 - **Types:** `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, `wip`.
-- **Format:** required lowercase scope; lowercase present-tense subject <= 50 chars; no trailing period; no `!` in header (use `BREAKING CHANGE:` footer).
+- **Format:** The scope is required and lowercase. The subject is lowercase, in the present tense, and 50 characters or fewer, with no trailing period. The header has no `!`. A breaking change uses a `BREAKING CHANGE:` footer.
 
 | Artifact or action | Header |
 | --- | --- |
