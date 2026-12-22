@@ -67,5 +67,4 @@ Put one fact in each sentence, use the present tense, and name the actor.
 - Keep the repository untouched. Use read-only commands only, and never create, edit, or delete files.
 - Leave merges, approvals, and `grant` to the person. Name the next command, which runs the other git steps itself, such as `git fetch` and `git switch`.
 - Leave acceptance to the named owner. The engineer accepts a plan in plan mode.
-- Keep hook-checked tokens verbatim in English (Conventional Commit headers) even when replying in another language.
 - Keep every hook active. Route every hook block through its documented owner and fix instead of suggesting `--no-verify` or editing `.claude/settings.json`.

@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Every change follows the playbook order of `intent.md`, `spec.md`, then `plan.md`. This includes a small change, a bug fix, and a CI, dependency, config, or tooling change. Before, the agent could call a change small and skip the intent or the spec.
 - The write hook and the commit hook block a new `plan.md` with no accepted `spec.md`, in both engines. The commit hook also blocks a new `spec.md` with no accepted `intent.md`. Before, only the write hook checked an acceptance, and only when the file existed.
+- `/sdlc:triage` and `/sdlc:authorize` name the two facts that an intent needs. Before, they named four questions that no longer exist. `/sdlc:authorize` also describes the production hook as it works: the hook asks, and only for the deploy that `sdlc.yml` declares.
 - The stop hook blocks a reply that names `/sdlc:plan` as the next command when the change has no `spec.md`.
 - An incident fix still uses `incidents/<slug>.md`, and a stream still uses the files of its parent. A `plan.md` that is already committed keeps working.
 - The commit hook asks before the first `fix(...)` commit with code on a branch that changes no test.

@@ -26,10 +26,6 @@ For a change that users do not see, the originator is the engineer, and the outc
 When the originator reports a bug, record what fails today under Problem and what fixed behavior looks like under Proposed outcome.
 
 When an answer is vague, ask for a concrete example.
-The questions end when the two facts are in the chat.
-Both facts are in the chat before you write `intent.md`.
-The product owner accepts `intent.md` by merging its pull request, and rejects it by closing the pull request without a merge.
-The merge or the closing review records the decision, and the status line keeps `Status: draft.`.
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/writing.md` before you write the file, and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, write in English, put one fact in each sentence, use the present tense, and name the actor.
@@ -42,8 +38,6 @@ The repo is the source of truth for this file.
 When the work already has a ticket or a record ID, write it in the title as `# Intent: <name> (<record id>)`.
 `<slug>` is lowercase words joined by single hyphens.
 The git branch name is `<slug>`.
-When that branch does not exist, create it.
-Write this file on that branch.
 
 ```markdown
 # Intent: <name>
@@ -93,6 +87,6 @@ When a draft exists and the product owner decides, use these steps.
    Done when the pull request state is `MERGED` or `CLOSED`.
 3. Stop.
    For a `MERGED` pull request, run `git fetch origin` and `git switch --no-track -C <slug> origin/<default-branch>` so the next file starts from the merged intent.
-   Name `/sdlc:spec`. Never name `/sdlc:plan` in its place, even for a small change or a bug fix.
+   Name `/sdlc:spec` as the next command for every merged intent, including a small change or a bug fix.
    For a `CLOSED` pull request, the intent stays out of the default branch, and you name no next command.
    Done when you have named the next command or stated that the product owner closed the intent.

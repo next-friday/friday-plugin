@@ -369,6 +369,8 @@ echo x > "$E/a.js"
 pg_commit "$E" "feat(eval): add a"
 pg_expect ask "A code pull request with no verifier evidence passed" pg_bash "$E" 'gh pr create --title t --body x'
 pg_expect ask "An MCP code pull request with no verifier evidence passed" pg_mcp "$E" mcp__github__create_pull_request '{"owner":"acme","repo":"ev","body":"x"}'
+git -C "$E" update-ref refs/remotes/origin/feature HEAD
+pg_expect ask "A code pull request with no verifier evidence passed after a push" pg_bash "$E" 'gh pr create --title t --body x'
 mkdir -p "$E/intent/feature/evidence"
 echo ok > "$E/intent/feature/evidence/run.txt"
 pg_commit "$E" "docs(evidence): add run evidence"
