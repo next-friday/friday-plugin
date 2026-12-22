@@ -264,9 +264,59 @@ set -e
 expect 2 "An incident file with a placeholder name was not blocked" send "$HOOKS/write/check-incident.sh" "$ART/incidents/inc-43.md" "$(printf '# Lessons: <record ID>\n\n## What happened\n\nNothing.\n')"
 grep -F "has no name in its first line" "$TMP/err" > /dev/null || fail "Incident name message missing"
 
-NOI="$TMP/no-intent"
-mkdir -p "$NOI/intent/node-22-ci"
-git -C "$NOI" init -q -b node-22-ci && git -C "$NOI" commit -q --allow-empty -m init
-expect 0 "A plan with no intent.md or spec.md was blocked, but the playbook needs an intent only when one exists" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$GOOD_PLAN"
-noi_ts() { printf '%s' "$GOOD_PLAN" | jq -Rs --arg p "$NOI/intent/node-22-ci/plan.md" '{tool_input:{file_path:$p, content:.}}' | SDLC_HOOK_ENGINE=ts sh "$HOOKS/dispatch/write.sh"; }
-expect 0 "The ts engine blocked a plan with no intent.md or spec.md" noi_ts
+for sk_engine in bash ts; do
+  SK="$TMP/skip-$sk_engine"
+  SKP="$SK/intent/node-22-ci"
+  mkdir -p "$SKP" "$SK/src"
+  git -C "$SK" init -q -b node-22-ci
+  printf 'a\n' > "$SK/src/a.js"
+  git -C "$SK" add -A && git -C "$SK" commit -qm 'chore(eval): seed'
+  git -C "$SK" update-ref refs/remotes/origin/main HEAD
+  sk_run() { jq -nc --arg c "$1" --arg d "$SK" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$sk_engine bash "$HOOKS/dispatch/bash.sh"; }
+  sk_save() { git -C "$SK" add -A && git -C "$SK" commit -qm "$1" && git -C "$SK" update-ref refs/remotes/origin/main HEAD; }
+  SK_PLAN='git add intent && git commit -m "docs(plan): add node"'
+
+  printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/a.js\n- src/a.test.js|' > "$SKP/plan.md"
+  sk_write() { jq -nc --arg p "$SKP/plan.md" --arg c "$GOOD_PLAN" '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}' | SDLC_HOOK_ENGINE=$sk_engine sh "$HOOKS/dispatch/write.sh"; }
+  for sk_way in 'sk_run "$SK_PLAN"' sk_write; do
+    expect 2 "$sk_engine: a plan with no intent.md passed" eval "$sk_way"
+    grep -F 'has no intent.md and no spec.md' "$TMP/err" > /dev/null || fail "$sk_engine: the block does not name the intent"
+  done
+  mkdir -p "$SK/intent/node" && printf '%s' "$GOOD_PLAN" > "$SK/intent/node/plan.md"
+  git -C "$SK" add intent/node && git -C "$SK" commit -qm 'docs(plan): add parent'
+  expect 0 "$sk_engine: a stream plan was blocked" sk_run "$SK_PLAN"
+  git -C "$SK" reset -q --hard refs/remotes/origin/main
+  mkdir -p "$SKP"
+
+  printf '# Intent\n' > "$SKP/intent.md"
+  printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/a.js\n- src/a.test.js|' > "$SKP/plan.md"
+  expect 2 "$sk_engine: a plan with an intent.md that nobody merged was committed" sk_run "$SK_PLAN"
+  git -C "$SK" add intent/node-22-ci/intent.md && git -C "$SK" commit -qm 'docs(intent): add node'
+  git -C "$SK" update-ref refs/remotes/origin/main HEAD
+  for sk_way in 'sk_run "$SK_PLAN"' sk_write; do
+    expect 2 "$sk_engine: a plan with no spec.md passed" eval "$sk_way"
+    grep -F 'has no spec.md. The order is' "$TMP/err" > /dev/null || fail "$sk_engine: the block does not name the spec"
+  done
+  printf '# Spec\n' > "$SKP/spec.md"
+  git -C "$SK" add intent/node-22-ci/spec.md && git -C "$SK" commit -qm 'docs(spec): add node'
+  git -C "$SK" update-ref refs/remotes/origin/main HEAD
+  expect 0 "$sk_engine: a plan with an accepted spec.md was blocked" sk_run "$SK_PLAN"
+  expect 0 "$sk_engine: a write of a plan with an accepted spec.md was blocked" sk_write
+  mkdir -p "$SK/intent/other" && printf '# Spec\n' > "$SK/intent/other/spec.md"
+  expect 2 "$sk_engine: a spec with no intent.md was committed" sk_run 'git add intent/other && git commit -m "docs(spec): add other"'
+  rm -r "$SK/intent/other"
+  sk_save 'docs(plan): add node'
+
+  printf 'b\n' > "$SK/src/a.js"
+  SK_FIX='git add src && git commit -m "fix(ci): repair node"'
+  expect_ask "$sk_engine: a first fix with no test passed with no question" sk_run "$SK_FIX"
+  expect 0 "$sk_engine: a feature commit was blocked" sk_run 'git add src && git commit -m "feat(ci): add node"'
+  git -C "$SK" commit -qam 'fix(ci): repair node'
+  printf 'c\n' > "$SK/src/a.js"
+  expect 0 "$sk_engine: a second fix was blocked" sk_run "$SK_FIX"
+  git -C "$SK" reset -q --hard refs/remotes/origin/main
+  printf 't\n' > "$SK/src/a.test.js"
+  git -C "$SK" add -A && git -C "$SK" commit -qm 'test(ci): add failing test'
+  printf 'b\n' > "$SK/src/a.js"
+  expect 0 "$sk_engine: a fix after its failing test was blocked" sk_run "$SK_FIX"
+done

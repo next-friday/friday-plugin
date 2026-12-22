@@ -278,6 +278,57 @@ commit_only() {
   [ "$co_has" = yes ]
 }
 
+default_ref() {
+  for dr_ref in refs/remotes/origin/HEAD refs/remotes/origin/main refs/remotes/origin/master refs/heads/main refs/heads/master; do
+    git -C "$1" rev-parse --verify -q "$dr_ref^{commit}" > /dev/null 2>&1 && { printf '%s' "$dr_ref"; return 0; }
+  done
+  return 1
+}
+
+in_repo() {
+  [ -f "$top/$1" ] || git -C "$top" cat-file -e "HEAD:$1" 2> /dev/null
+}
+
+merged_source() {
+  [ -z "$ms_ref" ] || git -C "$top" cat-file -e "$ms_ref:$2" 2> /dev/null || block "$2 is not on the default branch (${ms_ref#refs/}). A merge of its pull request by the product owner accepts ${2##*/}." "Unstage $1. Wait for the product owner to merge the pull request of ${2##*/}. Then run \`git fetch origin\` and commit this file on a branch from the default branch." "Stop now. Tell the person that this file waits for the product owner to merge the pull request of ${2##*/}."
+}
+
+new_artifact_source() {
+  nas_slug=${1#intent/}
+  nas_slug=${nas_slug%/*}
+  ms_ref=$(default_ref "$top") || ms_ref=
+  if [ "${1##*/}" = spec.md ]; then
+    in_repo "intent/$nas_slug/intent.md" || block "intent/$nas_slug/ has no intent.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first. The product owner merges its pull request. Then run /sdlc:spec." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+    merged_source "$1" "intent/$nas_slug/intent.md"
+    return 0
+  fi
+  nas_probe=$nas_slug
+  while :; do
+    [ "$nas_probe" != "$nas_slug" ] && in_repo "intent/$nas_probe/plan.md" && return 0
+    if in_repo "intent/$nas_probe/spec.md"; then
+      merged_source "$1" "intent/$nas_probe/spec.md"
+      return 0
+    fi
+    case "$nas_probe" in *-*) nas_probe=${nas_probe%-*} ;; *) break ;; esac
+  done
+  in_repo "intent/$nas_slug/intent.md" || block "intent/$nas_slug/ has no intent.md and no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+  merged_source "$1" "intent/$nas_slug/intent.md"
+  block "intent/$nas_slug/ has no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+}
+
+untested_fix() {
+  printf '%s\n' "${cmc_headers_text:-}" | grep -q '^fix(' || return 1
+  uf_ref=$(default_ref "$top") || return 1
+  git -C "$top" log --format=%s "$uf_ref..HEAD" 2> /dev/null | grep -Eq '^(fix|test)\(' && return 1
+  grep -qivE '\.md$' "$paths" || return 1
+  while IFS= read -r uf_file; do
+    is_test_path "$uf_file" && return 1
+  done << EOF
+$(cat "$paths"; git -C "$top" -c core.quotePath=false diff --no-renames --name-only "$uf_ref...HEAD" 2> /dev/null)
+EOF
+  return 0
+}
+
 commits=("${inv_args[@]}")
 commit_dirs=("${inv_dir[@]}")
 drop_base_merge() {
@@ -359,6 +410,8 @@ for i in "${!commits[@]}"; do
   fi
   while IFS= read -r file; do
     case "$file" in
+      intent/*/*/*) ;;
+      intent/*/plan.md | intent/*/spec.md) git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null || [ ! -f "$top/$file" ] || new_artifact_source "$file" ;;
       bands.yaml)
         if git -C "$top" cat-file -e HEAD:bands.yaml 2> /dev/null; then
           cps_head_rbs=$(git -C "$top" show HEAD:bands.yaml 2> /dev/null | awk -f "$cps_lib/approved-runbooks.awk")
@@ -408,7 +461,7 @@ EOF
         case "${branch:-}:$file" in sdlc-install:.github/CODEOWNERS|sdlc-install:.github/PULL_REQUEST_TEMPLATE.md) continue ;; esac
         case "$file" in intent/*|incidents/*|*.md|*.MD|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml|.github/workflows/artifact-status.yml|.github/workflows/auto-accept-status.yml) ;; *) nf_outside="${nf_outside}${nf_outside:+, }$file" ;; esac
       done < "$paths"
-      [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch/plan.md, so these paths wait for an accepted plan: $nf_outside." "Unstage those paths. Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability."
+      [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch/plan.md, so these paths wait for an accepted plan: $nf_outside." "Unstage those paths. Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:intent."
     fi
     continue
   fi
@@ -465,5 +518,6 @@ EOF
   done < "$paths"
   [ -z "$tests" ] || block "These paths are failing tests that a test(...) commit added for this fix: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Stop now. Show this message to the engineer."
   [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit."
+  ! untested_fix || ask "This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug." "Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>."
 done
 exit 0

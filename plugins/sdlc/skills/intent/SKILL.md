@@ -21,14 +21,11 @@ A new capability is not a bug. Name it as the capability to add, such as `Add a 
 Use that capability name in the title and the slug. Under Problem, write what is missing today, such as `The store has no LINE sales channel.`
 Write the proposed title and the Problem line in the same message as the first question, above that question. That message asks nothing else, so a doubt about whether the request is a bug waits for a later question.
 For a new capability, do not ask for a bug, a reproduction, or a root cause, because a new capability has no defect to reproduce.
-An intent records a new product capability or a bug that users see. A CI, dependency, config, or tooling change has no intent. For that change, write nothing and name `/sdlc:plan`.
-When the originator reports a bug, record what fails today under Problem and what fixed behavior looks like under Proposed outcome. A scoped bugfix can skip `spec.md` and move directly to `/sdlc:plan` after acceptance.
+Every change starts with an intent. This includes a new product capability, a change to what users see, a bug fix, and a CI, dependency, config, or tooling change.
+For a change that users do not see, the originator is the engineer, and the outcome is what the team gets.
+When the originator reports a bug, record what fails today under Problem and what fixed behavior looks like under Proposed outcome.
 
 When an answer is vague, ask for a concrete example.
-The questions end when the two facts are in the chat.
-Both facts are in the chat before you write `intent.md`.
-The product owner accepts `intent.md` by merging its pull request, and rejects it by closing the pull request without a merge.
-The merge or the closing review records the decision, and the status line keeps `Status: draft.`.
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/writing.md` before you write the file, and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, write in English, put one fact in each sentence, use the present tense, and name the actor.
@@ -41,8 +38,6 @@ The repo is the source of truth for this file.
 When the work already has a ticket or a record ID, write it in the title as `# Intent: <name> (<record id>)`.
 `<slug>` is lowercase words joined by single hyphens.
 The git branch name is `<slug>`.
-When that branch does not exist, create it.
-Write this file on that branch.
 
 ```markdown
 # Intent: <name>
@@ -92,6 +87,6 @@ When a draft exists and the product owner decides, use these steps.
    Done when the pull request state is `MERGED` or `CLOSED`.
 3. Stop.
    For a `MERGED` pull request, run `git fetch origin` and `git switch --no-track -C <slug> origin/<default-branch>` so the next file starts from the merged intent.
-   Name `/sdlc:spec` for features with design or policy concerns, or `/sdlc:plan` directly as the fast track for small changes and scoped bugfixes.
+   Name `/sdlc:spec` as the next command for every merged intent, including a small change or a bug fix.
    For a `CLOSED` pull request, the intent stays out of the default branch, and you name no next command.
    Done when you have named the next command or stated that the product owner closed the intent.

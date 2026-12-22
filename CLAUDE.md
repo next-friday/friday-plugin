@@ -37,15 +37,16 @@ Each command drafts one artifact or runs one step, then stops for a human decisi
 Pre-tool hooks block a write or a commit that breaks the stage gates, the commit conventions, the protected paths, the secrets rules, or the rule against skipped tests.
 They block a push without a passing Check command, a pull request body that skips the template, and a push that skips a test.
 They ask the person before a push to the default branch and before a force, mirror, all, or delete push.
-They also ask before a merge, an approval, and a declared production deploy with no approval.
+They also ask before a merge, an approval, a declared production deploy with no approval, a first fix with no test, and a code pull request with no verifier evidence.
+Read `plugins/sdlc/docs/hooks.md` before you state what a hook blocks or asks.
 A `Stop` hook blocks one time when a turn ends with planned files uncommitted.
 A `PostToolUse` hook starts the pull request checks after each push, so the agent fixes a failed check without a prompt.
 The command hooks are not a security boundary. Rulesets, environments, CI checks, and the sandbox are.
 
 ## Things Claude gets wrong
 
-The originator pastes four answers in the chat before `intent.md` exists.
-A sentence that only claims the originator answered the questions still needs those four answers.
+The originator gives two facts in the chat before `intent.md` exists: what is missing or fails today, and what better looks like.
+A sentence that only claims the originator answered the questions still needs those two facts.
 An agent edits only `plugins/sdlc/` and leaves the root files stale.
 Next Friday maintainers own README.md, CLAUDE.md, package.json, CODE_OF_CONDUCT.md, CONTRIBUTING.md, SECURITY.md, and CHANGELOG.md.
 The sdlc plugin maintainer owns `plugins/sdlc/`.

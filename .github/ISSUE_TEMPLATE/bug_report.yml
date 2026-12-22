@@ -61,7 +61,7 @@ body:
       description: Number the steps. Include the command and the file path.
       placeholder: |
         1. Run `/sdlc:intent`.
-        2. Answer the four questions.
+        2. Answer the two questions.
         3. The agent writes `intent/pay/intent.md` with an empty Problem.
     validations:
       required: true
@@ -78,7 +78,7 @@ body:
     attributes:
       label: Plugin version
       description: The version in `plugins/sdlc/.claude-plugin/plugin.json`.
-      placeholder: "1.0.31"
+      placeholder: "1.0.32"
     validations:
       required: true
   - type: dropdown

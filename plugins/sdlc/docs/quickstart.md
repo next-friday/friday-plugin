@@ -1,9 +1,9 @@
 # Quickstart: ship your first feature
 
-You only need four commands to ship a feature with the sdlc plugin:
+In this walkthrough, you add a payment status endpoint and open its pull request with four commands:
 
 1. `/sdlc:intent` records the problem and desired outcome.
-2. `/sdlc:spec` defines requirements and design. Skip this step for small changes or scoped bugfixes with no design or policy risk.
+2. `/sdlc:spec` defines requirements and design.
 3. `/sdlc:plan` lists the files to edit and the proof test command.
 4. `/sdlc:build` writes the code, runs the proof and verifier, and opens a green code pull request.
 
@@ -23,7 +23,7 @@ claude --version
 
 Fix any missing tool before continuing:
 
-- Windows: install Git for Windows. Claude Code treats it as optional, but the plugin needs it. Git Bash runs the default POSIX shell dispatchers (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) with `jq` and `perl`. The TypeScript engine (`dispatch/run.ts` and `dispatch/hook-engine.ts`, Node.js 22.18 or newer) replaces `jq` only. The gate (`process/gate.sh`), the `Stop` hook (`process/stop.sh`), and the suppression gate (`process/suppression.pl`) always run under `bash` and `perl`. Without Git Bash on `PATH`, native PowerShell or CMD blocks every `Bash`, `mcp__.*`, and file-write call.
+- Windows: install Git for Windows. Without Git Bash on `PATH`, the hooks block every shell command, MCP call, and file write. The [install requirements](install.md#requirements) explain why.
 - Missing `jq` on macOS: run `brew install jq`, then restart Claude Code from that shell.
 - Missing `perl` on minimal Linux or WSL: install `perl` with your package manager, because without `perl` the hooks allow every call without a check.
 - Missing `gh`: install GitHub CLI, for example `brew install gh`, then run `gh auth login`.
@@ -74,7 +74,7 @@ In Claude Code on `main`, type:
 
 What happens next:
 
-- The agent reads what you wrote and asks one question at a time only for a missing fact: who is affected, what better looks like, and the limits.
+- The agent needs two facts: what is missing today, and what better looks like. It asks only for a fact that you did not write, one question at a time.
 - Answer each question in plain language.
 - The agent creates branch `pay-status`, commits `intent/pay-status/intent.md`, and opens a pull request for review.
 
@@ -87,11 +87,8 @@ git fetch origin
 git switch --no-track -C pay-status origin/main
 ```
 
-**Fast track for small changes or scoped bugfixes.** If the change needs no design document or policy review, skip Step 2. Jump straight to Step 3 (`/sdlc:plan`) after the merge of `intent.md`.
-
 ### Step 2: write the spec
 
-Skip this step if you took the fast track above.
 Switch back to Claude Code on branch `pay-status`, and type:
 
 ```text

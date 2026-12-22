@@ -47,7 +47,7 @@ Put one fact in each sentence, use the present tense, and name the actor.
    | On `<slug>`, neither `intent.md` nor `plan.md` exists (a stream branch `<slug>-<stream>` of an accepted `intent/<slug>/plan.md` skips this) | Recommend `/sdlc:intent`. Warn if branch contains `/` (must be flat lowercase-with-hyphens). |
    | The pull request of `intent.md` or `spec.md` is closed without a merge | Report that the product owner closed it, and recommend `git switch <default-branch>`. |
    | `intent.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `intent.md` to accept it, or closes it to reject it. After the merge, the next command runs `git fetch origin && git switch --no-track -C <slug> origin/<default-branch>` itself. |
-   | `intent.md` is on the default branch; `spec.md` and `plan.md` missing | Recommend `/sdlc:spec` (design or policy risk) or `/sdlc:plan` directly (fast track for small changes or scoped bugfixes). |
+   | `intent.md` is on the default branch; `spec.md` and `plan.md` missing | Recommend `/sdlc:spec`. |
    | `spec.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `spec.md` to accept it, or closes it to reject it. After the merge, the next command runs `git fetch origin && git switch --no-track -C <slug> origin/<default-branch>` itself. |
    | `spec.md` is on the default branch; `plan.md` missing | Recommend `/sdlc:plan`. |
    | `plan.md` is written and not committed | The engineer approves the plan in plan mode, then the agent commits `plan.md`. |
@@ -59,7 +59,7 @@ Put one fact in each sentence, use the present tense, and name the actor.
 4. **Print a concise guide.**
    - **Where you are.** State branch, committed `HEAD` artifact status, and pull request state if `gh` is authenticated (or say if `gh auth login` is needed).
    - **Next step.** Give one exact command or complete copy-paste block naming the actor. A git step that the next command runs is not a step for the person.
-   - **Core loop.** Remind that three to four commands cover daily work (`/sdlc:intent`, optional `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`) and cite `${CLAUDE_PLUGIN_ROOT}/docs/quickstart.md` and `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set.
+   - **Core loop.** Remind that four commands cover daily work (`/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`) and cite `${CLAUDE_PLUGIN_ROOT}/docs/quickstart.md` and `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set.
    Done when all three items are in chat and zero repository files or git refs changed.
 
 ## Guardrails
@@ -67,5 +67,4 @@ Put one fact in each sentence, use the present tense, and name the actor.
 - Keep the repository untouched. Use read-only commands only, and never create, edit, or delete files.
 - Leave merges, approvals, and `grant` to the person. Name the next command, which runs the other git steps itself, such as `git fetch` and `git switch`.
 - Leave acceptance to the named owner. The engineer accepts a plan in plan mode.
-- Keep hook-checked tokens verbatim in English (Conventional Commit headers) even when replying in another language.
 - Keep every hook active. Route every hook block through its documented owner and fix instead of suggesting `--no-verify` or editing `.claude/settings.json`.

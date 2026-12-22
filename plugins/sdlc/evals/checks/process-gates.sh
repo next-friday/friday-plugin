@@ -274,6 +274,27 @@ touch "$PG/vp/broken" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'f
 git -C "$PG/vp.git" rev-parse -q --verify refs/heads/topic > /dev/null && fail "a failing check reached the remote"
 true
 
+RO="$PG/route"
+git init -q -b main "$RO"
+mkdir -p "$RO/intent/old" "$RO/src"
+printf '# Intent\n' > "$RO/intent/old/intent.md"
+git -C "$RO" add -A && git -C "$RO" commit -qm 'docs(intent): add old'
+git -C "$RO" switch -qc new-idea
+echo a > "$RO/src/a.js" && git -C "$RO" add src/a.js
+route_note() { jq -nc --arg d "$RO" '{cwd:$d,source:"startup"}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext'; }
+for engine in bash ts; do
+  route_note | grep -F 'run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan' > /dev/null || fail "$engine session start does not offer /sdlc:intent first"
+  rt_write=$(jq -nc --arg p "$RO/src/b.js" '{tool_name:"Write",tool_input:{file_path:$p,content:"b"}}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/write.sh" 2>&1 || true)
+  rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
+  for rt_out in "$rt_write" "$rt_commit"; do
+    printf '%s' "$rt_out" | grep -F 'Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan.' > /dev/null || fail "$engine block on a branch with no plan does not name /sdlc:intent first: $rt_out"
+    ! printf '%s' "$rt_out" | grep -F 'or /sdlc:plan' > /dev/null || fail "$engine block on a branch with no plan offers /sdlc:plan as a shortcut: $rt_out"
+  done
+  mkdir -p "$RO/intent/new-idea" && printf '# Intent\n' > "$RO/intent/new-idea/intent.md"
+  route_note | grep -F 'next after acceptance: /sdlc:spec, then /sdlc:plan' > /dev/null || fail "$engine session start does not offer /sdlc:spec after an intent"
+  rm -r "$RO/intent/new-idea"
+done
+
 ST="$PG/st"
 git init -q -b main "$ST"
 git -C "$ST" commit -q --allow-empty -m 'chore(x): init'
@@ -336,3 +357,33 @@ git -C "$F" update-ref refs/remotes/origin/main HEAD
 echo x > "$F/README.md"
 pg_commit "$F"
 pg_expect 0 "A push was blocked by a file that the branch did not change" pg_bash "$F" 'git push origin feature'
+
+pg_repo ev
+E="$PG/ev"
+pg_commit "$E"
+mkdir -p "$E/intent/feature"
+printf '# Plan\n' > "$E/intent/feature/plan.md"
+pg_commit "$E" "docs(plan): add plan"
+pg_expect 0 "A plan pull request waited for the verifier" pg_bash "$E" 'gh pr create --title t --body x'
+echo x > "$E/a.js"
+pg_commit "$E" "feat(eval): add a"
+pg_expect ask "A code pull request with no verifier evidence passed" pg_bash "$E" 'gh pr create --title t --body x'
+pg_expect ask "An MCP code pull request with no verifier evidence passed" pg_mcp "$E" mcp__github__create_pull_request '{"owner":"acme","repo":"ev","body":"x"}'
+git -C "$E" update-ref refs/remotes/origin/feature HEAD
+pg_expect ask "A code pull request with no verifier evidence passed after a push" pg_bash "$E" 'gh pr create --title t --body x'
+mkdir -p "$E/intent/feature/evidence"
+echo ok > "$E/intent/feature/evidence/run.txt"
+pg_commit "$E" "docs(evidence): add run evidence"
+pg_expect 0 "A code pull request with verifier evidence was asked" pg_bash "$E" 'gh pr create --title t --body x'
+
+git init -q -b table "$PG/order"
+mkdir -p "$PG/order/intent/table"
+printf '# Intent\n' > "$PG/order/intent/table/intent.md"
+pg_commit "$PG/order" 'docs(intent): add table'
+pg_stop() { jq -nc --arg d "$PG/order" --arg m "$1" '{cwd:$d,last_assistant_message:$m,stop_hook_active:false}' | sh "$HOOKS/process/stop.sh" > "$PG/out" 2> "$PG/err"; }
+pg_expect 2 "A reply that skips the spec passed" pg_stop 'The intent is merged. This is a small change, so run `/sdlc:plan table` next.'
+pg_expect 0 "A reply that names the spec first was blocked" pg_stop 'The intent is merged. Run `/sdlc:spec table` next, then `/sdlc:plan table`.'
+printf '# Spec\n' > "$PG/order/intent/table/spec.md"
+pg_commit "$PG/order" 'docs(spec): add table'
+git -C "$PG/order" update-ref refs/remotes/origin/main HEAD
+pg_expect 0 "A reply that names the plan after an accepted spec was blocked" pg_stop 'Run `/sdlc:plan table` next.'

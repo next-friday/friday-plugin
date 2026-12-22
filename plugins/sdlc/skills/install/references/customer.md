@@ -74,7 +74,8 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | --- | --- | --- |
 | `jq is not installed` | Engineer | Install `jq`, for example with `brew install jq`. Start the editor again from a shell where `jq` is on the PATH. |
 | `HEAD is detached`, or `Files under intent/<slug>/ live on the branch` | Engineer | Run `git switch <slug>`, or `git switch -c <slug>` when the branch does not exist. Keep the folder and the branch name the same. |
-| `has no intent/<branch>/plan.md`, or `has no accepted plan` | Engineer | Run `/sdlc:plan` on the branch, and the engineer accepts the plan. A new product capability starts with `/sdlc:intent`. |
+| `has no intent/<branch>/plan.md`, or `has no accepted plan` | Engineer | Run `/sdlc:intent` on the branch, then `/sdlc:spec`, then `/sdlc:plan`. |
+| `has no intent.md`, or `has no spec.md` | Engineer | Run the command that the `Fix:` line names first. The product owner merges the pull request of each file before the next command. |
 | `is not on the default branch` | Product owner | Merge the pull request of the named file. The agent then runs `git fetch origin` and starts the next file on a branch from the default branch. |
 | `These paths are not under Files that change` | Engineer | Agree in the chat. Ask the agent to add the path under Files that change in `plan.md`, and to stage `plan.md` in the same commit. The agent does that edit only after the engineer agrees. |
 | `changes or removes the Check command` | Repository owner | Unstage the file. Change the `- Check:` line and commit it in your own terminal. |
@@ -93,6 +94,8 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | `has a template, and the hook found no body file`, or `The body does not follow the repository template` | Agent | Read the template, write the body to a new file with the Write tool, keep the headings of one template, fill each one, and pass the file as `--body-file <path>`. Write `none` under a section that does not apply. |
 | `This branch skips or disables a test` | Agent, then engineer | The agent fixes the code until the test passes, and commits. When the test itself is wrong, the engineer decides. |
 | `blocked this stop one time` | Agent | Finish every step the agent can do in the turn, and commit the planned files. When a step belongs to a person, or a file stays uncommitted on purpose, name it in one line and stop. |
+| `This is the first fix commit on the branch` | Engineer | Decline the prompt when a test can reproduce the problem. The agent then commits the failing test first. Approve it for a fix that no test can reproduce, such as a CI fix. |
+| `is empty, so nothing shows that a verifier ran this code` | Engineer | Decline the prompt when the change has something to run. The agent then runs the verifier and commits its evidence. |
 | `gh pr merge`, `gh pr review --approve`, or `The gh api call approves` | Code owner | The code owner approves the prompt, or merges or approves the pull request on GitHub. |
 | `The command runs git or gh with a subcommand from a variable`, or `defines a git alias` | Engineer | Approve the prompt when the command is right, or ask the agent to write the git subcommand out. |
 | `The hook could not` or `The hook received input` | Engineer | Run the command again one time. When the message repeats, show it to the code owner, and run `/sdlc:install` in `check` mode. |

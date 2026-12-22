@@ -133,6 +133,17 @@ LIST
   block "$4" "The body does not follow the repository template.$gt_report" "Keep the headings of one template, fill each one, and write \`none\` under a section that does not apply. An issue form field becomes a \`### <label>\` heading. Tick only the boxes that are true, and add one line of your own under a section that holds only boxes."
 }
 
+gate_evidence() {
+  [ "$gb_rc" -ne 2 ] && [ "$gb_rc" -ne 4 ] || return 0
+  ge_slug=$(git -C "$1" symbolic-ref -q --short HEAD 2> /dev/null | tr '/' '-')
+  while ! git -C "$1" cat-file -e "HEAD:intent/$ge_slug/plan.md" 2> /dev/null; do
+    case "$ge_slug" in *-*) ge_slug=${ge_slug%-*} ;; *) return 0 ;; esac
+  done
+  git -C "$1" diff --name-only "$gb_base...HEAD" 2> /dev/null | grep -vE '^(intent|incidents)/' | grep -qivE '\.md$' || return 0
+  [ -z "$(git -C "$1" ls-tree --name-only HEAD "intent/$ge_slug/evidence/" 2> /dev/null)" ] || return 0
+  ask "$2" "intent/$ge_slug/evidence/ is empty, so nothing shows that a verifier ran this code." "Allow it only when the verifier ran and saved no file, or when the change has nothing to run. Otherwise deny it. The agent then runs the verifier and commits its evidence before the pull request."
+}
+
 mcp_gate() {
   mg_meta=$(printf '%s' "$input" | perl -MJSON::PP -0777 -ne '
     my $d = eval { decode_json($_) };
@@ -167,6 +178,7 @@ META
       send_base "$mg_top"
       gate_suppression "$mg_top" "tool call"
       gate_check "$mg_top" "tool call"
+      gate_evidence "$mg_top" "tool call"
       ;;
     update_pull_request) [ "$mg_has_body" != 1 ] || gate_template "$mg_top" pr "$mg_body" "tool call" ;;
     *)
@@ -253,6 +265,7 @@ RAWBODY
   fi
   if [ "$kind" = pr ] && [ "$action" = create ]; then
     gate_send "$dir"
+    gate_evidence "$top" "command"
   fi
 done << SEGMENTS
 $segments

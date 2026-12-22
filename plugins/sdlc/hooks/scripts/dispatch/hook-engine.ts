@@ -488,6 +488,34 @@ function changeSlug(top: string, branch: string): string {
   return branch;
 }
 
+const ORDER_STOP = 'Stop now. Tell the person which command comes first. Do not skip a file because the change is small.';
+
+function newArtifactGate(top: string, rel: string): string[] | null {
+  const [, slug, file] = rel.split('/');
+  const has = (p: string): boolean => fs.existsSync(path.join(top, p)) || runGit(top, ['cat-file', '-e', `HEAD:${p}`]).ok;
+  const merged = (p: string, cmd: string): string[] | null => (defaultRef(top) ? mergedGate(top, p, path.posix.basename(p), cmd) : null);
+  const intent = `intent/${slug}/intent.md`;
+  if (file === 'spec.md') {
+    return has(intent) ? merged(intent, '/sdlc:intent') : [`intent/${slug}/ has no intent.md. The order is intent.md, spec.md, then plan.md.`, 'Run /sdlc:intent first. The product owner merges its pull request. Then run /sdlc:spec.', ORDER_STOP];
+  }
+  for (let s = slug; ; s = s.slice(0, s.lastIndexOf('-'))) {
+    if (s !== slug && has(`intent/${s}/plan.md`)) return null;
+    if (has(`intent/${s}/spec.md`)) return merged(`intent/${s}/spec.md`, '/sdlc:spec');
+    if (s.lastIndexOf('-') <= 0) break;
+  }
+  if (!has(intent)) return [`intent/${slug}/ has no intent.md and no spec.md. The order is intent.md, spec.md, then plan.md.`, 'Run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan.', ORDER_STOP];
+  return merged(intent, '/sdlc:intent') ?? [`intent/${slug}/ has no spec.md. The order is intent.md, spec.md, then plan.md.`, 'Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan.', ORDER_STOP];
+}
+
+function untestedFix(top: string, message: string, files: string[]): boolean {
+  if (!/(^|["'\s=])fix\([^()]+\): /.test(message)) return false;
+  const ref = defaultRef(top);
+  if (!ref || /^(fix|test)\(/m.test(runGit(top, ['log', '--format=%s', `${ref}..HEAD`]).out)) return false;
+  if (!files.some((f) => !/\.md$/i.test(f))) return false;
+  const sent = runGit(top, ['-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', `${ref}...HEAD`]).out.split(/\r?\n/).filter(Boolean);
+  return ![...files, ...sent].some(isTestPath);
+}
+
 function acceptedPlanCommit(top: string, slug: string): AcceptedPlan | null {
   const rel = `intent/${slug}/plan.md`;
   const r = runGit(top, ['log', '-1', '--format=%H', '--', rel]);
@@ -775,7 +803,7 @@ export function runWrite(raw: string): number {
         const setupFile = branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(rel);
         if (!allowedRoot.test(rel) && !setupFile) {
           if (!branch) return blockWrite(canon, 'HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted.', 'Run `git switch -c <slug>` with a flat name, or switch to the branch of the change, then write the file.');
-          return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
+          return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:intent.');
         }
       }
     } else if (inChange && !isDoc) {
@@ -783,7 +811,7 @@ export function runWrite(raw: string): number {
       if (!inChangeMd && rel.toLowerCase() !== 'bands.yaml') {
         const acc = acceptedPlanCommit(top, chSlug);
         if (!acc) {
-          return blockWrite(canon, `${changeDir}/plan.md is not committed, so code waits for the plan.`, `Run /sdlc:plan. After the engineer approves the plan in plan mode, commit ${changeDir}/plan.md on its own, then write the code.`);
+          return blockWrite(canon, `${changeDir}/plan.md is not committed, so code waits for the plan.`, `Run /sdlc:spec first when the change has no spec.md. Then run /sdlc:plan. After the engineer approves the plan in plan mode, commit ${changeDir}/plan.md on its own, then write the code.`);
         }
         const skipDriftNames = new Set(['intent.md', 'spec.md', 'plan.md', 'claude.md', 'agents.md', 'skill.md', 'verifier.md', 'review.md', 'agent-evals.yml', 'bands.yaml']);
         if (!skipDriftNames.has(lbase) && !/(^|\/)incidents\/[^/]+\.md$/i.test(rel) && !rel.startsWith(`${changeDir}/evidence/`)) {
@@ -859,6 +887,8 @@ export function runWrite(raw: string): number {
     }
     const planGate = gateSib.sib.exists && top && rel ? mergedGate(top, gateSib.rel, gateSib.name, gateSib.cmd) : null;
     if (planGate) return blockWrite(canon, planGate[0], planGate[1]);
+    const orderGate = top && rel && !runGit(top, ['cat-file', '-e', `HEAD:${rel}`]).ok ? newArtifactGate(top, rel) : null;
+    if (orderGate) return blockWrite(canon, orderGate[0], orderGate[1], orderGate[2]);
     const missing = ['Files that change', 'Order of work', 'Proof', 'Risks'].filter((h) => isSectionMissing(sectionContent(applied.text, h)));
     if (missing.length) {
       return blockWrite(canon, `These sections have no answer: ${missing.join(', ')}.`, 'Write the answer under each empty heading.');
@@ -1522,14 +1552,6 @@ function inChangeContext(top: string): boolean {
   return fs.existsSync(path.join(top, 'intent', br)) || runGit(top, ['cat-file', '-e', `HEAD:intent/${br}`]).ok || fs.existsSync(path.join(top, 'incidents', `${br}.md`)) || runGit(top, ['cat-file', '-e', `HEAD:incidents/${br}.md`]).ok;
 }
 
-function configWrites(args: string[]): boolean {
-  const key = args.findIndex((a) => /^(core\.hookspath|alias\.|include\.|includeif\.|remote\.|push\.|branch\..*\.(merge|remote|pushremote))/i.test(a));
-  if (key < 0) return false;
-  if (args.some((a) => /^--?(unset|unset-all|add|replace-all|remove-section|rename-section|edit|e)$/.test(a))) return true;
-  if (args.some((a) => /^(--get(-all|-regexp|-urlmatch)?|--list|-l)$/.test(a))) return false;
-  return args[key].includes('=') || args.slice(key + 1).some((a) => !a.startsWith('-'));
-}
-
 export function runBash(raw: string): number {
   pendingAsk = '';
   const rc = runBashChecks(raw);
@@ -1568,9 +1590,6 @@ function runBashChecks(raw: string): number {
   const low = scan.toLowerCase();
   const unquotedLow = unquoteToken(low);
 
-  const unquotedScan = unquoteToken(scan);
-  const dropNullRedirects = (text: string) => text.replace(/\d*>&[0-9-](?=[\s;&|)'"]|$)/g, '').replace(/(?:&|\d*)>{1,2}\s*\/dev\/null(?=[\s;&|)'"]|$)/g, '');
-  const writeOpRe = />|(^|[ ;&|(])(?:[^\s;&|(]*\/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|ed|ex|set-content|out-file|add-content|copy-item|move-item|remove-item|python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk)( |$)|(?:[^\s;&|(]*\/)?sed\s+([^;&|]*\s)?(-[a-z]*i|--in-place)|(?:[^\s;&|(]*\/)?perl\s+-[a-z]*i/i;
 
   const rawUnquoted = unquoteToken(cmd);
 
@@ -1915,6 +1934,11 @@ function runBashChecks(raw: string): number {
         if (!branch && (hasIntent || hasInc)) {
           askBash(cmd, 'The commit runs on a detached HEAD in a repository with intent/ or incidents/ folders.', 'Switch to the branch <slug>, then commit.');
         }
+        for (const f of files) {
+          if (!/^intent\/[^/]+\/(spec|plan)\.md$/.test(f) || runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok || !fs.existsSync(path.join(segTop, f))) continue;
+          const gate = newArtifactGate(segTop, f);
+          if (gate) return blockBash(cmd, gate[0], gate[1], gate[2]);
+        }
         const chSlug = changeSlug(segTop, branch);
         const changeDir = branch ? `intent/${chSlug}` : '';
         const inChange = Boolean(branch && (fs.existsSync(path.join(segTop, changeDir)) || runGit(segTop, ['cat-file', '-e', `HEAD:${changeDir}`]).ok));
@@ -1970,12 +1994,13 @@ function runBashChecks(raw: string): number {
                 return blockBash(cmd, `${f} is not listed under ## Files that change in ${changeDir}/plan.md.`, `Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in ${changeDir}/plan.md and stage ${changeDir}/plan.md in the same commit.`);
               }
             }
+            if (untestedFix(segTop, rawCommitSeg, files)) askBash(cmd, 'This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug.', 'Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>.');
           }
         } else if (hasIntent || hasInc) {
           const allowedNonChange = /^(intent\/|incidents\/|.*\.md$|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/(agent-evals|artifact-status|auto-accept-status)\.yml$)/i;
           const outside = files.filter((f) => !allowedNonChange.test(f) && !(branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(f)));
           if (outside.length) {
-            return blockBash(cmd, `The branch ${branch} has no intent/${branch}/plan.md, so these paths wait for an accepted plan: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
+            return blockBash(cmd, `The branch ${branch} has no intent/${branch}/plan.md, so these paths wait for an accepted plan: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:intent.');
           }
         }
       }
@@ -2119,14 +2144,14 @@ export function runSessionStart(raw: string): number {
       } else if (fs.existsSync(path.join(top, 'intent', branch, 'spec.md'))) {
         notes.push(`SDLC branch ${branch}: spec.md present; next after acceptance: /sdlc:plan`);
       } else {
-        notes.push(`SDLC branch ${branch}: intent.md present; next after acceptance: /sdlc:spec or /sdlc:plan`);
+        notes.push(`SDLC branch ${branch}: intent.md present; next after acceptance: /sdlc:spec, then /sdlc:plan`);
       }
     } else if (runGit(top, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok) {
       notes.push(`SDLC incident branch ${branch}: incidents/${branch}.md committed in HEAD (committed tests frozen)`);
     } else if (fs.existsSync(path.join(top, 'incidents', `${branch}.md`))) {
       notes.push(`SDLC incident branch ${branch}: incidents/${branch}.md on disk (committed tests frozen)`);
     } else {
-      notes.push(`SDLC repo on branch ${branch}: run /sdlc:plan to start a change, /sdlc:intent <idea> for a new product capability, or /sdlc:help for status`);
+      notes.push(`SDLC repo on branch ${branch}: run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan, or /sdlc:help for status`);
     }
     const hasCheck = (text: string) => {
       const fence = { mark: '' };

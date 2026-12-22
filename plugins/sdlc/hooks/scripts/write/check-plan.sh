@@ -39,6 +39,24 @@ else
     fi
   done
 fi
+plan_slug=$(basename "$plan_dir")
+plan_root=$(dirname "$plan_dir")
+plan_kept() {
+  git -C "$plan_root" cat-file -e "HEAD:./$1" 2> /dev/null
+}
+if git -C "$plan_root" rev-parse --git-dir > /dev/null 2>&1 && ! plan_kept "$plan_slug/plan.md"; then
+  source_probe=$plan_slug
+  plan_source=no
+  while :; do
+    { [ -f "$plan_root/$source_probe/spec.md" ] || plan_kept "$source_probe/spec.md"; } && plan_source=yes
+    [ "$source_probe" = "$plan_slug" ] || { [ ! -f "$plan_root/$source_probe/plan.md" ] && ! plan_kept "$source_probe/plan.md"; } || plan_source=yes
+    case "$source_probe" in *-*) source_probe=${source_probe%-*} ;; *) break ;; esac
+  done
+  if [ "$plan_source" = no ]; then
+    { [ -f "$plan_dir/intent.md" ] || plan_kept "$plan_slug/intent.md"; } || read_write_block "intent/$plan_slug/ has no intent.md and no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+    read_write_block "intent/$plan_slug/ has no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+  fi
+fi
 read_write_load
 fixed_file=$(mktemp)
 awk -f "$hook_dir/lib/collect-sections.awk" -f "$hook_dir/repair/rebuild-plan.awk" "$text_file" > "$fixed_file" || read_write_rebuild_failed

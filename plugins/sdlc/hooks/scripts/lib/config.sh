@@ -23,10 +23,6 @@ hook_config_value() {
 placeholders_load() {
   placeholder_prefix=$(hook_config_value placeholders.txt prefix)
   placeholder_exact=$(hook_config_value placeholders.txt exact)
-  placeholder_extra=$(hook_config_value placeholders.txt accepted)
-  placeholder_exact_body=${placeholder_exact#^}
-  placeholder_exact_body=${placeholder_exact_body%$}
-  placeholder_all="($placeholder_prefix|$placeholder_exact_body|$placeholder_extra)"
 }
 
 json_cwd() {

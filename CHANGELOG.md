@@ -4,6 +4,19 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.32] - 2026-12-22
+
+### Fixed
+
+- Every change follows the playbook order of `intent.md`, `spec.md`, then `plan.md`. This includes a small change, a bug fix, and a CI, dependency, config, or tooling change. Before, the agent could call a change small and skip the intent or the spec.
+- The write hook and the commit hook block a new `plan.md` with no accepted `spec.md`, in both engines. The commit hook also blocks a new `spec.md` with no accepted `intent.md`. Before, only the write hook checked an acceptance, and only when the file existed.
+- `/sdlc:triage` and `/sdlc:authorize` name the two facts that an intent needs. Before, they named four questions that no longer exist. `/sdlc:authorize` also describes the production hook as it works: the hook asks, and only for the deploy that `sdlc.yml` declares.
+- The stop hook blocks a reply that names `/sdlc:plan` as the next command when the change has no `spec.md`.
+- An incident fix still uses `incidents/<slug>.md`, and a stream still uses the files of its parent. A `plan.md` that is already committed keeps working.
+- The commit hook asks before the first `fix(...)` commit with code on a branch that changes no test.
+- The pull request hook asks before a pull request with code when `intent/<slug>/evidence/` is empty.
+- After an incident, `/sdlc:authorize` fixes the cause directly only when the fix restores agreed behavior and leaves no design or policy decision open. Every other follow-up starts with `intent.md`. Before, it allowed any small change and did not define small.
+
 ## [1.0.31] - 2026-12-22
 
 ### Fixed
