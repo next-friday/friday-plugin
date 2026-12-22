@@ -24,8 +24,8 @@ Next Friday maintainers acknowledge reports within 3 business days and coordinat
 
 ## Security boundary
 
-The sdlc plugin hooks run locally inside Claude Code `PreToolUse` events.
-Hooks reduce accidental skips and block known bypass shapes inside an agent session. They block secret leaks and protected-path edits without `CHANGE_TICKET`. They ask before a push to the default branch, a force, mirror, all, or delete push, a merge, an approval, and a declared production deploy with no approval.
+The sdlc plugin hooks run locally inside Claude Code. The `PreToolUse` hooks block a tool call or ask about it, and the `Stop` hook can hold the end of a turn one time.
+Hooks reduce accidental skips and block known bypass shapes inside an agent session. They block a credential in a write or a commit, and an edit to a protected path. A path marked `ticket` opens when `CHANGE_TICKET` holds a ticket id. They ask before a push to the default branch, a force, mirror, all, or delete push, a merge, an approval, and a declared production deploy with no approval.
 
 Hooks do not replace server-side or organization controls.
 A developer with shell access can run commands outside Claude Code or modify local settings unless your organization enforces managed settings and GitHub branch protection.

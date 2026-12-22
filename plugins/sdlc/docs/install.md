@@ -1,61 +1,105 @@
 # Install the sdlc plugin
 
-Install the sdlc plugin in Claude Code.
-The plugin implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook).
-The fifteen commands are in [README.md](../README.md).
-The install writes the plugin into the editor.
-The target repository stays unchanged until a command runs there.
+This page covers the install, the first session, and the setup of a repository.
+The plugin implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), and [README.md](../README.md) lists its fifteen commands.
+The install writes the plugin into the editor. The target repository stays unchanged until a command runs there.
 The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.39.
+This release is version 1.0.40.
 The license is MIT.
 
 ## Requirements
 
-Use a checkout of friday-plugin, or install the plugin directly with Claude Code.
-On macOS, Linux, WSL, and Windows with Git Bash, `hooks/hooks.json` runs the three POSIX shell dispatchers (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`).
-Those dispatchers do not need Node.js.
-Install `jq`, `perl` (5.14 or newer), `bash`, `git`, and `gh`, and start the editor from a shell where they are on PATH.
-On native Windows, install Git for Windows, because Claude Code runs hooks in PowerShell without it and the hooks then block every tool call.
-For the `friday-sdlc` CLI (`npx github:next-friday/friday-plugin`), `visual-diff.ts`, or `SDLC_HOOK_ENGINE=ts`, install Node.js 22.18 or newer.
-The gate and the suppression gate still need `bash` and `perl` on `PATH` under every engine.
-When `jq` is absent, the write hook runs only the secrets check.
-The command hooks read the command with `perl` and apply the same checks.
-When Perl 5.14 or newer is absent, every hook allows the call without a check.
-The `SessionStart` hook names each missing tool.
+1. Install `jq`, `perl` (5.14 or newer), `bash`, `git`, and `gh`.
+2. On native Windows, install Git for Windows. Without it, Claude Code runs hooks in PowerShell, and the hooks then block every shell command, MCP call, and file write.
+3. If you use the `friday-sdlc` CLI (`npx github:next-friday/friday-plugin`), `visual-diff.ts`, or `SDLC_HOOK_ENGINE=ts`, install Node.js 22.18 or newer. The default hooks do not need Node.js.
+4. Run `gh auth login`.
+5. Start the editor from a shell where these tools are on `PATH`.
 
-Install `gh` and run `gh auth login`.
+The `SessionStart` hook names each missing tool. A missing tool changes the hooks as follows:
 
-## Duties and blocked actions
+- Without `jq`, the write hook runs only the secrets check. The command hooks still apply every check, because they read the command with `perl`.
+- Without Perl 5.14 or newer, every hook allows the call without a check.
+- The process gate and the suppression gate need `bash` and `perl` with either hook engine.
 
-Each duty before the first session, and each duty during a change, has one owner.
-[skills/install/references/customer.md](../skills/install/references/customer.md) lists each duty with its owner, and it lists the block messages with the person who clears each one.
-When a hook blocks you, read the `Fix:` line of the message, then find the message in that file.
-Only the person the message names clears the block. The agent does not clear it.
+## Install in Claude Code
 
-## Authorize a production deploy
+On Claude Code 2.1.328 or later, install in one step:
 
-The release manager, or the incident commander during an incident, runs `npx github:next-friday/friday-plugin grant release <commit being released>` in their own terminal.
-The grant is short-lived, and Claude Code needs no restart.
-Exporting `RELEASE_APPROVAL=<commit>` in the shell that starts Claude Code also works.
-One approval covers one commit.
-The incident channel and the monitoring tool belong to the organization.
-[organization.md](organization.md#incident-channel-outside-the-plugin) lists them, their owners, and the evidence that each one holds.
+```text
+/plugin install sdlc --marketplace next-friday/friday-plugin
+```
 
-## Protect paths
+On an earlier version, add the marketplace first:
 
-The code owner lists protected paths in `.claude/protected-paths` in the target repository.
-Each line is one glob, such as `src/gen/*`.
-A line that ends in `ticket`, such as `migrations/* ticket`, passes when `CHANGE_TICKET` holds a ticket id.
-The default id is two or more letters, optional letters and digits, an optional dash, and digits, as in `CHG-1042`.
-A last word on the line, such as `migrations/* ticket CHG-[0-9]{4}`, replaces the default with a pattern that the id must match in full.
-The engineer runs `npx github:next-friday/friday-plugin grant ticket <id>` in their own terminal, or exports `CHANGE_TICKET` in the shell that starts the editor.
-The hook checks the format and does not check that the ticket exists.
-`/sdlc:install` asks whether the organization has a change system, such as Jira or ServiceNow, that issues ticket ids.
-When it does, `/sdlc:install` prints a `ticket` line for each migration or infra folder.
-When it does not, `/sdlc:install` prints no line for those folders, and pull request review and code owner approval cover them.
+```text
+/plugin marketplace add next-friday/friday-plugin
+/plugin install sdlc@friday-plugins
+```
+
+To install the plugin for one repository only, add `--scope project` to the install command.
+`.claude-plugin/marketplace.json` at the root of this repository names the marketplace `friday-plugins`.
+
+The workflow hooks run only in a repository with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
+Secret scanning and the `.git` and `.claude` write guards run in every repository.
+To run the workflow hooks in every repository, export `SDLC_HOOK_SCOPE=all` in your shell or add `"env": { "SDLC_HOOK_SCOPE": "all" }` to `~/.claude/settings.json`.
+An organization can lock that value in managed settings.
+
+To load the plugin from a checkout for one session, run these commands from the repository root:
+
+```sh
+claude plugin validate ./plugins/sdlc
+claude --plugin-dir ./plugins/sdlc
+```
+
+The first command checks the plugin manifest. The second one starts a session with the plugin.
+
+## First session
+
+Confirm that the editor lists the fifteen commands: `intent`, `spec`, `plan`, `build`, `project-guide`, `policy`, `steer`, `evals`, `review`, `release`, `triage`, `authorize`, `install`, `help`, `doubt`.
+Then run `/sdlc:intent` in a scratch repository.
+
+The agent needs two facts: what is missing today, and what better looks like.
+It asks only for a fact that you did not write, one question at a time.
+The agent writes `intent/<slug>/intent.md` on the branch `<slug>` with `Status: draft`, and it opens a pull request.
+The product owner merges that pull request in GitHub to accept the intent, or closes it to reject the intent. That person needs no local git command.
+When one person is both the originator and the product owner, [README.md](../README.md#one-person-several-roles) states the GitHub approval rule and the ruleset setting that person needs.
+
+## Install skills only in other editors
+
+The TypeScript CLI (`bin/friday-sdlc.ts`) writes the skills and starter files for an editor that supports the Agent Skills standard, such as Cursor, Windsurf, Codex, or GitHub Copilot:
+
+```sh
+npx github:next-friday/friday-plugin init --ide cursor --workflows
+npx github:next-friday/friday-plugin doctor
+```
+
+From a checkout on macOS, Linux, or Windows PowerShell, run the CLI with `node`:
+
+```sh
+node bin/friday-sdlc.ts init --ide cursor --workflows --dir /path/to/your-app-repo
+node bin/friday-sdlc.ts doctor --dir /path/to/your-app-repo
+```
+
+`doctor` fails while `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml` exists.
+Version 1.0.16 removed both, because they fail the intent and spec pull requests whose merge accepts them.
+Delete them in a pull request. The hooks let that commit through on a branch with no intent.
+
+The `--ide` value is `claude`, `cursor`, `windsurf`, `codex`, `copilot`, `all`, or a comma-separated list of those names.
+The same CLI writes short-lived grants with `grant ticket` and `grant release`.
+
+You can also install individual skills from `plugins/sdlc/skills/` with `npx skills`:
+
+```sh
+npx skills add next-friday/friday-plugin
+npx skills add next-friday/friday-plugin --skill intent
+```
+
+Each skill includes inline fallbacks for asking questions, pull request headings, and pull request hygiene when `${CLAUDE_PLUGIN_ROOT}` is not set.
+Installing skills alone loads the workflow instructions without any of the hooks.
+Teams using other editors rely on GitHub branch protection, `CODEOWNERS`, and CI workflows in `examples/workflows/` to enforce the gates.
 
 ## Onboard a repository
 
@@ -63,10 +107,11 @@ The team adds these files to the target repository before its first change.
 The plugin does not create them when it installs.
 Each file has one owner, and that owner writes or approves it.
 `/sdlc:install` checks which of these files the repository has, and it names the owner or the command for each missing file.
-In `setup` mode it writes `sdlc.yml` for the deploy path of each environment. It also writes the rules in `.claude/rules/sdlc/`, which every agent session follows, plus the optional rules from `examples/rules/` that the engineer picks, and opens a pull request for the code owner.
-It replaces a rule file in `.claude/rules/sdlc/` whose text differs from the plugin's copy of the same name.
-It writes each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` into that pull request, and the owners approve them.
-It prints the content of `.claude/settings.json` and `.claude/protected-paths` in the chat.
+In `setup` mode it opens a pull request for the code owner.
+That pull request holds `sdlc.yml` with the deploy path of each environment, and the rules in `.claude/rules/sdlc/` that every agent session follows. It also holds the optional rules from `examples/rules/` that the engineer picks.
+The command replaces a rule file in `.claude/rules/sdlc/` whose text differs from the plugin's copy of the same name.
+The command writes each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` into that pull request, and the owners approve them.
+The command prints the content of `.claude/settings.json` and `.claude/protected-paths` in the chat.
 The plugin hook blocks an agent write to those files.
 The code owner applies that content.
 The repo admin sets the branch rule and the prod environment reviewers in GitHub. The command reads them and never changes them.
@@ -89,6 +134,35 @@ The gates are:
 - Branch protection on the default branch, with code owner approval and no direct push by the agent.
 - Managed settings, if the organization must stop engineers from turning off the plugin hooks.
 - The team's own hooks in `.claude/settings.json`, when the team needs them.
+
+## Duties and blocked actions
+
+Each duty before the first session, and each duty during a change, has one owner.
+[skills/install/references/customer.md](../skills/install/references/customer.md) lists each duty with its owner, and it lists the block messages with the person who clears each one.
+When a hook blocks you, read the `Fix:` line of the message, then find the message in that file.
+The `Retry:` line says who acts next. When it gives the step to the agent, the agent makes the fix. Otherwise the person that the line names clears the block, and the agent waits.
+
+## Protect paths
+
+The code owner lists protected paths in `.claude/protected-paths` in the target repository.
+Each line is one glob, such as `src/gen/*`.
+A line that ends in `ticket`, such as `migrations/* ticket`, passes when `CHANGE_TICKET` holds a ticket id.
+The default id is two or more letters, optional letters and digits, an optional dash, and digits, as in `CHG-1042`.
+A last word on the line, such as `migrations/* ticket CHG-[0-9]{4}`, replaces the default with a pattern that the id must match in full.
+The engineer runs `npx github:next-friday/friday-plugin grant ticket <id>` in their own terminal, or exports `CHANGE_TICKET` in the shell that starts the editor.
+The hook checks the format and does not check that the ticket exists.
+`/sdlc:install` asks whether the organization has a change system, such as Jira or ServiceNow, that issues ticket ids.
+When it does, `/sdlc:install` prints a `ticket` line for each migration or infra folder.
+When it does not, `/sdlc:install` prints no line for those folders, and pull request review and code owner approval cover them.
+
+## Authorize a production deploy
+
+The release manager, or the incident commander during an incident, runs `npx github:next-friday/friday-plugin grant release <commit being released>` in their own terminal.
+The grant is short-lived, and Claude Code needs no restart.
+Exporting `RELEASE_APPROVAL=<commit>` in the shell that starts Claude Code also works.
+One approval covers one commit.
+The incident channel and the monitoring tool belong to the organization.
+[organization.md](organization.md#incident-channel-outside-the-plugin) lists them, their owners, and the evidence that each one holds.
 
 ## Use four commands only
 
@@ -135,64 +209,6 @@ The fifteen commands require Claude Code.
 When a person who decides has no editor, that person states the decision in chat.
 An engineer then runs the command for that decision in Claude Code.
 
-## Install in Claude Code
-
-`.claude-plugin/marketplace.json` at the repository root names the marketplace `friday-plugins`.
-On Claude Code 2.1.328 or later, install in one step with `/plugin install sdlc --marketplace next-friday/friday-plugin`.
-On earlier versions, add this repository with `/plugin marketplace add next-friday/friday-plugin`, then run `/plugin install sdlc@friday-plugins`.
-To install for one repository only without affecting personal repositories, add `--scope project`: `/plugin install sdlc@friday-plugins --scope project`.
-
-The workflow hooks run only in repositories onboarded to sdlc (repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`).
-Secret scanning and `.git`/`.claude` write guards still run in every repository.
-To run the workflow hooks in every repository, export `SDLC_HOOK_SCOPE=all` in your shell or add `"env": { "SDLC_HOOK_SCOPE": "all" }` to `~/.claude/settings.json`.
-An organization can lock `"SDLC_HOOK_SCOPE": "all"` in managed settings.
-
-For one local session, run these commands from the repository root:
-
-```sh
-claude plugin validate ./plugins/sdlc
-claude --plugin-dir ./plugins/sdlc
-```
-
-`claude plugin validate ./plugins/sdlc` checks the plugin manifest.
-`claude --plugin-dir ./plugins/sdlc` loads the plugin for that session.
-Confirm the fifteen commands: `intent`, `spec`, `plan`, `build`, `project-guide`, `policy`, `steer`, `evals`, `review`, `release`, `triage`, `authorize`, `install`, `help`, `doubt`.
-In the session, run `/sdlc:intent`.
-
-## Install skills only in other editors
-
-The TypeScript CLI (`bin/friday-sdlc.ts`) writes the skills and starter files for an editor that supports the Agent Skills standard, such as Cursor, Windsurf, Codex, or GitHub Copilot:
-
-```sh
-npx github:next-friday/friday-plugin init --ide cursor --workflows
-npx github:next-friday/friday-plugin doctor
-```
-
-Or run locally from a checkout on macOS, Linux, or Windows PowerShell:
-
-```sh
-node bin/friday-sdlc.ts init --ide cursor --workflows --dir /path/to/your-app-repo
-node bin/friday-sdlc.ts doctor --dir /path/to/your-app-repo
-```
-
-`doctor` fails while `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml` exists.
-Version 1.0.16 removed both, because they fail the intent and spec pull requests whose merge accepts them.
-Delete them in a pull request. The hooks let that commit through on a branch with no intent.
-
-Supported `--ide` values are `claude`, `cursor`, `windsurf`, `codex`, `copilot`, and `all` (or comma-separated lists).
-The same CLI writes short-lived grants with `grant ticket|release` on macOS, Linux, and Windows.
-
-You can also install individual skills from `plugins/sdlc/skills/` with `npx skills`:
-
-```sh
-npx skills add next-friday/friday-plugin
-npx skills add next-friday/friday-plugin --skill intent
-```
-
-Each skill includes inline fallbacks for asking questions, pull request headings, and pull request hygiene when `${CLAUDE_PLUGIN_ROOT}` is not set.
-Installing skills alone loads the workflow instructions without the five Claude Code `PreToolUse` hook entries and their eighteen check scripts.
-Teams using other editors rely on GitHub branch protection, `CODEOWNERS`, and CI workflows in `examples/workflows/` to enforce the gates.
-
 ## Check the plugin files
 
 From the `plugins/sdlc` directory, run:
@@ -201,19 +217,5 @@ From the `plugins/sdlc` directory, run:
 sh evals/check.sh
 ```
 
-Confirm the editor by running `/sdlc:intent` in the chat.
 The script checks the eval case folders and hook gates in this checkout.
 A passing run prints the eval file count and the gates that blocked bad files.
-
-## First session
-
-Run `/sdlc:intent` in a scratch repository.
-The agent asks one question at a time through the question UI.
-The questions cover what the originator wants and what is missing today, who is affected, what better looks like, and what limits apply.
-They also cover what is out of scope.
-The agent writes `intent/<slug>/intent.md` on the branch `<slug>`.
-The file leaves `Status: draft`.
-The product owner accepts that file or closes it.
-The product owner merges the pull request of the file in GitHub to accept it.
-That person needs no local git command.
-When one person holds the originator and product owner roles, [README.md](../README.md#one-person-several-roles) states the GitHub approval rule and the exception that person needs.

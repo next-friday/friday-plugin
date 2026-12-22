@@ -30,14 +30,14 @@ Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys t
 | Spec is accepted and needs a file list and a proof command | `/sdlc:plan` | Engineer accepts `plan.md` |
 | Plan is accepted and no document pull request is open | `/sdlc:build` | Code owner approves and merges the code pull request on GitHub |
 | Pull request is open and needs structured review comments in a fresh session | `/sdlc:review` | Code owner approves on protected branch |
-| Pull request is merged and ready to deploy | `/sdlc:release` | Release manager rehearses rollback and sets `RELEASE_APPROVAL` |
+| Pull request is merged and ready to deploy | `/sdlc:release` | Release manager authorizes production with a release grant |
 | Large feature needs parallel workstreams | `/sdlc:steer` | Engineer reviews each stream |
 | Production alert, scan, or metric regression fired | `/sdlc:triage` | Service owner or on-call, or product owner if user-facing |
 | Active production incident needs one guarded action | `/sdlc:authorize` | Incident commander or release manager |
 | Setting up a repository for the first time | `/sdlc:install` | Code owner approves the `sdlc.yml` pull request |
 | Repository has no root `CLAUDE.md` or `AGENTS.md` | `/sdlc:project-guide` | Code owner approves the pull request |
 | Turning a team policy document into a Claude skill | `/sdlc:policy` | Policy owner signs off |
-| Changed `CLAUDE.md`, a skill, or a hook | `/sdlc:evals` | Owning team reviews pass rate |
+| Changed `CLAUDE.md`, `AGENTS.md`, a skill, or a hook | `/sdlc:evals` | Owning team reviews pass rate |
 
 ## Human acceptance cheatsheet
 
@@ -50,10 +50,13 @@ Keep artifact headings and commit headers in English even when chatting in anoth
 | `intent/<slug>/spec.md` | The product owner merges its pull request, or closes the pull request to reject it. | The merge or the closed review |
 | `intent/<slug>/plan.md` | The engineer approves the plan in plan mode, and the agent commits `plan.md`. | The `plan.md` commit |
 
-A team can write grants with the TypeScript CLI (`bin/friday-sdlc.ts`) or with the POSIX shell scripts under `plugins/sdlc/examples/`:
+A team can write grants with the TypeScript CLI (`bin/friday-sdlc.ts`) or with the POSIX shell script in `plugins/sdlc/examples/scripts/`:
 
-- `npx github:next-friday/friday-plugin grant ticket|release` runs on macOS, Linux, and Windows PowerShell.
-- `scripts/sdlc-grant.sh` writes short-lived, branch-scoped `CHANGE_TICKET` and SHA-scoped `RELEASE_APPROVAL` grants to `.git/sdlc-grant.json`, so a new grant needs no editor restart.
+- `npx github:next-friday/friday-plugin grant ticket <id>` and `grant release <sha>` run on macOS, Linux, and Windows PowerShell.
+- `sdlc-grant.sh` runs on macOS, Linux, and WSL.
+
+Both write the grant to `.git/sdlc-grant.json`, so a new grant needs no editor restart.
+A grant expires after a short time. A ticket grant covers one branch, and a release grant covers one commit.
 
 ## Top 8 hook blocks and fixes
 

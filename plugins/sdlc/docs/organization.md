@@ -9,16 +9,16 @@ Read [README.md](../README.md) first for the commands.
 ## Finish these first
 
 The customer duties and the block recovery steps are in [skills/install/references/customer.md](../skills/install/references/customer.md).
-These thirteen items decide whether the plugin's gates hold. Rows 3, 7, and 13 are optional.
+These thirteen items decide whether the plugin's gates hold.
 Each row names the person who owns the item and the place where it lives.
 Do the rows you adopt in this order.
 
 | # | Item | Owner | Where it lives | If it is missing |
 | --- | --- | --- | --- | --- |
-| 1 | Branch protection on the default branch: require a pull request, one approval, a code owner review, and the checks in row 4. Block direct pushes and force pushes. Give the agent's account no bypass. GitHub does not count the approval of the pull request author, so a one-person team needs a second reviewer or an admin exception. | Repo admin | GitHub, Settings, Branches or Rulesets. `/sdlc:install` reads it. | The push and merge hooks are the only gate, and a person or a script skips them. |
+| 1 | Branch protection on the default branch: require a pull request, one approval, a code owner review, and the checks in row 4. Block direct pushes and force pushes. Give the agent's account no bypass. GitHub does not count the approval of the pull request author, so a one-person team needs a second reviewer, or a ruleset with **Required approvals** set to 0. | Repo admin | GitHub, Settings, Branches or Rulesets. `/sdlc:install` reads it. | The push and merge hooks are the only gate, and a person or a script skips them. |
 | 2 | `.github/CODEOWNERS` that covers `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/`. | Code owner | The target repository. | Row 1 has no code owner to ask, so nobody reviews a change to a gate. |
 | 3 | Managed settings that ship the plugin hooks and stop engineers from switching them off. | Platform engineer | MDM or the Claude admin console for Claude Code. | An engineer turns the hooks off in their own settings. |
-| 4 | CI required checks: the full test suite, a secret scan, a commit header check with the rules in [hooks.md](hooks.md). The merge of the pull request of an intent or a spec is the acceptance of the product owner. | Platform engineer and tech lead | `.github/workflows/`, and the required checks list in the branch rule of row 1. | The hooks see only the agent's session. A person's commit, or a file that a script writes, reaches the pull request unchecked. |
+| 4 | CI required checks: the full test suite, a secret scan, and a commit header check with the rules in [hooks.md](hooks.md#the-commit-hook). | Platform engineer and tech lead | `.github/workflows/`, and the required checks list in the branch rule of row 1. | The hooks see only the agent's session. A person's commit, or a file that a script writes, reaches the pull request unchecked. |
 | 5 | A production gate: a GitHub environment named for production with required reviewers, and the deploy workflow it protects. | Repo admin and release manager | GitHub, Settings, Environments. `.github/workflows/promote.yml`, or the workflow that `sdlc.yml` names. `/sdlc:install` reads the reviewers. | The production hook matches commands, so a deploy it cannot read passes. |
 | 6 | The `RELEASE_APPROVAL` routine: who exports the commit, in which shell, and where the approval is recorded. | Release manager | The team's release runbook. | Nobody can authorize a deploy through the hook, or the team shares one value. |
 | 7 | The `CHANGE_TICKET` routine: who issues a ticket id, and a CI step that checks that the ticket exists. | Change manager | The change system, such as ServiceNow or Jira, and `.github/workflows/`. | The hook checks the format of the id, so any well-formed id passes. |
@@ -27,7 +27,7 @@ Do the rows you adopt in this order.
 | 10 | `sdlc.yml` that names the deploy path of dev and prod. | Code owner approves | The target repository root. `/sdlc:install` writes it in `setup` mode. | The production hook reads only the prod command and workflow that `sdlc.yml` declares. |
 | 11 | `jq`, `perl` (5.14+), `bash`, and the GitHub CLI `gh`, signed in with `gh auth login`, on each engineer machine and CI runner (plus `node` 22.18+ when using `visual-diff.ts`, the `friday-sdlc` CLI, or `SDLC_HOOK_ENGINE=ts`), and Git for Windows on native Windows. | Platform engineer | The developer setup and the CI image. [install.md](install.md) lists what each missing tool changes. | Without `jq`, the write hook checks only secrets. Without `perl`, the hooks allow every call without a check. |
 | 12 | A default branch that the hooks know: `main`, `master`, `trunk`, or the branch that `git config init.defaultBranch` or `refs/remotes/<remote>/HEAD` names on each engineer machine. | Platform engineer | The developer setup. `git remote set-head origin -a` sets the second one. | The push hook lets a push to a default branch with another name through. |
-| 13 | Optional: a staging environment where the agent rehearses the rollback command when it changes. | Release manager | The team's release runbook and the staging environment. | `/sdlc:release` asks for a rehearsed rollback, and nobody can show one. |
+| 13 | Optional: a staging environment where the agent rehearses the rollback command when it changes. | Release manager | The team's release runbook and the staging environment. | Nobody tests the rollback command before production needs it. |
 
 Run `/sdlc:install` in `check` mode to see which repo-level rows the target repository has.
 The command reads the files and the GitHub settings, and it names the owner of each missing item.
@@ -149,11 +149,18 @@ The sections below hold the full list from the playbook.
   Version 2.1.328 is the highest minimum version that the Claude Code docs name for a field the plugin uses.
   That field is `network.hosts` in the manifest.
   `onFailure` on hooks needs 2.1.295.
-- `enabledPlugins` with `"sdlc@friday-plugins": true`, and an `extraKnownMarketplaces` entry for `friday-plugins`. The example keeps `allowManagedHooksOnly` at `false`, so the repository hooks that this plugin documents still run: `examples/settings/repo-settings.json`, `examples/scripts/approval-ask-hook.sh`, and the `.claude/settings.json` that `/sdlc:install` prints. The playbook sets `allowManagedHooksOnly` to `true`. Under `true`, Claude Code still runs the hooks of a plugin that managed `enabledPlugins` turns on, and it stops every hook in user, project, and local settings. The platform engineer then moves each repository hook into the `hooks` block of the managed file. Under `false`, an engineer can set `disableAllHooks` in their own settings. The Claude Code docs do not say whether a managed plugin's hooks still run then. Branch protection and CI checks are the controls that an engineer cannot turn off. To use `true`, the platform engineer first moves every repository hook into managed settings, or confirms that the repositories need none. `plugins/sdlc/examples/settings/managed-settings.json` shows the full file, with `your-org/friday-plugin` as a placeholder for the repository.
+- `enabledPlugins` with `"sdlc@friday-plugins": true`, and an `extraKnownMarketplaces` entry for `friday-plugins`.
+  `plugins/sdlc/examples/settings/managed-settings.json` shows the full file, with `your-org/friday-plugin` as a placeholder for the repository.
+- `allowManagedHooksOnly`, which the playbook sets to `true` and the example sets to `false`.
+  Under `false`, the hooks in the repository settings still run, such as those in `examples/settings/repo-settings.json`, `examples/scripts/approval-ask-hook.sh`, and the `.claude/settings.json` that `/sdlc:install` prints.
+  Under `true`, Claude Code runs the hooks of a plugin that managed `enabledPlugins` turns on, and it stops every hook in user, project, and local settings.
+  Before the platform engineer sets `true`, that person moves each repository hook into the `hooks` block of the managed file, or confirms that the repositories need none.
+  Under either value, an engineer who sets `disableAllHooks` in their own settings turns off the repository hooks and keeps the hooks of a plugin that managed `enabledPlugins` turns on.
+  Branch protection and CI checks are the controls that an engineer cannot turn off.
 - Managed deny rules for `.env`, secrets, credential files, `WebFetch`, `curl`, and `wget`.
 - A sandbox with a network allowlist, `failIfUnavailable`, and `allowUnsandboxedCommands` set to false.
   The `credentials` setting denies `~/.ssh`, `~/.aws/credentials`, and named secret environment variables.
-- A project sandbox rule, `sandbox.filesystem.denyWrite`, on `.claude/settings.json`, `.claude/settings.local.json`, `.git/hooks`, `.git/config`, and `.husky`. `examples/settings/repo-settings.json` shows it. The sandbox limits Bash commands. The write hooks guard the file tools.
+- A project sandbox rule, `sandbox.filesystem.denyWrite`, on `.claude/settings.json`, `.claude/settings.local.json`, `.git/hooks`, `.git/config`, `.git/sdlc-grant.json`, and `.husky`. `examples/settings/repo-settings.json` shows it. The sandbox limits Bash commands. The write hooks guard the file tools.
 - Permission settings that pre-approve safe commands. The platform engineer owns the `permissions.allow` and `permissions.deny` keys in managed settings. `examples/settings/managed-settings.json` shows the keys.
 - Auto mode as the default for routine work, once the controls have a track record.
   Auto mode uses Claude Code's permission classifier to allow routine tool calls and block high-risk actions, instead of `acceptEdits` or bypass-permissions mode.

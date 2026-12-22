@@ -3,7 +3,7 @@
 The sdlc plugin is an agent plugin for Claude Code.
 It follows [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 Next Friday publishes the plugin.
-This release is version 1.0.39.
+This release is version 1.0.40.
 The license is MIT.
 
 Install in one step on Claude Code 2.1.328 or later:
@@ -52,9 +52,9 @@ A feature moves through six commands:
 1. `/sdlc:intent` records the problem. The product owner accepts it by merging its pull request, or closes the pull request.
 2. `/sdlc:spec` records requirements and design. The product owner accepts it by merging its pull request, or closes the pull request.
 3. `/sdlc:plan` records the paths and the proof command. The command interviews the engineer until an engineer without the chat can implement the change from the plan alone. The engineer accepts it.
-4. `/sdlc:build` changes those paths. The command updates each document that the diff makes outdated, such as `CLAUDE.md`, a `README.md`, or a file under `docs/`. The command runs the proof. Before it opens the pull request, a verifier subagent in a fresh context reviews the diff, runs the app, and saves screenshots under `intent/<slug>/evidence/`. That verifier does not replace `/sdlc:review`, which runs in a forked context with no history from the session that wrote the diff. The pull request body shows that evidence under the Review heading. The command fixes failed checks and review comments until the pull request is green. It fixes every real finding, including a security finding, and the code owner's approval decides the rest. When the implementation departs from the plan, the command updates `plan.md` in the same commit.
+4. `/sdlc:build` changes those paths and each document that the diff makes outdated, then runs the proof. A verifier subagent in a fresh context reviews the diff, runs the app, and saves its evidence under `intent/<slug>/evidence/`. The command then opens the pull request, and it fixes failed checks and real review findings until the pull request is green. When the implementation departs from the plan, the command updates `plan.md` in the same commit. The verifier does not replace `/sdlc:review`.
 5. `/sdlc:review` writes findings on the pull request in a fresh context, and runs the built-in read-only `security-reviewer` subagent when the diff touches auth, privacy, billing, data, migrations, secrets, or `## Always check` paths. The code owner approves the pull request.
-6. `/sdlc:release` reads the merged pull request, its findings, and its checks. The command shows the diff and the check. The command deploys to development with `deploy.dev` in `sdlc.yml`, or with the `Deploy dev:` command in `CLAUDE.md` or `AGENTS.md`. The command shows the `Rollback:` command, and the release manager rehearses it in staging. The command stops before production. The release manager authorizes production by issuing a short-lived release grant for the commit being released, or by setting `RELEASE_APPROVAL` to that commit.
+6. `/sdlc:release` reads the merged pull request, its findings, and its checks. It deploys to development with `deploy.dev` in `sdlc.yml`, or with the `Deploy dev:` command in `CLAUDE.md` or `AGENTS.md`. It shows the `Rollback:` command, and it rehearses that command in staging when staging exists and the command changed. The command then stops before production. The release manager authorizes production with a short-lived release grant for the commit being released, or by setting `RELEASE_APPROVAL` to that commit.
 
 ### Loop commands
 
@@ -75,7 +75,7 @@ Nine commands support the loop:
 | Command | Person who decides | Stage |
 | --- | --- | --- |
 | `/sdlc:intent` | Product owner, after the originator corrects the draft | Plan |
-| `/sdlc:spec` | Product owner, with each policy owner on a concern. | Design |
+| `/sdlc:spec` | Product owner, with each policy owner on a concern | Design |
 | `/sdlc:plan` | Engineer. The tech lead in `roles:` also accepts a higher-risk change when that person is not the engineer. | Build |
 | `/sdlc:build` | Engineer, after that person accepts the plan | Build |
 | `/sdlc:project-guide` | Code owner | Build |
@@ -98,12 +98,7 @@ The git branch name is `<slug>`.
 The agent asks in the originator's language and writes `intent.md`, `spec.md`, `plan.md`, and other artifacts in English on that branch.
 The agent commits each file, and each decision, on that branch.
 Each commit header names its type and scope, for example `docs(intent): add pay intent`.
-On macOS, Linux, and WSL, the POSIX commit hook requires `perl`.
-The hook blocks a header that breaks the convention, and it allows every commit without a check when `perl` is missing.
-When `SDLC_HOOK_ENGINE=ts` is set, the TypeScript hook engine (`dispatch/hook-engine.ts`) runs the write, command, and MCP gates without `jq`.
-The gate (`process/gate.sh`), the `Stop` hook (`process/stop.sh`), and the suppression gate (`process/suppression.pl`) have no TypeScript port, so they always run under `bash` and `perl`.
-Every engine needs `bash` and `perl`, and native Windows needs Git Bash or WSL for them.
-Teams can also run `npx github:next-friday/friday-plugin` for `init`, `doctor`, `accept`, and `grant`.
+The commit hook blocks a header that breaks the convention.
 The repo is the source of truth for these files, the incident records, the triage log, and the pull-request findings.
 When a ticket or a record already exists, the intent title names its ID.
 The playbook names `lessons/` for the post-incident record.
@@ -134,10 +129,14 @@ The owners of these files approve or write them:
 ## The hooks
 
 The hooks block a write or a command that skips a gate.
-The command hooks are not a security boundary. [docs/hooks.md](docs/hooks.md) names the controls that hold.
 The suppression gate blocks a write or a push that skips, focuses, or disables a test.
 The production gate also covers an MCP tool that releases to production.
-[docs/hooks.md](docs/hooks.md) lists each hook, what it blocks, and what it cannot stop.
+The command hooks are not a security boundary.
+[docs/hooks.md](docs/hooks.md) lists what each hook blocks, what it cannot stop, and the controls that hold.
+
+Every hook needs `bash` and `perl`. Native Windows needs Git Bash or WSL for them.
+The default shell engine also needs `jq`. When `SDLC_HOOK_ENGINE=ts` is set, the TypeScript engine runs the write, command, and MCP hooks without `jq`.
+[docs/install.md](docs/install.md#requirements) lists what each missing tool changes.
 
 A block message gives Problem, Fix, and Retry.
 The agent makes the fix that Retry allows, then stops when a repeat block appears.
@@ -153,7 +152,7 @@ The agent never writes a decision that the person did not state in the chat.
 The merge of the pull request of an intent or a spec is the acceptance of the product owner.
 GitHub does not let the author of a pull request approve it.
 A one-person team needs a second reviewer, or this ruleset setting.
-In the default-branch ruleset, keep **Require a pull request before merging** and the required status checks, and set **Required approvals** to 0. The checks still gate every merge, and that person merges their own pull request.
+In the ruleset of the default branch, keep **Require a pull request before merging** and the required status checks, and set **Required approvals** to 0. The checks still gate every merge, and that person merges their own pull request.
 
 ## Controls outside the plugin
 

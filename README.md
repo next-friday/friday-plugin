@@ -4,7 +4,7 @@ Friday Plugins is the sdlc plugin from Next Friday.
 It implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 It covers six stages: Plan, Design, Build, Test, Deploy, and Maintain.
 The host is Claude Code.
-This release is version 1.0.39.
+This release is version 1.0.40.
 The license is MIT.
 
 ## Start here
@@ -12,9 +12,11 @@ The license is MIT.
 Pick your role:
 
 - **Developers.** Follow [plugins/sdlc/docs/quickstart.md](plugins/sdlc/docs/quickstart.md) to open your first pull request with four commands (`/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`). Read [plugins/sdlc/docs/cheatsheet.md](plugins/sdlc/docs/cheatsheet.md) to pick a command or clear a hook block. Run `/sdlc:help` when you do not know the next command. Run `/sdlc:doubt` to red-team a plan before you code, or a diff before you merge.
-- **Other editors and native Windows.** To install the skills for another editor, run `npx github:next-friday/friday-plugin init --ide cursor`. From a checkout, run `node bin/friday-sdlc.ts init --ide cursor --dir /path/to/your-app-repo`. The `--ide` value is `claude`, `cursor`, `windsurf`, `codex`, `copilot`, or `all`. `doctor` checks the setup. `accept` and `grant` run on macOS, Linux, and Windows PowerShell.
+- **Other editors and native Windows.** To install the skills for another editor, run `npx github:next-friday/friday-plugin init --ide cursor`. From a checkout, run `node bin/friday-sdlc.ts init --ide cursor --dir /path/to/your-app-repo`. The `--ide` value is `claude`, `cursor`, `windsurf`, `codex`, `copilot`, or `all`. `doctor` checks the setup of a repository. `accept plan` records the acceptance of a `plan.md`. `grant` writes a short-lived ticket or release approval.
 - **Tech leads and platform administrators.** Follow [plugins/sdlc/docs/install.md](plugins/sdlc/docs/install.md), run `/sdlc:install` to onboard a repository, and finish the organization controls in [plugins/sdlc/docs/organization.md](plugins/sdlc/docs/organization.md).
 - **Full command reference.** Read [plugins/sdlc/README.md](plugins/sdlc/README.md) and [plugins/sdlc/docs/hooks.md](plugins/sdlc/docs/hooks.md).
+
+To onboard a repository, run `/sdlc:install`. To start a new change, run `/sdlc:intent`.
 
 ## How human gates work
 
@@ -26,8 +28,6 @@ Each policy owner decides on a concern in the spec.
 The product owner merges the pull request of the spec to accept it, or closes the pull request.
 The verifier subagent that `/sdlc:build` runs does not replace `/sdlc:review`.
 `/sdlc:review` runs in a forked context with no history from the session that wrote the diff.
-The onboarding command for a repository is `/sdlc:install`.
-The first command for a new change is `/sdlc:intent`.
 
 ## Project governance
 
