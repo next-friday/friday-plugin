@@ -4,11 +4,21 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.30] - 2026-12-22
+## [1.0.31] - 2026-12-22
 
 ### Fixed
 
-- The `pr-review-action.yml` step that checks for review threads no longer fails a pull request with no finding. The review left the `Tally:` line out of a clean summary, and the step needed that line. The step now counts the rows of the summary table, and it accepts the heading `✅ Nothing to resolve`. The summary has no `Tally:` line.
+- The thread check no longer fails a pull request when the review leaves the `Tally:` line out of a clean summary. The check counts the numbered lines of the summary, and it accepts the line `No actionable comments were generated in the recent review.` The summary has no `Tally:` line.
+- `examples/scripts/metrics-report.sh` leaves the review summary comment out of the useful and noise counts.
+
+## [1.0.30] - 2026-12-22
+
+### Changed
+
+- A finding thread uses the CodeRabbit layout: a bold severity, pass, and `Quick win` line, a bold one-sentence title, the cause, the fix, and a collapsed `🤖 Prompt to fix issue` block that an agent can paste.
+- The summary comment opens with `Actionable comments posted: <n>` and lists the open threads in collapsed groups by severity, each with a count. A clean review says `No actionable comments were generated in the recent review. 🎉`. Every summary keeps the Tally line.
+- The next review marks a fixed finding by adding `✅ Addressed in commit <sha>` to the end of the thread's first comment, then resolves the thread. Before, it posted a `Fixed in <sha>.` reply.
+- The thread check counts a finding whose first line starts with `**🔴 Important**` or `**🟡 Nit**`, and still counts the older `🔴 Important` and `🟡 Nit` threads.
 
 ## [1.0.29] - 2026-12-22
 
