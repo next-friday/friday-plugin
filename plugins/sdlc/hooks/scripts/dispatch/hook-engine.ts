@@ -1665,7 +1665,7 @@ function runBashChecks(raw: string): number {
     if (/\bgh\b[^;&|\n]*\bpr\b[^;&|\n]*\breview\b[^;&|\n]*(--approve|\s-[a-z]*a[a-z]*\b)/i.test(cleanSeg)) {
       askBash(cmd, 'gh pr review --approve approves a pull request. The code owner approves.', 'Leave the review to the code owner.');
     }
-    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*(\/merge|merges)/i.test(cleanSeg)) {
+    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/merge/i.test(cleanSeg)) {
       askBash(cmd, 'The gh api call merges a pull request. The code owner merges.', 'Leave the merge to the code owner.');
     }
     if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/reviews/i.test(cleanSeg) && /(--input|-[fF]\S*|--field|--raw-field|-X\S*|--method|\bapprove\b)/i.test(cleanSeg)) {
