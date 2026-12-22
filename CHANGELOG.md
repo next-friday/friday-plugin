@@ -4,6 +4,21 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.44] - 2026-12-22
+
+### Fixed
+
+- `/sdlc:intent` brainstorms until the idea is concrete, as page 12 of the playbook says. The agent asks about the problem, success, users, scope, and constraints, and asks only about a point that is still in doubt. Before, the skill allowed two questions, so a request that named the problem and the outcome got none.
+- `/sdlc:spec` asks the product owner about each open question from the intent before it writes the spec. Before, the agent answered the question itself or carried it forward without asking. The agent also asks one question for each area of concern. The spec job in `examples/workflows/agent-ci-workflow.yml` has no person, so it carries each doubt forward.
+- `/sdlc:plan` states what the change could break, which step is most risky, and which options it did not take, as page 19 of the playbook says. The engineer corrects those answers. Before, the agent asked the engineer for them. The agent now asks only about a decision that the spec and the code leave open.
+
+### Changed
+
+- `references/ask.md` says when to ask and when to stop. The agent asks to settle a doubt that changes the result, says what each answer changes, follows up on a vague answer, and stops when no doubt is left.
+- `/sdlc:build` compares a failing bug test with the Problem in `intent.md`. It asks the engineer only when the test fails for another reason.
+- `/sdlc:steer` opens up to three streams without a question.
+- `/sdlc:project-guide` asks the engineer which repeated mistake is missing from the draft.
+
 ## [1.0.43] - 2026-12-22
 
 ### Fixed

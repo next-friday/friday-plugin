@@ -64,9 +64,9 @@ Do not fix anything. Report only.
    Give the engineer one line per stream that starts its session: `cd ../<slug>-<stream> && claude`.
    After a stream's pull request merges, remove its worktree yourself with `git worktree remove ../<slug>-<stream>`.
    Done when shared-file tasks share a stream, and each other task has its worktree and its start line in the chat.
-3. Ask the engineer how many streams that engineer can review.
-   When the list is longer than that number, stop and cut the list with the engineer before you open another stream.
-   Done when the stream count is within the number that engineer can review.
+3. Keep the list at three streams or fewer without a question.
+   When the work splits into more than three, ask the engineer how many streams that engineer can review, and name the streams that wait.
+   Done when the list has three streams or fewer, or the number that the engineer names.
 4. When this split adds a verifier, write `.claude/agents/verifier.md` in the shape above.
    When the split turns another repeated job into a subagent, write `.claude/agents/<name>.md` with `name`, `description`, and `tools`.
    Commit each file with the header `chore(agents): add <name> subagent`, so the whole team shares it.

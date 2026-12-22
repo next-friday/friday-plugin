@@ -9,12 +9,19 @@ Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and foll
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 Ask in the originator's language.
 Read what the originator already wrote, in their own words. No formal language is required.
-The file needs two facts. Ask only for a fact that the originator has not given, one question at a time:
+Brainstorm with the originator until the idea is concrete.
+Ask the questions that an analyst asks, one at a time, about each point that is still in doubt:
 
-- What does the originator want, and what is missing today?
-- What does better look like?
+- **Problem.** What does the originator want, and what is missing today?
+- **Success.** What does better look like, and how does the originator see that it works?
+- **Users.** Who is affected, and who else needs it?
+- **Scope.** What stays out of this change?
+- **Constraints.** What limits apply, such as data, access, cost, or a date?
 
-These two facts are the only questions. When the originator also names who is affected or what limits apply, write that too.
+A point is settled when the originator states it, or when the repository proves it.
+Find the affected systems in the repository yourself.
+Shape each question around this idea. For a claim status page, ask whether loss adjusters see it too, not "who are the users?".
+Write what stays out of scope under Constraints.
 
 These questions ask for the outcome the originator wants.
 A new capability is not a bug. Name it as the capability to add, such as `Add a LINE sales channel for B2B customers`, not as a failure, such as `B2B customers cannot buy through LINE`.
@@ -56,11 +63,10 @@ Author: <originator>. Status: draft.
 
 When no file exists, use these steps. When the originator corrects a draft, use them again.
 
-1. Check these two facts in the chat:
-   - Problem names what is missing or what fails today.
-   - Proposed outcome names what better looks like.
-   Ask for one missing fact at a time.
-   Done when both sections name their fact.
+1. Brainstorm the five points above with the originator.
+   Problem and Success need an answer from the originator, because the hook blocks a file without them.
+   Users, Scope, and Constraints each need an answer, or a line under Open questions when the originator does not know.
+   Done when each of the five points is settled or is under Open questions.
 2. When the branch `<slug>` does not exist, create it.
    Write the file from the template above on that branch.
    Read the file back, and fix each sentence that breaks a rule in `writing.md`.

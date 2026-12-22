@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install -g @anthropic-ai/claude-code@2.1.346
-          claude plugin marketplace add "next-friday/friday-plugin#v1.0.43"
+          claude plugin marketplace add "next-friday/friday-plugin#v1.0.44"
           claude plugin install sdlc@friday-plugins
 
       - name: Find the slug of the merged intent
@@ -81,7 +81,7 @@ jobs:
           SLUG: ${{ steps.slug.outputs.slug }}
         run: |
           set -euo pipefail
-          claude -p "/sdlc:spec $SLUG. Commit spec.md. The workflow pushes the branch and opens the pull request." \
+          claude -p "/sdlc:spec $SLUG. Commit spec.md. No person is in this session. The workflow pushes the branch and opens the pull request." \
             --allowedTools "Read,Grep,Glob,Write(intent/$SLUG/spec.md),Edit(intent/$SLUG/spec.md),Bash(git log:*),Bash(git add:*),Bash(git commit:*)" \
             --max-turns 40 \
             --max-budget-usd 5 \
