@@ -741,11 +741,39 @@ perl -e '
 ' "$REPO_ROOT" || fail "Markdownlint check failed"
 for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml" "$ROOT/skills/review/SKILL.md"; do
   [ -f "$cr" ] || continue
-  grep -F 'sdlc-review:finding' "$cr" > /dev/null || fail "$cr does not mark each review finding thread, so a later review cannot resolve it"
+  if grep -F 'sdlc-review:finding' "$cr" > /dev/null; then fail "$cr marks a finding thread with an HTML comment, and claude-code-action removes it"; fi
   grep -F 'resolveReviewThread' "$cr" > /dev/null || fail "$cr does not resolve a fixed finding thread"
   grep -F 'sdlc-review:summary' "$cr" > /dev/null || fail "$cr does not keep one summary comment"
 done
 for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml"; do
   [ -f "$cr" ] || continue
   grep -F 'mcp__github_inline_comment__create_inline_comment' "$cr" > /dev/null || fail "$cr does not allow inline review comments"
+  RT_DIR="$TMP/review-threads"
+  mkdir -p "$RT_DIR/bin"
+  awk '/- name: Check that every open finding has a review thread/ { s = 1 } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$cr" > "$RT_DIR/check.sh"
+  [ -s "$RT_DIR/check.sh" ] || fail "$cr does not check that every open finding has a review thread"
+  grep -F "if: steps.review.outputs.conclusion == 'success'" "$cr" > /dev/null || fail "$cr runs the thread check when claude-code-action skips the review"
+  cat > "$RT_DIR/bin/gh" <<'SH'
+#!/bin/sh
+src="$RT_DIR/comments.json"
+[ "$2" != graphql ] || src="$RT_DIR/threads.json"
+while [ "$1" != --jq ]; do shift; done
+jq -r "$2" "$src"
+SH
+  chmod +x "$RT_DIR/bin/gh"
+  review_threads() {
+    jq -n --arg b "$3" '[{body: "Tally: Important 9. Nit 9."}, {body: $b}]' > "$RT_DIR/comments.json"
+    jq -n --argjson t "$4" '{data: {repository: {pullRequest: {reviewThreads: {nodes: [$t[] | {isResolved: .[0], comments: {nodes: [{body: .[1]}]}}]}}}}}' > "$RT_DIR/threads.json"
+    rt_rc=0
+    RT_DIR="$RT_DIR" PATH="$RT_DIR/bin:$PATH" GITHUB_REPOSITORY=o/r NUMBER=1 bash "$RT_DIR/check.sh" > /dev/null 2>&1 || rt_rc=$?
+    [ "$rt_rc" -eq "$1" ] || fail "$cr thread check: $2 (exit $rt_rc, expected $1)"
+  }
+  rt_head='<!-- sdlc-review:summary -->
+## Review
+'
+  review_threads 1 "nits only in the summary passed" "${rt_head}Tally: Important 0. Nit 3." '[]'
+  review_threads 1 "a resolved thread and a thread from a person counted as open findings" "${rt_head}Tally: Important 1. Nit 0." '[[true, "🔴 Important · Security\n\n**x**"], [false, "Why this name?"]]'
+  review_threads 1 "a review with no summary passed" "Looks good." '[]'
+  review_threads 0 "a finding with its thread was blocked" "${rt_head}<sub>Tally: Important 1. Nit 1.</sub>" '[[false, "🔴 Important · Security\n\n**x**"], [false, "🟡 Nit · Bugs\n\n**y**"]]'
+  review_threads 0 "a review with no finding was blocked" "${rt_head}Tally: Important 0. Nit 0." '[]'
 done
