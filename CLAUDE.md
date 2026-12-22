@@ -43,7 +43,7 @@ They also ask before a merge, an approval, a declared production deploy with no 
 Read `plugins/sdlc/docs/hooks.md` before you state what a hook blocks or asks.
 A `Stop` hook blocks one time when a turn ends with planned files uncommitted.
 A `PostToolUse` hook starts the pull request checks after each push, so the agent fixes a failed check without a prompt.
-The command hooks are not a security boundary. Rulesets, environments, CI checks, and the sandbox are.
+The command hooks are not a security boundary. Rulesets, environments, and CI checks are.
 
 ## Things Claude gets wrong
 

@@ -48,7 +48,7 @@ A first `fix(...)` commit with no test and a code pull request with no verifier 
 Claude Code then shows the reason to the person, and the person decides.
 In auto mode, an `ask` goes to the permission prompt.
 In a headless `claude -p` run with no permission host, nobody can answer an `ask`, so the call does not run.
-Branch rulesets, CI checks, the production environment, and the sandbox enforce those actions, not the hooks.
+Branch rulesets, CI checks, and the production environment enforce those actions, not the hooks.
 Each block names who acts next in its `Retry:` line.
 A commit that resolves a merge of the base branch checks only the files that differ from the last fetched `origin` base.
 The hooks make no network call.
@@ -200,7 +200,7 @@ A `sed` with another script command or a later option, such as `w`, `e`, `-e`, o
 
 The production hook (`block-production.sh`) acts only on the prod `command` or `workflow` that `sdlc.yml` declares, as a whole word in a step that is not a read.
 A command that only says `prod` or `production`, such as `docker build -t app:prod .`, passes the hook.
-The production environment, its required reviewers, and the sandbox stop an undeclared deploy.
+The production environment and its required reviewers stop an undeclared deploy.
 The hook asks the person before the declared deploy until `RELEASE_APPROVAL`, or an active release grant, names the commit being released.
 The `Fix:` line names `npx github:next-friday/friday-plugin grant release <sha>`.
 The hook also asks when the working tree holds uncommitted changes, when the command runs other steps with the deploy, or when it cannot read `sdlc.yml`.
@@ -311,8 +311,12 @@ The Claude Code docs say the same: a rule that matches command text is not a sec
 
 ### The sandbox
 
-The Claude Code sandbox limits Bash commands only, so the write hooks still guard the file tools.
-[examples/settings/repo-settings.json](../examples/settings/repo-settings.json) holds the settings for one repository:
+The Claude Code sandbox is optional, and the plugin works without it.
+[examples/settings/repo-settings.json](../examples/settings/repo-settings.json) does not turn it on.
+An organization that needs it turns it on in managed settings, as [examples/settings/managed-settings.json](../examples/settings/managed-settings.json) shows.
+The sandbox limits Bash commands only, so the write hooks still guard the file tools.
+
+A repository that turns the sandbox on in `.claude/settings.json` sets these keys with `sandbox.enabled`:
 
 - `sandbox.filesystem.denyWrite` lists `.claude/settings.json`, `.claude/settings.local.json`, `.git/hooks`, `.git/config`, `.git/sdlc-grant.json`, and `.husky`. The sandbox blocks a Bash write to those paths.
   The list leaves out `.git/sdlc-verified`, because `process/verify.sh` writes that file inside the sandbox. An agent can write that file with Bash, so the CI check is the gate for the Check command.
@@ -324,7 +328,7 @@ The git commands are on that list because Claude Code protects its `.claude` set
 A sandboxed `git switch` or `git merge` that must replace `.claude/settings.json` prints `unable to unlink old`, switches the branch anyway, and leaves the old file in the working tree.
 
 When managed settings set `sandbox.allowUnsandboxedCommands` to false, Claude Code ignores the `excludedCommands` and `allowedDomains` entries of a repository.
-[examples/settings/managed-settings.json](../examples/settings/managed-settings.json) lists the same commands and hosts for that case.
+The managed settings example lists the same commands and hosts for that case.
 
 ### Commands and writes
 
@@ -343,7 +347,7 @@ When managed settings set `sandbox.allowUnsandboxedCommands` to false, Claude Co
 - The commit hook asks before a git subcommand that a shell variable supplies, as in `SUB=push; git $SUB`.
 - A directory variable after `git -C` passes before a read command, as in `git -C "$dir" status`. The hooks ask before a command that writes, as in `git -C "$dir" push`.
 - A command that the hooks cannot read passes, such as `C='git push origin main'; $C`, `eval "$x"`, or a pipe into a shell.
-  The branch ruleset, the CI checks, and the sandbox stop what such a command does.
+  The branch ruleset and the CI checks stop such a command from changing the default branch.
 - The production hook reads the prod `command` and `workflow` in the `sdlc.yml` of the repo that holds each folder the command works in.
   Those folders are the working folder and each folder that a `cd`, `pushd`, or `-C` names.
   It reads plain values, quoted values, `>` and `|` block scalars, and one-line flow maps. It accepts keys in any letter case, tab indentation, and Windows line ends.
@@ -357,7 +361,7 @@ When managed settings set `sandbox.allowUnsandboxedCommands` to false, Claude Co
 - An approved deploy can still run a program that its command names, such as a helm post-renderer.
 - The hooks do not read Makefiles, package.json scripts, script files, or programs that an interpreter runs inline.
 - The shell hooks do not guard a Bash write to `.claude/settings.json`, `.git/`, or a hook file.
-  The sandbox `denyWrite` list guards those paths for Bash, and the write hooks guard the file tools.
+  The write hooks guard the file tools only. Code owner review covers a committed change under `.claude/`. A repository that also needs a guard for Bash turns on [the sandbox](#the-sandbox).
 - The push hook lets through every push that [The push hook](#the-push-hook) does not list.
 - A `curl` call to a GitHub merge or review endpoint passes. The push hook reads only `gh api` calls.
 - The shell hooks split a command at spaces, so a path that holds a space reads as two words.
