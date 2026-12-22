@@ -57,8 +57,9 @@ When the intent title has a record ID, copy it into the plan title.
 1. Read `spec.md` when it exists, or else `intent.md` when it exists.
    When neither file exists and users see the change, stop and write no plan. Say that the change starts with an intent, and name `/sdlc:intent`.
    When neither file exists and users do not see the change, take the change from the engineer's request, and go to step 2.
-   The hook then asks the person before the first write of `plan.md`. Write that file with the Write tool, so the person gets the question. When the person denies it, stop and name `/sdlc:intent`.
-   When only `intent.md` exists and the change needs a design or policy decision, stop and name `/sdlc:spec`. A small change or a scoped bugfix with no design or policy risk continues.
+   When the plan skips `intent.md` or `spec.md`, the hook asks the person before the first write of `plan.md`. Write that file with the Write tool, so the person gets the question. When the person denies it, stop and name the skipped command.
+   When only `intent.md` exists and a design or policy decision is open, stop, name that decision, and name `/sdlc:spec`. A design decision is open when the layout, fields, wording, API, or data shape is not agreed yet, even when the change is small.
+   When only `intent.md` exists and the change is a fix that restores agreed behavior with no such decision open, continue.
    Run `git fetch origin`, and check that the file is on the default branch with `git cat-file -e origin/HEAD:intent/<slug>/<file>`.
    When the file is on the default branch and the branch `<slug>` does not hold it, run `git switch --no-track -C <slug> origin/<default-branch>`, then continue.
    Otherwise, stop.

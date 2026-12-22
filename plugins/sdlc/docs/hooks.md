@@ -86,8 +86,9 @@ Four more write hooks run on every write.
     After the engineer commits `plan.md`, a `Write` or `Edit` to a code file that `## Files that change` does not list gets a scope-drift notice in `additionalContext`.
     The notice does not block, and it comes at the edit, before commit time.
     The hook does this even when the folder has only `intent.md`.
-  - The hook asks the person before the first write of a `plan.md` that has no `intent.md` or `spec.md`, because that plan skips the intent.
-    The person allows it for a change that users do not see, such as a CI, dependency, config, or tooling change.
+  - The hook asks the person before the first write of a `plan.md` that has no `spec.md`.
+    When no `intent.md` exists, the person allows it only for a change that users do not see, such as a CI, dependency, config, or tooling change.
+    When `intent.md` exists, the person allows it only for a fix that restores agreed behavior with no design or policy decision open.
     The hook asks one time for each plan, and a stream of a planned change is not asked.
     A `plan.md` that a shell command writes gets no question.
   - On a branch with no `intent/<slug>/` folder, in a repo with `intent/` or `incidents/` folders, the hook blocks a write outside `intent/`, `incidents/`, markdown documents (`*.md`), and loop-command config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/rules/sdlc/*`, `.claude/skills/*`, `.claude/agents/*`, `evals/*`, and `.github/workflows/agent-evals.yml`). It blocks an edit to the retired `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml` on every branch. The block message names `git rm` for that file, to run after a repository admin removes its required check from the branch ruleset. On the branch `sdlc-install`, the hook also lets through `.github/CODEOWNERS` and `.github/PULL_REQUEST_TEMPLATE.md`.

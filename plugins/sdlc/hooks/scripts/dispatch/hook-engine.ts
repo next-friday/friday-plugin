@@ -868,14 +868,17 @@ export function runWrite(raw: string): number {
     }
     const planSlug = path.posix.basename(path.posix.dirname(canon));
     const intentRoot = path.posix.dirname(path.posix.dirname(canon));
-    const hasSource = (slug: string, names: string[]): boolean => names.some((n) => fs.existsSync(path.join(intentRoot, slug, n)) || Boolean(top && runGit(top, ['cat-file', '-e', `HEAD:intent/${slug}/${n}`]).ok));
-    let planSource = hasSource(planSlug, ['spec.md', 'intent.md', 'plan.md']);
-    for (let s = planSlug; !planSource && s.lastIndexOf('-') > 0;) {
-      s = s.slice(0, s.lastIndexOf('-'));
-      planSource = hasSource(s, ['spec.md', 'intent.md', 'plan.md']);
-    }
-    if (!planSource) {
-      emitAsk(`The sdlc plugin hook asks before the write to ${canon}.\nProblem: intent/${planSlug}/ has no intent.md, so this plan skips the intent and the spec.\nFix: Allow it only for a change that users do not see, such as a CI, dependency, config, or tooling change. For a feature, a change to what users see, or a bug that users see, deny it and run /sdlc:intent.`);
+    const planSource = (names: string[]): boolean => {
+      for (let s = planSlug; ; s = s.slice(0, s.lastIndexOf('-'))) {
+        if (names.some((n) => fs.existsSync(path.join(intentRoot, s, n)) || Boolean(top && runGit(top, ['cat-file', '-e', `HEAD:intent/${s}/${n}`]).ok))) return true;
+        if (s.lastIndexOf('-') <= 0) return false;
+      }
+    };
+    if (!planSource(['spec.md', 'plan.md'])) {
+      const [skipped, fix] = planSource(['intent.md'])
+        ? ['spec.md, so this plan skips the spec.', 'Allow it only for a fix that restores agreed behavior and leaves no design or policy decision open. When the layout, fields, wording, API, or data shape is not agreed yet, deny it and run /sdlc:spec.']
+        : ['intent.md, so this plan skips the intent and the spec.', 'Allow it only for a change that users do not see, such as a CI, dependency, config, or tooling change. For a feature, a change to what users see, or a bug that users see, deny it and run /sdlc:intent.'];
+      emitAsk(`The sdlc plugin hook asks before the write to ${canon}.\nProblem: intent/${planSlug}/ has no ${skipped}\nFix: ${fix}`);
     }
   }
   if (lbase === 'bands.yaml' && (!top || (rel && rel.toLowerCase() === 'bands.yaml'))) {
@@ -2130,7 +2133,7 @@ export function runSessionStart(raw: string): number {
       } else if (fs.existsSync(path.join(top, 'intent', branch, 'spec.md'))) {
         notes.push(`SDLC branch ${branch}: spec.md present; next after acceptance: /sdlc:plan`);
       } else {
-        notes.push(`SDLC branch ${branch}: intent.md present; next after acceptance: /sdlc:spec, or /sdlc:plan for a small change with no design or policy risk`);
+        notes.push(`SDLC branch ${branch}: intent.md present; next after acceptance: /sdlc:spec, or /sdlc:plan only for a fix that restores agreed behavior with no design or policy decision open`);
       }
     } else if (runGit(top, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok) {
       notes.push(`SDLC incident branch ${branch}: incidents/${branch}.md committed in HEAD (committed tests frozen)`);

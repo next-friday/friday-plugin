@@ -3,7 +3,7 @@
 You only need four commands to ship a feature with the sdlc plugin:
 
 1. `/sdlc:intent` records the problem and desired outcome.
-2. `/sdlc:spec` defines requirements and design. Skip this step for small changes or scoped bugfixes with no design or policy risk.
+2. `/sdlc:spec` defines requirements and design. Skip this step only for a fix that restores agreed behavior with no design or policy decision open.
 3. `/sdlc:plan` lists the files to edit and the proof test command.
 4. `/sdlc:build` writes the code, runs the proof and verifier, and opens a green code pull request.
 
@@ -87,7 +87,7 @@ git fetch origin
 git switch --no-track -C pay-status origin/main
 ```
 
-**Fast track for small changes or scoped bugfixes.** If the change needs no design document or policy review, skip Step 2. Jump straight to Step 3 (`/sdlc:plan`) after the merge of `intent.md`.
+**Fast track for a fix.** If the change restores agreed behavior and leaves no design or policy decision open, skip Step 2. A small change to a layout, a field, a wording, an API, or a data shape still needs Step 2. The hook asks you before the plan skips the spec. Jump straight to Step 3 (`/sdlc:plan`) after the merge of `intent.md`.
 
 ### Step 2: write the spec
 

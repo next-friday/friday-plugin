@@ -62,7 +62,7 @@ if [ "$ss_is_sdlc" = yes ]; then
     elif [ -f "$ss_top/intent/$ss_branch/spec.md" ]; then
       ss_add "SDLC branch $ss_branch: spec.md present; next after acceptance: /sdlc:plan"
     else
-      ss_add "SDLC branch $ss_branch: intent.md present; next after acceptance: /sdlc:spec, or /sdlc:plan for a small change with no design or policy risk"
+      ss_add "SDLC branch $ss_branch: intent.md present; next after acceptance: /sdlc:spec, or /sdlc:plan only for a fix that restores agreed behavior with no design or policy decision open"
     fi
   elif git -C "$ss_top" cat-file -e "HEAD:incidents/$ss_branch.md" 2> /dev/null; then
     ss_add "SDLC incident branch $ss_branch: incidents/$ss_branch.md committed in HEAD (committed tests frozen)"

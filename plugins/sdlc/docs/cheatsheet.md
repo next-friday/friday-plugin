@@ -17,7 +17,7 @@ flowchart LR
   R --> D["6. /sdlc:release (dev deploy and production gate)"]
 ```
 
-Start with Steps 1 through 4, or Steps 1, 3, and 4 for small fixes with no design or policy risk.
+Start with Steps 1 through 4, or Steps 1, 3, and 4 for a fix that restores agreed behavior with no design or policy decision open.
 Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys through its own pipeline.
 
 ## What to run next
@@ -27,7 +27,7 @@ Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys t
 | Unsure what to run next, or hit a hook block | `/sdlc:help` | None (read-only guide) |
 | Red-team an intent, spec, plan, or diff for hidden assumptions and failure modes | `/sdlc:doubt` | Named owner resolves blocking findings |
 | Start a new feature | `/sdlc:intent` | Product owner accepts `intent.md` |
-| Start a small change or scoped bugfix with no design or policy risk | `/sdlc:intent`, accept `intent.md`, skip spec, run `/sdlc:plan` | Product owner accepts `intent.md`, engineer accepts `plan.md` |
+| Start a fix that restores agreed behavior with no design or policy decision open | `/sdlc:intent`, accept `intent.md`, skip spec, run `/sdlc:plan` | Product owner accepts `intent.md`, engineer accepts `plan.md` |
 | Start a change that users do not see, such as a CI, dependency, config, or tooling change | `/sdlc:plan` | Engineer accepts `plan.md` |
 | Intent is accepted and needs requirements and design | `/sdlc:spec` | Product owner and policy owners accept `spec.md` |
 | Spec or small-fix intent is accepted, need file list and proof test | `/sdlc:plan` | Engineer accepts `plan.md` |

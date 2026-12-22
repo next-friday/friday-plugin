@@ -20,7 +20,7 @@ The shell hooks are the production gate, the push and merge gate, the plan sync 
 `lib/plan-context.sh` reads the accepted plan from the last commit that changed `plan.md`.
 A check script exits 0 for an unrelated path.
 A check script exits 2 to block a write.
-`write/check-plan.sh` asks before the first write of a `plan.md` with no `intent.md` or `spec.md`.
+`write/check-plan.sh` asks before the first write of a `plan.md` with no `spec.md`.
 A gate that parses a shell command for a push, a merge, or a production deploy prints a `permissionDecision: "ask"` JSON object and exits 0.
 `process/gate.sh` exits 2 to block a send that fails the Check, template, or suppression gate.
 A write under `intent/<slug>/` stays on the branch `<slug>`.

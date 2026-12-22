@@ -281,3 +281,15 @@ mkdir -p "$NOI/intent/node" && printf '%s' "$GOOD_PLAN" > "$NOI/intent/node/plan
 expect 0 "A stream plan of a parent plan with no intent was asked" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$GOOD_PLAN"
 expect 0 "The ts engine asked for a stream plan of a parent plan with no intent" noi_ts
 rm -r "$NOI/intent/node"
+printf '# Intent\n' > "$NOI/intent/node-22-ci/intent.md"
+git -C "$NOI" add -A && git -C "$NOI" commit -qm 'docs(intent): add node'
+git -C "$NOI" update-ref refs/remotes/origin/main HEAD
+expect_ask "A plan with an accepted intent.md and no spec.md skipped the spec with no question to the person" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$GOOD_PLAN"
+grep -F 'this plan skips the spec.' "$TMP/out" > /dev/null || fail "The question about a missing spec.md does not name the spec"
+expect_ask "The ts engine let a plan with an accepted intent.md and no spec.md skip the spec" noi_ts
+grep -F 'this plan skips the spec.' "$TMP/out" > /dev/null || fail "The ts question about a missing spec.md does not name the spec"
+printf '# Spec\n' > "$NOI/intent/node-22-ci/spec.md"
+git -C "$NOI" add -A && git -C "$NOI" commit -qm 'docs(spec): add node'
+git -C "$NOI" update-ref refs/remotes/origin/main HEAD
+expect 0 "A plan with an accepted spec.md was asked" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$GOOD_PLAN"
+expect 0 "The ts engine asked for a plan with an accepted spec.md" noi_ts

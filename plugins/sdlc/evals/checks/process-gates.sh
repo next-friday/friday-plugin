@@ -290,7 +290,7 @@ for engine in bash ts; do
     printf '%s' "$rt_out" | grep -F 'Run /sdlc:intent on the branch for a feature' > /dev/null || fail "$engine block on a branch with no plan does not name /sdlc:intent first: $rt_out"
   done
   mkdir -p "$RO/intent/new-idea" && printf '# Intent\n' > "$RO/intent/new-idea/intent.md"
-  route_note | grep -F 'next after acceptance: /sdlc:spec, or /sdlc:plan for a small change' > /dev/null || fail "$engine session start does not offer /sdlc:spec after an intent"
+  route_note | grep -F 'next after acceptance: /sdlc:spec, or /sdlc:plan only for a fix' > /dev/null || fail "$engine session start does not offer /sdlc:spec after an intent"
   rm -r "$RO/intent/new-idea"
 done
 
