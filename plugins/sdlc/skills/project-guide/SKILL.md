@@ -66,6 +66,8 @@ When the same mistake happens a second time, add one line under Things Claude ge
    Run only Build, Test, Lint, and Check when it exists.
    Copy one line of the healthy output of Build, Test, and Lint.
    Write Run, Deploy dev, and Rollback only when the repository already has those commands.
+   Conventions and Things Claude gets wrong hold knowledge that the code does not show.
+   Draft both from the code, the git history, and the review comments first. Then ask the engineer who knows the codebase which mistake is missing, as `ask.md` says.
    Done when the single root file matches the headings above, the repo commands, and the healthy output of Build, Test, and Lint.
 2. On the default branch, create a branch first, for example `git switch -c project-guide`.
    Commit the change on that branch with the header `docs(guide): <subject>`, push it, and open it as a pull request. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.

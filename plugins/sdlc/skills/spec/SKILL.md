@@ -60,14 +60,18 @@ Skills applied: none.
    Name the owner of that concern. Read that owner from the frontmatter of the skill that names the concern. When its frontmatter names no owner, ask the product owner for the named owner through the question UI.
    Leave the choice open.
    Done when each matching skill is on `Skills applied`, and each conflict names both skills, an owner, and an open choice.
-3. Write `spec.md` from the template above.
+3. Read the existing code that the design touches.
+   Settle each doubt with the product owner before you write the file, as `ask.md` says.
+   Start with the open questions from the intent.
+   Then ask about each requirement that two readers can take two ways, and each design choice that a user sees.
+   Answer a question yourself only when the intent, the code, or a skill settles it, and name that source in the file.
+   When the request says that no person is in the session, ask nothing, and carry each doubt forward.
+   Write `spec.md` from the template above.
    Under Requirements, state what the change must do.
-   Under Design, state the design.
-   Read the existing code the design touches, and name the files and patterns it builds on.
+   Under Design, state the design, and name the files and patterns that it builds on.
    When the intent has constraints, fill the section How each constraint in the intent is met. Map each constraint to the requirement or design choice that satisfies it, such as in a `Constraint | Met by` table.
-   Answer each open question from the intent under Open questions from the intent.
-   When you cannot answer one question, copy that question there.
-   Say that question is carried forward.
+   Write the answer to each open question from the intent under Open questions from the intent.
+   When the product owner cannot answer one question, copy that question there, and say that it is carried forward.
    Name each area of concern, its proposed mitigation, and its policy owner from step 2 under Areas of concern.
    Read the file back, and fix each sentence that breaks a rule in `writing.md`.
    Commit `spec.md` beside `intent.md` on the branch `<slug>` with the header `docs(spec): <subject>`, for example `docs(spec): add pay spec`.
@@ -81,8 +85,11 @@ Skills applied: none.
    - Each concern names its owner.
    - The file is committed and pushed.
    - The pull request URL is in the chat.
-4. Read Areas of concern before the other sections.
-   Ask the product owner to check that the spec solves the problem in the intent.
+4. Work through Areas of concern first.
+   For each open concern, ask the product owner one question that states the conflict and the mitigation that you propose.
+   The product owner settles the concern with its policy owner.
+   Write each answer in the file, commit it, and push it.
+   Then ask the product owner to check that the spec solves the problem in the intent.
    Done when each named owner has an answer in the file. When an answer is missing, stop and name that owner.
 5. Stop.
    The product owner accepts `spec.md` by merging the pull request, or rejects it by closing the pull request without a merge.
