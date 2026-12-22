@@ -32,7 +32,8 @@ The person who runs this command passes the slug as the argument, such as `/sdlc
 When the person passes no argument, the slug is the current git branch name, when that name is a slug.
 When neither exists, ask the person who runs this command for the slug through the question UI.
 The file path is `intent/<slug>/plan.md`, next to the accepted intent and spec when they exist.
-A change that adds no product capability, such as a CI, dependency, or config change, needs no intent and starts here.
+A change that users do not see, such as a CI, dependency, config, or tooling change, needs no intent and starts here.
+A feature, a change to what users see, or a bug that users see starts with `/sdlc:intent`.
 The git branch name is `<slug>`.
 When the branch `<slug>` does not exist, create it from the default branch.
 Write `plan.md` on that branch.
@@ -54,7 +55,10 @@ When the intent title has a record ID, copy it into the plan title.
 ```
 
 1. Read `spec.md` when it exists, or else `intent.md` when it exists.
-   When neither file exists, take the change from the engineer's request, and go to step 2. Name `/sdlc:intent` only when the request adds a new product capability.
+   When neither file exists and users see the change, stop and write no plan. Say that the change starts with an intent, and name `/sdlc:intent`.
+   When neither file exists and users do not see the change, take the change from the engineer's request, and go to step 2.
+   The hook then asks the person before the first write of `plan.md`. Write that file with the Write tool, so the person gets the question. When the person denies it, stop and name `/sdlc:intent`.
+   When only `intent.md` exists and the change needs a design or policy decision, stop and name `/sdlc:spec`. A small change or a scoped bugfix with no design or policy risk continues.
    Run `git fetch origin`, and check that the file is on the default branch with `git cat-file -e origin/HEAD:intent/<slug>/<file>`.
    When the file is on the default branch and the branch `<slug>` does not hold it, run `git switch --no-track -C <slug> origin/<default-branch>`, then continue.
    Otherwise, stop.

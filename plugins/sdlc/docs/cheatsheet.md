@@ -28,6 +28,7 @@ Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys t
 | Red-team an intent, spec, plan, or diff for hidden assumptions and failure modes | `/sdlc:doubt` | Named owner resolves blocking findings |
 | Start a new feature | `/sdlc:intent` | Product owner accepts `intent.md` |
 | Start a small change or scoped bugfix with no design or policy risk | `/sdlc:intent`, accept `intent.md`, skip spec, run `/sdlc:plan` | Product owner accepts `intent.md`, engineer accepts `plan.md` |
+| Start a change that users do not see, such as a CI, dependency, config, or tooling change | `/sdlc:plan` | Engineer accepts `plan.md` |
 | Intent is accepted and needs requirements and design | `/sdlc:spec` | Product owner and policy owners accept `spec.md` |
 | Spec or small-fix intent is accepted, need file list and proof test | `/sdlc:plan` | Engineer accepts `plan.md` |
 | Plan is accepted and any open document pull request is closed or merged, ready to code | `/sdlc:build` | Code owner approves and merges the code pull request on GitHub |
@@ -63,7 +64,7 @@ Hooks protect the workflow and print `Problem:`, `Fix:`, and `Retry:`. Never dis
 
 | Block message you see | Why it happened | Exact fix |
 | --- | --- | --- |
-| `has no intent/<branch>/plan.md` | You edited or committed code on a branch with no `intent/<branch>/plan.md`. | Run `/sdlc:plan` on the branch. Run `/sdlc:intent` first only for a new product capability. |
+| `has no intent/<branch>/plan.md` | You edited or committed code on a branch with no `intent/<branch>/plan.md`. | Run `/sdlc:intent` on the branch for a feature or a bug that users see. Run `/sdlc:plan` only for a change that users do not see, such as a CI, dependency, config, or tooling change. |
 | `Files under intent/<slug>/ live on the branch` or `HEAD is detached` | Your git branch name does not match `<slug>`. | Run `git switch <slug>`, or `git switch -c <slug>` if the branch does not exist. |
 | `plan.md is not committed` or `is not accepted` | The previous artifact is not in local `HEAD` yet. | For an intent or spec, the product owner merges its pull request, and the agent runs `git fetch origin`. For a plan, the engineer approves it in plan mode, and the agent commits `plan.md`. |
 | `These paths are not under Files that change` | The agent tried to commit a non-test file not listed in `plan.md`. | Confirm in chat that the file belongs in scope, then ask the agent to add the path under `## Files that change` in `plan.md` and stage `plan.md` in the same commit. |

@@ -242,21 +242,30 @@ read_write_load() {
   fi
 }
 
+read_write_ask() {
+  rw_ask=$(printf 'The sdlc plugin hook asks before the write to %s.\nProblem: %s\nFix: %s' "$path" "$1" "$2")
+}
+
+read_write_decide() {
+  jq -c --arg r "${rw_ask:-}" 'if $r == "" then . else .hookSpecificOutput += {permissionDecision: "ask", permissionDecisionReason: $r} end'
+}
+
 read_write_emit() {
   fixed_file=$1
   awk '{ lines[NR] = $0 } END { n = NR; while (n > 0 && lines[n] == "") n--; for (i = 1; i <= n; i++) print lines[i] }' "$text_file" > "$plain_a"
   awk '{ lines[NR] = $0 } END { n = NR; while (n > 0 && lines[n] == "") n--; for (i = 1; i <= n; i++) print lines[i] }' "$fixed_file" > "$plain_b"
   if cmp -s "$plain_a" "$plain_b"; then
+    [ -z "${rw_ask:-}" ] || printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse"}}' | read_write_decide
     exit 0
   fi
   old_src=$path
   [ -f "$path" ] || old_src=/dev/null
   if [ "$has_content" = yes ]; then
-    jq -n --arg pk "$path_key" --arg ck "$content_key" --arg path "$given_path" --rawfile content "$fixed_file" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", updatedInput:{($pk):$path, ($ck):$content}}}'
+    jq -n --arg pk "$path_key" --arg ck "$content_key" --arg path "$given_path" --rawfile content "$fixed_file" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", updatedInput:{($pk):$path, ($ck):$content}}}' | read_write_decide
   elif [ "$multi_edit" = yes ]; then
-    jq -n --arg pk "$path_key" --arg path "$given_path" --rawfile old "$old_src" --rawfile new "$fixed_file" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", updatedInput:{($pk):$path, edits:[{old_string:$old, new_string:$new}]}}}'
+    jq -n --arg pk "$path_key" --arg path "$given_path" --rawfile old "$old_src" --rawfile new "$fixed_file" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", updatedInput:{($pk):$path, edits:[{old_string:$old, new_string:$new}]}}}' | read_write_decide
   else
-    jq -n --arg pk "$path_key" --arg path "$given_path" --rawfile old "$old_src" --rawfile new "$fixed_file" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", updatedInput:{($pk):$path, old_string:$old, new_string:$new, replace_all:false}}}'
+    jq -n --arg pk "$path_key" --arg path "$given_path" --rawfile old "$old_src" --rawfile new "$fixed_file" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", updatedInput:{($pk):$path, old_string:$old, new_string:$new, replace_all:false}}}' | read_write_decide
   fi
   exit 0
 }

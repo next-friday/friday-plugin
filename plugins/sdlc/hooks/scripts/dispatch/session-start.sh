@@ -62,14 +62,14 @@ if [ "$ss_is_sdlc" = yes ]; then
     elif [ -f "$ss_top/intent/$ss_branch/spec.md" ]; then
       ss_add "SDLC branch $ss_branch: spec.md present; next after acceptance: /sdlc:plan"
     else
-      ss_add "SDLC branch $ss_branch: intent.md present; next after acceptance: /sdlc:spec or /sdlc:plan"
+      ss_add "SDLC branch $ss_branch: intent.md present; next after acceptance: /sdlc:spec, or /sdlc:plan for a small change with no design or policy risk"
     fi
   elif git -C "$ss_top" cat-file -e "HEAD:incidents/$ss_branch.md" 2> /dev/null; then
     ss_add "SDLC incident branch $ss_branch: incidents/$ss_branch.md committed in HEAD (committed tests frozen)"
   elif [ -f "$ss_top/incidents/$ss_branch.md" ]; then
     ss_add "SDLC incident branch $ss_branch: incidents/$ss_branch.md on disk (committed tests frozen)"
   else
-    ss_add "SDLC repo on branch $ss_branch: run /sdlc:plan to start a change, /sdlc:intent <idea> for a new product capability, or /sdlc:help for status"
+    ss_add "SDLC repo on branch $ss_branch: run /sdlc:intent <idea> to start a feature or a bug fix that users see, /sdlc:plan only for a change that users do not see, such as CI, dependency, config, or tooling, or /sdlc:help for status"
   fi
 
   for ss_wf in artifact-status.yml auto-accept-status.yml; do

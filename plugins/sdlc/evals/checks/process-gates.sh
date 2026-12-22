@@ -274,6 +274,26 @@ touch "$PG/vp/broken" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'f
 git -C "$PG/vp.git" rev-parse -q --verify refs/heads/topic > /dev/null && fail "a failing check reached the remote"
 true
 
+RO="$PG/route"
+git init -q -b main "$RO"
+mkdir -p "$RO/intent/old" "$RO/src"
+printf '# Intent\n' > "$RO/intent/old/intent.md"
+git -C "$RO" add -A && git -C "$RO" commit -qm 'docs(intent): add old'
+git -C "$RO" switch -qc new-idea
+echo a > "$RO/src/a.js" && git -C "$RO" add src/a.js
+route_note() { jq -nc --arg d "$RO" '{cwd:$d,source:"startup"}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext'; }
+for engine in bash ts; do
+  route_note | grep -F 'run /sdlc:intent <idea> to start a feature' > /dev/null || fail "$engine session start does not offer /sdlc:intent first"
+  rt_write=$(jq -nc --arg p "$RO/src/b.js" '{tool_name:"Write",tool_input:{file_path:$p,content:"b"}}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/write.sh" 2>&1 || true)
+  rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
+  for rt_out in "$rt_write" "$rt_commit"; do
+    printf '%s' "$rt_out" | grep -F 'Run /sdlc:intent on the branch for a feature' > /dev/null || fail "$engine block on a branch with no plan does not name /sdlc:intent first: $rt_out"
+  done
+  mkdir -p "$RO/intent/new-idea" && printf '# Intent\n' > "$RO/intent/new-idea/intent.md"
+  route_note | grep -F 'next after acceptance: /sdlc:spec, or /sdlc:plan for a small change' > /dev/null || fail "$engine session start does not offer /sdlc:spec after an intent"
+  rm -r "$RO/intent/new-idea"
+done
+
 ST="$PG/st"
 git init -q -b main "$ST"
 git -C "$ST" commit -q --allow-empty -m 'chore(x): init'

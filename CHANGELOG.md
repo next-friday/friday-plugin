@@ -4,6 +4,15 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.31] - 2026-12-22
+
+### Fixed
+
+- The agent offers `/sdlc:intent` first for a feature, a change to what users see, or a bug that users see. Since 1.0.17, the session note and the block on a branch with no plan told the agent to start a change with `/sdlc:plan`, so the agent skipped `intent.md` and `spec.md`. `/sdlc:plan` still starts a change that users do not see, such as a CI, dependency, config, or tooling change.
+- `/sdlc:plan` stops and names `/sdlc:intent` when users see the change and no intent exists. It stops and names `/sdlc:spec` when the change needs a design or policy decision and has no `spec.md`.
+- The write hook asks the person before the first write of a `plan.md` that has no `intent.md` or `spec.md`, in both engines. Before, the agent alone decided that a change needs no intent, and no hook caught a wrong decision.
+- After an accepted intent, the session note names `/sdlc:spec` first, and names `/sdlc:plan` for a small change with no design or policy risk.
+
 ## [1.0.30] - 2026-12-22
 
 ### Changed

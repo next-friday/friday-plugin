@@ -28,8 +28,13 @@ else
   stream_slug=$(basename "$plan_dir")
   intent_root=$(dirname "$plan_dir")
   parent_probe=$stream_slug
+  plan_source=no
+  { [ -f "$path" ] || git -C "$intent_root" cat-file -e "HEAD:./$stream_slug/plan.md" 2> /dev/null || git -C "$intent_root" cat-file -e "HEAD:./$stream_slug/intent.md" 2> /dev/null; } && plan_source=yes
   while case "$parent_probe" in *-*) true ;; *) false ;; esac; do
     parent_probe=${parent_probe%-*}
+    for source_name in spec.md intent.md plan.md; do
+      { [ -f "$intent_root/$parent_probe/$source_name" ] || git -C "$intent_root" cat-file -e "HEAD:./$parent_probe/$source_name" 2> /dev/null; } && plan_source=yes
+    done
     if [ -f "$intent_root/$parent_probe/spec.md" ]; then
       read_write_require_accepted "$intent_root/$parent_probe/spec.md" /sdlc:spec 'the product owner'
       break
@@ -38,6 +43,7 @@ else
       break
     fi
   done
+  [ "$plan_source" = yes ] || read_write_ask "intent/$stream_slug/ has no intent.md, so this plan skips the intent and the spec." "Allow it only for a change that users do not see, such as a CI, dependency, config, or tooling change. For a feature, a change to what users see, or a bug that users see, deny it and run /sdlc:intent."
 fi
 read_write_load
 fixed_file=$(mktemp)

@@ -775,7 +775,7 @@ export function runWrite(raw: string): number {
         const setupFile = branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(rel);
         if (!allowedRoot.test(rel) && !setupFile) {
           if (!branch) return blockWrite(canon, 'HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted.', 'Run `git switch -c <slug>` with a flat name, or switch to the branch of the change, then write the file.');
-          return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
+          return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:intent on the branch for a feature or a bug that users see. Run /sdlc:plan only for a change that users do not see, such as a CI, dependency, config, or tooling change. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:intent, or /sdlc:plan for a change that users do not see.');
         }
       }
     } else if (inChange && !isDoc) {
@@ -783,7 +783,7 @@ export function runWrite(raw: string): number {
       if (!inChangeMd && rel.toLowerCase() !== 'bands.yaml') {
         const acc = acceptedPlanCommit(top, chSlug);
         if (!acc) {
-          return blockWrite(canon, `${changeDir}/plan.md is not committed, so code waits for the plan.`, `Run /sdlc:plan. After the engineer approves the plan in plan mode, commit ${changeDir}/plan.md on its own, then write the code.`);
+          return blockWrite(canon, `${changeDir}/plan.md is not committed, so code waits for the plan.`, `Run /sdlc:spec first when the change has no spec.md and needs a design or policy decision. Then run /sdlc:plan. After the engineer approves the plan in plan mode, commit ${changeDir}/plan.md on its own, then write the code.`);
         }
         const skipDriftNames = new Set(['intent.md', 'spec.md', 'plan.md', 'claude.md', 'agents.md', 'skill.md', 'verifier.md', 'review.md', 'agent-evals.yml', 'bands.yaml']);
         if (!skipDriftNames.has(lbase) && !/(^|\/)incidents\/[^/]+\.md$/i.test(rel) && !rel.startsWith(`${changeDir}/evidence/`)) {
@@ -865,6 +865,17 @@ export function runWrite(raw: string): number {
     }
     if (!/^\s*1[.)]\s+\S/m.test(sectionContent(applied.text, 'Order of work'))) {
       return blockWrite(canon, 'Order of work has no numbered step.', 'List the implementation steps starting with `1.`.');
+    }
+    const planSlug = path.posix.basename(path.posix.dirname(canon));
+    const intentRoot = path.posix.dirname(path.posix.dirname(canon));
+    const hasSource = (slug: string, names: string[]): boolean => names.some((n) => fs.existsSync(path.join(intentRoot, slug, n)) || Boolean(top && runGit(top, ['cat-file', '-e', `HEAD:intent/${slug}/${n}`]).ok));
+    let planSource = hasSource(planSlug, ['spec.md', 'intent.md', 'plan.md']);
+    for (let s = planSlug; !planSource && s.lastIndexOf('-') > 0;) {
+      s = s.slice(0, s.lastIndexOf('-'));
+      planSource = hasSource(s, ['spec.md', 'intent.md', 'plan.md']);
+    }
+    if (!planSource) {
+      emitAsk(`The sdlc plugin hook asks before the write to ${canon}.\nProblem: intent/${planSlug}/ has no intent.md, so this plan skips the intent and the spec.\nFix: Allow it only for a change that users do not see, such as a CI, dependency, config, or tooling change. For a feature, a change to what users see, or a bug that users see, deny it and run /sdlc:intent.`);
     }
   }
   if (lbase === 'bands.yaml' && (!top || (rel && rel.toLowerCase() === 'bands.yaml'))) {
@@ -1975,7 +1986,7 @@ function runBashChecks(raw: string): number {
           const allowedNonChange = /^(intent\/|incidents\/|.*\.md$|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/(agent-evals|artifact-status|auto-accept-status)\.yml$)/i;
           const outside = files.filter((f) => !allowedNonChange.test(f) && !(branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(f)));
           if (outside.length) {
-            return blockBash(cmd, `The branch ${branch} has no intent/${branch}/plan.md, so these paths wait for an accepted plan: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:plan on the branch. Run /sdlc:intent first only for a new product capability. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:plan, or /sdlc:intent for a new product capability.');
+            return blockBash(cmd, `The branch ${branch} has no intent/${branch}/plan.md, so these paths wait for an accepted plan: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:intent on the branch for a feature or a bug that users see. Run /sdlc:plan only for a change that users do not see, such as a CI, dependency, config, or tooling change. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:intent, or /sdlc:plan for a change that users do not see.');
           }
         }
       }
@@ -2119,14 +2130,14 @@ export function runSessionStart(raw: string): number {
       } else if (fs.existsSync(path.join(top, 'intent', branch, 'spec.md'))) {
         notes.push(`SDLC branch ${branch}: spec.md present; next after acceptance: /sdlc:plan`);
       } else {
-        notes.push(`SDLC branch ${branch}: intent.md present; next after acceptance: /sdlc:spec or /sdlc:plan`);
+        notes.push(`SDLC branch ${branch}: intent.md present; next after acceptance: /sdlc:spec, or /sdlc:plan for a small change with no design or policy risk`);
       }
     } else if (runGit(top, ['cat-file', '-e', `HEAD:incidents/${branch}.md`]).ok) {
       notes.push(`SDLC incident branch ${branch}: incidents/${branch}.md committed in HEAD (committed tests frozen)`);
     } else if (fs.existsSync(path.join(top, 'incidents', `${branch}.md`))) {
       notes.push(`SDLC incident branch ${branch}: incidents/${branch}.md on disk (committed tests frozen)`);
     } else {
-      notes.push(`SDLC repo on branch ${branch}: run /sdlc:plan to start a change, /sdlc:intent <idea> for a new product capability, or /sdlc:help for status`);
+      notes.push(`SDLC repo on branch ${branch}: run /sdlc:intent <idea> to start a feature or a bug fix that users see, /sdlc:plan only for a change that users do not see, such as CI, dependency, config, or tooling, or /sdlc:help for status`);
     }
     const hasCheck = (text: string) => {
       const fence = { mark: '' };

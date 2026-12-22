@@ -267,6 +267,17 @@ grep -F "has no name in its first line" "$TMP/err" > /dev/null || fail "Incident
 NOI="$TMP/no-intent"
 mkdir -p "$NOI/intent/node-22-ci"
 git -C "$NOI" init -q -b node-22-ci && git -C "$NOI" commit -q --allow-empty -m init
-expect 0 "A plan with no intent.md or spec.md was blocked, but the playbook needs an intent only when one exists" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$GOOD_PLAN"
+expect_ask "A plan with no intent.md or spec.md skipped the intent with no question to the person" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$GOOD_PLAN"
 noi_ts() { printf '%s' "$GOOD_PLAN" | jq -Rs --arg p "$NOI/intent/node-22-ci/plan.md" '{tool_input:{file_path:$p, content:.}}' | SDLC_HOOK_ENGINE=ts sh "$HOOKS/dispatch/write.sh"; }
-expect 0 "The ts engine blocked a plan with no intent.md or spec.md" noi_ts
+expect_ask "The ts engine let a plan with no intent.md or spec.md skip the intent" noi_ts
+printf '%s' "$GOOD_PLAN" > "$NOI/intent/node-22-ci/plan.md"
+expect 0 "A second write of a plan that the person allowed was asked again" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$GOOD_PLAN"
+expect 0 "The ts engine asked again for a plan that the person allowed" noi_ts
+rm "$NOI/intent/node-22-ci/plan.md"
+NOI_EXTRA=$(printf '%s' "$GOOD_PLAN" | sed 's/^## Risks$/## risks/')
+expect_ask "A plan that the hook rewrites skipped the question" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$NOI_EXTRA"
+jq -e '.hookSpecificOutput.updatedInput.content | contains("## Risks")' "$TMP/out" > /dev/null || fail "The question about a missing intent dropped the rewritten plan"
+mkdir -p "$NOI/intent/node" && printf '%s' "$GOOD_PLAN" > "$NOI/intent/node/plan.md"
+expect 0 "A stream plan of a parent plan with no intent was asked" send "$HOOKS/write/check-plan.sh" "$NOI/intent/node-22-ci/plan.md" "$GOOD_PLAN"
+expect 0 "The ts engine asked for a stream plan of a parent plan with no intent" noi_ts
+rm -r "$NOI/intent/node"
