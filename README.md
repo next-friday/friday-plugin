@@ -3,7 +3,7 @@
 Friday Plugins is the sdlc plugin from Next Friday.
 It implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic across six stages: Plan, Design, Build, Test, Deploy, and Maintain.
 The host is Claude Code.
-This release is version 1.0.31.
+This release is version 1.0.32.
 The license is MIT.
 
 ## Start here

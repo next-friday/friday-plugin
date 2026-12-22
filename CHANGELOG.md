@@ -4,7 +4,7 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.31] - 2026-12-22
+## [1.0.32] - 2026-12-22
 
 ### Fixed
 
@@ -16,6 +16,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The commit hook asks before the first `fix(...)` commit with code on a branch that changes no test.
 - The pull request hook asks before a pull request with code when `intent/<slug>/evidence/` is empty.
 - After an incident, `/sdlc:authorize` fixes the cause directly only when the fix restores agreed behavior and leaves no design or policy decision open. Every other follow-up starts with `intent.md`. Before, it allowed any small change and did not define small.
+
+## [1.0.31] - 2026-12-22
+
+### Fixed
+
+- The thread check no longer fails a pull request when the review leaves the `Tally:` line out of a clean summary. The check counts the numbered lines of the summary, and it accepts the line `No actionable comments were generated in the recent review.` The summary has no `Tally:` line.
+- `examples/scripts/metrics-report.sh` leaves the review summary comment out of the useful and noise counts.
 
 ## [1.0.30] - 2026-12-22
 

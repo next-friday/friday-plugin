@@ -762,20 +762,38 @@ jq -r "$2" "$src"
 SH
   chmod +x "$RT_DIR/bin/gh"
   review_threads() {
-    jq -n --arg b "$3" '[{body: "Tally: Important 9. Nit 9."}, {body: $b}]' > "$RT_DIR/comments.json"
+    jq -n --arg b "$3" '[{body: "1. A list from a person"}, {body: $b}]' > "$RT_DIR/comments.json"
     jq -n --argjson t "$4" '{data: {repository: {pullRequest: {reviewThreads: {nodes: [$t[] | {isResolved: .[0], comments: {nodes: [{body: .[1]}]}}]}}}}}' > "$RT_DIR/threads.json"
     rt_rc=0
     RT_DIR="$RT_DIR" PATH="$RT_DIR/bin:$PATH" GITHUB_REPOSITORY=o/r NUMBER=1 bash "$RT_DIR/check.sh" > /dev/null 2>&1 || rt_rc=$?
     [ "$rt_rc" -eq "$1" ] || fail "$cr thread check: $2 (exit $rt_rc, expected $1)"
   }
   rt_head='<!-- sdlc-review:summary -->
-## Review
+**Actionable comments posted: 1**
+
 '
-  review_threads 1 "nits only in the summary passed" "${rt_head}Tally: Important 0. Nit 3." '[]'
-  review_threads 1 "a resolved thread and a thread from a person counted as open findings" "${rt_head}Tally: Important 1. Nit 0." '[[true, "🔴 Important · Security\n\n**x**"], [false, "Why this name?"]]'
+  rt_important='<details>
+<summary>🔴 Important · 1</summary>
+
+1. [x](u) · `a:1`
+
+</details>
+'
+  rt_nit='<details>
+<summary>🟡 Nit · 1</summary>
+
+1. [y](u) · `a:2`
+
+</details>
+'
+  rt_clean='<!-- sdlc-review:summary -->
+No actionable comments were generated in the recent review. 🎉'
+  review_threads 1 "nits only in the summary passed" "${rt_head}${rt_nit}" '[]'
+  review_threads 1 "a resolved thread and a thread from a person counted as open findings" "${rt_head}${rt_important}" '[[true, "**🔴 Important** · **Security**\n\n**x**"], [false, "Why this name?"]]'
   review_threads 1 "a review with no summary passed" "Looks good." '[]'
-  review_threads 0 "a finding with its thread was blocked" "${rt_head}<sub>Tally: Important 1. Nit 1.</sub>" '[[false, "🔴 Important · Security\n\n**x**"], [false, "🟡 Nit · Bugs\n\n**y**"]]'
-  review_threads 0 "a review with no finding was blocked" "${rt_head}Tally: Important 0. Nit 0." '[]'
-  review_threads 1 "a summary that counts a finding the CodeRabbit-style threads lack passed" "${rt_head}<sub>Tally: Important 2. Nit 0.</sub>" '[[false, "**🔴 Important** · **Bugs** · **Quick win**\n\n**x**"]]'
-  review_threads 0 "a CodeRabbit-style finding with its thread was blocked" "${rt_head}<sub>Tally: Important 1. Nit 1.</sub>" '[[false, "**🔴 Important** · **Security** · **Quick win**\n\n**x**"], [false, "**🟡 Nit** · **Bugs**\n\n**y**"]]'
+  review_threads 1 "a summary that lists more findings than the threads passed" "${rt_head}${rt_important}${rt_nit}" '[[false, "**🔴 Important** · **Bugs** · **Quick win**\n\n**x**"]]'
+  review_threads 0 "a finding with its thread was blocked" "${rt_head}${rt_important}${rt_nit}" '[[false, "**🔴 Important** · **Security** · **Quick win**\n\n**x**"], [false, "**🟡 Nit** · **Bugs**\n\n**y**"]]'
+  review_threads 0 "a finding with a thread in the older format was blocked" "${rt_head}${rt_important}${rt_nit}" '[[false, "🔴 Important · Security\n\n**x**"], [false, "🟡 Nit · Bugs\n\n**y**"]]'
+  review_threads 0 "a review with no finding was blocked" "$rt_clean" '[]'
+  review_threads 1 "a summary with no list and no clean line passed" "${rt_head}Two bugs need work." '[]'
 done
