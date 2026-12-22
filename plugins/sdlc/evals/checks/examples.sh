@@ -776,4 +776,6 @@ SH
   review_threads 1 "a review with no summary passed" "Looks good." '[]'
   review_threads 0 "a finding with its thread was blocked" "${rt_head}<sub>Tally: Important 1. Nit 1.</sub>" '[[false, "🔴 Important · Security\n\n**x**"], [false, "🟡 Nit · Bugs\n\n**y**"]]'
   review_threads 0 "a review with no finding was blocked" "${rt_head}Tally: Important 0. Nit 0." '[]'
+  review_threads 1 "a summary that counts a finding the CodeRabbit-style threads lack passed" "${rt_head}<sub>Tally: Important 2. Nit 0.</sub>" '[[false, "**🔴 Important** · **Bugs** · **Quick win**\n\n**x**"]]'
+  review_threads 0 "a CodeRabbit-style finding with its thread was blocked" "${rt_head}<sub>Tally: Important 1. Nit 1.</sub>" '[[false, "**🔴 Important** · **Security** · **Quick win**\n\n**x**"], [false, "**🟡 Nit** · **Bugs**\n\n**y**"]]'
 done

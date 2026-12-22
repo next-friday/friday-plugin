@@ -28,38 +28,63 @@ Use the present tense.
 Name the actor.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
-Write each finding thread in this shape. The author reads it once and knows what to change.
+Write each finding thread in this shape, the layout CodeRabbit uses. The author reads it once and knows what to change.
 
-```markdown
-🔴 Important · Security
+~~~markdown
+**🔴 Important** · **Security** · **Quick win**
 
-**<What goes wrong, in at most 10 words>**
+**<What goes wrong, in one short sentence.>**
 
 <When it happens and what it causes, in one or two sentences.>
 
-**Fix:** <one sentence>
+<The fix, in one or two sentences.>
+
+<details>
+<summary>🤖 Prompt to fix issue</summary>
+
+```
+Verify this finding against the current code. Fix it only when it still holds, and keep the change minimal.
+
+Review comment at @<file> around lines <start> - <end>:
+<What to change and where, in one or two sentences.>
 ```
 
-Start with `🟡 Nit` for a nit.
-The pass is Bugs, Security, or Compliance.
-Use everyday words and at most 60 words outside a code block.
-The title says what goes wrong for the user, not which rule applies.
-When the fix replaces only the commented lines, add a GitHub `suggestion` code block with the exact code.
+</details>
+~~~
 
-Write the summary comment in this shape, with one row for each open finding thread and nothing else.
+Start with `**🟡 Nit**` for a nit.
+The second label is the pass: Bugs, Security, or Compliance.
+Add `· **Quick win**` only when the fix is a few lines in one place.
+Use everyday words and at most 60 words outside a code block and the prompt.
+The title says what goes wrong for the user, not which rule applies.
+When the fix replaces only the commented lines, add a GitHub `suggestion` code block with the exact code before `<details>`.
+
+Write the summary comment in this shape.
+List each open finding thread under its severity, Important first, and add nothing else.
+Leave out a severity with no open thread.
 
 ```markdown
 <!-- sdlc-review:summary -->
-### <n> comments to resolve before merge
+**Actionable comments posted: <n>**
 
-| | Finding | Where |
-| --- | --- | --- |
-| 🔴 | [<title>](<thread link>) | `<file>:<line>` |
+<details>
+<summary>🔴 Important · <n></summary>
+
+1. [<title>](<thread link>) · `<file>:<line>`
+
+</details>
+
+<details>
+<summary>🟡 Nit · <n></summary>
+
+1. [<title>](<thread link>) · `<file>:<line>`
+
+</details>
 
 <sub>Tally: Important <n>. Nit <n>.</sub>
 ```
 
-When no finding thread is open, the heading is `### ✅ Nothing to resolve` and the table is absent.
+When no finding thread is open, the summary is the marker line, the line `No actionable comments were generated in the recent review. 🎉`, and `<sub>Tally: Important 0. Nit 0.</sub>`.
 
 Confirm the check output is already on the pull request before you write the findings.
 Read the check-run text with `gh pr checks <pr>`, or read the `gh run view <run-id>` output.
@@ -120,15 +145,15 @@ When the diff touches authentication, authorization, privacy, billing, data migr
 3. Read the earlier review threads.
    Run `gh repo view --json owner,name` to get the owner and the repository name.
    Read every inline thread with this read-only query. Fill in the owner, the repository name, and the pull request number: `gh api graphql -f query='query { repository(owner: "<owner>", name: "<repo>") { pullRequest(number: <pr>) { reviewThreads(first: 100) { nodes { id isResolved path line comments(first: 50) { nodes { databaseId author { login } body } } } } } } }'`.
-   A thread whose first comment starts with `🔴 Important` or `🟡 Nit` is a finding from an earlier review.
+   A thread whose first comment starts with `**🔴 Important**`, `**🟡 Nit**`, `🔴 Important`, or `🟡 Nit` is a finding from an earlier review.
    A finding thread that is already resolved is closed. Do not post it again, and do not count it.
    For each open finding thread, check the current diff and read the replies.
-   When the diff fixes the finding, reply in the thread with `gh api repos/<owner>/<repo>/pulls/<pr>/comments/<databaseId>/replies -f body='Fixed in <short sha>.'`, then resolve it with `gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "<thread id>"}) { thread { isResolved } } }'`.
+   When the diff fixes the finding, write its first comment's body to a new file outside the repository with the line `✅ Addressed in commit <short sha>` at the end. Edit that comment with `gh api -X PATCH repos/<owner>/<repo>/pulls/comments/<databaseId> -F body=@<path>`, then resolve it with `gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "<thread id>"}) { thread { isResolved } } }'`.
    When the author's reply proves the finding wrong, say so in one sentence and resolve the thread.
    When the author asks a question or disagrees, answer in the thread in at most three sentences.
    When the finding still holds, leave the thread open and post no second thread for it.
    Never resolve a thread that a person opened.
-   Done when each open finding thread is resolved with a reply, or stays open because the finding still holds.
+   Done when each open finding thread is resolved, or stays open because the finding still holds.
 4. Write the findings under those three passes.
    Tag each finding `Important` or `Nit`, and list Important findings first.
    Post every new finding as its own review thread, `Nit` included, because only an open thread holds the merge.
