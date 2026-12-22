@@ -10,7 +10,5 @@ if incident_context "$dir"; then
   read_write_block "$rel is a committed test, and the branch $branch fixes the incident in incidents/$branch.md." "Fix the code, not the test. When the test itself is wrong, stop and ask the incident commander." "Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the incident commander."
 fi
 change_context "$dir" || exit 0
-accepted=
-trap '[ -n "${accepted:-}" ] && rm -f "$accepted"' EXIT
 test_change_allowed "$rel" && exit 0
 read_write_block "$rel is the failing test that a test(...) commit added for this fix." "Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer."

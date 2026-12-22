@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.33] - 2026-12-22
+
+### Fixed
+
+- The commit hook no longer blocks a path that `plan.md` lists when the same commit changes a committed test. The hook deleted its copy of the plan after it checked the test, and then reported each later path as not listed. The TypeScript engine did not have this fault.
+
 ## [1.0.32] - 2026-12-22
 
 ### Fixed
