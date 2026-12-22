@@ -87,7 +87,7 @@ The pull request carries that same output.
 7. Stop.
    Leave approval and merging to the code owner.
    Put the pull request URL in the chat.
-   When the team uses `/sdlc:review`, name it as the next command and say to run it in a new session, because review needs a session other than the one that writes the diff.
+   When the team uses `/sdlc:review`, name it as the next command. It runs in a forked fresh context, so the author session can run it.
    Done when the pull request URL is in the chat, and `/sdlc:review` is named if the team uses it.
 
 - **Role:** engineer.

@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.28] - 2026-12-22
+
+### Fixed
+
+- `/sdlc:review` no longer refuses to run from the session that wrote the diff. The skill already runs with `context: fork`, so it starts in a fresh context with no conversation history. Its text told the forked agent to refuse when the author session ran it, so the review never ran. `/sdlc:build` now names `/sdlc:review` as the next command without asking for a new session.
+
 ## [1.0.27] - 2026-12-21
 
 ### Changed
