@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Next Friday supports the current major release of the sdlc plugin.
+Next Friday supports the current major release of each plugin in this marketplace, `sdlc` and `atelier`.
 
 | Version | Supported |
 | ------- | --------- |

@@ -33,6 +33,7 @@ body:
         - /sdlc:release
         - /sdlc:triage
         - /sdlc:authorize
+        - /atelier:monet
         - A write hook
         - A command hook
         - CLI (friday-sdlc)
@@ -77,7 +78,7 @@ body:
     id: version
     attributes:
       label: Plugin version
-      description: The version in `plugins/sdlc/.claude-plugin/plugin.json`.
+      description: The version in `plugins/<plugin>/.claude-plugin/plugin.json`.
       placeholder: "1.0.43"
     validations:
       required: true

@@ -1,0 +1,22 @@
+{
+  "name": "atelier",
+  "description": "Painting skills that turn photos or scene descriptions into locked oil-painting prompts and check each generated painting against four visual gates.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Next Friday",
+    "url": "https://github.com/next-friday"
+  },
+  "homepage": "https://github.com/next-friday/friday-plugin/tree/main/plugins/atelier#readme",
+  "repository": "https://github.com/next-friday/friday-plugin",
+  "license": "MIT",
+  "keywords": [
+    "atelier",
+    "monet",
+    "impressionism",
+    "painting",
+    "image-generation",
+    "friday",
+    "claude-code",
+    "agent-plugin"
+  ]
+}
