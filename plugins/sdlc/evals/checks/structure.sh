@@ -29,6 +29,8 @@ for skill in "$ROOT"/skills/*/SKILL.md; do
   grep -Eq "^name:[[:space:]]*$sk_name[[:space:]]*$" "$skill" || fail "$skill frontmatter name does not match folder $sk_name"
   grep -Eq '^disable-model-invocation:[[:space:]]*true[[:space:]]*$' "$skill" || fail "$skill is missing disable-model-invocation: true"
 done
+monitor=$(grep -rn 'mcp__ccd_pr__set_monitor' "$ROOT/references" "$ROOT/skills" "$ROOT/agents" "$ROOT/hooks" | grep -v 'Only when the person asked for Auto-fix in the chat' || true)
+[ -z "$monitor" ] || fail "A line turns on Auto-fix without the person's request: $monitor"
 for ag in "$ROOT"/agents/*.md; do
   [ -f "$ag" ] || continue
   ag_name=$(basename "$ag" .md)
