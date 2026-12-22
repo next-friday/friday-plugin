@@ -4,6 +4,14 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.37] - 2026-12-22
+
+### Fixed
+
+- `/sdlc:build` updates each document that the diff makes outdated, after the last step under Order of work and before the proof. The command searches `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/`. It commits the documents with a `docs(<scope>): <subject>` header and names them in the pull request body. Before, the command changed only the paths in `plan.md`, so a document went stale unless the plan listed it.
+- When a document lists the siblings of a thing that the diff adds, such as a command list, a route table, or a settings table, `/sdlc:build` adds the new thing to that list.
+- A markdown document that the diff makes outdated needs no line under Files that change in `plan.md`. The commit hook already passes it.
+
 ## [1.0.35] - 2026-12-22
 
 ### Fixed
