@@ -6,9 +6,9 @@ The install id is `sdlc@friday-plugins`.
 
 ## Commands
 
-- Build: `npm run build:cli` compiles `bin/friday-sdlc.ts` to gitignored `dist/bin/friday-sdlc.js` (also run automatically by `prepare` on `npx` installs).
-- Test: `sh plugins/sdlc/evals/check.sh` from the repository root. `npm run check` runs that script after the typecheck and the build.
-- Lint: `npm run typecheck` runs `tsc --noEmit` across all `.ts` files.
+- Build: `npm run build:cli` compiles `bin/friday-sdlc.ts` to gitignored `dist/bin/friday-sdlc.js` (also run automatically by `prepare` on `npx` installs). Healthy output: exit code 0 and no `error TS` line.
+- Test: `sh plugins/sdlc/evals/check.sh` from the repository root. `npm run check` runs that script after the typecheck and the build. Healthy output: the last line ends with `Docs match the commands.`
+- Lint: `npm run typecheck` runs `tsc --noEmit` across all `.ts` files. Healthy output: exit code 0 and no `error TS` line.
 - Check: `npm run check` runs the typecheck, the build, and the evals. The Husky `pre-push` hook runs it through `verify.sh`, and CI runs it on a pull request.
 - Run: `claude plugin validate ./plugins/sdlc` from the repository root, then `claude --plugin-dir ./plugins/sdlc`.
 
@@ -56,3 +56,4 @@ The sdlc plugin maintainer owns `plugins/sdlc/`.
 Run Test before you report a plugin change complete, and paste the output.
 The run prints the eval count and the gates that blocked bad files.
 When the test fails, fix the plugin rather than the check.
+Never skip or delete a failing test.
