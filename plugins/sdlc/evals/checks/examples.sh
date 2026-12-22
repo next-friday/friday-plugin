@@ -217,6 +217,33 @@ expect 2 "check-runbook allowed a sed that edits a runbook" run_bash_hook check-
 for engine in sh ts; do
   expect 0 "$engine blocked a print-only sed on a runbook document" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "sed -n 1,80p docs/runbooks/README.md" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$PK_DIR" "$HOOKS"
 done
+rb_sed() { jq -n --arg c "$1" --arg d "$PK_DIR" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh"; }
+for engine in sh ts; do
+  while IFS= read -r rb_line; do
+    expect 0 "$engine blocked a sed that only prints a runbook: $rb_line" rb_sed "$rb_line"
+  done << 'EOF'
+sed -n '/^## Steps/,/^## /p' docs/runbooks/README.md
+sed -n "/^## Steps/,/^## /p" docs/runbooks/README.md
+sed -nE '/^## (Steps|Fix)/,$p' docs/runbooks/README.md
+sed -n '/a\/b/,+3p' docs/runbooks/README.md
+cd docs && sed -n '/^## Steps/p' runbooks/README.md
+EOF
+  while IFS= read -r rb_line; do
+    expect 2 "$engine passed a sed that can write or run a runbook: $rb_line" rb_sed "$rb_line"
+  done << 'EOF'
+sed -n /x -e e /p runbooks/unlisted.sh
+sed -n '1p' -e e runbooks/unlisted.sh
+sed -n '1p' -f script.sed runbooks/unlisted.sh
+sed -n -i '1p' runbooks/unlisted.sh
+sed -n '1p' -i runbooks/unlisted.sh
+sed -n 'w out' runbooks/unlisted.sh
+sed -n '/x/w out' runbooks/unlisted.sh
+sed -n '/x/e' runbooks/unlisted.sh
+sed -n 's/x/y/ep' runbooks/unlisted.sh
+sed -n '1p; e sh runbooks/unlisted.sh' README.md
+sed -n '/x/p' runbooks/unlisted.sh | sh runbooks/unlisted.sh
+EOF
+done
 expect 2 "check-runbook allowed executing unlisted runbook" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
 printf 'metric: err_rate\nbaseline: rolling_30d\napproved_runbooks:\n  - safe-rb\n  - unlisted\n' > "$PK_DIR/bands.yaml"
 expect 2 "check-runbook allowed uncommitted bands.yaml approval" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
