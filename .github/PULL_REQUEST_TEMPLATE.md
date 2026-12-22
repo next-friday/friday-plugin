@@ -38,7 +38,7 @@ A breaking change adds a BREAKING CHANGE footer.
 
 - [ ] `npm run typecheck` and `npm run build:cli` from the repository root.
 - [ ] `sh plugins/sdlc/evals/check.sh` from the repository root.
-- [ ] `node scripts/version.ts verify-bump --base origin/main` (if runtime plugin files or `bin/` changed, SemVer bumped via `node scripts/version.ts bump <patch|minor|major>` and `CHANGELOG.md` updated).
+- [ ] `node scripts/version.ts verify-bump --base origin/main` from the repository root. When the change touches a runtime plugin file, `node scripts/version.ts bump <patch|minor|major>` ran, and `CHANGELOG.md` has an entry.
 
 <!-- Paste the last line of that run. -->
 

@@ -122,4 +122,4 @@ Write the reply in this order.
 3. The pull request URL as `https://github.com/<owner>/<repo>/pull/<number>`, or `none`.
 4. The code owner approves the pull request and applies each printed block. The repo admin sets each reported setting.
 5. The duties that the engineer does before the first session, from `references/customer.md`, and the owner of each one.
-6. The rule that a blocked action waits for the person the hook names. The agent does not clear a block, and the engineer does not edit a hook to clear it.
+6. The rule for a block: the `Retry:` line of the message says who acts next. The agent makes the fix when that line gives it the step. Otherwise the action waits for the person that the line names. Nobody edits a hook to clear a block.

@@ -54,9 +54,9 @@ Show the diff, the check, and the rollback command in the chat.
    Ask the release manager for go, with the one command they run in their own terminal: `npx github:next-friday/friday-plugin grant release <sha>`.
    After the go, run the production deploy yourself. Before you run it, run `npx github:next-friday/friday-plugin grant status` yourself. Run the action only when the release grant names that exact SHA, or `RELEASE_APPROVAL` in your environment equals it. Otherwise say that the grant is missing, and wait.
    Leave `RELEASE_APPROVAL` for the release manager to set, and never set it yourself.
-   The production hook blocks any command containing `prod`, `production`, or the prod command or workflow declared in `sdlc.yml` until `RELEASE_APPROVAL` matches that commit.
-   A deploy naming none of those passes the hook.
-   The MCP production hook applies the same rule to a production MCP release tool.
+   The production hook asks the person before the prod command or workflow that `sdlc.yml` declares, until a release grant or `RELEASE_APPROVAL` names that commit.
+   Any other deploy command passes the hook, even when it says `prod`.
+   The MCP production hook asks the same way before a release tool whose name or input says `prod` or `production`.
    The release manager confirms the target of each deploy before the command runs.
    Done when the production deploy has run after the go, or you wait for the grant with the verified merged commit SHA in the chat and on the pull request.
 

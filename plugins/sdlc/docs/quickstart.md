@@ -81,7 +81,7 @@ What happens next:
 
 Accept the intent before moving on. The product owner accepts it by merging the pull request in GitHub, or rejects it by closing the pull request. The agent never approves, merges, or closes that pull request.
 
-After the merge, the agent starts the next file on a branch from the default branch:
+After the merge, the agent starts the next file on a branch from the default branch. The agent runs these commands for you:
 
 ```sh
 git fetch origin
@@ -134,7 +134,7 @@ What happens next:
 2. The agent edits only the files listed under `## Files that change` in `plan.md`.
    The agent also updates each markdown document that the diff makes outdated, such as `CLAUDE.md`, a `README.md`, or a file under `docs/`.
 3. The agent runs the proof under `## Proof` and verifies its output.
-4. A fresh-context verifier subagent checks the diff and saves evidence under `intent/pay-status/evidence/`, using screenshots for screen changes or `run.txt` for backend and CLI changes.
+4. A verifier subagent in a fresh context checks the diff and saves evidence under `intent/pay-status/evidence/`. The evidence is screenshots for a screen change, or `run.txt` for a backend or CLI change.
 5. The agent pushes the branch, opens a new code pull request with proof output and verifier evidence, watches CI checks, and replies to review comments.
 6. The agent prints the pull request URL and stops so the code owner approves and merges it on GitHub.
 
@@ -151,4 +151,4 @@ Then run `/sdlc:help` and paste the message, or open [cheatsheet.md](cheatsheet.
 - Read [cheatsheet.md](cheatsheet.md) to pick a command or clear a hook block.
 - Read [README.md](../README.md) when you need the remaining commands (`/sdlc:review`, `/sdlc:release`, `/sdlc:triage`, and others).
 - Share [install.md](install.md) and [organization.md](organization.md) with your tech lead or platform administrator to finish repository branch protection and CI rules.
-- Use `npx github:next-friday/friday-plugin` for `doctor` and `grant`.
+- Run `npx github:next-friday/friday-plugin doctor` to check the setup of a repository, and `grant` in place of `doctor` to write a short-lived ticket or release approval.

@@ -24,7 +24,7 @@ The agent names the owner. The agent does not do the duty.
 | Create a production environment with required reviewers, and point the deploy workflow at it. | Repo admin and release manager | GitHub, Settings, Environments | `/sdlc:install` reports the environment as present. |
 | Create `CLAUDE.md` or `AGENTS.md` with the build, test, and rollback commands. | Code owner | Target repository root | `/sdlc:project-guide` reports the file as present. |
 | Approve the `REVIEW.md` that `/sdlc:install setup` adds to its pull request, and the `bands.yaml` thresholds when the service uses bands. | Tech lead and service owner | Target repository root | Each file exists. |
-| Keep a staging environment, and rehearse the rollback there before each production release. | Release manager | Release runbook | The runbook records the rollback command, its timestamp, and its output from staging before the production release. |
+| Optional: keep a staging environment. `/sdlc:release` rehearses the rollback there when the rollback command changed. | Release manager | Release runbook | The runbook records the rollback command, its timestamp, and its output from staging. |
 
 ## Duties during each change
 

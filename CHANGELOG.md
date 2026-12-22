@@ -4,6 +4,22 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.40] - 2026-12-22
+
+### Fixed
+
+- `/sdlc:release` states what the production hook does. The hook asks the person, and only before the prod command or workflow that `sdlc.yml` declares. Before, the skill said that the hook blocks every command that contains `prod`.
+- `/sdlc:install` says that the `Retry:` line of a block names who acts next. Before, its reply said that the agent never clears a block.
+- The `/sdlc:install` duties list a staging environment as optional.
+- `docs/hooks.md` lists `.claude/protected-paths` among the paths that an agent never writes, and it lists two commit blocks that it left out: a runbook added to `approved_runbooks`, and a production target removed from `sdlc.yml`.
+- `docs/organization.md` says that `disableAllHooks` in an engineer's settings does not turn off a plugin that managed settings enable.
+
+### Changed
+
+- `docs/hooks.md` starts with a table of the registered hooks, and it gives the plan-first hook, the test hook, and the process gate their own sections.
+- `docs/install.md` puts the requirements, the install, and the first session before the repository setup.
+- The READMEs, the other pages under `docs/`, `CONTRIBUTING.md`, and `SECURITY.md` split long paragraphs and use one name for each hook.
+
 ## [1.0.39] - 2026-12-22
 
 ### Changed
