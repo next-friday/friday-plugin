@@ -1236,6 +1236,9 @@ function extractCommandDirs(segments: string[], baseCwd: string): { dirs: string
   return { dirs: [...dirs], segDirs };
 }
 
+const SED_ADDRESS = String.raw`(?:\d+|\$|/(?:\\.|[^/\\\n])+/)`;
+const SED_PRINT = new RegExp(`^(?:${SED_ADDRESS}(?:,(?:${SED_ADDRESS}|\\+\\d+))?)?!?p$`);
+
 function isSegmentReadOnly(seg: string): boolean {
   const toks = tokenizeSimple(seg);
   if (toks.length === 0) return true;
@@ -1244,7 +1247,7 @@ function isSegmentReadOnly(seg: string): boolean {
   const rest = toks.slice(1);
   if (bin === 'rg') return !rest.some((t) => /^--pre(=|$)/.test(t));
   if (bin === 'bat') return !rest.some((t) => /^--pager(=|$)/.test(t));
-  if (bin === 'sed') return rest[0] === '-n' && /^[0-9,$]+p$/.test(unquoteToken(rest[1] || ''));
+  if (bin === 'sed') return /^-(n[Er]?|[Er]n)$/.test(rest[0] || '') && SED_PRINT.test(rest[1] || '') && !rest.slice(2).some((t) => t.startsWith('-'));
   if (['cd', 'pushd', 'cat', 'type', 'get-content', 'head', 'tail', 'less', 'more', 'ls', 'dir', 'get-childitem', 'grep', 'echo', 'printf', 'wc', 'diff', 'jq', 'stat', 'pwd', 'true'].includes(bin)) {
     return true;
   }

@@ -19,7 +19,11 @@ block() {
   exit 2
 }
 
-scan=$(shell_strip_messages "$cmd")
+scan=$(shell_strip_messages "$cmd" | perl -0777 -pe '
+  my $addr = qr{(?:\d+|\$|/(?:\\.|[^/\\\n])+/)};
+  my $print = qr{(?:$addr(?:,(?:$addr|\+\d+))?)?!?p};
+  s{((?:^|[;&|\n(])[ \t]*(?:[^\s;&|()\x27"]*/)?sed[ \t]+-(?:n[Er]?|[Er]n)[ \t]+)(?:\x27$print\x27|"(?![^"]*(?:[\\\x60]|\$\())$print")(?=[ \t])}{${1}1p}g
+')
 scan_unq=$(printf '%s' "$scan" | tr -d "'\"\\\\")
 runbook_names=()
 
@@ -31,7 +35,13 @@ rb_read_only() {
   rb_cmd=${1##*/}
   case "$rb_cmd" in
     cat|head|tail|less|more|ls|stat|wc|file|grep|egrep|fgrep|rg|bat|nl|chmod|shellcheck|shfmt) return 0 ;;
-    sed) [ "${2:-}" = -n ] && printf '%s' "${3:-}" | tr -d "'\"" | grep -Eq '^[0-9,$]+p$' && return 0 ;;
+    sed)
+      case "${2:-}" in -n|-nE|-nr|-En|-rn) ;; *) return 1 ;; esac
+      printf '%s' "${3:-}" | grep -Eq '^[0-9,$]+p$' || return 1
+      shift 3
+      for rb_arg in "$@"; do case "$rb_arg" in -*) return 1 ;; esac; done
+      return 0
+      ;;
     git)
       shift
       while [ $# -gt 0 ]; do
