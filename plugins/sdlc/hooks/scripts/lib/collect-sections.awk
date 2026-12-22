@@ -40,6 +40,7 @@ function print_sections(    i, body) {
   line = prose($0)
   if (fence_line(line)) fence = (fmark != "")
   else if (fence) {
+    if (current == 0 && keep_intro) { intro = intro line "\n"; next }
     if (current == 0) current = 1
     sec[current] = sec[current] line "\n"
     next
@@ -71,8 +72,10 @@ function print_sections(    i, body) {
   if (line ~ /^Accepted by:/) { accepted = line; next }
   if (line ~ /^[[:space:]]*$/) {
     if (current > 0) sec[current] = sec[current] "\n"
+    else if (intro != "") intro = intro "\n"
     next
   }
+  if (current == 0 && keep_intro) { intro = intro line "\n"; next }
   if (current == 0) current = 1
   sec[current] = sec[current] line "\n"
 }

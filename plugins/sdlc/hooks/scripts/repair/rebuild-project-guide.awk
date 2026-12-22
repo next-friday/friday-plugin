@@ -32,15 +32,19 @@ BEGIN {
   title = ref_title
   sub(/<repo>/, "Untitled", title)
   current = 0
+  keep_intro = 1
 }
 END {
   for (i = 1; i <= ncmd; i++) {
     if (sec[1] ~ ("- " cmd[i] ":")) continue
     add = add "- " cmd[i] ": <missing: write this command>\n"
   }
+  sub(/^\n+/, "", sec[1])
   sec[1] = add sec[1]
   if (sec[5] !~ /paste the output/) sec[5] = body[5] "\n" sec[5]
   print title
   print ""
+  gsub(/[[:space:]]+$/, "", intro)
+  if (intro != "") print intro "\n"
   print_sections()
 }

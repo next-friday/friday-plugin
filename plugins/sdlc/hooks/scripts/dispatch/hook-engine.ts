@@ -1013,7 +1013,7 @@ export function runWrite(raw: string): number {
       }
     }
   }
-  const handWritten = (lbase === 'claude.md' || lbase === 'agents.md') && fs.existsSync(canon) && !/^## Commands[\s\S]*^## Things Claude gets wrong/m.test(fs.readFileSync(canon, 'utf8'));
+  const handWritten = (lbase === 'claude.md' || lbase === 'agents.md') && fs.existsSync(canon) && /\S/.test(fs.readFileSync(canon, 'utf8'));
   if (!handWritten && (lbase === 'claude.md' || lbase === 'agents.md') && (!top || (rel && (rel.toLowerCase() === 'claude.md' || rel.toLowerCase() === 'agents.md')))) {
     const required = ['## Commands', '## Conventions', '## Architecture', '## Things Claude gets wrong', '## Verifying your work'];
     const missing = required.filter((h) => !new RegExp(`^${h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'im').test(applied.text));
