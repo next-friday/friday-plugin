@@ -5,7 +5,7 @@ In this walkthrough, you add a payment status endpoint and open its pull request
 1. `/sdlc:intent` records the problem and desired outcome.
 2. `/sdlc:spec` defines requirements and design.
 3. `/sdlc:plan` lists the files to edit and the proof test command.
-4. `/sdlc:build` writes the code, runs the proof and verifier, and opens a green code pull request.
+4. `/sdlc:build` writes the code, updates the outdated documents, runs the proof and verifier, and opens a green code pull request.
 
 Ignore the other commands until this core loop feels familiar.
 Run `/sdlc:help` inside Claude Code when you are unsure what to run next or hit a hook block.
@@ -131,6 +131,7 @@ What happens next:
 
 1. The agent checks that `plan.md` is accepted and no open document pull request blocks `pay-status`.
 2. The agent edits only the files listed under `## Files that change` in `plan.md`.
+   The agent also updates each markdown document that the diff makes outdated, such as `CLAUDE.md`, a `README.md`, or a file under `docs/`.
 3. The agent runs the proof under `## Proof` and verifies its output.
 4. A fresh-context verifier subagent checks the diff and saves evidence under `intent/pay-status/evidence/`, using screenshots for screen changes or `run.txt` for backend and CLI changes.
 5. The agent pushes the branch, opens a new code pull request with proof output and verifier evidence, watches CI checks, and replies to review comments.

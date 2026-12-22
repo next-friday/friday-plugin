@@ -4,12 +4,21 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.36] - 2026-12-22
+## [1.0.38] - 2026-12-22
 
 ### Fixed
 
 - The runbook hook lets through a `sed -n` that only prints lines by a pattern, such as `sed -n '/^## Steps/,/^## /p'`. Before, it let through line numbers only.
 - The runbook hook no longer lets through a print-only `sed -n` with a later option, such as `-e` or `-i`, on a runbook that is not approved.
+- The runbook hook does not let through a `sed` script that holds a shell variable, such as `"/$X/p"`.
+
+## [1.0.37] - 2026-12-22
+
+### Fixed
+
+- `/sdlc:build` updates each document that the diff makes outdated, after the last step under Order of work and before the proof. The command searches `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/`. It commits the documents with a `docs(<scope>): <subject>` header and names them in the pull request body. Before, the command changed only the paths in `plan.md`, so a document went stale unless the plan listed it.
+- When a document lists the siblings of a thing that the diff adds, such as a command list, a route table, or a settings table, `/sdlc:build` adds the new thing to that list.
+- A markdown document that the diff makes outdated needs no line under Files that change in `plan.md`. The commit hook already passes it.
 
 ## [1.0.35] - 2026-12-22
 
