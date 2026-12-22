@@ -4,6 +4,13 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.31] - 2026-12-22
+
+### Fixed
+
+- The thread check no longer fails a pull request when the review leaves the `Tally:` line out of a clean summary. The check counts the numbered lines of the summary, and it accepts the line `No actionable comments were generated in the recent review.` The summary has no `Tally:` line.
+- `examples/scripts/metrics-report.sh` leaves the review summary comment out of the useful and noise counts.
+
 ## [1.0.30] - 2026-12-22
 
 ### Changed
