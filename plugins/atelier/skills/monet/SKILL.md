@@ -57,7 +57,7 @@ Always use the locked plein-air blueprint below because vague style phrases fall
    When no image generation tool is connected, return the four motif notes and the filled blueprint prompt, then stop so the user can run that prompt in an external image generator.
 
 5. **Audit the painting against all four gates.**
-   Present the generated painting only after every gate passes:
+   Present the generated painting after every gate passes, or after the one regeneration below:
 
    - **Gate 1, Coarseness and abstraction.** Chunky wide-brush strokes dissolve faces, eyes, hair, and patterned surfaces. Fail when eyes have sharp highlights or eyelashes, skin looks smooth, or textures look finely drawn.
    - **Gate 2, Oil on linen look.** The painting reads as 19th-century oil paint on coarse linen, not a painted-over photo or modern digital art.
@@ -66,3 +66,4 @@ Always use the locked plein-air blueprint below because vague style phrases fall
 
    When any gate fails, regenerate one time before replying.
    If you passed the source photo as a reference image, drop the source photo, name the over-detailed area to dissolve into wide-brush strokes, and repeat the clean canvas constraint.
+   When the second painting still fails a gate, stop generating. Present the better of the two paintings, and name each gate that it fails.
