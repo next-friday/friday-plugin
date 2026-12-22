@@ -190,6 +190,12 @@ run_watch 'gh pr create --fill' "$PS/pay" | grep -Fq '"hookEventName":"PostToolU
 [ -z "$(run_watch 'git push origin --tags' "$PS/pay")" ] || fail "The post-push hook added context after a tags-only push"
 [ -z "$(run_watch 'git log --grep push' "$PS/pay")" ] || fail "The post-push hook added context after a git log"
 [ -z "$(run_watch 'git push origin main' "$PS/plain")" ] || fail "The post-push hook added context outside an sdlc repository"
+for engine in bash ts; do
+  expect 0 "$engine asked on a GraphQL read of mergeStateStatus" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' sh 'gh api graphql -f query='"'"'query { repository(owner: "o", name: "r") { pullRequest(number: 1) { state mergeable mergeStateStatus } } }'"'"'' "$PS/pay" "$HOOKS/dispatch/bash.sh"
+  for cmd in 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh api repos/o/r/merges -f base=main -f head=pay'; do
+    expect_ask "$engine let a merge through: $cmd" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' sh "$cmd" "$PS/pay" "$HOOKS/dispatch/bash.sh"
+  done
+done
 expect 0 "An inline review finding was asked" run_bash_hook block-main-push.sh 'gh api repos/o/r/pulls/1/comments --input /tmp/finding.json' "$PS/pay"
 expect 0 "A summary comment edit was asked" run_bash_hook block-main-push.sh 'gh api -X PATCH repos/o/r/issues/comments/9 -F body=@/tmp/summary.md' "$PS/pay"
 expect 0 "An addressed finding thread edit was asked" run_bash_hook block-main-push.sh 'gh api -X PATCH repos/o/r/pulls/comments/42 -F body=@/tmp/finding.md' "$PS/pay"
