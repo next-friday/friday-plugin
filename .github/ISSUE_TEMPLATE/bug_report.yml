@@ -78,7 +78,7 @@ body:
     attributes:
       label: Plugin version
       description: The version in `plugins/sdlc/.claude-plugin/plugin.json`.
-      placeholder: "1.0.38"
+      placeholder: "1.0.39"
     validations:
       required: true
   - type: dropdown

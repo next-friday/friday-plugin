@@ -3,7 +3,7 @@
 The sdlc plugin is an agent plugin for Claude Code.
 It follows [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 Next Friday publishes the plugin.
-This release is version 1.0.38.
+This release is version 1.0.39.
 The license is MIT.
 
 Install in one step on Claude Code 2.1.328 or later:
@@ -16,8 +16,8 @@ Install in one step on Claude Code 2.1.328 or later:
 
 Choose the guide for your role:
 
-- **Developers.** Start with [docs/quickstart.md](docs/quickstart.md) to ship your first feature using four commands (`/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`). Keep [docs/cheatsheet.md](docs/cheatsheet.md) open, or run `/sdlc:help` inside Claude Code when you are unsure what to run next.
-- **Tech leads and platform administrators.** Read [docs/install.md](docs/install.md) for installation and repository setup, then run `/sdlc:install` to onboard a repository. Finish the controls in [docs/organization.md](docs/organization.md) before relying on hooks, and check [docs/hooks.md](docs/hooks.md) for the full hook specification.
+- **Developers.** Start with [docs/quickstart.md](docs/quickstart.md) to build your first feature with four commands (`/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`). Keep [docs/cheatsheet.md](docs/cheatsheet.md) open, or run `/sdlc:help` inside Claude Code when you are unsure what to run next.
+- **Tech leads and platform administrators.** Read [docs/install.md](docs/install.md) for installation and repository setup, then run `/sdlc:install` to onboard a repository. Finish the controls in [docs/organization.md](docs/organization.md) before relying on hooks, and read [docs/hooks.md](docs/hooks.md) for what each hook blocks.
 
 The onboarding command for a repository is `/sdlc:install`.
 The first command for a new change is `/sdlc:intent`.
@@ -52,7 +52,7 @@ A feature moves through six commands:
 1. `/sdlc:intent` records the problem. The product owner accepts it by merging its pull request, or closes the pull request.
 2. `/sdlc:spec` records requirements and design. The product owner accepts it by merging its pull request, or closes the pull request.
 3. `/sdlc:plan` records the paths and the proof command. The command interviews the engineer until an engineer without the chat can implement the change from the plan alone. The engineer accepts it.
-4. `/sdlc:build` changes those paths. The command updates each document that the diff makes outdated, such as `CLAUDE.md`, a `README.md`, or a file under `docs/`. The command runs the proof. Before it opens the pull request, a verifier subagent in a fresh context reviews the diff, runs the app, and saves screenshots under `intent/<slug>/evidence/`. The fresh-context verifier subagent is not the review session. `/sdlc:review` runs in a forked fresh context with no history from the diff author's session. The pull request body shows that evidence under the Review heading. The command fixes failed checks and review comments until the pull request is green. It fixes every real finding, including a security finding, and the code owner's approval decides the rest. When the implementation departs from the plan, the command updates `plan.md` in the same commit.
+4. `/sdlc:build` changes those paths. The command updates each document that the diff makes outdated, such as `CLAUDE.md`, a `README.md`, or a file under `docs/`. The command runs the proof. Before it opens the pull request, a verifier subagent in a fresh context reviews the diff, runs the app, and saves screenshots under `intent/<slug>/evidence/`. That verifier does not replace `/sdlc:review`, which runs in a forked context with no history from the session that wrote the diff. The pull request body shows that evidence under the Review heading. The command fixes failed checks and review comments until the pull request is green. It fixes every real finding, including a security finding, and the code owner's approval decides the rest. When the implementation departs from the plan, the command updates `plan.md` in the same commit.
 5. `/sdlc:review` writes findings on the pull request in a fresh context, and runs the built-in read-only `security-reviewer` subagent when the diff touches auth, privacy, billing, data, migrations, secrets, or `## Always check` paths. The code owner approves the pull request.
 6. `/sdlc:release` reads the merged pull request, its findings, and its checks. The command shows the diff and the check. The command deploys to development with `deploy.dev` in `sdlc.yml`, or with the `Deploy dev:` command in `CLAUDE.md` or `AGENTS.md`. The command shows the `Rollback:` command, and the release manager rehearses it in staging. The command stops before production. The release manager authorizes production by issuing a short-lived release grant for the commit being released, or by setting `RELEASE_APPROVAL` to that commit.
 
@@ -60,8 +60,8 @@ A feature moves through six commands:
 
 Nine commands support the loop:
 
-- `/sdlc:help` inspects the current branch and artifacts, names the exact next command or human acceptance step, and explains hook blocks. It writes no files.
-- `/sdlc:doubt` red-teams an intent, spec, plan, or diff in a fresh read-only context to surface hidden assumptions, failure modes, security blind spots, and rollback gaps. It writes no files.
+- `/sdlc:help` inspects the current branch and artifacts, names the next command or human acceptance step, and explains hook blocks. It writes no files.
+- `/sdlc:doubt` red-teams an intent, spec, plan, or diff in a fresh read-only context. It lists hidden assumptions, failure modes, security gaps, and rollback gaps. It writes no files.
 - `/sdlc:install` checks a repo's setup. In `check` mode it reports only. In `setup` mode it writes `sdlc.yml` for the deploy path of each environment, through a pull request. It writes each missing `CODEOWNERS`, pull request template, `REVIEW.md`, and `bands.yaml` into that pull request, and their owners approve them. It names the owner or the command for each other missing item, and it prints the settings that the code owner applies. The code owner approves `sdlc.yml`.
 - `/sdlc:project-guide` drafts the root `CLAUDE.md` or `AGENTS.md`. The code owner approves it.
 - `/sdlc:policy` writes one skill from a policy owner's source. That owner signs it off.

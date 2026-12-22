@@ -7,7 +7,7 @@ In this walkthrough, you add a payment status endpoint and open its pull request
 3. `/sdlc:plan` lists the files to edit and the proof test command.
 4. `/sdlc:build` writes the code, updates the outdated documents, runs the proof and verifier, and opens a green code pull request.
 
-Ignore the other commands until this core loop feels familiar.
+The walkthrough uses only these four commands.
 Run `/sdlc:help` inside Claude Code when you are unsure what to run next or hit a hook block.
 
 ## Prerequisites
@@ -46,23 +46,24 @@ Pass `--plugin-dir` each time you start Claude Code until you install the plugin
 /plugin install sdlc --marketplace next-friday/friday-plugin
 ```
 
-On earlier Claude Code versions, add the marketplace first and install:
+On earlier Claude Code versions, add the marketplace first, then install the plugin:
 
 ```text
 /plugin marketplace add next-friday/friday-plugin
 /plugin install sdlc@friday-plugins
 ```
 
-The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`, so personal scratch repositories stay unaffected (secret scanning stays active everywhere).
+The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
+Secret scanning and the `.git` and `.claude` write guards run in every repository.
 
-## Before Step 1: two quick rules
+## Before Step 1: two rules
 
-- **Start on `main`.** Do not pre-create a `feat/...` or `fix/...` branch. `/sdlc:intent` creates the flat `<slug>` branch `pay-status` so the branch name matches `intent/pay-status/`.
+- **Start on `main`.** Do not create a `feat/...` or `fix/...` branch. `/sdlc:intent` creates the flat `<slug>` branch `pay-status` so the branch name matches `intent/pay-status/`.
 - **Solo or small-team walkthrough.** One person can hold every role. `/sdlc:install setup` writes that person's handle into each role under `roles:` in `sdlc.yml`, so no command asks for a tech lead. GitHub forbids self-approval. In the default-branch ruleset, keep **Require a pull request before merging** and the required status checks, and set **Required approvals** to 0. The checks still gate every merge, and that person merges their own pull request.
 
 ## Walkthrough: add a payment status endpoint
 
-This walkthrough ships a small change named `pay-status` from `main` to a green code pull request.
+This walkthrough takes a small change named `pay-status` from `main` to a green code pull request.
 
 ### Step 1: record the intent
 
@@ -117,7 +118,7 @@ What happens next:
 - The agent shows the plan. When you approve it, the agent leaves Plan Mode and commits `intent/pay-status/plan.md`.
 
 Your plan-mode approval is the acceptance.
-The commit of `plan.md` unlocks code edits.
+The hooks allow code edits after the commit of `plan.md`.
 
 ### Step 4: build and open a green code pull request
 
@@ -140,13 +141,14 @@ What happens next:
 ## What if a hook blocks you?
 
 Every hook block prints `Problem:`, `Fix:`, and `Retry:`.
-Read the `Fix:` line first, run `/sdlc:help` and paste the message, or open [cheatsheet.md](cheatsheet.md#top-8-hook-blocks-and-fixes) for the eight most common fixes.
+Read the `Fix:` line first.
+Then run `/sdlc:help` and paste the message, or open [cheatsheet.md](cheatsheet.md#top-8-hook-blocks-and-fixes) for the eight most common fixes.
 
 ## Next steps
 
-- Run `/sdlc:help` to see your current branch status and exact next step.
-- Run `/sdlc:doubt` to red-team an intent, spec, plan, or diff in a fresh read-only context before coding or merging.
-- Bookmark [cheatsheet.md](cheatsheet.md) for daily command selection and hook fixes.
+- Run `/sdlc:help` to see your branch status and next step.
+- Run `/sdlc:doubt` to red-team an intent, spec, plan, or diff in a fresh read-only context before you code or merge.
+- Read [cheatsheet.md](cheatsheet.md) to pick a command or clear a hook block.
 - Read [README.md](../README.md) when you need the remaining commands (`/sdlc:review`, `/sdlc:release`, `/sdlc:triage`, and others).
 - Share [install.md](install.md) and [organization.md](organization.md) with your tech lead or platform administrator to finish repository branch protection and CI rules.
 - Use `npx github:next-friday/friday-plugin` for `doctor` and `grant`.

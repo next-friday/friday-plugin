@@ -9,13 +9,14 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.38.
+This release is version 1.0.39.
 The license is MIT.
 
 ## Requirements
 
 Use a checkout of friday-plugin, or install the plugin directly with Claude Code.
-On macOS, Linux, WSL, and Windows with Git Bash, `hooks/hooks.json` invokes the three POSIX shell dispatchers (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) directly with no Node.js runtime dependency.
+On macOS, Linux, WSL, and Windows with Git Bash, `hooks/hooks.json` runs the three POSIX shell dispatchers (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`).
+Those dispatchers do not need Node.js.
 Install `jq`, `perl` (5.14 or newer), `bash`, `git`, and `gh`, and start the editor from a shell where they are on PATH.
 On native Windows, install Git for Windows, because Claude Code runs hooks in PowerShell without it and the hooks then block every tool call.
 For the `friday-sdlc` CLI (`npx github:next-friday/friday-plugin`), `visual-diff.ts`, or `SDLC_HOOK_ENGINE=ts`, install Node.js 22.18 or newer.
@@ -80,7 +81,6 @@ The repo admin sets the branch rule and the prod environment reviewers in GitHub
 - The product owner accepts each intent under `intent/`. `/sdlc:intent` writes each `intent/<slug>/` folder, and an incident fix adds `incidents/<slug>.md`.
 
 `CLAUDE.md` or `AGENTS.md` names the Build, Test, and Lint commands, each with an example of its healthy output. Check, Run, Deploy dev, and Rollback are optional.
-Run, Deploy dev, and Rollback are optional.
 
 The organization must finish these gates outside the plugin, because the plugin does not enforce them.
 [organization.md](organization.md) lists each item with its owner and the place where it lives.
@@ -145,7 +145,7 @@ To install for one repository only without affecting personal repositories, add 
 The workflow hooks run only in repositories onboarded to sdlc (repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`).
 Secret scanning and `.git`/`.claude` write guards still run in every repository.
 To run the workflow hooks in every repository, export `SDLC_HOOK_SCOPE=all` in your shell or add `"env": { "SDLC_HOOK_SCOPE": "all" }` to `~/.claude/settings.json`.
-Enterprises can lock `"SDLC_HOOK_SCOPE": "all"` in managed settings.
+An organization can lock `"SDLC_HOOK_SCOPE": "all"` in managed settings.
 
 For one local session, run these commands from the repository root:
 
@@ -161,7 +161,7 @@ In the session, run `/sdlc:intent`.
 
 ## Install skills only in other editors
 
-Editors that support the Agent Skills standard, such as Cursor, Windsurf, Codex, or GitHub Copilot, can initialize skills and starter files in one command with the TypeScript CLI (`bin/friday-sdlc.ts`):
+The TypeScript CLI (`bin/friday-sdlc.ts`) writes the skills and starter files for an editor that supports the Agent Skills standard, such as Cursor, Windsurf, Codex, or GitHub Copilot:
 
 ```sh
 npx github:next-friday/friday-plugin init --ide cursor --workflows
@@ -180,7 +180,7 @@ Version 1.0.16 removed both, because they fail the intent and spec pull requests
 Delete them in a pull request. The hooks let that commit through on a branch with no intent.
 
 Supported `--ide` values are `claude`, `cursor`, `windsurf`, `codex`, `copilot`, and `all` (or comma-separated lists).
-The same CLI provides short-lived grants (`grant ticket|release`) across macOS, Linux, and Windows.
+The same CLI writes short-lived grants with `grant ticket|release` on macOS, Linux, and Windows.
 
 You can also install individual skills from `plugins/sdlc/skills/` with `npx skills`:
 

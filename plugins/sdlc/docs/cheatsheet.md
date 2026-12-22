@@ -1,6 +1,6 @@
 # The sdlc plugin cheatsheet
 
-One-page reference for daily work with the sdlc plugin.
+This page lists the commands, the acceptance steps, and the fixes for eight common hook blocks.
 
 ## The core feature loop
 
@@ -27,8 +27,8 @@ Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys t
 | Red-team an intent, spec, plan, or diff for hidden assumptions and failure modes | `/sdlc:doubt` | Named owner resolves blocking findings |
 | Start a new feature, a bug fix, or any other change | `/sdlc:intent` | Product owner accepts `intent.md` |
 | Intent is accepted and needs requirements and design | `/sdlc:spec` | Product owner and policy owners accept `spec.md` |
-| Spec is accepted, need file list and proof test | `/sdlc:plan` | Engineer accepts `plan.md` |
-| Plan is accepted and any open document pull request is closed or merged, ready to code | `/sdlc:build` | Code owner approves and merges the code pull request on GitHub |
+| Spec is accepted and needs a file list and a proof command | `/sdlc:plan` | Engineer accepts `plan.md` |
+| Plan is accepted and no document pull request is open | `/sdlc:build` | Code owner approves and merges the code pull request on GitHub |
 | Pull request is open and needs structured review comments in a fresh session | `/sdlc:review` | Code owner approves on protected branch |
 | Pull request is merged and ready to deploy | `/sdlc:release` | Release manager rehearses rollback and sets `RELEASE_APPROVAL` |
 | Large feature needs parallel workstreams | `/sdlc:steer` | Engineer reviews each stream |
@@ -50,16 +50,16 @@ Keep artifact headings and commit headers in English even when chatting in anoth
 | `intent/<slug>/spec.md` | The product owner merges its pull request, or closes the pull request to reject it. | The merge or the closed review |
 | `intent/<slug>/plan.md` | The engineer approves the plan in plan mode, and the agent commits `plan.md`. | The `plan.md` commit |
 
-To avoid manual editing mistakes, teams can use the TypeScript CLI (`bin/friday-sdlc.ts`) or the POSIX shell scripts under `plugins/sdlc/examples/`:
+A team can write grants with the TypeScript CLI (`bin/friday-sdlc.ts`) or with the POSIX shell scripts under `plugins/sdlc/examples/`:
 
-- `npx github:next-friday/friday-plugin grant ticket|release` runs natively on macOS, Linux, and Windows PowerShell.
-- `scripts/sdlc-grant.sh` writes short-lived, branch-scoped `CHANGE_TICKET` and SHA-scoped `RELEASE_APPROVAL` grants to `.git/sdlc-grant.json` so you never need to restart your editor during an incident.
+- `npx github:next-friday/friday-plugin grant ticket|release` runs on macOS, Linux, and Windows PowerShell.
+- `scripts/sdlc-grant.sh` writes short-lived, branch-scoped `CHANGE_TICKET` and SHA-scoped `RELEASE_APPROVAL` grants to `.git/sdlc-grant.json`, so a new grant needs no editor restart.
 
 ## Top 8 hook blocks and fixes
 
-Hooks protect the workflow and print `Problem:`, `Fix:`, and `Retry:`. Never disable hooks or pass `--no-verify`.
+Each hook block prints `Problem:`, `Fix:`, and `Retry:`. Never disable hooks or pass `--no-verify`.
 
-| Block message you see | Why it happened | Exact fix |
+| Block message you see | Why it happened | Fix |
 | --- | --- | --- |
 | `has no intent/<branch>/plan.md`, `has no intent.md`, or `has no spec.md` | An earlier file of the change is missing. | Run `/sdlc:intent` on the branch, then `/sdlc:spec`, then `/sdlc:plan`. |
 | `Files under intent/<slug>/ live on the branch` or `HEAD is detached` | Your git branch name does not match `<slug>`. | Run `git switch <slug>`, or `git switch -c <slug>` if the branch does not exist. |

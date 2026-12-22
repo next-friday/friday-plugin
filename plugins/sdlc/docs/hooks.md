@@ -1,18 +1,22 @@
 # Hooks in the sdlc plugin
 
 The hooks enforce the gates from [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook).
-One `SessionStart` hook (`dispatch/session-start.sh` on `startup|resume|compact`) surfaces missing prerequisites and re-injects active branch, stage, accepted plan files, and active grants across context compactions.
+One `SessionStart` hook (`dispatch/session-start.sh`) runs on `startup|resume|compact`.
+It names each missing prerequisite.
+It adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after a compaction.
 `hooks.json` registers five `PreToolUse` entries, and each has a 15-second timeout and `onFailure: block`.
 `dispatch/write.sh` matches `Write|Edit|MultiEdit|NotebookEdit`, and `dispatch/bash.sh` matches `Bash`.
 Those two dispatchers route each tool event through all eighteen checks with no Node.js dependency.
 `dispatch/mcp.sh` matches `mcp__.*` and runs the production gate on those tool calls.
-When `SDLC_HOOK_ENGINE=ts` is set, those dispatchers delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts` (requiring Node.js >= 22.18, with no `jq` required).
+When `SDLC_HOOK_ENGINE=ts` is set, those dispatchers delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts`.
+That engine needs Node.js 22.18 or newer, and it does not need `jq`.
 The TypeScript engine checks fewer file formats than the shell engine. It does not check the `Skills applied:` line, and it checks fewer `bands.yaml` keys, such as `sigma` and `window`. The shell engine is the default and the reference for those format checks.
 The gate (`process/gate.sh`), the suppression gate (`process/suppression.pl`), and the `Stop` hook still run under `bash` and `perl` under every engine.
 When Perl 5.14 or newer is missing, each hook allows the call without a check, and the `SessionStart` hook names the missing tool.
 On native Windows without Git Bash, Claude Code runs hooks in PowerShell.
 The `sh`, `bash`, and `perl` commands in `hooks.json` cannot start there, so the hooks with `onFailure: block` block every `Bash`, `mcp__.*`, and file-write call until Git Bash is on `PATH`.
-The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`, and secret scanning and `.git`/`.claude` write guards stay active everywhere.
+The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
+Secret scanning and the `.git` and `.claude` write guards run in every repository.
 Set `SDLC_HOOK_SCOPE=all` to run the workflow hooks in every repository.
 The fourth `PreToolUse` entry (`process/gate.sh`) matches `Bash|mcp__.*` and runs the template gate. On a send it also runs the chained-send check, the suppression gate on the sent diff, and the Check gate, and each of them blocks with a `Fix:` line. Before a pull request that holds code, it asks the person when `intent/<slug>/evidence/` is empty in `HEAD`. The person allows the pull request only when the verifier ran and saved no file, or when the change has nothing to run.
 The fifth `PreToolUse` entry (`process/suppression.pl`) matches `Write|Edit|MultiEdit|NotebookEdit` and runs the suppression gate.
@@ -132,9 +136,9 @@ Four hooks run before a shell command.
   The hook asks the person before the declared deploy until `RELEASE_APPROVAL`, or an active release grant, names the commit being released.
   The ask leads with `npx github:next-friday/friday-plugin grant release <sha>`.
   It also asks when the working tree holds uncommitted changes, when the command runs other steps with the deploy, or when it cannot read `sdlc.yml`.
-- The push hook (`block-main-push.sh`) asks the person before a push or a pull request action that leaves the plain path.
+- The push hook (`block-main-push.sh`) asks the person before some pushes and pull request actions.
   The hook treats `main`, `master`, `trunk`, the branch that `refs/remotes/<remote>/HEAD` names, and the branch that `init.defaultBranch` names as the default.
-  It asks before these actions:
+  Those actions are:
   - A push to the default branch, a force push, a mirror push, a push of every branch, and a delete.
   - `gh pr merge`, an approving `gh pr review`, and a merge or an approval through `gh api`.
   The hook does not read Makefiles, package.json scripts, script files, or text piped into a shell.
@@ -236,7 +240,7 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
   An alias can have more than one definition, such as one in the user config and one in the repo config.
   The hooks expand the command once for each definition, up to four times. Because of that, a read-only alias can block a command that git would run without writing to the remote.
   The hooks block a command when an alias name is still a git subcommand after those passes.
-  An alias name that reaches git through `xargs` or another program's input is not expanded.
+  The hooks do not expand an alias name that reaches git through `xargs` or another program's input.
 - The commit hook asks before a git subcommand that a shell variable supplies, as in `SUB=push; git $SUB`.
 - A directory variable after `git -C` passes before a read command, as in `git -C "$dir" status`. The hooks ask before a command that writes, as in `git -C "$dir" push`.
 - A command that the hooks cannot read passes, such as `C='git push origin main'; $C`, `eval "$x"`, or a pipe into a shell.
@@ -302,7 +306,7 @@ The Claude Code sandbox with `sandbox.filesystem.denyWrite` on `.claude/settings
 
 ### Gates outside the hooks
 
-- The shipped hooks return `allow` (with optional `updatedInput` template repairs or `additionalContext` early scope-drift notices), `ask`, or `block`. For an approval gate that prompts a designated approver, add an `ask` hook from [examples/scripts/approval-ask-hook.sh](../examples/scripts/approval-ask-hook.sh).
+- The shipped hooks return `allow`, `ask`, or `block`. An `allow` can carry a template repair in `updatedInput` or a scope-drift notice in `additionalContext`. For an approval gate that asks a named approver, add an `ask` hook from [examples/scripts/approval-ask-hook.sh](../examples/scripts/approval-ask-hook.sh).
 - Engineers can turn off the plugin hooks in their own settings, unless managed settings ship them.
 - The process gate reads only the local `refs/remotes/origin` refs and makes no network call, so a stale or forged local ref can hide a suppression from the push block. CI reads the real remote.
 - `process/gate.sh`, `process/stop.sh`, and `process/suppression.pl` have no TypeScript port, so they always run under `bash` and `perl`.

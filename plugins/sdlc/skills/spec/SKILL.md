@@ -75,7 +75,7 @@ Skills applied: none.
    Push the branch.
    Open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Put the pull request URL in the chat.
-   The step is done when all four of these are true:
+   The step is done when all of these are true:
    - Every open question is answered or carried forward.
    - Every sentence follows `writing.md`.
    - Each concern names its owner.
