@@ -803,7 +803,7 @@ export function runWrite(raw: string): number {
         const setupFile = branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(rel);
         if (!allowedRoot.test(rel) && !setupFile) {
           if (!branch) return blockWrite(canon, 'HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted.', 'Run `git switch -c <slug>` with a flat name, or switch to the branch of the change, then write the file.');
-          return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:intent, or /sdlc:plan for a change that users do not see.');
+          return blockWrite(canon, `The branch ${branch} has no intent/${branch}/plan.md, so code waits for an accepted plan.`, 'Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:intent.');
         }
       }
     } else if (inChange && !isDoc) {
@@ -2011,7 +2011,7 @@ function runBashChecks(raw: string): number {
           const allowedNonChange = /^(intent\/|incidents\/|.*\.md$|sdlc\.yml$|CLAUDE\.md$|AGENTS\.md$|REVIEW\.md$|bands\.yaml$|\.claude\/rules\/sdlc\/|\.claude\/skills\/|\.claude\/agents\/|evals\/|\.github\/workflows\/(agent-evals|artifact-status|auto-accept-status)\.yml$)/i;
           const outside = files.filter((f) => !allowedNonChange.test(f) && !(branch === 'sdlc-install' && /^\.github\/(CODEOWNERS|PULL_REQUEST_TEMPLATE\.md)$/.test(f)));
           if (outside.length) {
-            return blockBash(cmd, `The branch ${branch} has no intent/${branch}/plan.md, so these paths wait for an accepted plan: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:intent, or /sdlc:plan for a change that users do not see.');
+            return blockBash(cmd, `The branch ${branch} has no intent/${branch}/plan.md, so these paths wait for an accepted plan: ${outside.join(', ')}.`, 'Unstage those paths. Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/<branch>.md instead.', 'Stop. Give the person the command /sdlc:intent.');
           }
         }
       }

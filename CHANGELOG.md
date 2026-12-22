@@ -8,13 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- Every change takes the order of the playbook: `intent.md`, `spec.md`, then `plan.md`. A small change, a bug fix, and a CI, dependency, config, or tooling change take it too. The plugin no longer names a fast track that skips a file. Before, the commands let the agent decide that a change was small, so it skipped the intent and the spec.
+- Every change follows the playbook order of `intent.md`, `spec.md`, then `plan.md`. This includes a small change, a bug fix, and a CI, dependency, config, or tooling change. Before, the agent could call a change small and skip the intent or the spec.
 - The write hook and the commit hook block a new `plan.md` with no accepted `spec.md`, in both engines. The commit hook also blocks a new `spec.md` with no accepted `intent.md`. Before, only the write hook checked an acceptance, and only when the file existed.
 - The stop hook blocks a reply that names `/sdlc:plan` as the next command when the change has no `spec.md`.
 - An incident fix still uses `incidents/<slug>.md`, and a stream still uses the files of its parent. A `plan.md` that is already committed keeps working.
 - The commit hook asks before the first `fix(...)` commit with code on a branch that changes no test.
-- The pull request hook asks before a pull request with code when `intent/<slug>/evidence/` holds no file, so a skipped verifier run is visible.
-- `/sdlc:authorize` fixes in the same change only when the fix restores agreed behavior with no design or policy decision open. Every other follow-up starts with `intent.md`. Before, it named a small change and did not say what small means.
+- The pull request hook asks before a pull request with code when `intent/<slug>/evidence/` is empty.
+- After an incident, `/sdlc:authorize` fixes the cause directly only when the fix restores agreed behavior and leaves no design or policy decision open. Every other follow-up starts with `intent.md`. Before, it allowed any small change and did not define small.
 
 ## [1.0.30] - 2026-12-22
 

@@ -288,6 +288,7 @@ for engine in bash ts; do
   rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
   for rt_out in "$rt_write" "$rt_commit"; do
     printf '%s' "$rt_out" | grep -F 'Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan.' > /dev/null || fail "$engine block on a branch with no plan does not name /sdlc:intent first: $rt_out"
+    ! printf '%s' "$rt_out" | grep -F 'or /sdlc:plan' > /dev/null || fail "$engine block on a branch with no plan offers /sdlc:plan as a shortcut: $rt_out"
   done
   mkdir -p "$RO/intent/new-idea" && printf '# Intent\n' > "$RO/intent/new-idea/intent.md"
   route_note | grep -F 'next after acceptance: /sdlc:spec, then /sdlc:plan' > /dev/null || fail "$engine session start does not offer /sdlc:spec after an intent"

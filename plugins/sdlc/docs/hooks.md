@@ -152,7 +152,7 @@ Four hooks run before a shell command.
     The agent runs the two commands one after the other.
   - The first commit of a `spec.md` with no `intent.md` on the default branch.
   - The first commit of a `plan.md` with no `spec.md` on the default branch. It does not matter which tool wrote the file.
-    The order is `intent.md`, `spec.md`, then `plan.md` for every change, also for a small change and a CI change.
+    The order is `intent.md`, `spec.md`, then `plan.md` for every change, including a small change or a CI change.
     A stream of a planned change uses the `spec.md` or the `plan.md` of its parent.
     An incident fix has `incidents/<slug>.md` instead.
   The push hook asks the person before the first `fix(...)` commit with code on a branch that changes no test.

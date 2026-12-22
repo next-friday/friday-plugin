@@ -141,7 +141,7 @@ gate_evidence() {
   done
   git -C "$1" diff --name-only "$gb_base...HEAD" 2> /dev/null | grep -vE '^(intent|incidents)/' | grep -qivE '\.md$' || return 0
   [ -z "$(git -C "$1" ls-tree --name-only HEAD "intent/$ge_slug/evidence/" 2> /dev/null)" ] || return 0
-  ask "$2" "intent/$ge_slug/evidence/ holds no file, so no verifier run is on record for this code." "Allow it only when the verifier ran and saved no file, or when the change has nothing to run. Otherwise deny it. The agent then runs the verifier and commits its evidence before the pull request."
+  ask "$2" "intent/$ge_slug/evidence/ is empty, so nothing shows that a verifier ran this code." "Allow it only when the verifier ran and saved no file, or when the change has nothing to run. Otherwise deny it. The agent then runs the verifier and commits its evidence before the pull request."
 }
 
 mcp_gate() {

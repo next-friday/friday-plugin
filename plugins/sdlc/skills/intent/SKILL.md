@@ -21,7 +21,7 @@ A new capability is not a bug. Name it as the capability to add, such as `Add a 
 Use that capability name in the title and the slug. Under Problem, write what is missing today, such as `The store has no LINE sales channel.`
 Write the proposed title and the Problem line in the same message as the first question, above that question. That message asks nothing else, so a doubt about whether the request is a bug waits for a later question.
 For a new capability, do not ask for a bug, a reproduction, or a root cause, because a new capability has no defect to reproduce.
-Every change starts with an intent: a new product capability, a change to what users see, a bug, and a CI, dependency, config, or tooling change.
+Every change starts with an intent. This includes a new product capability, a change to what users see, a bug fix, and a CI, dependency, config, or tooling change.
 For a change that users do not see, the originator is the engineer, and the outcome is what the team gets.
 When the originator reports a bug, record what fails today under Problem and what fixed behavior looks like under Proposed outcome.
 
@@ -93,6 +93,6 @@ When a draft exists and the product owner decides, use these steps.
    Done when the pull request state is `MERGED` or `CLOSED`.
 3. Stop.
    For a `MERGED` pull request, run `git fetch origin` and `git switch --no-track -C <slug> origin/<default-branch>` so the next file starts from the merged intent.
-   Name `/sdlc:spec`. Never name `/sdlc:plan` in its place, also for a small change or a bug fix.
+   Name `/sdlc:spec`. Never name `/sdlc:plan` in its place, even for a small change or a bug fix.
    For a `CLOSED` pull request, the intent stays out of the default branch, and you name no next command.
    Done when you have named the next command or stated that the product owner closed the intent.

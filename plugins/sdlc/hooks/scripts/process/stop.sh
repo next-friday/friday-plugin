@@ -48,7 +48,7 @@ if ! printf '%s' "$st_reply" | grep -qE '/sdlc:(intent|spec)'; then
     printf '%s' "$st_slug"
     break
   done)
-  [ -z "$st_order" ] || st_why="$st_why The reply names /sdlc:plan, and intent/$st_order/ has no spec.md. The order is intent.md, spec.md, then plan.md, also for a small change. Name /sdlc:intent, or /sdlc:spec after the intent merges, as the next command."
+  [ -z "$st_order" ] || st_why="$st_why The reply names /sdlc:plan, and intent/$st_order/ has no spec.md. The order is intent.md, spec.md, then plan.md, even for a small change. Name /sdlc:intent, or /sdlc:spec after the intent merges, as the next command."
 fi
 
 st_dirty=
