@@ -66,7 +66,7 @@ When the intent title has a record ID, copy it into the plan title.
    Name those paths from the repo.
    Number the Order of work.
    When `spec.md` numbers its requirements, cite the `R` id that each step meets.
-   Under Risks, write what the engineer says this change could break, which step is risky, and which option the engineer sets aside.
+   Under Risks, write what this change could break, which step is most risky, and which other options you chose not to take, with the engineer's corrections.
    Under Proof, name the tests that prove the change.
    Write one command on the `Command:` line.
    That command runs the checks and exits non-zero when one fails.

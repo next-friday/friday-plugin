@@ -75,7 +75,7 @@ In Claude Code on `main`, type:
 
 What happens next:
 
-- The agent needs two facts: what is missing today, and what better looks like. It asks only for a fact that you did not write, one question at a time.
+- The agent asks what an analyst asks: the problem, what success looks like, who is affected, what stays out of scope, and which limits apply. It asks only about a point that is still in doubt, one question at a time.
 - Answer each question in plain language.
 - The agent creates branch `pay-status`, commits `intent/pay-status/intent.md`, and opens a pull request for review.
 
@@ -98,6 +98,7 @@ Switch back to Claude Code on branch `pay-status`, and type:
 
 What happens next:
 
+- The agent asks you about each open question from the intent, and about each choice that a user sees, one question at a time.
 - The agent reads `intent/pay-status/intent.md` and drafts `intent/pay-status/spec.md` with requirements, design, and areas of concern.
 - If the repository has no policy skills yet, the agent writes `Skills applied: none.` and names `/sdlc:policy` in the pull request.
 - The agent commits `intent/pay-status/spec.md` and opens a pull request for review.
@@ -114,7 +115,7 @@ In Claude Code on branch `pay-status`, type:
 
 What happens next:
 
-- The agent enters Plan Mode, reads the repository, and asks one question at a time about files to change, step order, risks, and the proof command.
+- The agent enters Plan Mode, reads the repository, and drafts the plan with its own view of the risks. It asks one question at a time about each decision that the spec and the code leave open.
 - The agent shows the plan. When you approve it, the agent leaves Plan Mode and commits `intent/pay-status/plan.md`.
 
 Your plan-mode approval is the acceptance.

@@ -7,7 +7,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.0.43.
+This release is version 1.0.44.
 The license is MIT.
 
 ## Requirements
@@ -61,8 +61,8 @@ The first command checks the plugin manifest. The second one starts a session wi
 Confirm that the editor lists the fifteen commands: `intent`, `spec`, `plan`, `build`, `project-guide`, `policy`, `steer`, `evals`, `review`, `release`, `triage`, `authorize`, `install`, `help`, `doubt`.
 Then run `/sdlc:intent` in a scratch repository.
 
-The agent needs two facts: what is missing today, and what better looks like.
-It asks only for a fact that you did not write, one question at a time.
+The agent asks what an analyst asks: the problem, what success looks like, who is affected, what stays out of scope, and which limits apply.
+It asks only about a point that is still in doubt, one question at a time.
 The agent writes `intent/<slug>/intent.md` on the branch `<slug>` with `Status: draft`, and it opens a pull request.
 The product owner merges that pull request in GitHub to accept the intent, or closes it to reject the intent. That person needs no local git command.
 When one person is both the originator and the product owner, [README.md](../README.md#one-person-several-roles) states the GitHub approval rule and the ruleset setting that person needs.

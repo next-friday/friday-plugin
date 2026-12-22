@@ -45,7 +45,8 @@ The pull request carries that same output.
    Do not end the turn to report a step or to ask whether to go on. End the turn only at a stop that this file names.
    When the change fixes a bug:
      Write a test that reproduces the bug first.
-     Run that test and confirm it fails for the reason the engineer confirms in the chat.
+     Run that test and confirm that it fails for the reason under Problem in `intent.md`.
+     When it fails for another reason, ask the engineer which behavior is the bug.
      Commit that test with the header `test(<scope>): <subject>`, then make it pass without editing it.
    When the change creates new behavior:
      Do not ask the engineer for a bug, a reproduction, or a root cause.

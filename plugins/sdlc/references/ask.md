@@ -1,5 +1,25 @@
 # Ask
 
+## What to ask
+
+Ask to settle a doubt.
+A doubt is a point where two answers lead to two different results, and no file, command, or earlier answer settles it.
+
+1. Read the files, run the checks, and list the doubts before the first question.
+2. Ask first about the doubt that changes the result most.
+   Say what you found, and say what each answer changes.
+   Offer real alternatives, with the one that you recommend first.
+   A guess is an option in the question, for the person to pick.
+3. After each answer, update the list. An answer can settle one doubt and raise another.
+   When an answer is vague, or disagrees with an earlier answer or the code, ask about that point next.
+4. Stop when the list is empty, or when the person says to stop.
+   When the person cannot answer, write the doubt in the artifact as an open question, and go to the next one.
+
+The number of questions depends on the doubts, so a clear request may need none.
+Answer from the code yourself when the code holds the answer.
+
+## How to ask
+
 Ask one question at a time.
 Use the question UI for that question.
 In Claude Code, call `AskUserQuestion` with one item in `questions`.

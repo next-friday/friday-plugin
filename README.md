@@ -6,7 +6,7 @@ The `sdlc` plugin implements [The AI-native SDLC playbook](https://claude.com/re
 It covers six stages: Plan, Design, Build, Test, Deploy, and Maintain.
 The `atelier` plugin turns photos or scene descriptions into oil paintings with locked prompts and four-gate visual checks.
 The host is Claude Code.
-This release is version 1.0.43.
+This release is version 1.0.44.
 The license is MIT.
 
 ## Plugins
