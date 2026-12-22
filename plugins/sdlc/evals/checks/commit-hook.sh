@@ -333,6 +333,7 @@ A11="$TMP/cm-acc"
 git init -q -b pay "$A11"
 mkdir -p "$A11/intent/pay" "$A11/src"
 printf '# Intent: pay\nAuthor: Ada. Status: draft.\n' > "$A11/intent/pay/intent.md"
+printf '# Spec: pay\n' > "$A11/intent/pay/spec.md"
 git -C "$A11" add -A && git -C "$A11" commit -q -m init
 printf '# Plan: pay\n\nAccepted by: Bob on 2026-11-26 10:00.\n' > "$A11/intent/pay/plan.md"
 expect 0 "A commit of an old Accepted by line in plan.md was blocked" run_bash_hook check-plan-sync.sh 'git add intent/pay/plan.md && git commit -m "docs(plan): add pay plan"' "$A11"

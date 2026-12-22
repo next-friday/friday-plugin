@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Drafts plan.md from the merged spec or intent and stops for the engineer to accept it before any code.
+description: Drafts plan.md from the merged intent and spec and stops for the engineer to accept it before any code.
 argument-hint: "[<slug>]"
 disable-model-invocation: true
 ---
@@ -23,24 +23,22 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/writing.md` before you write the file, an
 When `${CLAUDE_PLUGIN_ROOT}` is not set, write in English, put one fact in each sentence, use the present tense, and name the actor.
 Keep the headings below in this order.
 The hook rewrites the file to the headings below, in English.
-When `spec.md` exists, the hook blocks the write until `spec.md` is on the default branch.
-When only `intent.md` exists, the hook blocks the write until `intent.md` is on the default branch.
+The hook blocks the write until `intent.md` and `spec.md` are on the default branch.
 The product owner accepts each of those files by merging its pull request.
 The hook blocks the write when Files that change, Order of work, Risks, or Proof has no answer.
 
 The person who runs this command passes the slug as the argument, such as `/sdlc:plan pay-status`.
 When the person passes no argument, the slug is the current git branch name, when that name is a slug.
 When neither exists, ask the person who runs this command for the slug through the question UI.
-The file path is `intent/<slug>/plan.md`, next to the accepted intent and spec when they exist.
-A change that users do not see, such as a CI, dependency, config, or tooling change, needs no intent and starts here.
-A feature, a change to what users see, or a bug that users see starts with `/sdlc:intent`.
+The file path is `intent/<slug>/plan.md`, next to the accepted intent and spec.
+Every change has both files first, also a small change, a bug fix, and a CI, dependency, config, or tooling change.
 The git branch name is `<slug>`.
 When the branch `<slug>` does not exist, create it from the default branch.
 Write `plan.md` on that branch.
 When the intent title has a record ID, copy it into the plan title.
 
 ```markdown
-# Plan: <name> (from intent.md and spec.md, from intent.md when spec.md is skipped, or from the engineer's request when no intent exists)
+# Plan: <name> (from intent.md and spec.md)
 
 ## Files that change
 
@@ -54,12 +52,11 @@ When the intent title has a record ID, copy it into the plan title.
 - Pass shows: <a result the agent can check>
 ```
 
-1. Read `spec.md` when it exists, or else `intent.md` when it exists.
-   When neither file exists and users see the change, stop and write no plan. Say that the change starts with an intent, and name `/sdlc:intent`.
-   When neither file exists and users do not see the change, take the change from the engineer's request, and go to step 2.
-   When the plan skips `intent.md` or `spec.md`, the hook asks the person before the first write of `plan.md`. Write that file with the Write tool, so the person gets the question. When the person denies it, stop and name the skipped command.
-   When only `intent.md` exists and a design or policy decision is open, stop, name that decision, and name `/sdlc:spec`. A design decision is open when the layout, fields, wording, API, or data shape is not agreed yet, even when the change is small.
-   When only `intent.md` exists and the change is a fix that restores agreed behavior with no such decision open, continue.
+1. Read `intent.md` and `spec.md`.
+   When `intent.md` is missing, stop and write no plan. Say that every change starts with an intent, and name `/sdlc:intent`.
+   When only `spec.md` is missing, stop and write no plan. Name `/sdlc:spec`.
+   Never offer to skip a file because the change is small. The hook blocks the write and the commit of a `plan.md` with no accepted `spec.md`.
+   A stream branch `<slug>-<stream>` reads the files of its parent `intent/<slug>/`.
    Run `git fetch origin`, and check that the file is on the default branch with `git cat-file -e origin/HEAD:intent/<slug>/<file>`.
    When the file is on the default branch and the branch `<slug>` does not hold it, run `git switch --no-track -C <slug> origin/<default-branch>`, then continue.
    Otherwise, stop.

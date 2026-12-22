@@ -8,10 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The agent offers `/sdlc:intent` first for a feature, a change to what users see, or a bug that users see. Since 1.0.17, the session note and the block on a branch with no plan told the agent to start a change with `/sdlc:plan`, so the agent skipped `intent.md` and `spec.md`. `/sdlc:plan` still starts a change that users do not see, such as a CI, dependency, config, or tooling change.
-- `/sdlc:plan` stops and names `/sdlc:intent` when users see the change and no intent exists. It stops and names `/sdlc:spec` when a design or policy decision is open and no `spec.md` exists.
-- The write hook asks the person before the first write of a `plan.md` that skips `intent.md` or `spec.md`, in both engines. Before, the agent alone decided to skip them, and no hook caught a wrong decision.
-- After an accepted intent, the commands and the session note name `/sdlc:spec`. They name `/sdlc:plan` only for a fix that restores agreed behavior with no design or policy decision open. Before, they named it for a small change and did not say what small means, so an agent skipped the spec of a new table layout.
+- Every change takes the order of the playbook: `intent.md`, `spec.md`, then `plan.md`. A small change, a bug fix, and a CI, dependency, config, or tooling change take it too. The plugin no longer names a fast track that skips a file. Before, the commands let the agent decide that a change was small, so it skipped the intent and the spec.
+- The write hook and the commit hook block a new `plan.md` with no accepted `spec.md`, in both engines. The commit hook also blocks a new `spec.md` with no accepted `intent.md`. Before, only the write hook checked an acceptance, and only when the file existed.
+- The stop hook blocks a reply that names `/sdlc:plan` as the next command when the change has no `spec.md`.
+- An incident fix still uses `incidents/<slug>.md`, and a stream still uses the files of its parent. A `plan.md` that is already committed keeps working.
+- The commit hook asks before the first `fix(...)` commit with code on a branch that changes no test.
+- The pull request hook asks before a pull request with code when `intent/<slug>/evidence/` holds no file, so a skipped verifier run is visible.
+- `/sdlc:authorize` fixes in the same change only when the fix restores agreed behavior with no design or policy decision open. Every other follow-up starts with `intent.md`. Before, it named a small change and did not say what small means.
 
 ## [1.0.30] - 2026-12-22
 

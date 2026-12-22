@@ -98,10 +98,9 @@ Run only a runbook that `approved_runbooks` lists.
    On fix now at `3sigma` with the runbook route, run that runbook only when `approved_runbooks` in `bands.yaml` lists it, and show its output.
    The service owner approved each listed runbook in advance, so it needs no grant. When a hook asks before it runs, the person answers that prompt. Never set `RELEASE_APPROVAL` yourself.
    On fix now at `3sigma` with the pull request route, change no code before an accepted plan exists on the branch `<slug>`.
-   For a fix that restores agreed behavior with no design or policy decision open, say that the product owner must accept `intent.md` first, and name `/sdlc:plan` as the next command after that acceptance.
-   For any other fix, or a fix that changes a committed test, such as a flaky-test quarantine, require product owner acceptance of `intent.md` first. Name `/sdlc:spec` as the next command after that acceptance.
+   For every fix, require product owner acceptance of `intent.md` first. Name `/sdlc:spec` as the next command after that acceptance.
    For an active production incident that needs an immediate rollback or hotfix, name `/sdlc:authorize`.
-   Done when a dismissal has a proposed band change, a `3sigma` runbook has its output, or you have named `/sdlc:plan`, `/sdlc:spec`, or `/sdlc:authorize`.
+   Done when a dismissal has a proposed band change, a `3sigma` runbook has its output, or you have named `/sdlc:spec` or `/sdlc:authorize`.
 6. When a pull request is open for the branch `<slug>`, read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that pull request.
    Done when that file's last step is done, you have stopped where it says to stop, or no pull request exists.

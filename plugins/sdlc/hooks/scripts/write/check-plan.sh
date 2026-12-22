@@ -41,20 +41,20 @@ else
 fi
 plan_slug=$(basename "$plan_dir")
 plan_root=$(dirname "$plan_dir")
-plan_source() {
-  source_probe=$plan_slug
-  while :; do
-    for source_name in "$@"; do
-      { [ -f "$plan_root/$source_probe/$source_name" ] || git -C "$plan_root" cat-file -e "HEAD:./$source_probe/$source_name" 2> /dev/null; } && return 0
-    done
-    case "$source_probe" in *-*) source_probe=${source_probe%-*} ;; *) return 1 ;; esac
-  done
+plan_kept() {
+  git -C "$plan_root" cat-file -e "HEAD:./$1" 2> /dev/null
 }
-if ! plan_source spec.md plan.md; then
-  if plan_source intent.md; then
-    read_write_ask "intent/$plan_slug/ has no spec.md, so this plan skips the spec." "Allow it only for a fix that restores agreed behavior and leaves no design or policy decision open. When the layout, fields, wording, API, or data shape is not agreed yet, deny it and run /sdlc:spec."
-  else
-    read_write_ask "intent/$plan_slug/ has no intent.md, so this plan skips the intent and the spec." "Allow it only for a change that users do not see, such as a CI, dependency, config, or tooling change. For a feature, a change to what users see, or a bug that users see, deny it and run /sdlc:intent."
+if git -C "$plan_root" rev-parse --git-dir > /dev/null 2>&1 && ! plan_kept "$plan_slug/plan.md"; then
+  source_probe=$plan_slug
+  plan_source=no
+  while :; do
+    { [ -f "$plan_root/$source_probe/spec.md" ] || plan_kept "$source_probe/spec.md"; } && plan_source=yes
+    [ "$source_probe" = "$plan_slug" ] || { [ ! -f "$plan_root/$source_probe/plan.md" ] && ! plan_kept "$source_probe/plan.md"; } || plan_source=yes
+    case "$source_probe" in *-*) source_probe=${source_probe%-*} ;; *) break ;; esac
+  done
+  if [ "$plan_source" = no ]; then
+    { [ -f "$plan_dir/intent.md" ] || plan_kept "$plan_slug/intent.md"; } || read_write_block "intent/$plan_slug/ has no intent.md and no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+    read_write_block "intent/$plan_slug/ has no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
   fi
 fi
 read_write_load

@@ -86,11 +86,6 @@ Four more write hooks run on every write.
     After the engineer commits `plan.md`, a `Write` or `Edit` to a code file that `## Files that change` does not list gets a scope-drift notice in `additionalContext`.
     The notice does not block, and it comes at the edit, before commit time.
     The hook does this even when the folder has only `intent.md`.
-  - The hook asks the person before the first write of a `plan.md` that has no `spec.md`.
-    When no `intent.md` exists, the person allows it only for a change that users do not see, such as a CI, dependency, config, or tooling change.
-    When `intent.md` exists, the person allows it only for a fix that restores agreed behavior with no design or policy decision open.
-    The hook asks one time for each plan, and a stream of a planned change is not asked.
-    A `plan.md` that a shell command writes gets no question.
   - On a branch with no `intent/<slug>/` folder, in a repo with `intent/` or `incidents/` folders, the hook blocks a write outside `intent/`, `incidents/`, markdown documents (`*.md`), and loop-command config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/rules/sdlc/*`, `.claude/skills/*`, `.claude/agents/*`, `evals/*`, and `.github/workflows/agent-evals.yml`). It blocks an edit to the retired `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml` on every branch. The block message names `git rm` for that file, to run after a repository admin removes its required check from the branch ruleset. On the branch `sdlc-install`, the hook also lets through `.github/CODEOWNERS` and `.github/PULL_REQUEST_TEMPLATE.md`.
     An incident fix has `incidents/<slug>.md` on disk or in `HEAD`, and it passes.
 - The intent, spec, and plan hooks block a write to `intent/<slug>/` files when the current branch is not named `<slug>`.
@@ -155,6 +150,13 @@ Four hooks run before a shell command.
   - A commit that deletes a file under the change folder, such as `plan.md`.
   - A commit chained after another command, such as `npm test && git commit -am x`.
     The agent runs the two commands one after the other.
+  - The first commit of a `spec.md` with no `intent.md` on the default branch.
+  - The first commit of a `plan.md` with no `spec.md` on the default branch. It does not matter which tool wrote the file.
+    The order is `intent.md`, `spec.md`, then `plan.md` for every change, also for a small change and a CI change.
+    A stream of a planned change uses the `spec.md` or the `plan.md` of its parent.
+    An incident fix has `incidents/<slug>.md` instead.
+  The push hook asks the person before the first `fix(...)` commit with code on a branch that changes no test.
+  The person allows it only when no test can reproduce the problem.
   A command that commits may hold only `cd`, `git add`, `git rm`, `git mv`, and git reads, because the hook reads the files before the command runs.
   The hook reads a commit message as text, not as paths.
 - The commit hook blocks a commit whose header breaks the commit convention.
@@ -333,7 +335,8 @@ It blocks a stop when the branch has an accepted plan and a tracked file, or a f
 It blocks a stop when the reply names `/sdlc:spec` or `/sdlc:plan` for a slug whose `intent.md`, or whose `spec.md` for `/sdlc:plan`, is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
 It reads the accepted plan the same way as the other hooks.
 It blocks one time in each turn, so it cannot hold a session.
-It reads the reply only for the command names `/sdlc:spec` and `/sdlc:plan`.
+It blocks a stop when the reply names `/sdlc:plan` for a slug with no `spec.md`, and names neither `/sdlc:intent` nor `/sdlc:spec`.
+It reads the reply only for the command names `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan`.
 
 ## The post-push hook
 

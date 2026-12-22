@@ -44,10 +44,10 @@ Put one fact in each sentence, use the present tense, and name the actor.
    | `HEAD` detached | Ask the person for the slug. The next `/sdlc:` command runs `git switch <slug>`. |
    | `incidents/<branch>.md` on disk or in `HEAD`, no `intent/<branch>/` | Incident branch: recommend `/sdlc:authorize` or the incident pull request. Keep off `/sdlc:intent`. |
    | On default branch | Recommend `/sdlc:intent <idea>` (and `/sdlc:install` if `sdlc.yml` is missing during onboarding). |
-   | On `<slug>`, neither `intent.md` nor `plan.md` exists (a stream branch `<slug>-<stream>` of an accepted `intent/<slug>/plan.md` skips this) | Recommend `/sdlc:intent`, or `/sdlc:plan` for a change that users do not see, such as a CI, dependency, config, or tooling change. Warn if branch contains `/` (must be flat lowercase-with-hyphens). |
+   | On `<slug>`, neither `intent.md` nor `plan.md` exists (a stream branch `<slug>-<stream>` of an accepted `intent/<slug>/plan.md` skips this) | Recommend `/sdlc:intent`. Warn if branch contains `/` (must be flat lowercase-with-hyphens). |
    | The pull request of `intent.md` or `spec.md` is closed without a merge | Report that the product owner closed it, and recommend `git switch <default-branch>`. |
    | `intent.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `intent.md` to accept it, or closes it to reject it. After the merge, the next command runs `git fetch origin && git switch --no-track -C <slug> origin/<default-branch>` itself. |
-   | `intent.md` is on the default branch; `spec.md` and `plan.md` missing | Recommend `/sdlc:spec`, or `/sdlc:plan` only for a fix that restores agreed behavior with no design or policy decision open. |
+   | `intent.md` is on the default branch; `spec.md` and `plan.md` missing | Recommend `/sdlc:spec`. |
    | `spec.md` is committed on `<slug>` and not on the default branch | The product owner merges the pull request of `spec.md` to accept it, or closes it to reject it. After the merge, the next command runs `git fetch origin && git switch --no-track -C <slug> origin/<default-branch>` itself. |
    | `spec.md` is on the default branch; `plan.md` missing | Recommend `/sdlc:plan`. |
    | `plan.md` is written and not committed | The engineer approves the plan in plan mode, then the agent commits `plan.md`. |
@@ -59,7 +59,7 @@ Put one fact in each sentence, use the present tense, and name the actor.
 4. **Print a concise guide.**
    - **Where you are.** State branch, committed `HEAD` artifact status, and pull request state if `gh` is authenticated (or say if `gh auth login` is needed).
    - **Next step.** Give one exact command or complete copy-paste block naming the actor. A git step that the next command runs is not a step for the person.
-   - **Core loop.** Remind that three to four commands cover daily work (`/sdlc:intent`, optional `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`) and cite `${CLAUDE_PLUGIN_ROOT}/docs/quickstart.md` and `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set.
+   - **Core loop.** Remind that four commands cover daily work (`/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, `/sdlc:build`) and cite `${CLAUDE_PLUGIN_ROOT}/docs/quickstart.md` and `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set.
    Done when all three items are in chat and zero repository files or git refs changed.
 
 ## Guardrails

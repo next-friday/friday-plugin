@@ -38,6 +38,8 @@ Pre-tool hooks block a write or a commit that breaks the stage gates, the commit
 They block a push without a passing Check command, a pull request body that skips the template, and a push that skips a test.
 They ask the person before a push to the default branch and before a force, mirror, all, or delete push.
 They also ask before a merge, an approval, and a declared production deploy with no approval.
+They block a plan with no accepted intent and spec.
+They ask before a first fix with no test and before a code pull request with no verifier evidence.
 A `Stop` hook blocks one time when a turn ends with planned files uncommitted.
 A `PostToolUse` hook starts the pull request checks after each push, so the agent fixes a failed check without a prompt.
 The command hooks are not a security boundary. Rulesets, environments, CI checks, and the sandbox are.

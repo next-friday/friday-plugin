@@ -74,7 +74,7 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | --- | --- | --- |
 | `jq is not installed` | Engineer | Install `jq`, for example with `brew install jq`. Start the editor again from a shell where `jq` is on the PATH. |
 | `HEAD is detached`, or `Files under intent/<slug>/ live on the branch` | Engineer | Run `git switch <slug>`, or `git switch -c <slug>` when the branch does not exist. Keep the folder and the branch name the same. |
-| `has no intent/<branch>/plan.md`, or `has no accepted plan` | Engineer | Run `/sdlc:intent` on the branch for a feature or a bug that users see. Run `/sdlc:plan` only for a change that users do not see, such as a CI, dependency, config, or tooling change. |
+| `has no intent/<branch>/plan.md`, or `has no accepted plan` | Engineer | Run `/sdlc:intent` on the branch, then `/sdlc:spec`, then `/sdlc:plan`. |
 | `is not on the default branch` | Product owner | Merge the pull request of the named file. The agent then runs `git fetch origin` and starts the next file on a branch from the default branch. |
 | `These paths are not under Files that change` | Engineer | Agree in the chat. Ask the agent to add the path under Files that change in `plan.md`, and to stage `plan.md` in the same commit. The agent does that edit only after the engineer agrees. |
 | `changes or removes the Check command` | Repository owner | Unstage the file. Change the `- Check:` line and commit it in your own terminal. |

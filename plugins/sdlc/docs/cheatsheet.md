@@ -7,9 +7,8 @@ One-page reference for daily work with the sdlc plugin.
 ```mermaid
 flowchart LR
   I["1. /sdlc:intent (intent.md)"] --> IA["Human accepts intent.md"]
-  IA --> S["2. /sdlc:spec (optional for small fixes)"]
+  IA --> S["2. /sdlc:spec (spec.md)"]
   S --> SA["Human accepts spec.md"]
-  IA -. "Fast track (skip spec)" .-> P
   SA --> P["3. /sdlc:plan (plan.md)"]
   P --> PA["Human accepts plan.md"]
   PA --> B["4. /sdlc:build (code, tests, and new code pull request)"]
@@ -17,7 +16,7 @@ flowchart LR
   R --> D["6. /sdlc:release (dev deploy and production gate)"]
 ```
 
-Start with Steps 1 through 4, or Steps 1, 3, and 4 for a fix that restores agreed behavior with no design or policy decision open.
+Start every change with Steps 1 through 4. A small change, a bug fix, and a CI change take the same steps.
 Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys through its own pipeline.
 
 ## What to run next
@@ -27,10 +26,8 @@ Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys t
 | Unsure what to run next, or hit a hook block | `/sdlc:help` | None (read-only guide) |
 | Red-team an intent, spec, plan, or diff for hidden assumptions and failure modes | `/sdlc:doubt` | Named owner resolves blocking findings |
 | Start a new feature | `/sdlc:intent` | Product owner accepts `intent.md` |
-| Start a fix that restores agreed behavior with no design or policy decision open | `/sdlc:intent`, accept `intent.md`, skip spec, run `/sdlc:plan` | Product owner accepts `intent.md`, engineer accepts `plan.md` |
-| Start a change that users do not see, such as a CI, dependency, config, or tooling change | `/sdlc:plan` | Engineer accepts `plan.md` |
 | Intent is accepted and needs requirements and design | `/sdlc:spec` | Product owner and policy owners accept `spec.md` |
-| Spec or small-fix intent is accepted, need file list and proof test | `/sdlc:plan` | Engineer accepts `plan.md` |
+| Spec is accepted, need file list and proof test | `/sdlc:plan` | Engineer accepts `plan.md` |
 | Plan is accepted and any open document pull request is closed or merged, ready to code | `/sdlc:build` | Code owner approves and merges the code pull request on GitHub |
 | Pull request is open and needs structured review comments in a fresh session | `/sdlc:review` | Code owner approves on protected branch |
 | Pull request is merged and ready to deploy | `/sdlc:release` | Release manager rehearses rollback and sets `RELEASE_APPROVAL` |
@@ -64,7 +61,7 @@ Hooks protect the workflow and print `Problem:`, `Fix:`, and `Retry:`. Never dis
 
 | Block message you see | Why it happened | Exact fix |
 | --- | --- | --- |
-| `has no intent/<branch>/plan.md` | You edited or committed code on a branch with no `intent/<branch>/plan.md`. | Run `/sdlc:intent` on the branch for a feature or a bug that users see. Run `/sdlc:plan` only for a change that users do not see, such as a CI, dependency, config, or tooling change. |
+| `has no intent/<branch>/plan.md` | You edited or committed code on a branch with no `intent/<branch>/plan.md`. | Run `/sdlc:intent` on the branch, then `/sdlc:spec`, then `/sdlc:plan`. |
 | `Files under intent/<slug>/ live on the branch` or `HEAD is detached` | Your git branch name does not match `<slug>`. | Run `git switch <slug>`, or `git switch -c <slug>` if the branch does not exist. |
 | `plan.md is not committed` or `is not accepted` | The previous artifact is not in local `HEAD` yet. | For an intent or spec, the product owner merges its pull request, and the agent runs `git fetch origin`. For a plan, the engineer approves it in plan mode, and the agent commits `plan.md`. |
 | `These paths are not under Files that change` | The agent tried to commit a non-test file not listed in `plan.md`. | Confirm in chat that the file belongs in scope, then ask the agent to add the path under `## Files that change` in `plan.md` and stage `plan.md` in the same commit. |

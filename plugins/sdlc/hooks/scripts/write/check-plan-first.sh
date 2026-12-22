@@ -22,7 +22,7 @@ if ! change_context "$dir"; then
     case "${branch:-}:$rel" in sdlc-install:.github/CODEOWNERS|sdlc-install:.github/PULL_REQUEST_TEMPLATE.md) exit 0 ;; esac
     case "$rel" in intent/*|incidents/*|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml) exit 0 ;; esac
     git -C "$top" symbolic-ref -q HEAD > /dev/null || read_write_block "HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted." "Run \`git switch -c <slug>\` with a flat name, or switch to the branch of the change, then write the file."
-    read_write_block "The branch $branch has no intent/$branch/plan.md, so code waits for an accepted plan." "Run /sdlc:intent on the branch for a feature or a bug that users see. Run /sdlc:plan only for a change that users do not see, such as a CI, dependency, config, or tooling change. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:intent, or /sdlc:plan for a change that users do not see."
+    read_write_block "The branch $branch has no intent/$branch/plan.md, so code waits for an accepted plan." "Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:intent, or /sdlc:plan for a change that users do not see."
   fi
   exit 0
 fi
@@ -43,4 +43,4 @@ if accepted_plan; then
   fi
   exit 0
 fi
-read_write_block "$change/plan.md is not committed, so code waits for the plan." "Run /sdlc:spec first when the change has no spec.md and needs a design or policy decision. Then run /sdlc:plan. After the engineer approves the plan in plan mode, commit $change/plan.md on its own, then write the code."
+read_write_block "$change/plan.md is not committed, so code waits for the plan." "Run /sdlc:spec first when the change has no spec.md. Then run /sdlc:plan. After the engineer approves the plan in plan mode, commit $change/plan.md on its own, then write the code."
