@@ -3,7 +3,7 @@
 The sdlc plugin is an agent plugin for Claude Code.
 It follows [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 Next Friday publishes the plugin.
-This release is version 1.0.35.
+This release is version 1.0.37.
 The license is MIT.
 
 Install in one step on Claude Code 2.1.328 or later:
@@ -52,7 +52,7 @@ A feature moves through six commands:
 1. `/sdlc:intent` records the problem. The product owner accepts it by merging its pull request, or closes the pull request.
 2. `/sdlc:spec` records requirements and design. The product owner accepts it by merging its pull request, or closes the pull request.
 3. `/sdlc:plan` records the paths and the proof command. The command interviews the engineer until an engineer without the chat can implement the change from the plan alone. The engineer accepts it.
-4. `/sdlc:build` changes those paths. The command runs the proof. Before it opens the pull request, a verifier subagent in a fresh context reviews the diff, runs the app, and saves screenshots under `intent/<slug>/evidence/`. The fresh-context verifier subagent is not the review session. `/sdlc:review` runs in a forked fresh context with no history from the diff author's session. The pull request body shows that evidence under the Review heading. The command fixes failed checks and review comments until the pull request is green. It fixes every real finding, including a security finding, and the code owner's approval decides the rest. When the implementation departs from the plan, the command updates `plan.md` in the same commit.
+4. `/sdlc:build` changes those paths. The command updates each document that the diff makes outdated, such as `CLAUDE.md`, a `README.md`, or a file under `docs/`. The command runs the proof. Before it opens the pull request, a verifier subagent in a fresh context reviews the diff, runs the app, and saves screenshots under `intent/<slug>/evidence/`. The fresh-context verifier subagent is not the review session. `/sdlc:review` runs in a forked fresh context with no history from the diff author's session. The pull request body shows that evidence under the Review heading. The command fixes failed checks and review comments until the pull request is green. It fixes every real finding, including a security finding, and the code owner's approval decides the rest. When the implementation departs from the plan, the command updates `plan.md` in the same commit.
 5. `/sdlc:review` writes findings on the pull request in a fresh context, and runs the built-in read-only `security-reviewer` subagent when the diff touches auth, privacy, billing, data, migrations, secrets, or `## Always check` paths. The code owner approves the pull request.
 6. `/sdlc:release` reads the merged pull request, its findings, and its checks. The command shows the diff and the check. The command deploys to development with `deploy.dev` in `sdlc.yml`, or with the `Deploy dev:` command in `CLAUDE.md` or `AGENTS.md`. The command shows the `Rollback:` command, and the release manager rehearses it in staging. The command stops before production. The release manager authorizes production by issuing a short-lived release grant for the commit being released, or by setting `RELEASE_APPROVAL` to that commit.
 
