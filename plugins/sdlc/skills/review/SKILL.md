@@ -19,7 +19,7 @@ The verifier subagent that `/sdlc:build` runs does not replace this review.
 Every pull request gets the same three passes, with Important findings first.
 The tech lead sets what counts as Important in `REVIEW.md`.
 Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it. Each role this command names is the person that `roles:` in `sdlc.yml` names.
-Findings do not approve or block a pull request.
+Findings do not approve a pull request. An open finding thread holds the merge until someone resolves it.
 Branch protection requires a code owner's approval.
 
 Write every artifact in English.
@@ -28,15 +28,38 @@ Use the present tense.
 Name the actor.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
-Keep these three headings in this order.
+Write each finding thread in this shape. The author reads it once and knows what to change.
 
 ```markdown
-## Bugs
+🔴 Important · Security
 
-## Security
+**<What goes wrong, in at most 10 words>**
 
-## Compliance
+<When it happens and what it causes, in one or two sentences.>
+
+**Fix:** <one sentence>
 ```
+
+Start with `🟡 Nit` for a nit.
+The pass is Bugs, Security, or Compliance.
+Use everyday words and at most 60 words outside a code block.
+The title says what goes wrong for the user, not which rule applies.
+When the fix replaces only the commented lines, add a GitHub `suggestion` code block with the exact code.
+
+Write the summary comment in this shape, with one row for each open finding thread and nothing else.
+
+```markdown
+<!-- sdlc-review:summary -->
+### <n> comments to resolve before merge
+
+| | Finding | Where |
+| --- | --- | --- |
+| 🔴 | [<title>](<thread link>) | `<file>:<line>` |
+
+<sub>Tally: Important <n>. Nit <n>.</sub>
+```
+
+When no finding thread is open, the heading is `### ✅ Nothing to resolve` and the table is absent.
 
 Confirm the check output is already on the pull request before you write the findings.
 Read the check-run text with `gh pr checks <pr>`, or read the `gh run view <run-id>` output.
@@ -62,7 +85,7 @@ The hook rewrites that file to these headings before the write lands.
 
 Check the diff against these sources during the compliance pass:
 
-- `spec.md` and `plan.md`, or `intent.md` when neither exists, or `incidents/<branch>.md` for an incident fix. When none of those four files exists, write `No finding.` under Compliance and name each missing file.
+- `spec.md` and `plan.md`, or `intent.md` when neither exists, or `incidents/<branch>.md` for an incident fix. When none of those four files exists, skip that source.
 - The design principles in `REVIEW.md` and in `CLAUDE.md` or `AGENTS.md`.
 - Each applicable policy skill under `.claude/skills/` and under `skills/`.
 - Each installed plugin skill named on `Skills applied:` in `spec.md`, and each skill named under `## Review` in the pull request body.
@@ -72,7 +95,7 @@ When the diff makes a line in `CLAUDE.md`, `AGENTS.md`, a `README.md`, a file un
 
 A nit is a style comment.
 Keep at most five nits.
-Summarize the other nits as a count.
+Leave the other nits out.
 Call a finding important in these cases:
 
 - The diff breaks behavior.
@@ -81,7 +104,7 @@ Call a finding important in these cases:
 
 `Important` covers a finding on security, privacy, auth, billing, data, or migration, and any finding of high severity. The author fixes each `Important` finding, and the code owner's approval decides the pull request.
 
-Skip only the paths listed under `## Do not report` in `REVIEW.md` and the checks that branch protection requires. Check every other path and check, and treat every path listed under `## Always check` in `REVIEW.md` as `Important`.
+Skip only the paths listed under `## Do not report` in `REVIEW.md` and the checks that branch protection requires. Check every other path and check, and treat a problem in a path listed under `## Always check` in `REVIEW.md` as `Important`.
 When the diff touches authentication, authorization, privacy, billing, data migrations, secrets, or any path under `## Always check` in `REVIEW.md`, run the read-only `security-reviewer` subagent (the repository's `.claude/agents/security-reviewer.md` takes precedence over `sdlc:security-reviewer`) and include each `Blocking` finding under `## Security` as `Important`.
 
 1. Check the prerequisites.
@@ -96,30 +119,34 @@ When the diff touches authentication, authorization, privacy, billing, data migr
    Done when the pull request exists, or you have stopped and named that command.
 3. Read the earlier review threads.
    Run `gh repo view --json owner,name` to get the owner and the repository name.
-   Read every inline thread with this read-only query. Fill in the owner, the repository name, and the pull request number: `gh api graphql -f query='query { repository(owner: "<owner>", name: "<repo>") { pullRequest(number: <pr>) { reviewThreads(first: 100) { nodes { id isResolved path line comments(first: 1) { nodes { databaseId body } } } } } } }'`.
-   A thread whose first comment holds the line `<!-- sdlc-review:finding -->` is a finding from an earlier review.
-   For each open finding thread, check the current diff.
+   Read every inline thread with this read-only query. Fill in the owner, the repository name, and the pull request number: `gh api graphql -f query='query { repository(owner: "<owner>", name: "<repo>") { pullRequest(number: <pr>) { reviewThreads(first: 100) { nodes { id isResolved path line comments(first: 50) { nodes { databaseId author { login } body } } } } } } }'`.
+   A thread whose first comment starts with `🔴 Important` or `🟡 Nit` is a finding from an earlier review.
+   A finding thread that is already resolved is closed. Do not post it again, and do not count it.
+   For each open finding thread, check the current diff and read the replies.
    When the diff fixes the finding, reply in the thread with `gh api repos/<owner>/<repo>/pulls/<pr>/comments/<databaseId>/replies -f body='Fixed in <short sha>.'`, then resolve it with `gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "<thread id>"}) { thread { isResolved } } }'`.
+   When the author's reply proves the finding wrong, say so in one sentence and resolve the thread.
+   When the author asks a question or disagrees, answer in the thread in at most three sentences.
    When the finding still holds, leave the thread open and post no second thread for it.
    Never resolve a thread that a person opened.
    Done when each open finding thread is resolved with a reply, or stays open because the finding still holds.
 4. Write the findings under those three passes.
-   Each pass has findings, or the sentence `No finding.`
    Tag each finding `Important` or `Nit`, and list Important findings first.
-   Post each new finding on a line that the diff changes as one inline thread, so the author resolves it before the merge.
+   Post every new finding as its own review thread, `Nit` included, because only an open thread holds the merge.
+   A finding names one concrete problem and a fix that the author can make.
+   Post no praise, no description of the diff, no list of what you checked, and no remark that asks for no change.
+   A path under `## Always check` raises the severity of a problem there. The path alone is not a finding.
    Write the thread body to a new JSON file outside the repository with the Write tool. The file holds `body`, `commit_id` (the head commit from `gh pr view <pr> --json headRefOid`), `path`, `line`, and `side` set to `RIGHT`.
-   Start the body with `🔴 Important` or `🟡 Nit`, then the pass name, then the finding and its fix. End the body with the line `<!-- sdlc-review:finding -->`.
+   A finding with no changed line, such as a missing policy skill or an outdated line in a file that the diff leaves unchanged, goes on the changed file closest to it. That JSON file holds `subject_type` set to `file` in place of `line` and `side`.
+   The body has the finding shape above.
    Post the file with `gh api repos/<owner>/<repo>/pulls/<pr>/comments --input <path>`.
-   A finding with no changed line, such as a missing policy skill or an outdated line in a file that the diff leaves unchanged, goes in the summary under its pass.
-   Write the summary to a new file outside the repository with the Write tool. The summary lists each finding, with a link to its thread or its full text, under the three pass headings.
-   End the summary with the line `Tally: Important <n>. Nit <n>.`, where the counts cover every open finding, including earlier threads that still hold.
-   The first line of the summary is `<!-- sdlc-review:summary -->`.
+   Write the summary to a new file outside the repository with the Write tool. The summary has the summary shape above.
+   The counts in the `Tally:` line equal the number of open finding threads.
    When an earlier comment on the pull request starts with that line, edit it with `gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id> -F body=@<path>`. Read its id with `gh api repos/<owner>/<repo>/issues/<pr>/comments --jq '.[] | select(.body | startswith("<!-- sdlc-review:summary -->")) | .id'`.
    Otherwise post the summary with `gh pr comment <pr> --body-file <path>`.
    The hooks read a heredoc body as commands.
    Ask no person to rate the findings.
    The tech lead rates findings once a month in replies on the pull requests, and caps the nits in `REVIEW.md`.
-   Done when each pass has its findings or `No finding.`, each finding on a changed line has its own thread, and the summary is on the pull request.
+   Done when each pass ran, each finding has its own thread, and the summary is on the pull request.
 5. When the same mistake appears in a second review, post a finding that gives the exact line to add under `## Things Claude gets wrong` in the root `CLAUDE.md` or `AGENTS.md`.
    The correction goes into the guide as part of this review, in this pull request.
    The author adds that line to this pull request, and the code owner approves it with the rest of the change.

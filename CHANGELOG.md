@@ -4,6 +4,20 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.29] - 2026-12-22
+
+### Changed
+
+- A finding thread is short: a severity and pass line, a title in plain words, one or two sentences, and a fix. A small fix comes as a GitHub suggestion that the author commits with one click. The review posts no praise, no description of the diff, and no remark that asks for no change.
+- The summary comment is a table of the open threads with links, or `✅ Nothing to resolve`.
+- The next review reads the author's replies. It answers a question in the thread, and resolves the thread when the reply proves the finding wrong.
+
+### Fixed
+
+- The review posts every finding as its own review thread, `Nit` included. A finding with no changed line gets a file-level thread on the closest changed file. Before, the review could put a finding only in the summary comment, which has no Resolve button, so the pull request merged with the finding open.
+- `examples/workflows/pr-review-action.yml` has a step that fails the job when the summary counts more open findings than the pull request has open finding threads.
+- The review finds its earlier threads by the `🔴 Important` or `🟡 Nit` that starts them. `claude-code-action` removes HTML comments from an inline comment, so the marker `<!-- sdlc-review:finding -->` never reached GitHub.
+
 ## [1.0.28] - 2026-12-22
 
 ### Fixed
