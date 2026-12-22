@@ -125,7 +125,7 @@ The release manager confirms the version in the tool input before the agent call
 
 Four hooks run before a shell command.
 
-- The runbook hook (`check-runbook.sh`) blocks a command that invokes a `runbook:<name>` reference or a script under `runbooks/` when committed `HEAD:bands.yaml` does not list that runbook under `approved_runbooks`. A command that only reads the file, such as `cat`, `grep`, `nl`, or `sed -n '1,80p'`, passes.
+- The runbook hook (`check-runbook.sh`) blocks a command that invokes a `runbook:<name>` reference or a script under `runbooks/` when committed `HEAD:bands.yaml` does not list that runbook under `approved_runbooks`. A command that only reads the file, such as `cat`, `grep`, `nl`, `sed -n '1,80p'`, or `sed -n '/^## Steps/,/^## /p'`, passes. A `sed` with another script command or a later option, such as `w`, `e`, `-e`, or `-i`, still needs the runbook in `approved_runbooks`. A `sed` script that holds a shell variable needs it too.
 - The production hook (`block-production.sh`) acts only on the prod `command` or `workflow` that `sdlc.yml` declares, as a whole word in a step that is not a read.
   A command that only says `prod` or `production`, such as `docker build -t app:prod .`, passes the hook.
   The production environment, its required reviewers, and the sandbox stop an undeclared deploy.

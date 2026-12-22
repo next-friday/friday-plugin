@@ -4,6 +4,14 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.38] - 2026-12-22
+
+### Fixed
+
+- The runbook hook lets through a `sed -n` that only prints lines by a pattern, such as `sed -n '/^## Steps/,/^## /p'`. Before, it let through line numbers only.
+- The runbook hook no longer lets through a print-only `sed -n` with a later option, such as `-e` or `-i`, on a runbook that is not approved.
+- The runbook hook does not let through a `sed` script that holds a shell variable, such as `"/$X/p"`.
+
 ## [1.0.37] - 2026-12-22
 
 ### Fixed
