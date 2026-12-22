@@ -762,18 +762,22 @@ jq -r "$2" "$src"
 SH
   chmod +x "$RT_DIR/bin/gh"
   review_threads() {
-    jq -n --arg b "$3" '[{body: "Tally: Important 9. Nit 9."}, {body: $b}]' > "$RT_DIR/comments.json"
+    jq -n --arg b "$3" '[{body: "| 🔴 | A table from a person | `a:1` |"}, {body: $b}]' > "$RT_DIR/comments.json"
     jq -n --argjson t "$4" '{data: {repository: {pullRequest: {reviewThreads: {nodes: [$t[] | {isResolved: .[0], comments: {nodes: [{body: .[1]}]}}]}}}}}' > "$RT_DIR/threads.json"
     rt_rc=0
     RT_DIR="$RT_DIR" PATH="$RT_DIR/bin:$PATH" GITHUB_REPOSITORY=o/r NUMBER=1 bash "$RT_DIR/check.sh" > /dev/null 2>&1 || rt_rc=$?
     [ "$rt_rc" -eq "$1" ] || fail "$cr thread check: $2 (exit $rt_rc, expected $1)"
   }
   rt_head='<!-- sdlc-review:summary -->
-## Review
 '
-  review_threads 1 "nits only in the summary passed" "${rt_head}Tally: Important 0. Nit 3." '[]'
-  review_threads 1 "a resolved thread and a thread from a person counted as open findings" "${rt_head}Tally: Important 1. Nit 0." '[[true, "🔴 Important · Security\n\n**x**"], [false, "Why this name?"]]'
+  rt_important='| 🔴 | [x](u) | `a:1` |
+'
+  rt_nit='| 🟡 | [y](u) | `a:2` |
+'
+  review_threads 1 "nits only in the summary passed" "${rt_head}${rt_nit}${rt_nit}${rt_nit}" '[]'
+  review_threads 1 "a resolved thread and a thread from a person counted as open findings" "${rt_head}${rt_important}" '[[true, "🔴 Important · Security\n\n**x**"], [false, "Why this name?"]]'
   review_threads 1 "a review with no summary passed" "Looks good." '[]'
-  review_threads 0 "a finding with its thread was blocked" "${rt_head}<sub>Tally: Important 1. Nit 1.</sub>" '[[false, "🔴 Important · Security\n\n**x**"], [false, "🟡 Nit · Bugs\n\n**y**"]]'
-  review_threads 0 "a review with no finding was blocked" "${rt_head}Tally: Important 0. Nit 0." '[]'
+  review_threads 0 "a finding with its thread was blocked" "${rt_head}${rt_important}${rt_nit}" '[[false, "🔴 Important · Security\n\n**x**"], [false, "🟡 Nit · Bugs\n\n**y**"]]'
+  review_threads 0 "a review with no finding was blocked" "${rt_head}### ✅ Nothing to resolve" '[]'
+  review_threads 1 "a summary with no table and no clean heading passed" "${rt_head}Two bugs need work." '[]'
 done

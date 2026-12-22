@@ -182,7 +182,7 @@ if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
       else (.[(length / 2) - 1] + .[length / 2]) / 2
       end
     ) as $med |
-    ( [ $recent[] | (.comments[]?, .reviews[]?) | .body // "" ] + [ $inline[] | .body // "" ] | map(select(test("Tally:\\s*Important|rate each finding as useful or noise"; "i") | not))) as $bodies |
+    ( [ $recent[] | (.comments[]?, .reviews[]?) | .body // "" ] + [ $inline[] | .body // "" ] | map(select(test("sdlc-review:summary|Tally:\\s*Important|rate each finding as useful or noise"; "i") | not))) as $bodies |
     ( [ $bodies[] | split("\n")[] | select(test("^\\s*(?:[-*>]\\s*)?(?:[0-9]+[.)]\\s*)?[*_]*useful[*_]*\\s*(?:[.!:,;-]|$)"; "i")) ] | length ) as $u |
     ( [ $bodies[] | split("\n")[] | select(test("^\\s*(?:[-*>]\\s*)?(?:[0-9]+[.)]\\s*)?[*_]*noise[*_]*\\s*(?:[.!:,;-]|$)"; "i")) ] | length ) as $n |
     {

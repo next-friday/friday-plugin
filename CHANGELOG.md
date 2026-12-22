@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.30] - 2026-12-22
+
+### Fixed
+
+- The `pr-review-action.yml` step that checks for review threads no longer fails a pull request with no finding. The review left the `Tally:` line out of a clean summary, and the step needed that line. The step now counts the rows of the summary table, and it accepts the heading `✅ Nothing to resolve`. The summary has no `Tally:` line.
+
 ## [1.0.29] - 2026-12-22
 
 ### Changed

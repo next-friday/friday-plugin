@@ -55,11 +55,9 @@ Write the summary comment in this shape, with one row for each open finding thre
 | | Finding | Where |
 | --- | --- | --- |
 | 🔴 | [<title>](<thread link>) | `<file>:<line>` |
-
-<sub>Tally: Important <n>. Nit <n>.</sub>
 ```
 
-When no finding thread is open, the heading is `### ✅ Nothing to resolve` and the table is absent.
+When no finding thread is open, the summary is only the marker line and the heading `### ✅ Nothing to resolve`.
 
 Confirm the check output is already on the pull request before you write the findings.
 Read the check-run text with `gh pr checks <pr>`, or read the `gh run view <run-id>` output.
@@ -140,7 +138,6 @@ When the diff touches authentication, authorization, privacy, billing, data migr
    The body has the finding shape above.
    Post the file with `gh api repos/<owner>/<repo>/pulls/<pr>/comments --input <path>`.
    Write the summary to a new file outside the repository with the Write tool. The summary has the summary shape above.
-   The counts in the `Tally:` line equal the number of open finding threads.
    When an earlier comment on the pull request starts with that line, edit it with `gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id> -F body=@<path>`. Read its id with `gh api repos/<owner>/<repo>/issues/<pr>/comments --jq '.[] | select(.body | startswith("<!-- sdlc-review:summary -->")) | .id'`.
    Otherwise post the summary with `gh pr comment <pr> --body-file <path>`.
    The hooks read a heredoc body as commands.

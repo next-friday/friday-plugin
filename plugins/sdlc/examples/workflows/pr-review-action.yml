@@ -123,9 +123,7 @@ jobs:
             | --- | --- | --- |
             | 🔴 | [<title>](<thread link>) | `<file>:<line>` |
 
-            <sub>Tally: Important <n>. Nit <n>.</sub>
-
-            When no finding thread is open, the heading is `### ✅ Nothing to resolve` and the table is absent. The counts equal the number of open finding threads, and the next step fails this job when they do not.
+            When no finding thread is open, the summary is only the marker line and the heading `### ✅ Nothing to resolve`. The next step reads these rows and fails this job when a row has no open thread.
             When a comment that starts with `<!-- sdlc-review:summary -->` exists, edit it with `gh api -X PATCH repos/<owner>/<repo>/issues/comments/<id>`. Otherwise post it with `gh pr comment`.
       - name: Check that every open finding has a review thread
         if: steps.review.outputs.conclusion == 'success'
@@ -134,15 +132,16 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: |
           set -euo pipefail
-          counts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --jq '.[].body | select(startswith("<!-- sdlc-review:summary -->"))' | sed -n 's/.*Tally: Important \([0-9][0-9]*\)\. Nit \([0-9][0-9]*\)\..*/\1 \2/p' | tail -n 1)
-          if [ -z "$counts" ]; then
-            echo "::error::The review posted no summary with a Tally line. Run this job again."
-            exit 1
-          fi
-          tally=$((${counts% *} + ${counts#* }))
+          listed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --jq '.[].body | select(startswith("<!-- sdlc-review:summary -->")) | split("\n") | (map(select(test("^\\| *(🔴|🟡)"))) | length) as $rows | if $rows > 0 then $rows elif any(startswith("### ✅")) then 0 else "unreadable" end' | tail -n 1)
+          case "$listed" in
+            '' | *[!0-9]*)
+              echo "::error::The review posted no summary that this step can read. Run this job again."
+              exit 1
+              ;;
+          esac
           threads=$(gh api graphql -f query="query { repository(owner: \"${GITHUB_REPOSITORY%/*}\", name: \"${GITHUB_REPOSITORY#*/}\") { pullRequest(number: $NUMBER) { reviewThreads(first: 100) { nodes { isResolved comments(first: 1) { nodes { body } } } } } } }" --jq '[.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | select(.comments.nodes[0].body | test("^(🔴 Important|🟡 Nit)"))] | length')
-          echo "The summary counts $tally open findings. The pull request has $threads open finding threads."
-          if [ "$threads" -lt "$tally" ]; then
+          echo "The summary lists $listed open findings. The pull request has $threads open finding threads."
+          if [ "$threads" -lt "$listed" ]; then
             echo "::error::A finding is only in the summary, so it cannot hold the merge. Run this job again."
             exit 1
           fi
