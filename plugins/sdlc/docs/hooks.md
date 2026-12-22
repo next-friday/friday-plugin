@@ -14,7 +14,7 @@ On native Windows without Git Bash, Claude Code runs hooks in PowerShell.
 The `sh`, `bash`, and `perl` commands in `hooks.json` cannot start there, so the hooks with `onFailure: block` block every `Bash`, `mcp__.*`, and file-write call until Git Bash is on `PATH`.
 The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`, and secret scanning and `.git`/`.claude` write guards stay active everywhere.
 Set `SDLC_HOOK_SCOPE=all` to run the workflow hooks in every repository.
-The fourth `PreToolUse` entry (`process/gate.sh`) matches `Bash|mcp__.*` and runs the template gate. On a send it also runs the chained-send check, the suppression gate on the sent diff, and the Check gate, and each of them blocks with a `Fix:` line. The playbook keeps an approval ask for Stage 5: Deploy, so a send during the build gets no ask.
+The fourth `PreToolUse` entry (`process/gate.sh`) matches `Bash|mcp__.*` and runs the template gate. On a send it also runs the chained-send check, the suppression gate on the sent diff, and the Check gate, and each of them blocks with a `Fix:` line. Before a pull request that holds code, it asks the person when `intent/<slug>/evidence/` is empty in `HEAD`. The person allows the pull request only when the verifier ran and saved no file, or when the change has nothing to run.
 The fifth `PreToolUse` entry (`process/suppression.pl`) matches `Write|Edit|MultiEdit|NotebookEdit` and runs the suppression gate.
 This page lists what each hook blocks and what it cannot check.
 Read [README.md](../README.md) first for the commands.
@@ -24,6 +24,7 @@ Read [README.md](../README.md) first for the commands.
 A hook that checks an artifact blocks with exit code 2.
 The artifacts are `intent.md`, `spec.md`, `plan.md`, incident files, `bands.yaml`, protected paths, credentials, and commit headers.
 A hook that reads a shell command for a push, a merge, a production deploy, or a history rewrite returns a Claude Code `permissionDecision` of `ask`.
+A first `fix(...)` commit with no test and a code pull request with no verifier evidence also get an `ask`.
 Claude Code then shows the reason to the person, and the person decides.
 In auto mode, an `ask` goes to the permission prompt.
 In a headless `claude -p` run with no permission host, nobody can answer an `ask`, so the call does not run.
@@ -124,13 +125,13 @@ The release manager confirms the version in the tool input before the agent call
 Four hooks run before a shell command.
 
 - The runbook hook (`check-runbook.sh`) blocks a command that invokes a `runbook:<name>` reference or a script under `runbooks/` when committed `HEAD:bands.yaml` does not list that runbook under `approved_runbooks`. A command that only reads the file, such as `cat`, `grep`, `nl`, or `sed -n '1,80p'`, passes.
-- The production hook acts only on the prod `command` or `workflow` that `sdlc.yml` declares, as a whole word in a step that is not a read.
+- The production hook (`block-production.sh`) acts only on the prod `command` or `workflow` that `sdlc.yml` declares, as a whole word in a step that is not a read.
   A command that only says `prod` or `production`, such as `docker build -t app:prod .`, passes the hook.
   The production environment, its required reviewers, and the sandbox stop an undeclared deploy.
   The hook asks the person before the declared deploy until `RELEASE_APPROVAL`, or an active release grant, names the commit being released.
   The ask leads with `npx github:next-friday/friday-plugin grant release <sha>`.
   It also asks when the working tree holds uncommitted changes, when the command runs other steps with the deploy, or when it cannot read `sdlc.yml`.
-- The push hook asks the person before a push or a pull request action that leaves the plain path.
+- The push hook (`block-main-push.sh`) asks the person before a push or a pull request action that leaves the plain path.
   The hook treats `main`, `master`, `trunk`, the branch that `refs/remotes/<remote>/HEAD` names, and the branch that `init.defaultBranch` names as the default.
   It asks before these actions:
   - A push to the default branch, a force push, a mirror push, a push of every branch, and a delete.
@@ -138,7 +139,8 @@ Four hooks run before a shell command.
   The hook does not read Makefiles, package.json scripts, script files, or text piped into a shell.
   The branch ruleset blocks a push to the default branch, and CI runs the Check command on the pull request.
   The push hook blocks a command that runs the accept or grant command.
-  It also blocks these commits:
+- The commit hook (`check-plan-sync.sh`) reads each command that commits.
+  It blocks these commits:
   - A commit that changes or removes a filled `- Check:` line in `CLAUDE.md` or `AGENTS.md`. The person who owns the repository makes that commit.
   - In a repo with `intent/` or `incidents/` folders, a commit outside `intent/`, `incidents/`, markdown documents (`*.md`), and loop-config files (`CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `sdlc.yml`, `.claude/skills/`, `.claude/agents/`, `.claude/rules/sdlc/`, `.github/workflows/agent-evals.yml`, `evals/`, and the retired `artifact-status.yml` and `auto-accept-status.yml` workflows) on a branch with no `intent/<slug>/` folder and no committed `incidents/<slug>.md`. On the branch `sdlc-install`, a commit of `.github/CODEOWNERS` or `.github/PULL_REQUEST_TEMPLATE.md` passes.
   - A commit of any path outside that folder's markdown, on a branch with an `intent/<slug>/` folder and no accepted `plan.md`.
@@ -151,15 +153,15 @@ Four hooks run before a shell command.
   - A commit chained after another command, such as `npm test && git commit -am x`.
     The agent runs the two commands one after the other.
   - The first commit of a `spec.md` with no `intent.md` on the default branch.
-  - The first commit of a `plan.md` with no `spec.md` on the default branch. It does not matter which tool wrote the file.
+  - The first commit of a `plan.md` with no `spec.md` on the default branch. The block covers a file that a shell command wrote.
     The order is `intent.md`, `spec.md`, then `plan.md` for every change, including a small change or a CI change.
     A stream of a planned change uses the `spec.md` or the `plan.md` of its parent.
     An incident fix has `incidents/<slug>.md` instead.
-  The push hook asks the person before the first `fix(...)` commit with code on a branch that changes no test.
+  The commit hook asks the person before the first `fix(...)` commit with code on a branch that changes no test.
   The person allows it only when no test can reproduce the problem.
   A command that commits may hold only `cd`, `git add`, `git rm`, `git mv`, and git reads, because the hook reads the files before the command runs.
   The hook reads a commit message as text, not as paths.
-- The commit hook blocks a commit whose header breaks the commit convention.
+  The hook also blocks a commit whose header breaks the commit convention.
   The header has the form `type(scope): subject`.
   The type is one of `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, and `wip`.
   The hook defines that list, so a change to `.claude/rules/commits.md` does not change it.
@@ -333,10 +335,10 @@ One `Stop` hook (`process/stop.sh`) keeps the agent from ending a turn with work
 It runs only in a repository with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
 It blocks a stop when the branch has an accepted plan and a tracked file, or a file that the plan lists under `## Files that change`, is uncommitted outside `intent/` and `incidents/`.
 It blocks a stop when the reply names `/sdlc:spec` or `/sdlc:plan` for a slug whose `intent.md`, or whose `spec.md` for `/sdlc:plan`, is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
-It reads the accepted plan the same way as the other hooks.
-It blocks one time in each turn, so it cannot hold a session.
 It blocks a stop when the reply names `/sdlc:plan` for a slug with no `spec.md`, and names neither `/sdlc:intent` nor `/sdlc:spec`.
 It reads the reply only for the command names `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan`.
+It reads the accepted plan the same way as the other hooks.
+It blocks one time in each turn, so it cannot hold a session.
 
 ## The post-push hook
 
