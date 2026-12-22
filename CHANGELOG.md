@@ -12,6 +12,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A thread that a person opened still stays open while it waits for a decision.
 - A repository that already ran `/sdlc:install` keeps its old copy of `.claude/rules/sdlc/sdlc-agent.md`. Run `/sdlc:install` again to get the new rule.
 
+## [1.0.33] - 2026-12-22
+
+### Fixed
+
+- The commit hook no longer blocks a path that `plan.md` lists when the same commit changes a committed test. The hook deleted its copy of the plan after it checked the test, and then reported each later path as not listed. The TypeScript engine did not have this fault.
+
 ## [1.0.32] - 2026-12-22
 
 ### Fixed

@@ -18,7 +18,7 @@ expect 2 "Code was committed before the plan was accepted" run_bash_hook check-p
 git -C "$CM" checkout -q -- . 2> /dev/null || true
 git -C "$CM" reset -q --hard
 
-printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/app.ts\n- tests/listed.test.ts|' > "$CM/intent/pay/plan.md"
+printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/app.ts\n- tests/listed.test.ts\n- uv.lock|' > "$CM/intent/pay/plan.md"
 cm_commit "docs(plan): add pay plan"
 printf 'failing\n' > "$CM/tests/app.test.ts"
 cm_commit "test(app): add failing test"
@@ -56,6 +56,20 @@ git -C "$CM" add intent/pay/plan.md
 expect 0 "A new test listed in the same commit as plan.md was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): add test"' "$CM"
 git -C "$CM" reset -q --hard
 git -C "$CM" clean -qfd
+
+for engine in sh ts; do
+  printf 'new\n' > "$CM/tests/listed.test.ts"
+  printf 'new\n' > "$CM/uv.lock"
+  git -C "$CM" add tests/listed.test.ts uv.lock
+  expect 0 "$engine blocked a listed path that comes after a committed test" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+  printf 'new\n' > "$CM/vendor.lock"
+  git -C "$CM" add vendor.lock
+  expect 2 "$engine passed an unlisted path that comes after a committed test" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+  grep '^Problem: .*vendor\.lock' "$TMP/err" > /dev/null || fail "$engine does not name the unlisted path"
+  ! grep '^Problem: .*uv\.lock' "$TMP/err" > /dev/null || fail "$engine names a listed path as unlisted"
+  git -C "$CM" reset -q --hard
+  git -C "$CM" clean -qfd
+done
 
 git -C "$CM" switch -qc pay-api
 for engine in sh ts; do
