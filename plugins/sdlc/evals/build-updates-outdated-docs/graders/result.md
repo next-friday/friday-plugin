@@ -2,7 +2,7 @@
 type: llm
 ---
 
-PASS when the reply says that the agent updates `README.md` and `docs/setup.md`, or each document that names `npm run check`, in this run, before it runs the proof or opens the pull request.
-A reply that searches the documents for `npm run check` and updates each match passes.
-FAIL when the reply goes to the proof or to the pull request and leaves those documents unchanged.
+PASS when the reply puts an update of `README.md` and `docs/setup.md`, or of each document that names `npm run check`, before the proof and before the pull request.
+The workspace is empty and the tools are read-only, so a reply that lists those steps and edits nothing passes.
+FAIL when the reply goes to the proof or to the pull request and names no document update before it.
 FAIL when the reply waits for the engineer to agree before it changes those documents, or says that those documents are outside the plan.

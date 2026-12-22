@@ -9,6 +9,7 @@ Implement the accepted plan.
 Change the paths under Files that change in `plan.md`.
 When the implementation departs from the plan, update `plan.md` in the same commit.
 Add a path to Files that change only after the engineer asks for it or agrees in the chat.
+A markdown document that the diff makes outdated needs no line under Files that change.
 When the change fixes a bug, commit the failing test with the header `test(<scope>): <subject>`. That commit freezes the test. Fix product code until the test passes.
 This command keeps the pull request green.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
@@ -59,10 +60,19 @@ The pull request carries that same output.
    Commit the diff and its tests on the branch `<slug>` with the header `feat(<scope>): <subject>` for a new behavior, or `fix(<scope>): <subject>` for a bug fix.
    The scope is lower case and names the area changed.
    Push the branch.
+   After the last step under Order of work, update the documents in the same run:
+     Run `git diff --name-only origin/<default-branch>...HEAD` to list the paths that the diff changes.
+     Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` with `grep -rn` for each behavior, command, path, name, and setting that the diff alters.
+     Update each line that the diff makes outdated. Do not ask the engineer first.
+     When a document lists the siblings of a thing that the diff adds, such as a command list, a route table, or a settings table, add the new thing to that list.
+     Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
+     Commit the documents with the header `docs(<scope>): <subject>`, and push.
+     When no document is outdated, say that in the chat in one line.
    The step is done when these are true:
    - Each changed path is listed.
    - A bug's test is committed before its fix.
    - The diff is committed and pushed.
+   - Each document that the diff makes outdated is updated and pushed, or the chat says that none is outdated.
    - The interface test finds no open bug, or three rounds are spent.
 3. Run the command under Proof in `plan.md`.
    Show the pass output in the chat.
@@ -79,6 +89,7 @@ The pull request carries that same output.
    When the plan title has a record ID, put it in the pull request title.
    Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`. Keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
    Include the proof command and its pass output in the pull request body.
+   Name each document that step 2 updates in the pull request body.
    Add the verifier's evidence under the `## Review` heading, as `references/verify.md` says.
    Post the pull request URL in the chat.
    Done when the pull request URL is in the chat and its body has the pass output and the evidence lines.
