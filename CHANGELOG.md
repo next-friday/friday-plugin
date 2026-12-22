@@ -4,6 +4,12 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.43] - 2026-12-22
+
+### Fixed
+
+- `references/pull-request-checks.md` no longer turns on Auto-fix in the Claude desktop app without a request (#47). The agent still watches the checks, fixes a failed check, and answers every review thread without a prompt, as the playbook says for a pull request that Claude opened. It turns on Auto-fix only when the person asked for it in the chat. When the call is denied, it does not retry, and it says that Auto-fix is off.
+
 ## [1.0.42] - 2026-12-22
 
 ### Fixed

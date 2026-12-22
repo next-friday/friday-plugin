@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "sdlc",
-      "version": "1.0.42",
+      "version": "1.0.43",
       "description": "One skill per human decision in the AI-native software loop: intent, spec, plan, build, review, release, and triage.",
       "author": {
         "name": "Next Friday",
