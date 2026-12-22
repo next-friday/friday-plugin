@@ -282,7 +282,6 @@ for c in '/usr/local/bin/gh pr create --title x --body none' 'env FOO=bar gh pr 
   expect 2 "The gate missed a pull request body: $c" hd_cmd "$c" "$T3" "$GH"
 done
 hd_gmcp() { jq -nc --arg n "$1" --argjson i "$2" --arg d "$3" '{tool_name:$n,tool_input:$i,cwd:$d}' | bash "$GH"; }
-T4=$(hd_repo nocheck '<command>')
 expect_ask "An MCP review approval was not asked" hd_gmcp mcp__github__pull_request_review_write '{"method":"create","event":"APPROVE","pullNumber":1}' "$T3"
 
 hd_supp_json() { jq -nc --arg d "$HD" "$1" | perl "$HOOKS/process/suppression.pl"; }

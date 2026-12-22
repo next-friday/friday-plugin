@@ -325,7 +325,6 @@ shell_resolve_dir() {
 shell_invocations() {
   inv_dir=()
   inv_prefix=()
-  inv_globals=()
   inv_args=()
   si_dir=$cwd
   si_re="^((.*[^A-Za-z0-9_.-])?)git((${SHELL_GIT_GLOBALS})*) +$1(( +(.*))?)$"
@@ -356,7 +355,6 @@ shell_invocations() {
     fi
     inv_dir+=("$si_target")
     inv_prefix+=("$si_prefix")
-    inv_globals+=("$(printf '%s' "$si_globals" | sed -E 's/-C *[^ ]+//g')")
     inv_args+=("$si_rest")
   done <<EOF
 $(shell_segments "$2")
@@ -368,11 +366,6 @@ shell_var_subcommand() {
   printf '%s' "$1" |
     sed -E 's/([[:space:]]-C[[:space:]]+)("[^"@`(|]*"|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?(\/[A-Za-z0-9_.\/-]*)?)([[:space:]]+(status|log|diff|show|rev-parse|ls-files|ls-tree|describe|blame|grep|cat-file|rev-list|merge-base|for-each-ref|shortlog)([[:space:]]|$))/\1DIR\4/g' |
     grep -Eq "(^|[^a-z0-9_.-])(git|gh)( +(-[Cc] +[^ ]+|--[^ ]+|-[^ -][^ ]*))* +([^ ;&|()-][^ ;&|()]*[\$\`]|[${svs_q}]?[\$\`])"
-}
-
-shell_var_command() {
-  svc_cmd=$(printf '%s' "$1" | sed -E -e 's/\$\(/$SUBST (/g' -e 's/`/ $SUBST /g' -e 's/\)(["'"'"'[:space:]]*)\$SUBST/)\1ARG/g' -e 's/[<>]{1,2}\|?[[:space:]]*"?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?[A-Za-z0-9_.\/-]*"?([[:space:];&|)]|$)/ \1/g')
-  shell_segments "$svc_cmd" | grep -Eq '^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|([^[:space:]]*/)?(env|sudo|command|builtin|nice|nohup|time|exec|xargs|doas)([[:space:]]+-[^[:space:]]+)*)[[:space:]]+)*[^[:space:]=]*\$([A-Za-z_][A-Za-z0-9_]*|\{[^}]+\}|\()'
 }
 
 shell_self_auth() {

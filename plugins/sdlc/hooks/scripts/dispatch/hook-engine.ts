@@ -1552,14 +1552,6 @@ function inChangeContext(top: string): boolean {
   return fs.existsSync(path.join(top, 'intent', br)) || runGit(top, ['cat-file', '-e', `HEAD:intent/${br}`]).ok || fs.existsSync(path.join(top, 'incidents', `${br}.md`)) || runGit(top, ['cat-file', '-e', `HEAD:incidents/${br}.md`]).ok;
 }
 
-function configWrites(args: string[]): boolean {
-  const key = args.findIndex((a) => /^(core\.hookspath|alias\.|include\.|includeif\.|remote\.|push\.|branch\..*\.(merge|remote|pushremote))/i.test(a));
-  if (key < 0) return false;
-  if (args.some((a) => /^--?(unset|unset-all|add|replace-all|remove-section|rename-section|edit|e)$/.test(a))) return true;
-  if (args.some((a) => /^(--get(-all|-regexp|-urlmatch)?|--list|-l)$/.test(a))) return false;
-  return args[key].includes('=') || args.slice(key + 1).some((a) => !a.startsWith('-'));
-}
-
 export function runBash(raw: string): number {
   pendingAsk = '';
   const rc = runBashChecks(raw);
@@ -1598,9 +1590,6 @@ function runBashChecks(raw: string): number {
   const low = scan.toLowerCase();
   const unquotedLow = unquoteToken(low);
 
-  const unquotedScan = unquoteToken(scan);
-  const dropNullRedirects = (text: string) => text.replace(/\d*>&[0-9-](?=[\s;&|)'"]|$)/g, '').replace(/(?:&|\d*)>{1,2}\s*\/dev\/null(?=[\s;&|)'"]|$)/g, '');
-  const writeOpRe = />|(^|[ ;&|(])(?:[^\s;&|(]*\/)?(tee|cp|mv|dd|ln|install|truncate|touch|rm|chmod|patch|sponge|rsync|ed|ex|set-content|out-file|add-content|copy-item|move-item|remove-item|python[0-9.]*|node|bun|deno|tsx|ruby|perl|awk)( |$)|(?:[^\s;&|(]*\/)?sed\s+([^;&|]*\s)?(-[a-z]*i|--in-place)|(?:[^\s;&|(]*\/)?perl\s+-[a-z]*i/i;
 
   const rawUnquoted = unquoteToken(cmd);
 
