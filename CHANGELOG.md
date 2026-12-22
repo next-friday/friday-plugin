@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The runbook hook lets through a `sed -n` that only prints lines by a pattern, such as `sed -n '/^## Steps/,/^## /p'`. Before, it let through line numbers only.
 - The runbook hook no longer lets through a print-only `sed -n` with a later option, such as `-e` or `-i`, on a runbook that is not approved.
 
+## [1.0.35] - 2026-12-22
+
+### Fixed
+
+- An edit of a `CLAUDE.md` or `AGENTS.md` that already has text changes only the lines that the author changes. Before, the hook rewrote the whole file, moved the intro under `## Commands`, and added `<missing: write this command>` lines.
+- The repair of a new `CLAUDE.md` or `AGENTS.md` keeps the text and the code block between the title and the first heading in place.
+
 ## [1.0.34] - 2026-12-22
 
 ### Fixed

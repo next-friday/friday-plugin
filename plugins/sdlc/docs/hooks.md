@@ -46,7 +46,8 @@ The repairs work as follows:
 
 - The intent, spec, and plan hooks keep the words under each heading.
 - The `CLAUDE.md` or `AGENTS.md`, `REVIEW.md`, skill, and verifier repairs add missing lines.
-  The `CLAUDE.md` or `AGENTS.md` repair leaves an existing file alone when that file lacks `## Commands` or `## Things Claude gets wrong`.
+  The `CLAUDE.md` or `AGENTS.md` repair runs only on a new or an empty file. It leaves a file that already has text alone, so an edit changes only the lines that the author changes.
+  The repair keeps the text between the title and the first heading in that place.
 - When one of those files has none of its shape, the repair writes the whole template.
 - The agent-evals repair writes the whole template when the workflow lacks one of its markers.
   The repair leaves an existing workflow alone when that workflow already lacks a marker.
