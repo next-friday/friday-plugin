@@ -227,6 +227,8 @@ sed -n "/^## Steps/,/^## /p" docs/runbooks/README.md
 sed -nE '/^## (Steps|Fix)/,$p' docs/runbooks/README.md
 sed -n '/a\/b/,+3p' docs/runbooks/README.md
 cd docs && sed -n '/^## Steps/p' runbooks/README.md
+sed -n '/^## Steps$/,$p' docs/runbooks/README.md
+sed -n '1,80p' "$DOCS/runbooks/README.md"
 EOF
   while IFS= read -r rb_line; do
     expect 2 "$engine passed a sed that can write or run a runbook: $rb_line" rb_sed "$rb_line"
@@ -241,6 +243,13 @@ sed -n '/x/w out' runbooks/unlisted.sh
 sed -n '/x/e' runbooks/unlisted.sh
 sed -n 's/x/y/ep' runbooks/unlisted.sh
 sed -n '1p; e sh runbooks/unlisted.sh' README.md
+sed -n "/$X/p" runbooks/unlisted.sh
+sed -n "/${X}/p" runbooks/unlisted.sh
+sed -n /$X/p runbooks/unlisted.sh
+sed -n "$p" runbooks/unlisted.sh
+sed -n $p runbooks/unlisted.sh
+sed -n '1,'$p runbooks/unlisted.sh
+sed -n '1p' $X runbooks/unlisted.sh
 sed -n '/x/p' runbooks/unlisted.sh | sh runbooks/unlisted.sh
 EOF
 done
