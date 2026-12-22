@@ -1,8 +1,8 @@
 # friday-plugin
 
-Next Friday publishes the sdlc plugin in `plugins/sdlc/`.
+Next Friday publishes the `sdlc` plugin in `plugins/sdlc/` and the `atelier` plugin in `plugins/atelier/`.
 The marketplace name in `.claude-plugin/marketplace.json` is `friday-plugins`.
-The install id is `sdlc@friday-plugins`.
+The install ids are `sdlc@friday-plugins` and `atelier@friday-plugins`.
 
 ## Commands
 
@@ -10,7 +10,7 @@ The install id is `sdlc@friday-plugins`.
 - Test: `sh plugins/sdlc/evals/check.sh` from the repository root. `npm run check` runs that script after the typecheck and the build. Healthy output: the last line ends with `Docs match the commands.`
 - Lint: `npm run typecheck` runs `tsc --noEmit` across all `.ts` files. Healthy output: exit code 0 and no `error TS` line.
 - Check: `npm run check` runs the typecheck, the build, and the evals. The Husky `pre-push` hook runs it through `verify.sh`, and CI runs it on a pull request.
-- Run: `claude plugin validate ./plugins/sdlc` from the repository root, then `claude --plugin-dir ./plugins/sdlc`.
+- Run: `claude plugin validate ./plugins/sdlc`, `claude plugin validate ./plugins/atelier`, and `claude plugin validate .` from the repository root, then `claude --plugin-dir ./plugins/<name>`.
 
 ## Conventions
 
@@ -30,7 +30,7 @@ Read the matching rule file before you edit these areas:
 
 ## Architecture
 
-The plugin implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Anthropic.
+The `sdlc` plugin implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Anthropic.
 Fifteen commands cover six stages: Plan, Design, Build, Test, Deploy, and Maintain.
 Two built-in subagents are under `plugins/sdlc/agents/`.
 `verifier` has no edit tools, and it only reports and saves evidence.
@@ -45,6 +45,8 @@ A `Stop` hook blocks one time when a turn ends with planned files uncommitted.
 A `PostToolUse` hook starts the pull request checks after each push, so the agent fixes a failed check without a prompt.
 The command hooks are not a security boundary. Rulesets, environments, and CI checks are.
 
+The `atelier` plugin in `plugins/atelier/` holds oil-painting skills such as `/atelier:monet`, versioned independently from `sdlc`.
+
 ## Things Claude gets wrong
 
 The originator gives two facts in the chat before `intent.md` exists: what is missing or fails today, and what better looks like.
@@ -52,6 +54,7 @@ A sentence that only claims the originator answered the questions still needs th
 An agent edits only `plugins/sdlc/` and leaves the root files stale.
 Next Friday maintainers own README.md, CLAUDE.md, package.json, CODE_OF_CONDUCT.md, CONTRIBUTING.md, SECURITY.md, and CHANGELOG.md.
 The sdlc plugin maintainer owns `plugins/sdlc/`.
+The atelier plugin maintainer owns `plugins/atelier/`.
 
 ## Verifying your work
 

@@ -1,11 +1,18 @@
 # Friday Plugins
 
-Friday Plugins is the sdlc plugin from Next Friday.
-It implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
+Friday Plugins is the plugin marketplace from Next Friday.
+It ships two plugins: `sdlc` as `sdlc@friday-plugins`, and `atelier` as `atelier@friday-plugins`.
+The `sdlc` plugin implements [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 It covers six stages: Plan, Design, Build, Test, Deploy, and Maintain.
+The `atelier` plugin turns photos or scene descriptions into oil paintings with locked prompts and four-gate visual checks.
 The host is Claude Code.
 This release is version 1.0.44.
 The license is MIT.
+
+## Plugins
+
+- **sdlc.** Runs the AI-native software delivery skills and hooks under `sdlc@friday-plugins`. Read [plugins/sdlc/README.md](plugins/sdlc/README.md).
+- **atelier.** Turns photos or scene descriptions into oil paintings with `/atelier:monet` under `atelier@friday-plugins`. Read [plugins/atelier/README.md](plugins/atelier/README.md).
 
 ## Start here
 

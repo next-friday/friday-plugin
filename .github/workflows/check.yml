@@ -53,8 +53,9 @@ jobs:
         env:
           SDLC_PLAYWRIGHT_DIR: ${{ runner.temp }}/pw
         run: sh plugins/sdlc/evals/check.sh
-      - name: Validate the sdlc plugin and marketplace
+      - name: Validate the plugins and marketplace
         run: |
           set -euo pipefail
           claude plugin validate ./plugins/sdlc
+          claude plugin validate ./plugins/atelier
           claude plugin validate .

@@ -33,17 +33,21 @@ npm run check
 
 `npm ci` installs a Husky `pre-push` hook. The hook runs `npm run check` one time for each committed tree.
 
-Validate the plugin manifest and test commands in Claude Code:
+Validate the plugin manifests and test commands in Claude Code:
 
 ```sh
 claude plugin validate ./plugins/sdlc
+claude plugin validate ./plugins/atelier
+claude plugin validate .
 claude --plugin-dir ./plugins/sdlc
+claude --plugin-dir ./plugins/atelier
 ```
 
-Export `ANTHROPIC_API_KEY`, then run the live behavioral eval suite against Claude:
+Export `ANTHROPIC_API_KEY`, then run a live behavioral eval suite against Claude:
 
 ```sh
 claude plugin eval ./plugins/sdlc --ablation none --max-cost-usd 5
+claude plugin eval ./plugins/atelier --ablation none --max-cost-usd 5
 ```
 
 ## Writing rules
@@ -79,12 +83,15 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 3. Paste the output of the `pre-push` check in the pull request description.
 4. Request a review from `@next-friday/maintainers`. The `protect-main` ruleset requires no approval while one maintainer makes up the organization. It requires resolved review threads and the `check` and `evals` checks on a branch that is up to date with `main`. Nobody pushes to `main` directly. A merge to `main` starts `.github/workflows/release.yml`, which tags `v<version>` and creates the GitHub Release.
 
-These paths are the runtime plugin files:
+These paths are the `sdlc` runtime plugin files:
 
 - `plugins/sdlc/skills/`, `plugins/sdlc/agents/`, `plugins/sdlc/hooks/`, `plugins/sdlc/references/`, and `plugins/sdlc/examples/`
 - `plugins/sdlc/package.json` and `plugins/sdlc/.claude-plugin/plugin.json`
 - `bin/` and `types/`
 - The root `package.json` and each root `tsconfig*.json`
+
+The `atelier` plugin has its own SemVer in `plugins/atelier/.claude-plugin/plugin.json` and in `.claude-plugin/marketplace.json`.
+When a pull request changes `plugins/atelier/skills/`, bump both files.
 
 A `package.json` change that touches only `devDependencies` needs no bump.
 

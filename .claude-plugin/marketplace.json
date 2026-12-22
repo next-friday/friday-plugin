@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "friday-plugins",
-  "description": "Next Friday plugins for Claude Code. The sdlc plugin implements The AI-native SDLC playbook at https://claude.com/resources/articles/the-ai-native-sdlc-playbook.",
+  "description": "Next Friday plugins for Claude Code: the sdlc plugin for the AI-native SDLC playbook and the atelier plugin for oil-painting prompts.",
   "owner": {
     "name": "Next Friday",
     "url": "https://github.com/next-friday"
@@ -29,6 +29,30 @@
       ],
       "source": "./plugins/sdlc",
       "category": "development"
+    },
+    {
+      "name": "atelier",
+      "version": "1.0.0",
+      "description": "Painting skills that turn photos or scene descriptions into locked oil-painting prompts and check each generated painting against four visual gates.",
+      "author": {
+        "name": "Next Friday",
+        "url": "https://github.com/next-friday"
+      },
+      "homepage": "https://github.com/next-friday/friday-plugin/tree/main/plugins/atelier#readme",
+      "repository": "https://github.com/next-friday/friday-plugin",
+      "license": "MIT",
+      "keywords": [
+        "atelier",
+        "monet",
+        "impressionism",
+        "painting",
+        "image-generation",
+        "friday",
+        "claude-code",
+        "agent-plugin"
+      ],
+      "source": "./plugins/atelier",
+      "category": "creative"
     }
   ]
 }

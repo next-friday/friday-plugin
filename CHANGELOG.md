@@ -1,8 +1,14 @@
 # Changelog
 
-This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
+This file records notable changes to `friday-plugin`, `sdlc@friday-plugins`, and `atelier@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
 ## [1.0.44] - 2026-12-22
 
