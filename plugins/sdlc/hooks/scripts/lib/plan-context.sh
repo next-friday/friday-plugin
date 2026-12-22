@@ -59,8 +59,8 @@ plan_lists() {
 }
 
 test_change_allowed() {
-  accepted_plan || return 0
-  ! git -C "$top" log --format=%s "$accepted_commit..HEAD" -- "$1" 2> /dev/null | grep -qE '^test(\(|:)'
+  tca_commit=$(accepted=; accepted_plan || exit 1; rm -f "$accepted"; printf '%s' "$accepted_commit") || return 0
+  ! git -C "$top" log --format=%s "$tca_commit..HEAD" -- "$1" 2> /dev/null | grep -qE '^test(\(|:)'
 }
 
 is_test_path() {
