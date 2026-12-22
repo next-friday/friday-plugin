@@ -57,7 +57,7 @@ Each row names the owner and the place where the item lives.
 | Recurring codebase scans with Claude Security on a schedule per project (weekly for active services). The triager dismisses each finding with a reason. A bounded fix goes through the pull request review gate, a wider issue becomes `intent.md`, and `/sdlc:evals` adds a case for the vulnerability class when the fix ships. Static analysis and dependency scanning stay in CI. | Security lead | Claude Security projects and schedules, and the tracker that receives its export. `/sdlc:triage` takes a scan finding as input. |
 | Claude Tag in the incident channel, and a monitoring MCP tool for `/sdlc:authorize`. | Incident commander | The chat workspace and the MCP server settings. [examples/settings/managed-mcp.json](../examples/settings/managed-mcp.json) shows the server allowlist. |
 | OpenTelemetry export of sessions, hook decisions, findings, and triage decisions, and the drift rule on each process metric. | Platform engineer | The `OTEL_*` variables in managed settings, and the observability stack. [examples/settings/otel-managed-settings.json](../examples/settings/otel-managed-settings.json) shows the export settings. |
-| The sandbox, the managed deny rules, and the per-environment permission tiers. | Platform engineer | Managed settings. |
+| The managed deny rules, the optional sandbox, and the per-environment permission tiers. | Platform engineer | Managed settings. |
 | The list of human approval gates. | Engineering leadership with change management and compliance | The team's change policy. |
 
 ### CI/CD outside the plugin
@@ -158,9 +158,9 @@ The sections below hold the full list from the playbook.
   Under either value, an engineer who sets `disableAllHooks` in their own settings turns off the repository hooks and keeps the hooks of a plugin that managed `enabledPlugins` turns on.
   Branch protection and CI checks are the controls that an engineer cannot turn off.
 - Managed deny rules for `.env`, secrets, credential files, `WebFetch`, `curl`, and `wget`.
-- A sandbox with a network allowlist, `failIfUnavailable`, and `allowUnsandboxedCommands` set to false.
+- An optional sandbox with a network allowlist, `failIfUnavailable`, and `allowUnsandboxedCommands` set to false.
   The `credentials` setting denies `~/.ssh`, `~/.aws/credentials`, and named secret environment variables.
-- A project sandbox rule, `sandbox.filesystem.denyWrite`, on `.claude/settings.json`, `.claude/settings.local.json`, `.git/hooks`, `.git/config`, `.git/sdlc-grant.json`, and `.husky`. `examples/settings/repo-settings.json` shows it. The sandbox limits Bash commands. The write hooks guard the file tools.
+- With the sandbox on, a project rule, `sandbox.filesystem.denyWrite`, on `.claude/settings.json`, `.claude/settings.local.json`, `.git/hooks`, `.git/config`, `.git/sdlc-grant.json`, and `.husky`. [hooks.md](hooks.md#the-sandbox) lists the keys. The sandbox limits Bash commands. The write hooks guard the file tools.
 - Permission settings that pre-approve safe commands. The platform engineer owns the `permissions.allow` and `permissions.deny` keys in managed settings. `examples/settings/managed-settings.json` shows the keys.
 - Auto mode as the default for routine work, once the controls have a track record.
   Auto mode uses Claude Code's permission classifier to allow routine tool calls and block high-risk actions, instead of `acceptEdits` or bypass-permissions mode.

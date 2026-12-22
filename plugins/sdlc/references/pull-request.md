@@ -13,8 +13,6 @@ The author pushes with `bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/verify
 The author opens the pull request with `bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/verify.sh"` in one call, then `gh pr create --body-file <path> --label <label>` in the next call.
 The author picks the label from the title type: `feat` is `enhancement`, `fix` is `bug`, `docs` is `documentation`, and a `deps` scope is `dependencies`.
 The author runs `gh label list` first, and passes only a label that the repository has. When none matches, the author leaves out `--label`.
-The author runs `git push` inside the sandbox. `git push origin HEAD` writes nothing to `.git/config`, so the sandbox lets it through. When the push fails inside the sandbox, the author stops and shows the error to the engineer.
-The author runs each `gh` command alone in its own call, with no `cd`, `&&`, pipe, redirection, or command substitution. `sandbox.excludedCommands` lists `gh *`, and Claude Code keeps a call with one of those shapes inside the sandbox, where `gh` fails TLS verification on macOS. `sdlc-agent.md` in `.claude/rules/sdlc/` holds the same sandbox rules for work outside an sdlc command.
 When a gate blocks the push, the author reads the hook message and follows its `Fix:` line.
 
 ## Summary

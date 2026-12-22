@@ -4,6 +4,14 @@ This file records notable changes to `friday-plugin` and `sdlc@friday-plugins`.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.41] - 2026-12-22
+
+### Changed
+
+- `examples/settings/repo-settings.json` no longer turns on the Claude Code sandbox, so the `.claude/settings.json` that `/sdlc:install` prints holds only the hooks. The playbook shows the sandbox in managed settings for a regulated enterprise, as a starting point to tailor. A repository that no longer wants the sandbox deletes the `sandbox` block from its `.claude/settings.json`. Without the sandbox, nothing on the machine blocks a Bash write to `.claude/settings.json`, `.git/hooks`, `.git/config`, or `.husky`.
+- `sdlc-agent.md` keeps one sandbox rule, on the shape of `gh` and `git` calls, and it applies only when the settings turn the sandbox on. `references/pull-request.md` drops its sandbox lines.
+- `docs/hooks.md` and `docs/organization.md` describe the sandbox as optional. `examples/settings/managed-settings.json` still shows it for an organization that needs it.
+
 ## [1.0.40] - 2026-12-22
 
 ### Fixed

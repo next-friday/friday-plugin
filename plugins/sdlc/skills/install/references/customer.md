@@ -45,7 +45,7 @@ The hooks ask the person before these actions in an agent session.
 Claude Code shows the reason in its permission prompt.
 The person approves the prompt or declines it.
 The hooks do not check a command that you run in your own terminal.
-Branch protection, the CI checks, and the sandbox are the gate for those commands.
+Branch protection and the CI checks are the gate for those commands.
 
 - Rebase, cherry-pick, revert, or `git am` on an sdlc branch.
 - Force-push, push to the default branch, or push a refspec that deletes a remote branch.

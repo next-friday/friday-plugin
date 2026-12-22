@@ -61,6 +61,7 @@ mn=$(jq -r '.. | .command? // empty' "$ROOT/hooks/hooks.json" | grep -c 'hooks/s
 jq -e '.hooks.PreToolUse[] | select(.matcher == "mcp__.*")' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not match mcp__ tools for the MCP production gate."
 jq -e '[.hooks.PreToolUse[].hooks[] | .onFailure == "block"] | all' "$ROOT/hooks/hooks.json" > /dev/null || fail "A PreToolUse hook in hooks.json does not set onFailure to block, so a failed hook lets the tool call through."
 jq -e '.requiredMinimumVersion == "2.1.328" and .allowManagedHooksOnly == false and .useAutoModeDuringPlan == false' "$ROOT/examples/settings/managed-settings.json" > /dev/null || fail "examples/settings/managed-settings.json lost the version floor, allowManagedHooksOnly, or useAutoModeDuringPlan."
+jq -e 'has("sandbox") | not' "$ROOT/examples/settings/repo-settings.json" > /dev/null || fail "examples/settings/repo-settings.json turns the sandbox on, and the plugin leaves it optional."
 [ -x "$HOOKS/dispatch/mcp.sh" ] || fail "$HOOKS/dispatch/mcp.sh is missing or not executable."
 for kind in write bash; do
   disp="$HOOKS/dispatch/$kind.sh"

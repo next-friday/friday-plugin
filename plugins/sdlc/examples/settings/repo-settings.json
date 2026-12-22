@@ -1,21 +1,4 @@
 {
-  "sandbox": {
-    "enabled": true,
-    "excludedCommands": ["gh *", "git fetch *", "git pull *", "git switch *", "git merge *"],
-    "network": {
-      "allowedDomains": ["github.com", "api.github.com"]
-    },
-    "filesystem": {
-      "denyWrite": [
-        "./.claude/settings.json",
-        "./.claude/settings.local.json",
-        "./.git/hooks",
-        "./.git/config",
-        "./.git/sdlc-grant.json",
-        "./.husky"
-      ]
-    }
-  },
   "hooks": {
     "PostToolUse": [
       {
