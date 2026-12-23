@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Drafts plan.md from the merged intent and spec and stops for the engineer to accept it before any code.
+description: Drafts plan.md from the merged intent and spec, or for a small bug fix that a person approves, and stops for the engineer to accept it before any code.
 argument-hint: "[<slug>]"
 disable-model-invocation: true
 ---
@@ -21,7 +21,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/references/writing.md` before you write the file, an
 When `${CLAUDE_PLUGIN_ROOT}` is not set, write in English, put one fact in each sentence, use the present tense, and name the actor.
 Keep the headings below in this order.
 The hook rewrites the file to the headings below, in English.
-The hook blocks the write until `intent.md` and `spec.md` are on the default branch.
+The hook blocks the write until `intent.md` and `spec.md` are on the default branch, except for a small bug fix.
 The product owner accepts each of those files by merging its pull request.
 The hook blocks the write when Files that change, Order of work, Risks, or Proof has no answer.
 
@@ -32,6 +32,7 @@ The file path is `intent/<slug>/plan.md`, next to the accepted intent and spec.
 The git branch name is `<slug>`.
 When the branch `<slug>` does not exist, create it from the default branch.
 Write `plan.md` on that branch.
+For a small bug fix, the title is `# Plan: <name> (small bug fix)`.
 When the intent title has a record ID, copy it into the plan title.
 
 ```markdown
@@ -49,15 +50,18 @@ When the intent title has a record ID, copy it into the plan title.
 - Pass shows: <a result the agent can check>
 ```
 
-1. Check that `intent.md` and `spec.md` are accepted. Every change needs both files, including a small change, a bug fix, and a CI, dependency, config, or tooling change.
+1. Check that `intent.md` and `spec.md` are accepted. Every change needs both files, including a small change and a CI, dependency, config, or tooling change. The one exception is a small bug fix.
+   A change is a small bug fix only when the person says so in the chat. You never decide it, and you never suggest it for a new capability.
+   A small bug fix restores behavior that the team already agreed, and it touches no migration, money, permission, personal data, or data deletion. When it does not fit, say which part does not fit, and name `/sdlc:intent`.
+   For a small bug fix, go to step 2. One pull request then holds `plan.md`, the failing test, and the fix.
    A stream branch `<slug>-<stream>` uses the files of its parent `intent/<slug>/`.
-   When `intent.md` does not exist, stop and write no plan. Say that every change starts with an intent, and name `/sdlc:intent`.
+   When `intent.md` does not exist, stop and write no plan. Say that the change starts with an intent, and name `/sdlc:intent`.
    When only `spec.md` does not exist, stop and write no plan. Name `/sdlc:spec`.
    When both files exist, run `git fetch origin`, and check each one with `git cat-file -e origin/HEAD:intent/<slug>/<file>`.
    When a file is not on the default branch, stop and write no plan. Name the open pull request that the product owner merges, and name `/sdlc:intent` or `/sdlc:spec` when that file has no open pull request.
    When both files are on the default branch and the branch `<slug>` does not hold them, run `git switch --no-track -C <slug> origin/<default-branch>`.
-   Done when the branch `<slug>` holds both accepted files, or you have stopped and named the pull request or the command.
-2. Read `intent.md`, `spec.md`, and each of `CLAUDE.md` and `AGENTS.md` that exists.
+   Done when the branch `<slug>` holds both accepted files, or the person calls the change a small bug fix, or you have stopped and named the pull request or the command.
+2. Read each of `intent.md`, `spec.md`, `CLAUDE.md`, and `AGENTS.md` that exists.
    Done when you have read each file that exists.
 3. Read `references/interview.md` in this skill folder and follow it.
    Done when that interview is done.
@@ -72,6 +76,7 @@ When the intent title has a record ID, copy it into the plan title.
    That command runs the checks and exits non-zero when one fails.
    On the `Pass shows:` line, write a result the agent can check without asking, for example `all tests in test_status.py pass`.
    List each test file that the change edits or adds under Files that change.
+   For a small bug fix, the first step under Order of work writes the test that fails, and the next step fixes the code.
    Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` with `grep -rn` for each behavior, command, path, name, and setting that the change alters. List each document that the change makes outdated under Files that change. Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
    Read the plan back, and fix each sentence that breaks a rule in `writing.md`.
    Done when Files that change, Order of work, Risks, and Proof each have an answer, and every sentence follows `writing.md`.
@@ -82,6 +87,7 @@ When the intent title has a record ID, copy it into the plan title.
 6. Commit `plan.md` on the branch `<slug>` with the header `docs(plan): <subject>`, for example `docs(plan): add pay plan`.
    The engineer's plan-mode approval is the acceptance, and the commit records it.
    Name the approver in the commit body, for example `Approved by <engineer> in plan mode.`
+   For a small bug fix, the commit hook asks the person to approve the plan with no `spec.md`. When the person denies it, name `/sdlc:intent` and stop.
    Done when the file is committed.
 7. Stop.
    Name `/sdlc:build` as the next command.

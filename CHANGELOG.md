@@ -10,6 +10,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.0.45] - 2026-12-23
+
+### Added
+
+- A small bug fix takes one pull request with `plan.md`, the failing test, and the fix. It needs no `intent.md` and no `spec.md`. Its plan title is `# Plan: <name> (small bug fix)`. The commit hook asks a person before the first commit of that plan, so the agent cannot approve the shortcut. Every other change keeps the full order.
+- The write hook and the commit hook of both engines block a small bug fix plan that lists a path for a migration, money, permissions, personal data, or data deletion. Both engines read those paths from `hooks/config/spec-required-paths.txt`.
+- The pull request body has a `Known bugs` heading. The author writes `none` when no bug is known. A repository that has its own template gets the heading after its last one.
+
+### Fixed
+
+- `/sdlc:build` fixes a bug in the same pull request when the pull request causes it, exposes it, or changes the same screen or flow. This holds when the base branch already has the bug. The agent updates `plan.md` and `spec.md` in that pull request. Before, the agent left such a bug out and opened a new intent for it.
+- After two verifier rounds with an open bug, `/sdlc:build` opens a draft pull request. The agent does not call it ready to merge until the bug is fixed or the code owner accepts that bug. Before, the agent opened a ready pull request.
+- A bug on another screen and in another flow goes into an issue. The agent starts no intent, branch, or session for it until a person asks.
+
 ## [1.0.44] - 2026-12-22
 
 ### Fixed

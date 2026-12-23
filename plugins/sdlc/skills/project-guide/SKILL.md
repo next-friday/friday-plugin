@@ -70,7 +70,7 @@ When the same mistake happens a second time, add one line under Things Claude ge
    Draft both from the code, the git history, and the review comments first. Then ask the engineer who knows the codebase which mistake is missing, as `ask.md` says.
    Done when the single root file matches the headings above, the repo commands, and the healthy output of Build, Test, and Lint.
 2. On the default branch, create a branch first, for example `git switch -c project-guide`.
-   Commit the change on that branch with the header `docs(guide): <subject>`, push it, and open it as a pull request. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
+   Commit the change on that branch with the header `docs(guide): <subject>`, push it, and open it as a pull request. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
    Done when the pull request is open.
 3. Read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Done when that file's last step is done, or you have stopped where it says to stop.

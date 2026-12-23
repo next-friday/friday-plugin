@@ -264,6 +264,67 @@ set -e
 expect 2 "An incident file with a placeholder name was not blocked" send "$HOOKS/write/check-incident.sh" "$ART/incidents/inc-43.md" "$(printf '# Lessons: <record ID>\n\n## What happened\n\nNothing.\n')"
 grep -F "has no name in its first line" "$TMP/err" > /dev/null || fail "Incident name message missing"
 
+for sf_engine in bash ts; do
+  SF="$TMP/small-$sf_engine"
+  SFP="$SF/intent/fix-label"
+  mkdir -p "$SFP" "$SF/src"
+  git -C "$SF" init -q -b fix-label
+  printf 'a\n' > "$SF/src/label.js"
+  git -C "$SF" add -A && git -C "$SF" commit -qm 'chore(eval): seed'
+  git -C "$SF" update-ref refs/remotes/origin/main HEAD
+  sf_run() { jq -nc --arg c "$1" --arg d "$SF" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$sf_engine bash "$HOOKS/dispatch/bash.sh"; }
+  sf_write() { jq -nc --arg p "$SFP/plan.md" --arg c "$(cat "$SFP/plan.md")" '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}' | SDLC_HOOK_ENGINE=$sf_engine sh "$HOOKS/dispatch/write.sh"; }
+  sf_plan() { printf '%s' "$GOOD_PLAN" | SF_TITLE="$1" SF_PATH="$2" perl -pe 's|^# Plan: .*|# Plan: $ENV{SF_TITLE}|; s|- portal/src/ClaimStatus.tsx|- $ENV{SF_PATH}|' > "$SFP/plan.md"; }
+  SF_COMMIT='git add intent && git commit -m "docs(plan): add label fix"'
+
+  sf_plan 'fix label' src/label.js
+  expect 2 "$sf_engine: an agent skipped the spec with no small bug fix title" sf_write
+  expect 2 "$sf_engine: an agent committed a plan with no spec and no small bug fix title" sf_run "$SF_COMMIT"
+  for sf_path in db/migrations/001_label.js src/label.sql src/paymentStatus.js src/refund/label.js 'app/(auth)/label.js' src/userRoles.js src/privacy/label.js src/account/deleteUser.js; do
+    sf_plan 'fix label (small bug fix)' "$sf_path"
+    for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
+      expect 2 "$sf_engine: a small bug fix changed $sf_path with no spec" eval "$sf_way"
+      grep -F "needs an accepted spec.md: $sf_path" "$TMP/err" > /dev/null || fail "$sf_engine: the block does not name $sf_path"
+    done
+  done
+  for sf_path in src/label.js src/authors.js docs/payments.md; do
+    sf_plan 'fix label (small bug fix)' "$sf_path"
+    expect 0 "$sf_engine: a write of a small bug fix plan for $sf_path was blocked" sf_write
+    expect_ask "$sf_engine: a small bug fix plan for $sf_path was committed with no question" sf_run "$SF_COMMIT"
+  done
+  mkdir -p "$SF/intent/fix" && printf '# Intent\n' > "$SF/intent/fix/intent.md" && printf '# Spec\n' > "$SF/intent/fix/spec.md"
+  git -C "$SF" add intent/fix && git -C "$SF" commit -qm 'docs(spec): add fix'
+  git -C "$SF" update-ref refs/remotes/origin/main HEAD
+  sf_plan 'fix label (small bug fix)' src/label.js
+  expect_ask "$sf_engine: the spec of another change approved a small bug fix" sf_run "$SF_COMMIT"
+  sf_plan 'fix label (small bug fix)' src/label.sql
+  for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
+    expect 2 "$sf_engine: the spec of another change let a small bug fix change a database file" eval "$sf_way"
+  done
+  printf '# Intent\n' > "$SFP/intent.md"
+  sf_plan 'fix label (small bug fix)' src/label.js
+  expect 2 "$sf_engine: a small bug fix passed an intent.md that nobody merged" sf_run "$SF_COMMIT"
+  rm "$SFP/intent.md"
+
+  sf_plan 'fix label (small bug fix)' src/label.js
+  git -C "$SF" add intent && git -C "$SF" commit -qm 'docs(plan): add label fix'
+  printf 'b\n' > "$SF/src/label.js"
+  expect 0 "$sf_engine: the code of an approved small bug fix was blocked" sf_run 'git add src && git commit -m "refactor(ui): move label"'
+  sf_plan 'fix label' db/migrations/001_label.js
+  for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
+    expect 2 "$sf_engine: an approved small bug fix added a migration with no spec" eval "$sf_way"
+  done
+  mkdir -p "$TMP/keep-$sf_engine" && cp "$SFP/plan.md" "$TMP/keep-$sf_engine/plan.md"
+  git -C "$SF" checkout -q -- intent
+  printf '# Intent\n' > "$SFP/intent.md" && printf '# Spec\n' > "$SFP/spec.md"
+  git -C "$SF" add intent && git -C "$SF" commit -qm 'docs(spec): add label'
+  git -C "$SF" update-ref refs/remotes/origin/main HEAD
+  cp "$TMP/keep-$sf_engine/plan.md" "$SFP/plan.md"
+  for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
+    expect 0 "$sf_engine: a small bug fix with an accepted spec.md stayed blocked" eval "$sf_way"
+  done
+done
+
 for sk_engine in bash ts; do
   SK="$TMP/skip-$sk_engine"
   SKP="$SK/intent/node-22-ci"

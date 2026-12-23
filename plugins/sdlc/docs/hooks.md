@@ -44,7 +44,7 @@ The `sh`, `bash`, and `perl` commands in `hooks.json` cannot start there, so the
 A hook that checks an artifact blocks with exit code 2.
 The artifacts are `intent.md`, `spec.md`, `plan.md`, incident files, `bands.yaml`, protected paths, credentials, and commit headers.
 A hook that reads a shell command for a push, a merge, a production deploy, or a history rewrite returns a Claude Code `permissionDecision` of `ask`.
-A first `fix(...)` commit with no test and a code pull request with no verifier evidence also get an `ask`.
+A first `fix(...)` commit with no test, a code pull request with no verifier evidence, and the first commit of a small bug fix plan also get an `ask`.
 Claude Code then shows the reason to the person, and the person decides.
 In auto mode, an `ask` goes to the permission prompt.
 In a headless `claude -p` run with no permission host, nobody can answer an `ask`, so the call does not run.
@@ -238,9 +238,18 @@ It blocks a commit for its files in these cases:
 - The commit deletes a file under the change folder, such as `plan.md`.
 - The commit is the first one of a `spec.md`, and `intent.md` is not on the default branch.
 - The commit is the first one of a `plan.md`, and `spec.md` is not on the default branch. The block covers a file that a shell command wrote.
-  The order is `intent.md`, `spec.md`, then `plan.md` for every change, including a small change or a CI change.
+  The order is `intent.md`, `spec.md`, then `plan.md` for every change, including a small change or a CI change. A small bug fix is the one exception.
+- The plan is a small bug fix, and it lists a path that needs an accepted `spec.md`. The write hook blocks the same plan.
   A stream of a planned change uses the `spec.md` or the `plan.md` of its parent.
   An incident fix has `incidents/<slug>.md` instead.
+
+A small bug fix has the plan title `# Plan: <name> (small bug fix)` and no `spec.md`.
+It takes one pull request with `plan.md`, the failing test, and the fix.
+The commit hook asks the person before the first commit of that plan, so the agent cannot approve the shortcut.
+Both engines read the paths that need a `spec.md` from `hooks/config/spec-required-paths.txt`. The list covers migrations, money, permissions, personal data, and data deletion.
+The hooks check those paths again on each later change to that plan, until its own `spec.md` is on the default branch.
+The hooks read path names, not the code, so the person who answers the question checks what the fix touches.
+This exception is a rule of Next Friday. The playbook does not state it.
 
 It blocks a commit for its command in these cases:
 
@@ -455,7 +464,7 @@ It blocks a stop in these cases:
 - The branch has an accepted plan, and a tracked file or a file that the plan lists under `## Files that change` is uncommitted outside `intent/` and `incidents/`.
 - The reply names `/sdlc:spec` for a slug whose `intent.md` is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
 - The reply names `/sdlc:plan` for a slug whose `intent.md` or `spec.md` is not on that ref. A line that names a merge passes.
-- The reply names `/sdlc:plan` for a slug with no `spec.md`, and it names neither `/sdlc:intent` nor `/sdlc:spec`.
+- The reply names `/sdlc:plan` for a slug with no `spec.md`, and it names neither `/sdlc:intent` nor `/sdlc:spec`. A reply that says `Small bug fix approved by <name>` passes.
 
 It reads the reply only for the command names `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan`.
 It reads the accepted plan the same way as the other hooks.

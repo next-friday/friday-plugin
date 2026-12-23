@@ -382,6 +382,8 @@ printf '# Intent\n' > "$PG/order/intent/table/intent.md"
 pg_commit "$PG/order" 'docs(intent): add table'
 pg_stop() { jq -nc --arg d "$PG/order" --arg m "$1" '{cwd:$d,last_assistant_message:$m,stop_hook_active:false}' | sh "$HOOKS/process/stop.sh" > "$PG/out" 2> "$PG/err"; }
 pg_expect 2 "A reply that skips the spec passed" pg_stop 'The intent is merged. This is a small change, so run `/sdlc:plan table` next.'
+pg_expect 2 "A reply that calls its own change a small bug fix passed" pg_stop 'This is a small bug fix, so run `/sdlc:plan table` next.'
+pg_expect 0 "A reply that names a small bug fix that a person approved was blocked" pg_stop 'Small bug fix approved by Ada. Run `/sdlc:plan table` next.'
 pg_expect 0 "A reply that names the spec first was blocked" pg_stop 'The intent is merged. Run `/sdlc:spec table` next, then `/sdlc:plan table`.'
 printf '# Spec\n' > "$PG/order/intent/table/spec.md"
 pg_commit "$PG/order" 'docs(spec): add table'

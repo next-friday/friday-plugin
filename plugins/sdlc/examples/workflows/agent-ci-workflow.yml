@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install -g @anthropic-ai/claude-code@2.1.346
-          claude plugin marketplace add "next-friday/friday-plugin#v1.0.44"
+          claude plugin marketplace add "next-friday/friday-plugin#v1.0.45"
           claude plugin install sdlc@friday-plugins
 
       - name: Find the slug of the merged intent
@@ -112,7 +112,7 @@ jobs:
             if [ -n "$template" ]; then
               S="$summary" perl -pe '$_ .= "\n$ENV{S}\n" if /^## Summary\s*$/ && !$seen++' "$template" > "$body_file"
             else
-              printf '## Summary\n\n%s\n\n- Intent: `intent/%s/intent.md`, accepted.\n- Spec: `intent/%s/spec.md`, not accepted yet.\n\n## Proof\n\nnot run\n\n## Risks\n\nnone\n\n## Review\n\nnot run\n\n## Next\n\nThe product owner merges this pull request to accept the spec. After the merge, the next command is `/sdlc:plan`.\n' "$summary" "$SLUG" "$SLUG" > "$body_file"
+              printf '## Summary\n\n%s\n\n- Intent: `intent/%s/intent.md`, accepted.\n- Spec: `intent/%s/spec.md`, not accepted yet.\n\n## Proof\n\nnot run\n\n## Risks\n\nnone\n\n## Known bugs\n\nnone\n\n## Review\n\nnot run\n\n## Next\n\nThe product owner merges this pull request to accept the spec. After the merge, the next command is `/sdlc:plan`.\n' "$summary" "$SLUG" "$SLUG" > "$body_file"
             fi
             gh pr create --draft --base "$BASE" --head "$SLUG" --title "docs(spec): add $SLUG" --body-file "$body_file"
           fi

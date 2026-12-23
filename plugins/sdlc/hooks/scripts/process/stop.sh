@@ -33,7 +33,7 @@ if [ -n "$st_base" ]; then
   [ -z "$st_early" ] || st_why="$st_why The reply $st_early The product owner accepts a file by merging its pull request, so name the merge as the next step."
 fi
 
-if ! printf '%s' "$st_reply" | grep -qE '/sdlc:(intent|spec)'; then
+if ! printf '%s' "$st_reply" | grep -qE '/sdlc:(intent|spec)|[Ss]mall bug fix approved by '; then
   st_order=$(printf '%s\n' "$st_reply" | grep -oE '/sdlc:plan( +[a-z0-9][a-z0-9-]*)?' | sort -u | while read -r st_cmd st_slug; do
     [ -n "$st_slug" ] && [ -d "$st_top/intent/$st_slug" ] || st_slug=$st_branch
     case "$st_slug" in ('' | main | master | trunk) continue ;; esac
@@ -48,7 +48,7 @@ if ! printf '%s' "$st_reply" | grep -qE '/sdlc:(intent|spec)'; then
     printf '%s' "$st_slug"
     break
   done)
-  [ -z "$st_order" ] || st_why="$st_why The reply names /sdlc:plan, and intent/$st_order/ has no spec.md. The order is intent.md, spec.md, then plan.md, even for a small change. Name /sdlc:intent, or /sdlc:spec after the intent merges, as the next command."
+  [ -z "$st_order" ] || st_why="$st_why The reply names /sdlc:plan, and intent/$st_order/ has no spec.md. The order is intent.md, spec.md, then plan.md, even for a small change. A person decides whether the change is a small bug fix, not you. Name /sdlc:intent, or /sdlc:spec after the intent merges, as the next command."
 fi
 
 st_dirty=

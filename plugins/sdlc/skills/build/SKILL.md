@@ -9,6 +9,7 @@ Implement the accepted plan.
 Change the paths under Files that change in `plan.md`.
 When the implementation departs from the plan, update `plan.md` in the same commit.
 Add a path to Files that change only after the engineer asks for it or agrees in the chat.
+A bug that the pull request causes or exposes, or that is on the same screen or in the same flow, needs no such agreement. Fix it in this pull request, even when the base branch already has it, and update `plan.md` and `spec.md` in the same pull request.
 A markdown document that the diff makes outdated needs no line under Files that change.
 When the change fixes a bug, commit the failing test with the header `test(<scope>): <subject>`. That commit freezes the test. Fix product code until the test passes.
 This command keeps the pull request green.
@@ -45,7 +46,7 @@ The pull request carries that same output.
    Do not end the turn to report a step or to ask whether to go on. End the turn only at a stop that this file names.
    When the change fixes a bug:
      Write a test that reproduces the bug first.
-     Run that test and confirm that it fails for the reason under Problem in `intent.md`.
+     Run that test and confirm that it fails for the reason under Problem in `intent.md`, or for the reason that the engineer gives in the chat when a small bug fix has no `intent.md`.
      When it fails for another reason, ask the engineer which behavior is the bug.
      Commit that test with the header `test(<scope>): <subject>`, then make it pass without editing it.
    When the change creates new behavior:
@@ -57,7 +58,7 @@ The pull request carries that same output.
      Check each state that `spec.md` or the mock shows, and the error state.
      Take a screenshot of each state. When a mock exists, compare the screenshot with it.
      Fix each bug you find, such as a broken click, a wrong state, clipped text, a layout overflow, or a console error. Then test again.
-     Stop after three rounds.
+     Stop after three rounds. A bug that is still open goes under Known bugs, and the draft rule in `references/verify.md` covers it.
    Commit the diff and its tests on the branch `<slug>` with the header `feat(<scope>): <subject>` for a new behavior, or `fix(<scope>): <subject>` for a bug fix.
    The scope is lower case and names the area changed.
    Push the branch.
@@ -84,11 +85,12 @@ The pull request carries that same output.
 4. When the diff changes only markdown files, go to step 5.
    Otherwise read `references/verify.md` in this skill folder and follow it.
    A verifier in a fresh context reviews the diff, runs the app, and saves screenshots (or `run.txt` for headless backend or CLI changes) as evidence.
-   Open the pull request after you push the evidence. A finding still open after two verifier rounds goes under the Review heading.
+   Open the pull request after you push the evidence. A bug still open after two verifier rounds goes under the Known bugs heading, and the pull request opens as a draft.
    Done when that file's last step is done, or you have stopped where it says to stop.
 5. Open a pull request from the branch `<slug>`.
+   Open it as a draft while Known bugs lists a bug that nobody has fixed and the code owner has not accepted.
    When the plan title has a record ID, put it in the pull request title.
-   Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`. Keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
+   Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`. Keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
    Include the proof command and its pass output in the pull request body.
    Name each document that step 2 updates in the pull request body.
    Add the verifier's evidence under the `## Review` heading, as `references/verify.md` says.
@@ -98,6 +100,7 @@ The pull request carries that same output.
    Done when that file's last step is done, or you have stopped where it says to stop.
 7. Stop.
    Leave approval and merging to the code owner.
+   On a draft pull request, name each open bug and say that the pull request is not ready to merge.
    Put the pull request URL in the chat.
    When the team uses `/sdlc:review`, name it as the next command. It runs in a forked fresh context, so the author session can run it.
    Done when the pull request URL is in the chat, and `/sdlc:review` is named if the team uses it.

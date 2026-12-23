@@ -1,5 +1,6 @@
 #!/bin/sh
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/read-write.sh"
+. "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/plan-context.sh"
 RW_ONLY_BASE='plan.md'
 read_write_begin
 [ "$lbase" = plan.md ] || exit 0
@@ -44,7 +45,8 @@ plan_root=$(dirname "$plan_dir")
 plan_kept() {
   git -C "$plan_root" cat-file -e "HEAD:./$1" 2> /dev/null
 }
-if git -C "$plan_root" rev-parse --git-dir > /dev/null 2>&1 && ! plan_kept "$plan_slug/plan.md"; then
+read_write_load
+if git -C "$plan_root" rev-parse --git-dir > /dev/null 2>&1; then
   source_probe=$plan_slug
   plan_source=no
   while :; do
@@ -52,12 +54,14 @@ if git -C "$plan_root" rev-parse --git-dir > /dev/null 2>&1 && ! plan_kept "$pla
     [ "$source_probe" = "$plan_slug" ] || { [ ! -f "$plan_root/$source_probe/plan.md" ] && ! plan_kept "$source_probe/plan.md"; } || plan_source=yes
     case "$source_probe" in *-*) source_probe=${source_probe%-*} ;; *) break ;; esac
   done
-  if [ "$plan_source" = no ]; then
-    { [ -f "$plan_dir/intent.md" ] || plan_kept "$plan_slug/intent.md"; } || read_write_block "intent/$plan_slug/ has no intent.md and no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
-    read_write_block "intent/$plan_slug/ has no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+  if [ ! -f "$plan_dir/spec.md" ] && ! plan_kept "$plan_slug/spec.md" && { small_fix_plan < "$text_file" || git -C "$plan_root" show "HEAD:./$plan_slug/plan.md" 2> /dev/null | small_fix_plan; }; then
+    plan_risk=$(small_fix_risk "$text_file")
+    [ -z "$plan_risk" ] || read_write_block "A small bug fix cannot change a path that needs an accepted spec.md: $plan_risk." "$SMALL_FIX_STEP" "$SMALL_FIX_STOP"
+  elif [ "$plan_source" = no ] && ! plan_kept "$plan_slug/plan.md"; then
+    { [ -f "$plan_dir/intent.md" ] || plan_kept "$plan_slug/intent.md"; } || read_write_block "intent/$plan_slug/ has no intent.md and no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small. A person decides whether the change is a small bug fix, not you."
+    read_write_block "intent/$plan_slug/ has no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small. A person decides whether the change is a small bug fix, not you."
   fi
 fi
-read_write_load
 fixed_file=$(mktemp)
 awk -f "$hook_dir/lib/collect-sections.awk" -f "$hook_dir/repair/rebuild-plan.awk" "$text_file" > "$fixed_file" || read_write_rebuild_failed
 sections_src="$hook_dir/repair/rebuild-plan.awk"

@@ -28,7 +28,10 @@ A new capability is not a bug. Name it as the capability to add, such as `Add a 
 Use that capability name in the title and the slug. Under Problem, write what is missing today, such as `The store has no LINE sales channel.`
 Write the proposed title and the Problem line in the same message as the first question, above that question. That message asks nothing else, so a doubt about whether the request is a bug waits for a later question.
 For a new capability, do not ask for a bug, a reproduction, or a root cause, because a new capability has no defect to reproduce.
-Every change starts with an intent. This includes a new product capability, a change to what users see, a bug fix, and a CI, dependency, config, or tooling change.
+Every change starts with an intent, except a small bug fix that a person approves. This includes a new product capability, a change to what users see, and a CI, dependency, config, or tooling change.
+A small bug fix restores behavior that the team already agreed. It touches no migration, money, permission, personal data, or data deletion.
+You never decide that a bug is small. When the originator reports a bug that fits both sentences, ask one question after Problem and Success are settled: a small bug fix in one pull request, or the full order.
+When the originator picks the small bug fix, write no `intent.md`. Say `Small bug fix approved by <name>.`, name `/sdlc:plan <slug>` as the next command, and stop.
 For a change that users do not see, the originator is the engineer, and the outcome is what the team gets.
 When the originator reports a bug, record what fails today under Problem and what fixed behavior looks like under Proposed outcome.
 
@@ -73,7 +76,7 @@ When no file exists, use these steps. When the originator corrects a draft, use 
    Explain the file in the originator's language, and edit it until the originator confirms that it states their meaning.
    Commit `intent.md` on the branch `<slug>` with the header `docs(intent): <subject>`, for example `docs(intent): add pay intent`.
    The commit records the author and the time.
-   Push the branch and open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
+   Push the branch and open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
    Put the pull request URL in the chat, and say that the product owner reviews it there.
    Done when the originator confirms that meaning, every sentence follows `writing.md`, the file is committed, and the pull request is open.
 3. Stop while the pull request is open.
@@ -93,6 +96,6 @@ When a draft exists and the product owner decides, use these steps.
    Done when the pull request state is `MERGED` or `CLOSED`.
 3. Stop.
    For a `MERGED` pull request, run `git fetch origin` and `git switch --no-track -C <slug> origin/<default-branch>` so the next file starts from the merged intent.
-   Name `/sdlc:spec` as the next command for every merged intent, including a small change or a bug fix.
+   Name `/sdlc:spec` as the next command for every merged intent, including a small change.
    For a `CLOSED` pull request, the intent stays out of the default branch, and you name no next command.
    Done when you have named the next command or stated that the product owner closed the intent.

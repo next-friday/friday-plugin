@@ -43,4 +43,4 @@ if accepted_plan; then
   fi
   exit 0
 fi
-read_write_block "$change/plan.md is not committed, so code waits for the plan." "Run /sdlc:spec first when the change has no spec.md. Then run /sdlc:plan. After the engineer approves the plan in plan mode, commit $change/plan.md on its own, then write the code."
+read_write_block "$change/plan.md is not committed, so code waits for the plan." "Run /sdlc:spec first when the change has no spec.md. A small bug fix that a person approves needs no spec.md. Then run /sdlc:plan. After the engineer approves the plan in plan mode, commit $change/plan.md on its own, then write the code."
