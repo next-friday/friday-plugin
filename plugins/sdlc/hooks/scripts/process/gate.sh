@@ -139,8 +139,14 @@ gate_evidence() {
   while ! git -C "$1" cat-file -e "HEAD:intent/$ge_slug/plan.md" 2> /dev/null; do
     case "$ge_slug" in *-*) ge_slug=${ge_slug%-*} ;; *) return 0 ;; esac
   done
-  git -C "$1" diff --name-only "$gb_base...HEAD" 2> /dev/null | grep -vE '^(intent|incidents)/' | grep -qivE '\.md$' || return 0
-  [ -z "$(git -C "$1" ls-tree --name-only HEAD "intent/$ge_slug/evidence/" 2> /dev/null)" ] || return 0
+  ge_paths=$(git -C "$1" diff --name-only "$gb_base...HEAD" 2> /dev/null | grep -vE '^(intent|incidents)/' | grep -ivE '\.md$') || return 0
+  ge_files=$(git -C "$1" ls-tree --name-only HEAD "intent/$ge_slug/evidence/" 2> /dev/null)
+  if [ -n "$ge_files" ]; then
+    ge_screen=$(printf '%s\n' "$ge_paths" | grep -iE '\.(tsx|jsx|vue|svelte|astro|html|css|scss|sass|less)$' | grep -ivE '\.(test|spec|stories)\.|(^|/)__tests__/' | head -n 1)
+    [ -n "$ge_screen" ] || return 0
+    printf '%s\n' "$ge_files" | grep -qiE '\.(png|jpg|webm|mp4)$' && return 0
+    ask "$2" "$ge_screen changes a screen, and intent/$ge_slug/evidence/ holds no screenshot, so nothing shows that anyone tested the screen in a browser." "Allow it only when the change alters nothing that a person sees. Otherwise deny it. The agent then opens the changed screen in a browser, clicks through the flow, and commits a screenshot of each state before the pull request."
+  fi
   ask "$2" "intent/$ge_slug/evidence/ is empty, so nothing shows that a verifier ran this code." "Allow it only when the verifier ran and saved no file, or when the change has nothing to run. Otherwise deny it. The agent then runs the verifier and commits its evidence before the pull request."
 }
 

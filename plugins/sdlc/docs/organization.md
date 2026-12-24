@@ -172,7 +172,7 @@ The sections below hold the full list from the playbook.
 - A formatter and linter `PostToolUse` hook with the repository's own commands, and a `Stop` hook that runs the `Check:` command before the agent reports done. [examples/settings/repo-settings.json](../examples/settings/repo-settings.json) shows the `.claude/settings.json` template.
 - The full test suite at the commit or the pull request, not in a write hook.
 - A browser tool or a screenshot tool that lets the agent see a user interface it builds.
-  The verifier saves its screenshots with Playwright or the repo's browser tool. Without one, the pull request says that no screenshot was captured. Add Playwright with `npm install -D playwright && npx playwright install chromium`.
+  The verifier saves its screenshots with Playwright or the repo's browser tool. Without one, the agent stops before the pull request and asks the engineer to install Playwright or to skip the browser test. Add Playwright with `npm install -D playwright && npx playwright install chromium`.
 - CI agent jobs in containers under a network policy, with short-lived scoped tokens and no production credentials.
 - Deploy, status, and rollback as MCP tools, scoped per environment.
 - CI agent steps that start read-only, such as triaging a failed build, before steps that write behind the gates.
