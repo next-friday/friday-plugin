@@ -283,7 +283,7 @@ git -C "$RO" switch -qc new-idea
 echo a > "$RO/src/a.js" && git -C "$RO" add src/a.js
 route_note() { jq -nc --arg d "$RO" '{cwd:$d,source:"startup"}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext'; }
 for engine in bash ts; do
-  route_note | grep -F 'its first line says whose turn it is, in the language of the person' > /dev/null || fail "$engine session start does not name the reply rule"
+  route_note | grep -F 'in the language that the person writes' > /dev/null || fail "$engine session start does not name the reply rule"
   route_note | grep -F 'run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan' > /dev/null || fail "$engine session start does not offer /sdlc:intent first"
   rt_write=$(jq -nc --arg p "$RO/src/b.js" '{tool_name:"Write",tool_input:{file_path:$p,content:"b"}}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/write.sh" 2>&1 || true)
   rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
@@ -331,6 +331,8 @@ pg_expect 2 "the stop gate passed a spec command before the intent merged" pg_st
 grep -q 'before the pull request of intent/topic/intent.md merges' "$PG/err" || fail "the early-command block names no intent"
 pg_expect 2 "the stop gate passed a bare plan command before the intent merged" pg_stop 'Next: /sdlc:plan'
 pg_expect 0 "the stop gate blocked a next command named after the merge" pg_stop 'After the product owner merges the pull request, run /sdlc:spec topic.'
+pg_expect 0 "the stop gate blocked a next command named after the merge in another language" pg_stop 'Cuando Nina fusione el pull request #9, ejecuta /sdlc:spec topic.'
+pg_expect 0 "the stop gate blocked a next command named beside the pull request link" pg_stop 'Cuando Nina fusione https://github.com/acme/shop/pull/9, ejecuta /sdlc:spec topic.'
 git -C "$ST" add intent/topic/intent.md && git -C "$ST" commit -qm 'docs(intent): add topic'
 git -C "$ST" update-ref refs/remotes/origin/main HEAD
 pg_expect 0 "the stop gate blocked a spec command after the intent merged" pg_stop 'Next: /sdlc:spec topic'
