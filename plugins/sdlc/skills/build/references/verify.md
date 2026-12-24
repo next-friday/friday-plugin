@@ -46,7 +46,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
 
    When the change has a screen and the verifier saves no screenshot, the screen is not tested. Unit tests and `run.txt` do not replace the browser test.
    When this session has a browser tool, test the screen with it, save the screenshots in `intent/<slug>/evidence/`, and give them to a new verifier to check.
-   When no browser tool exists, stop before the pull request opens. Say that nobody has tested the screen, and ask the engineer one question: install Playwright with `npm install -D playwright && npx playwright install chromium`, or skip the browser test.
+   When no browser tool exists, stop before the pull request opens. Say that nobody has tested the screen, and that unit tests cannot check how it looks or clicks. Ask the engineer one question: install Playwright with `npm install -D playwright && npx playwright install chromium`, or skip the browser test.
    Done when the verifier has reported, and a change with a screen has a screenshot of each changed state or the engineer's skip.
 2. Triage the report.
    A real finding that is a bug, including a security finding, or a P0 or P1 visual diff finding, needs a fix in product code on this branch when one of these is true:

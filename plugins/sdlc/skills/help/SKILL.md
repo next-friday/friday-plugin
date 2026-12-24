@@ -66,8 +66,8 @@ Put one fact in each sentence, use the present tense, and name the actor.
    Done when one exact next step and human actor are selected from the table.
 
 4. **Print these two items, in this order.**
-   - **Next step.** The first words of the reply are `Your turn:` when the person acts, or `Waiting for <name>:` when another person acts. Put no heading before them. Give one exact command or one complete block to copy, and name the person who runs it. A git step that the next command runs is not a step for the person.
-   - **Where you are.** State the branch and the current stage in one line. State the pull request state when `gh` is signed in. Otherwise say that the person needs `gh auth login`.
+   - **Next step.** The reply starts with `You need to <one action>` when the person acts, or `You do not need to do anything now. <name> <does what>.` when another person acts. Put no heading or label before that sentence. Write the whole reply in the language that the person writes, with words that are natural in that language. Give one exact command or one complete block to copy, and name the person who runs it. A git step that the next command runs is not a step for the person.
+   - **Where you are.** State the branch and the current stage in one line. State the pull request state when `gh` is signed in. Name `gh auth login` only when the next step depends on that state.
    Name the core loop or the documents only when the person asks about them.
    Done when both items are in the chat and no repository file or git ref has changed.
 

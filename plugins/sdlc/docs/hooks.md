@@ -20,7 +20,15 @@ Read [README.md](../README.md) first for the commands.
 Each `PreToolUse` entry has a 15-second timeout and `onFailure: block`.
 The session note names each missing prerequisite.
 The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after a compaction.
-The note also holds the reply rule: the first line of a reply that ends a turn of work says whose turn it is, and the reply reports only what changes the person's decision.
+The note also holds the reply rule. The first sentence of a reply that ends a turn of work says who acts now, and the reply reports only what changes the person's decision.
+The reply rule follows these sources:
+
+- [W3C cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/): use the active voice to state who has the action, use literal words, and use no metaphor without an explanation.
+- [Apple Human Interface Guidelines, Writing](https://developer.apple.com/design/human-interface-guidelines/writing): put the most important information first.
+- [Linear Agent Interaction Guidelines](https://linear.app/developers/aig): an agent shows whether it waits for input, works, or is finished.
+- [Slack agent design](https://docs.slack.dev/concepts/agent-design): keep a status brief, and offer two or three clear next steps after a failure.
+- [Consequence-oriented approval, arXiv 2611.28454](https://arxiv.org/abs/2611.28454): in a study with 80 people, a request that states the consequence and keeps each claim checkable gave higher comprehension and faster decisions. The drop in unsafe approvals was not certain.
+- [Misalignment in 20,574 coding agent sessions, arXiv 2605.29442](https://arxiv.org/abs/2605.29442): 22.58% of the problem episodes hold a wrong report about the agent's own work, so the agent reports a result only when it saw it.
 
 ## Where the hooks run
 
@@ -490,7 +498,7 @@ It runs after a `git push` or a `gh pr create` that succeeds.
 A dry run, a tags-only push, and a delete push pass with no context.
 It adds context that tells the agent to follow `references/pull-request-checks.md` for the open pull request.
 The agent then watches the checks, fixes a failed check, and answers every review thread without a prompt from the person.
-The same context tells the agent to end the turn with one `Working:` line while the checks run, and to name no merge or other later step.
+The same context tells the agent to end the turn with one line while the checks run, which says that the person does not need to act, and to name no merge or other later step.
 It never blocks a command.
 
 ## The Check gate

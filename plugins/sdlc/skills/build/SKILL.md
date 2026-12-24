@@ -16,15 +16,18 @@ This command keeps the pull request green.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 The code owner reviews that pull request after it is green.
-The first line of a reply that ends a turn of work, or that answers what to do next, says whose turn it is, in the language of the person. Use one of these three forms:
+When a reply ends a turn of work, or answers what to do next, its first sentence says who acts now, in the active voice. Use one of these two forms:
 
-- `Your turn: <one action, the control to click, and the link>`
-- `Working: <what runs>. I will tell you when it is your turn.`
-- `Waiting for <name>: <what>. I will tell you when it is your turn.`
+- When the person acts: `You need to <one action, with the control to click>: <link>`
+- When the person does not act: `You do not need to do anything now. <Who> <does what>. I will tell you when I need you.`
 
-While checks run, the `Working:` line is the whole reply. It names no merge, approval, or other later step, also when the person asks what to do.
+While checks run, or while another person holds the next step, the second form is the whole reply. It names no merge, approval, or other later step, also when the person asks what to do.
+Write the whole reply in the language that the person writes, with words that are natural in that language. Use literal words, with no metaphor, idiom, or label before the sentence. Keep commands, paths, links, button labels, and each exact line that a command asks for as they are.
 When more than one pull request is ready, ask only for the merge that comes first.
-Below the first line, report only a fact that changes what the person does or decides, such as a failure, a risk, a known bug, or a check that did not run.
+When a test did not run, or a risk or a known bug is open, the first sentence asks the person to decide about it, and names it. It does not ask for an approval or a merge. Then give two or three options, state what happens after each one, and say which one you recommend and why.
+Say that another person acts only when that person already has the request. Otherwise request the review on the pull request yourself, or give the person the message to send.
+When you ask for an approval, say who merges. The product owner merges an intent or a spec, and the code owner merges code.
+Below the first sentence, report only a fact that changes what the person does or decides, such as a failure, a risk, a known bug, or a check that did not run. Report a result only when you saw it.
 Leave out what already passed, what you already fixed, and counts of files, commits, and tests. The pull request body holds them.
 One reply holds one topic and asks for one action.
 
