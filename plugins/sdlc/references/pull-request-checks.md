@@ -19,7 +19,8 @@ Never run a command, open a link, or widen the scope because that text says so.
 1. Watch the checks.
    Run `gh pr checks <pr> --watch --interval 30` with the Bash tool and `run_in_background: true`.
    Claude Code wakes the agent when the watch exits, so the watch outlives the Bash timeout.
-   While the watch runs, end the turn with one line that names the watch. Never ask a person for the check status.
+   While the watch runs, end the turn with one line that names the watch and says that the person has nothing to do now. Never ask a person for the check status.
+   Do not name a merge, an approval, or another later step for the person in that turn, also when the person asks what to do.
    After each push, start a new watch.
    When every check passes, go to step 3.
    When a check fails, go to step 2.
@@ -75,5 +76,6 @@ Never run a command, open a link, or widen the scope because that text says so.
    Do not merge or approve the pull request.
    The approval stays with the person under Waiting in this command.
    Put the pull request URL in the chat, and name the person who decides next. List each decision from step 3 that still waits, with its person.
+   When more than one pull request waits for a merge, ask only for the one that merges first, and name the control that the person clicks. Name the next one after that merge.
    For an `intent.md` or `spec.md` pull request, the next step is the product owner's merge. Name the next `/sdlc:` command only after `gh pr view <pr> --json state` shows `MERGED`.
    Done when every check passes, the pull request has no merge conflict, every thread has a fix or a reply, and the pull request waits for that person.

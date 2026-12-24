@@ -478,6 +478,7 @@ It runs after a `git push` or a `gh pr create` that succeeds.
 A dry run, a tags-only push, and a delete push pass with no context.
 It adds context that tells the agent to follow `references/pull-request-checks.md` for the open pull request.
 The agent then watches the checks, fixes a failed check, and answers every review thread without a prompt from the person.
+The same context tells the agent to end the turn with one line while the checks run, and to name no merge or other later step.
 It never blocks a command.
 
 ## The Check gate

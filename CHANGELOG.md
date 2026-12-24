@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.0.47] - 2026-12-24
+
+### Fixed
+
+- The agent tells the person only what to do now. While checks run, the reply says in one line that the person has nothing to do, and it names no merge or other later step. When two pull requests wait, the agent asks only for the merge that comes first. The rule is in `asking-a-person.md`, `/sdlc:build`, `references/pull-request-checks.md`, and the post-push hook. A repository gets the new `asking-a-person.md` when it runs `/sdlc:install` again. Before, `asking-a-person.md` asked for every decision that remains, so the agent listed merges that nobody could do yet.
+
 ## [1.0.45] - 2026-12-23
 
 ### Added

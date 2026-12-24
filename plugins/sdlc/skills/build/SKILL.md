@@ -16,6 +16,9 @@ This command keeps the pull request green.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 The code owner reviews that pull request after it is green.
+Tell a person only what to do now.
+While checks run, the whole reply is one line. It says that the checks run and that the person has nothing to do now. It names no merge, approval, or other later step, for the person or for the agent, also when the person asks what to do.
+When more than one pull request is ready, ask only for the merge that comes first.
 When a hook says that jq is not installed, stop and tell the engineer to install jq.
 When a hook says that a protected path needs a change ticket, ask the engineer for the ticket.
 The engineer exports `CHANGE_TICKET`, and this command never sets it.
