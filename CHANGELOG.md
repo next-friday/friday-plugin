@@ -10,6 +10,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.1.0] - 2026-12-24
+
+### Added
+
+- This version corrects the number of `1.0.47`, which added a feature under a patch number. The process gate asks the person before a pull request that changes a screen file when the evidence folder holds no screenshot. The plugin behaves the same as in `1.0.47`.
+
+### Changed
+
+- `node scripts/version.ts verify-bump` blocks a patch bump when a `feat` commit changes a runtime plugin file, or when the new changelog entry has an `Added` section. `REVIEW.md` tells the reviewer to report a feature that has a `fix` label and a patch bump. The releases `1.0.26`, `1.0.27`, and `1.0.45` also hold a `feat` commit under a patch number. Their tags stay as they are, because Semantic Versioning does not allow a change to a released version.
+
 ## [1.0.47] - 2026-12-24
 
 ### Fixed
