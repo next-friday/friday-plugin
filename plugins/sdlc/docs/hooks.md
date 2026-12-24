@@ -17,6 +17,8 @@ Read [README.md](../README.md) first for the commands.
 | `PostToolUse` | `Bash` | `process/watch.sh` | The post-push hook |
 | `Stop` | Every stop | `process/stop.sh` | The stop gate |
 
+The `modules` key of `hooks/hooks.json` registers `band/register.tsx`, which draws [the band](#the-band). The band blocks nothing.
+
 Each `PreToolUse` entry has a 15-second timeout and `onFailure: block`.
 The session note names each missing prerequisite.
 The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after a compaction.
@@ -61,7 +63,7 @@ In a headless `claude -p` run with no permission host, nobody can answer an `ask
 Branch rulesets, CI checks, and the production environment enforce those actions, not the hooks.
 Each block names who acts next in its `Retry:` line.
 A commit that resolves a merge of the base branch checks only the files that differ from the last fetched `origin` base.
-The hooks make no network call.
+The hooks that block or ask make no network call.
 The suppression gate checks only what the last fetched `origin` branch does not hold.
 
 ## The write hooks on artifacts
@@ -501,6 +503,28 @@ It adds context that tells the agent to follow `references/pull-request-checks.m
 The agent then watches the checks, fixes a failed check, and answers every review thread without a prompt from the person.
 The same context tells the agent to end the turn with one line while the checks run, which says that the person does not need to act, and to name no merge or other later step.
 It never blocks a command.
+
+## The band
+
+The band is one row above the prompt box. It shows the stage of the current branch and one button for the next step.
+It needs a Git repository with a `sdlc.yml` and a branch other than the default branch.
+
+A green check marks a finished step. A yellow dot marks the current step, and a status follows its name.
+The band reads the files under `intent/` and `incidents/`, the Git state, and the pull request of the branch.
+The button does one of these actions:
+
+- `Insert <command>` and `Ask Claude to <action>` put text in the prompt box. The person sends it. The button does not replace a draft.
+- `View pull request` opens the pull request in the browser of the machine that runs Claude Code.
+- `Check if merged` runs `git fetch origin` and reads the state again.
+
+The band refreshes when a session starts, when a turn ends, and every 30 seconds.
+A refresh runs `git`. When the branch changes a file, it also runs `gh pr list`, which is a network call.
+When `gh` is missing or not signed in, the band shows `Pushed, not merged` for a pushed document.
+The band reads only a remote named `origin`, and it does not read a pull request from a fork.
+
+The band draws in the terminal, the desktop app, and the VS Code chat panel. A `claude -p` run draws nothing.
+A mod runs with the permissions of the person and has no sandbox. [The Claude Code mods guide](https://code.claude.com/docs/en/plugins/mods/overview) explains mods.
+`disableAllHooks` in managed settings turns off the band together with the other hooks. The plugin has no setting for the band alone.
 
 ## The Check gate
 

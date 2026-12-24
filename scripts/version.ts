@@ -265,7 +265,7 @@ function cmdVerifyBump(argv: string[]): number {
     return 1;
   }
   const changed = diffRes.stdout.split(/\r?\n/).filter(Boolean);
-  const runtimeRe = /^(plugins\/sdlc\/(skills|agents|hooks|references|examples|package\.json|\.claude-plugin\/plugin\.json)|bin\/|types\/|package\.json$|tsconfig[^/]*\.json$)/;
+  const runtimeRe = /^(plugins\/sdlc\/(skills|agents|hooks|references|examples|types|package\.json|\.claude-plugin\/plugin\.json)|bin\/|types\/|package\.json$|tsconfig[^/]*\.json$)/;
   const mergeBase = runCmd('git', ['merge-base', baseRef, 'HEAD'], top);
   const withoutDev = (rev: string, f: string): string | null => {
     const r = runCmd('git', ['show', `${rev}:${f}`], top);

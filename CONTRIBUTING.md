@@ -85,7 +85,7 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 
 These paths are the `sdlc` runtime plugin files:
 
-- `plugins/sdlc/skills/`, `plugins/sdlc/agents/`, `plugins/sdlc/hooks/`, `plugins/sdlc/references/`, and `plugins/sdlc/examples/`
+- `plugins/sdlc/skills/`, `plugins/sdlc/agents/`, `plugins/sdlc/hooks/`, `plugins/sdlc/references/`, `plugins/sdlc/types/`, and `plugins/sdlc/examples/`
 - `plugins/sdlc/package.json` and `plugins/sdlc/.claude-plugin/plugin.json`
 - `bin/` and `types/`
 - The root `package.json` and each root `tsconfig*.json`

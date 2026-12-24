@@ -15,4 +15,5 @@ dist/
 .claude/settings.local.json
 *.log
 plugins/sdlc/evals/results/
+plugins/sdlc/tsconfig.json
 plugins/atelier/evals/results/
