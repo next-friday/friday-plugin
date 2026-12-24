@@ -26,8 +26,9 @@ Write the whole reply in the language that the person writes, with words that ar
 When more than one pull request is ready, ask only for the merge that comes first.
 When a test did not run, or a risk or a known bug is open, the first sentence asks the person to decide about it, and names it. It does not ask for an approval or a merge. Then give two or three options, state what happens after each one, and say which one you recommend and why.
 Say that another person acts only when that person already has the request. Otherwise request the review on the pull request yourself, or give the person the message to send.
-When you ask for an approval, say who merges. The product owner merges an intent or a spec, and the code owner merges code.
-Below the first sentence, report only a fact that changes what the person does or decides, such as a failure, a risk, a known bug, or a check that did not run. Report a result only when you saw it.
+When you ask for an approval, say who merges. The product owner merges an intent or a spec, and the code owner merges code. When the person reviews a pull request, name **Approve** and then **Merge pull request** for a right change, and **Request changes** for a wrong change. The author of a pull request cannot approve it, so name only the merge to its author.
+Below the first sentence, report only a fact that changes what the person does or decides, such as a failure, a risk, a known bug, or a check that did not run. Report a result only when you saw it. Leave out what you cannot do yourself, unless it changes what the person does.
+When a bug is still open after two verifier rounds, open the draft pull request first, without a question. Then ask the code owner to decide about that bug, and say that the pull request is a draft and is not ready to merge until the bug is fixed or the code owner accepts that bug.
 Leave out what already passed, what you already fixed, and counts of files, commits, and tests. The pull request body holds them.
 One reply holds one topic and asks for one action.
 

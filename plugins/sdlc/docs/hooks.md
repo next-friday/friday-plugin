@@ -25,6 +25,7 @@ The reply rule follows these sources:
 
 - [W3C cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/): use the active voice to state who has the action, use literal words, and use no metaphor without an explanation.
 - [Apple Human Interface Guidelines, Writing](https://developer.apple.com/design/human-interface-guidelines/writing): put the most important information first.
+- [GitHub pull request reviews](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/about-pull-request-reviews): a reviewer approves a change that is ready to merge, or requests changes. An author cannot approve their own pull request.
 - [Linear Agent Interaction Guidelines](https://linear.app/developers/aig): an agent shows whether it waits for input, works, or is finished.
 - [Slack agent design](https://docs.slack.dev/concepts/agent-design): keep a status brief, and offer two or three clear next steps after a failure.
 - [Consequence-oriented approval, arXiv 2611.28454](https://arxiv.org/abs/2611.28454): in a study with 80 people, a request that states the consequence and keeps each claim checkable gave higher comprehension and faster decisions. The drop in unsafe approvals was not certain.
