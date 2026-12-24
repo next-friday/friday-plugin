@@ -474,6 +474,23 @@ if command -v node > /dev/null 2>&1; then
   printf '{"stop_hook_active":true}' | eval "$stop_cmd" || fail "repo-settings.json Stop hook did not exit 0 on stop_hook_active=true"
 fi
 
+RS_DIR="$TMP/repo-settings"
+mkdir -p "$RS_DIR"
+git init -q "$RS_DIR"
+printf 'const a = 1;\n' > "$RS_DIR/app.ts"
+rs_hook() {
+  jq -r --arg run "$2" ".hooks.$1[0].hooks[0].command | sub(\"<(lint|check)-command>\"; \$run)" "$ROOT/examples/settings/repo-settings.json" > "$RS_DIR/../rs-hook.sh"
+  (cd "$RS_DIR" && printf '{"tool_input":{"file_path":"app.ts"}}' | sh "$RS_DIR/../rs-hook.sh" 2> "$RS_DIR/../rs-hook.err")
+}
+for rs_event in PostToolUse Stop; do
+  rs_hook "$rs_event" 'echo found a problem; false' > /dev/null && rs_code=0 || rs_code=$?
+  [ "$rs_code" = 2 ] || fail "repo-settings.json $rs_event hook exits $rs_code on a failed command, so Claude Code does not show the failure to the agent. Exit 2."
+  grep -q 'found a problem' "$RS_DIR/../rs-hook.err" || fail "repo-settings.json $rs_event hook does not send the output of the command to stderr"
+  rs_hook "$rs_event" 'true' > /dev/null || fail "repo-settings.json $rs_event hook does not exit 0 on a passing command"
+done
+rs_out=$(rs_hook Stop 'echo No such file; false' || true)
+[ -n "$rs_out" ] || fail "repo-settings.json Stop hook prints nothing on stdout, so Claude Code reads No such file in the output as a missing script and does not stop the agent"
+
 DRIFT_DIR="$TMP/drift-notice"
 mkdir -p "$DRIFT_DIR/intent/pay" "$DRIFT_DIR/src"
 git init -q -b pay "$DRIFT_DIR"
