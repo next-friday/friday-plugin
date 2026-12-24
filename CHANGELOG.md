@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `/sdlc:build` fixes a bug in the same pull request when the pull request causes it, exposes it, or changes the same screen or flow. This holds when the base branch already has the bug. The agent updates `plan.md` and `spec.md` in that pull request, and the hook messages say the same. Before, the agent left such a bug out and opened a new intent for it.
 - After two verifier rounds with an open bug, `/sdlc:build` opens a draft pull request. The agent does not call it ready to merge until the bug is fixed or the code owner accepts that bug. Before, the agent opened a ready pull request.
 - A bug on another screen and in another flow goes into an issue. The agent starts no intent, branch, or session for it until a person asks.
+- `/sdlc:spec` asks about an open doubt before it shows a draft. Every command asks in the chat when the session has no question UI. Before, the agent sometimes drafted the spec and carried the question forward without an answer.
 
 ## [1.0.44] - 2026-12-22
 

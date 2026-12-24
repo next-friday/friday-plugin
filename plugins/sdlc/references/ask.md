@@ -23,7 +23,8 @@ Answer from the code yourself when the code holds the answer.
 Ask one question at a time.
 Use the question UI for that question.
 In Claude Code, call `AskUserQuestion` with one item in `questions`.
-In other editors, ask the same single question directly in chat with numbered choices.
+In other editors, and in a session with no question UI, ask the same single question directly in chat with numbered choices, and stop there.
+A missing question UI is never a reason to skip the question or to carry the doubt forward.
 That item has `question`, `header`, `options`, and `multiSelect`.
 `header` is at most 12 characters.
 `options` has 2 to 4 items.
