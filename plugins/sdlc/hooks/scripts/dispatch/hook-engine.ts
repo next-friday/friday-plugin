@@ -1388,7 +1388,7 @@ function parseGitSubcommand(toks: string[]): { sub: string; subIdx: number; glob
   return null;
 }
 
-function extractSdlcProdTargetsFromText(src: string, top = ''): string[] {
+function extractSdlcProdTargetsFromText(src: string, top = '', tag = ''): string[] {
   const targets: string[] = [];
   const add = (key: string, value: string) => {
     let v = value.trim().replace(/^["']|["']$/g, '');
@@ -1398,11 +1398,11 @@ function extractSdlcProdTargetsFromText(src: string, top = ''): string[] {
       if (wf && fs.existsSync(wf)) {
         const nameLine = fs.readFileSync(wf, 'utf8').split(/\r?\n/).find((l) => /^\s*name:\s*/i.test(l));
         const wfName = nameLine ? nameLine.replace(/^\s*name:\s*/i, '').replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '') : '';
-        if (wfName) targets.push(wfName.toLowerCase());
+        if (wfName) targets.push(tag + wfName.toLowerCase());
       }
       v = parts[parts.length - 1];
     }
-    if (v && !v.startsWith('<') && !/^[>|][+-]?$/.test(v)) targets.push(v.toLowerCase());
+    if (v && !v.startsWith('<') && !/^[>|][+-]?$/.test(v)) targets.push((key.toLowerCase() === 'workflow' ? tag : '') + v.toLowerCase());
   };
   const lines = String(src || '').split(/\r?\n/);
   let inProd = false;
@@ -1458,9 +1458,9 @@ function extractSdlcProdTargetsFromText(src: string, top = ''): string[] {
 function extractSdlcProdTargets(top: string): string[] {
   const targets: string[] = [];
   const headYml = runGit(top, ['show', 'HEAD:sdlc.yml']);
-  if (headYml.ok && headYml.out) targets.push(...extractSdlcProdTargetsFromText(headYml.out, top));
+  if (headYml.ok && headYml.out) targets.push(...extractSdlcProdTargetsFromText(headYml.out, top, 'workflow:'));
   const wtPath = path.join(top, 'sdlc.yml');
-  if (fs.existsSync(wtPath)) targets.push(...extractSdlcProdTargetsFromText(fs.readFileSync(wtPath, 'utf8'), top));
+  if (fs.existsSync(wtPath)) targets.push(...extractSdlcProdTargetsFromText(fs.readFileSync(wtPath, 'utf8'), top, 'workflow:'));
   return targets;
 }
 
@@ -1652,7 +1652,9 @@ function runBashChecks(raw: string): number {
   const roFirst = new Set(['cd', 'pushd', ...roLine.slice(6).split('|')]);
   const liveSegs = scanSegs.map((x) => unquoteToken(x).toLowerCase().replace(/\s+/g, ' ').trim()).filter((x) => x && !roFirst.has(path.posix.basename(toPosix(x.split(' ')[0]))));
   const declaredProd = tops.flatMap((t) => extractSdlcProdTargets(t)).map((t) => t.toLowerCase().replace(/['"\\]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const declaredHit = liveSegs.some((x) => declaredProd.some((t) => new RegExp(`(?:^|[^a-z0-9_.-])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_./-])`).test(x)));
+  const runsWorkflow = liveSegs.some((x) => /(?:^|[^a-z0-9_.-])gh(?: .*)? workflow run(?: |$)/.test(x));
+  const activeProd = declaredProd.filter((t) => runsWorkflow || !t.startsWith('workflow:')).map((t) => t.replace(/^workflow:/, ''));
+  const declaredHit = liveSegs.some((x) => activeProd.some((t) => new RegExp(`(?:^|[^a-z0-9_.-])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_./-])`).test(x)));
   if (declaredHit) {
     let prodDir = cwd;
     for (let sIdx = 0; sIdx < scanSegs.length; sIdx++) {

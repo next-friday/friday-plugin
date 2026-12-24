@@ -198,7 +198,10 @@ A `sed` with another script command or a later option, such as `w`, `e`, `-e`, o
 
 ### The production hook
 
-The production hook (`block-production.sh`) acts only on the prod `command` or `workflow` that `sdlc.yml` declares, as a whole word in a step that is not a read.
+The production hook (`block-production.sh`) acts only on the prod `command` or `workflow` that `sdlc.yml` declares.
+It matches the declared `command` as whole words in a step that is not a read.
+It matches the declared `workflow` only when the command also runs `gh workflow run`.
+A command that reads, edits, stages, or lists the workflow file passes the hook.
 A command that only says `prod` or `production`, such as `docker build -t app:prod .`, passes the hook.
 The production environment and its required reviewers stop an undeclared deploy.
 The hook asks the person before the declared deploy until `RELEASE_APPROVAL`, or an active release grant, names the commit being released.
@@ -360,7 +363,9 @@ The managed settings example lists the same commands and hosts for that case.
 - The production hook reads the prod `command` and `workflow` in the `sdlc.yml` of the repo that holds each folder the command works in.
   Those folders are the working folder and each folder that a `cd`, `pushd`, or `-C` names.
   It reads plain values, quoted values, `>` and `|` block scalars, and one-line flow maps. It accepts keys in any letter case, tab indentation, and Windows line ends.
-  It matches the declared command or the file name of the declared workflow as whole words, with quotes and backslashes dropped, in lower case.
+  It matches the declared command as whole words, with quotes and backslashes dropped, in lower case.
+  It matches the file name or the display name of the declared workflow the same way, and only in a command that runs `gh workflow run`.
+  A workflow started through `gh api` or `curl` passes. The production environment and its required reviewers stop that deploy.
   A command that matches asks for the person when no release approval names the commit.
   A command that names prod or production and matches no declared target passes.
   The hook does not read a YAML list under `prod:` or under `command:`.

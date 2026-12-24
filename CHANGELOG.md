@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.0.46] - 2026-12-24
+
+### Fixed
+
+- The production hook asks about the prod `workflow` in `sdlc.yml` only when the command runs `gh workflow run`. Before, the hook asked about every command that named the workflow file, such as `git add`, `git diff`, `sed -n`, or a script that edits the file.
+
 ## [1.0.45] - 2026-12-23
 
 ### Added
