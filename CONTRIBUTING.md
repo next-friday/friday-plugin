@@ -78,7 +78,7 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 
 ## Pull requests
 
-1. When a pull request changes a runtime plugin file, run `node scripts/version.ts bump patch`, `bump minor`, or `bump major`, then summarize the change in [CHANGELOG.md](CHANGELOG.md). CI (`check.yml`) blocks a runtime change without a higher version, because Claude Code caches a plugin by its version.
+1. When a pull request changes a runtime plugin file, run `node scripts/version.ts bump patch`, `bump minor`, or `bump major`, then summarize the change in [CHANGELOG.md](CHANGELOG.md). CI (`check.yml`) blocks a runtime change without a higher version, because Claude Code caches a plugin by its version. A new feature takes `bump minor`, and a bug fix takes `bump patch`. CI also blocks a patch bump when a `feat` commit changes a runtime plugin file, or when the CHANGELOG entry of the new version has an `Added` section. CI cannot see a feature that you label `fix`.
 2. Open your pull request using [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md) and keep its headings in order.
 3. Paste the output of the `pre-push` check in the pull request description.
 4. Request a review from `@next-friday/maintainers`. The `protect-main` ruleset requires no approval while one maintainer makes up the organization. It requires resolved review threads and the `check` and `evals` checks on a branch that is up to date with `main`. Nobody pushes to `main` directly. A merge to `main` starts `.github/workflows/release.yml`, which tags `v<version>` and creates the GitHub Release.
