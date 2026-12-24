@@ -283,6 +283,7 @@ git -C "$RO" switch -qc new-idea
 echo a > "$RO/src/a.js" && git -C "$RO" add src/a.js
 route_note() { jq -nc --arg d "$RO" '{cwd:$d,source:"startup"}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext'; }
 for engine in bash ts; do
+  route_note | grep -F 'its first line says whose turn it is, in the language of the person' > /dev/null || fail "$engine session start does not name the reply rule"
   route_note | grep -F 'run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan' > /dev/null || fail "$engine session start does not offer /sdlc:intent first"
   rt_write=$(jq -nc --arg p "$RO/src/b.js" '{tool_name:"Write",tool_input:{file_path:$p,content:"b"}}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/write.sh" 2>&1 || true)
   rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
@@ -375,6 +376,17 @@ mkdir -p "$E/intent/feature/evidence"
 echo ok > "$E/intent/feature/evidence/run.txt"
 pg_commit "$E" "docs(evidence): add run evidence"
 pg_expect 0 "A code pull request with verifier evidence was asked" pg_bash "$E" 'gh pr create --title t --body x'
+mkdir -p "$E/src"
+echo x > "$E/src/Cart.test.tsx"
+pg_commit "$E" "test(cart): add cart test"
+pg_expect 0 "A test file alone was asked for a screenshot" pg_bash "$E" 'gh pr create --title t --body x'
+echo x > "$E/src/Cart.tsx"
+pg_commit "$E" "feat(cart): add cart"
+pg_expect ask "A screen change with only run.txt passed" pg_bash "$E" 'gh pr create --title t --body x'
+pg_expect ask "An MCP screen change with only run.txt passed" pg_mcp "$E" mcp__github__create_pull_request '{"owner":"acme","repo":"ev","body":"x"}'
+echo png > "$E/intent/feature/evidence/01-cart.png"
+pg_commit "$E" "docs(evidence): add cart screenshot"
+pg_expect 0 "A screen change with a screenshot was asked" pg_bash "$E" 'gh pr create --title t --body x'
 
 git init -q -b table "$PG/order"
 mkdir -p "$PG/order/intent/table"
