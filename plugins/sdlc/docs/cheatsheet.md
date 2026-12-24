@@ -16,7 +16,8 @@ flowchart LR
   R --> D["6. /sdlc:release (dev deploy and production gate)"]
 ```
 
-Start every change with Steps 1 through 4. A small change, a bug fix, and a CI change take the same steps.
+Start every change with Steps 1 through 4. A small change and a CI change take the same steps.
+A small bug fix that a person approves starts at Step 3 and takes one pull request. It restores agreed behavior, and it touches no migration, money, permission, personal data, or data deletion.
 Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys through its own pipeline.
 
 ## What to run next
@@ -26,6 +27,7 @@ Steps 5 and 6 are optional if your team reviews directly on GitHub and deploys t
 | Unsure what to run next, or hit a hook block | `/sdlc:help` | None (read-only guide) |
 | Red-team an intent, spec, plan, or diff for hidden assumptions and failure modes | `/sdlc:doubt` | Named owner resolves blocking findings |
 | Start a new feature, a bug fix, or any other change | `/sdlc:intent` | Product owner accepts `intent.md` |
+| A small bug fix that a person approves | `/sdlc:plan` | Engineer accepts `plan.md` and approves its commit |
 | Intent is accepted and needs requirements and design | `/sdlc:spec` | Product owner and policy owners accept `spec.md` |
 | Spec is accepted and needs a file list and a proof command | `/sdlc:plan` | Engineer accepts `plan.md` |
 | Plan is accepted and no document pull request is open | `/sdlc:build` | Code owner approves and merges the code pull request on GitHub |
@@ -64,10 +66,10 @@ Each hook block prints `Problem:`, `Fix:`, and `Retry:`. Never disable hooks or 
 
 | Block message you see | Why it happened | Fix |
 | --- | --- | --- |
-| `has no intent/<branch>/plan.md`, `has no intent.md`, or `has no spec.md` | An earlier file of the change is missing. | Run `/sdlc:intent` on the branch, then `/sdlc:spec`, then `/sdlc:plan`. |
+| `has no intent/<branch>/plan.md`, `has no intent.md`, or `has no spec.md` | An earlier file of the change is missing. | Run `/sdlc:intent` on the branch, then `/sdlc:spec`, then `/sdlc:plan`. For a small bug fix, tell the agent so and run `/sdlc:plan`. |
 | `Files under intent/<slug>/ live on the branch` or `HEAD is detached` | Your git branch name does not match `<slug>`. | Run `git switch <slug>`, or `git switch -c <slug>` if the branch does not exist. |
 | `plan.md is not committed` or `is not accepted` | The previous artifact is not in local `HEAD` yet. | For an intent or spec, the product owner merges its pull request, and the agent runs `git fetch origin`. For a plan, the engineer approves it in plan mode, and the agent commits `plan.md`. |
-| `These paths are not under Files that change` | The agent tried to commit a non-test file not listed in `plan.md`. | Confirm in chat that the file belongs in scope, then ask the agent to add the path under `## Files that change` in `plan.md` and stage `plan.md` in the same commit. |
+| `These paths are not under Files that change` | The agent tried to commit a non-test file not listed in `plan.md`. | Confirm in chat that the file belongs in scope, then ask the agent to add the path under `## Files that change` in `plan.md` and stage `plan.md` in the same commit. A path that fixes a bug in the same screen or flow needs no agreement. |
 | `changes or removes the Check command` | A commit edits the `- Check:` line that gates each push. | Unstage the file. The repository owner changes the line and commits it in their own terminal. |
 | `bands.yaml is not committed` | A runbook runs before `bands.yaml` is in `HEAD`. | The service owner commits `bands.yaml` with `chore(bands): add bands`. |
 | `is the failing test that a test(...) commit added` or `fixes the incident` | The agent tried to modify a test frozen during a fix. | Fix the product code. When the test itself is wrong, the engineer edits it. On an `incidents/<slug>.md` branch, escalate to the incident commander. |

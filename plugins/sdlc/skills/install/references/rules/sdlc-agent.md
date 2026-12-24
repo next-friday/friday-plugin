@@ -21,4 +21,4 @@ The agent follows these rules in every session:
   - For a valid finding, commit the fix, reply with the commit and a one-line summary, then resolve the thread.
   - For a review finding that only a person can settle, reply with the decision that is needed and the person's name, then resolve the thread, because an open thread can block the merge. Name the decision and the person in the chat with the pull request URL. The person decides by merging or by not merging.
   - For a thread that a person opened and that waits for a decision, reply with the decision that is needed and the name of the person who makes it, and leave the thread open.
-- When the repository has no pull request template, use these headings in order: Summary, Proof, Risks, Review, Next. Keep every heading, even when its text is `none`.
+- When the repository has no pull request template, use these headings in order: Summary, Proof, Risks, Known bugs, Review, Next. Keep every heading, even when its text is `none`.

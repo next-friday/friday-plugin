@@ -1,9 +1,9 @@
 # Pull request body
 
 The command that opens the pull request writes the body.
-A repository template wins: when the repository has a pull request template, keep that template's headings and order, and put the facts below under the closest heading.
+A repository template wins: when the repository has a pull request template, keep that template's headings and order, and put the facts below under the closest heading. When that template has no `## Known bugs` heading, add the heading after the last one.
 Use the shape below only when the repository has no pull request template.
-Use these five headings in this order, and keep every heading even when its text is `none`.
+Use these six headings in this order, and keep every heading even when its text is `none`.
 The title is `type(scope): subject`. The type is one of the types in the commit header list in `docs/hooks.md`. When `${CLAUDE_PLUGIN_ROOT}` is not set, the type is one of `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, or `wip`.
 Write one fact in each sentence. Name the actor.
 The author writes the body to a new file with the Write tool, and passes `gh pr create --body-file <path>`. The hook blocks `--body` and a heredoc when the repository has a template.
@@ -34,6 +34,13 @@ List each risk from the Risks section of `plan.md` for a change with a plan.
 For an intent or spec pull request, list each risk from `spec.md`.
 State a breaking change here.
 Write `none` when the source names no risk.
+
+## Known bugs
+
+List each bug that the author, the verifier, or a reviewer knows about and that this pull request does not fix.
+Write `none` when no bug is known. Never leave this section empty.
+For an open bug that the pull request causes or exposes, or that is on the same screen or in the same flow, write what fails and open the pull request as a draft. Write `Accepted by <name>` after the code owner accepts that bug.
+For a bug elsewhere, name its issue.
 
 ## Review
 

@@ -75,9 +75,11 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | `jq is not installed` | Engineer | Install `jq`, for example with `brew install jq`. Start the editor again from a shell where `jq` is on the PATH. |
 | `HEAD is detached`, or `Files under intent/<slug>/ live on the branch` | Engineer | Run `git switch <slug>`, or `git switch -c <slug>` when the branch does not exist. Keep the folder and the branch name the same. |
 | `has no intent/<branch>/plan.md`, or `has no accepted plan` | Engineer | Run `/sdlc:intent` on the branch, then `/sdlc:spec`, then `/sdlc:plan`. |
-| `has no intent.md`, or `has no spec.md` | Engineer | Run the command that the `Fix:` line names first. The product owner merges the pull request of each file before the next command. |
+| `has no intent.md`, or `has no spec.md` | Engineer | Run the command that the `Fix:` line names first. The product owner merges the pull request of each file before the next command. For a small bug fix, tell the agent so and run `/sdlc:plan`. |
+| `is a small bug fix with no spec.md` | Engineer | Approve the prompt when the fix restores agreed behavior and touches no migration, money, permission, personal data, or data deletion. Otherwise deny it, and run `/sdlc:intent`. |
+| `cannot change a path that needs an accepted spec.md` | Engineer | Run `/sdlc:intent`, then `/sdlc:spec`. The fix takes the full order. |
 | `is not on the default branch` | Product owner | Merge the pull request of the named file. The agent then runs `git fetch origin` and starts the next file on a branch from the default branch. |
-| `These paths are not under Files that change` | Engineer | Agree in the chat. Ask the agent to add the path under Files that change in `plan.md`, and to stage `plan.md` in the same commit. The agent does that edit only after the engineer agrees. |
+| `These paths are not under Files that change` | Engineer | Agree in the chat. Ask the agent to add the path under Files that change in `plan.md`, and to stage `plan.md` in the same commit. The agent does that edit only after the engineer agrees. A path that fixes a bug in the same screen or flow needs no agreement. |
 | `changes or removes the Check command` | Repository owner | Unstage the file. Change the `- Check:` line and commit it in your own terminal. |
 | `bands.yaml is not committed` | Service owner | Commit `bands.yaml` with `chore(bands): add bands`, then run the runbook again. |
 | `matches the line ... ticket ... CHANGE_TICKET is not set` | Change manager, then engineer | The change manager issues a ticket id. The engineer runs `npx github:next-friday/friday-plugin grant ticket <id>`, or exports `CHANGE_TICKET=<ticket id>` and restarts the editor. |

@@ -293,13 +293,30 @@ merged_source() {
   [ -z "$ms_ref" ] || git -C "$top" cat-file -e "$ms_ref:$2" 2> /dev/null || block "$2 is not on the default branch (${ms_ref#refs/}). A merge of its pull request by the product owner accepts ${2##*/}." "Unstage $1. Wait for the product owner to merge the pull request of ${2##*/}. Then run \`git fetch origin\` and commit this file on a branch from the default branch." "Stop now. Tell the person that this file waits for the product owner to merge the pull request of ${2##*/}."
 }
 
+small_fix_check() {
+  sfc_risk=$(small_fix_risk "$top/$1")
+  [ -z "$sfc_risk" ] || block "A small bug fix cannot change a path that needs an accepted spec.md: $sfc_risk." "$SMALL_FIX_STEP" "$SMALL_FIX_STOP"
+}
+
+small_fix_update() {
+  { small_fix_plan < "$top/$1" || git -C "$top" show "HEAD:$1" | small_fix_plan; } || return 0
+  sfu_ref=$(default_ref "$top") && git -C "$top" cat-file -e "$sfu_ref:${1%/*}/spec.md" 2> /dev/null && return 0
+  small_fix_check "$1"
+}
+
 new_artifact_source() {
   nas_slug=${1#intent/}
   nas_slug=${nas_slug%/*}
   ms_ref=$(default_ref "$top") || ms_ref=
   if [ "${1##*/}" = spec.md ]; then
-    in_repo "intent/$nas_slug/intent.md" || block "intent/$nas_slug/ has no intent.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first. The product owner merges its pull request. Then run /sdlc:spec." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+    in_repo "intent/$nas_slug/intent.md" || block "intent/$nas_slug/ has no intent.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first. The product owner merges its pull request. Then run /sdlc:spec." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small. A person decides whether the change is a small bug fix, not you."
     merged_source "$1" "intent/$nas_slug/intent.md"
+    return 0
+  fi
+  if ! in_repo "intent/$nas_slug/spec.md" && small_fix_plan < "$top/$1"; then
+    ! in_repo "intent/$nas_slug/intent.md" || merged_source "$1" "intent/$nas_slug/intent.md"
+    small_fix_check "$1"
+    ask "$1 is a small bug fix with no spec.md." "Allow it only when the fix restores behavior that the team already agreed, and it touches no migration, money, permission, personal data, or data deletion. Otherwise deny it. The agent then starts with /sdlc:intent."
     return 0
   fi
   nas_probe=$nas_slug
@@ -311,9 +328,9 @@ new_artifact_source() {
     fi
     case "$nas_probe" in *-*) nas_probe=${nas_probe%-*} ;; *) break ;; esac
   done
-  in_repo "intent/$nas_slug/intent.md" || block "intent/$nas_slug/ has no intent.md and no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+  in_repo "intent/$nas_slug/intent.md" || block "intent/$nas_slug/ has no intent.md and no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small. A person decides whether the change is a small bug fix, not you."
   merged_source "$1" "intent/$nas_slug/intent.md"
-  block "intent/$nas_slug/ has no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small."
+  block "intent/$nas_slug/ has no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small. A person decides whether the change is a small bug fix, not you."
 }
 
 untested_fix() {
@@ -411,7 +428,15 @@ for i in "${!commits[@]}"; do
   while IFS= read -r file; do
     case "$file" in
       intent/*/*/*) ;;
-      intent/*/plan.md | intent/*/spec.md) git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null || [ ! -f "$top/$file" ] || new_artifact_source "$file" ;;
+      intent/*/plan.md | intent/*/spec.md)
+        if [ ! -f "$top/$file" ]; then
+          :
+        elif ! git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null; then
+          new_artifact_source "$file"
+        elif [ "${file##*/}" = plan.md ]; then
+          small_fix_update "$file"
+        fi
+        ;;
       bands.yaml)
         if git -C "$top" cat-file -e HEAD:bands.yaml 2> /dev/null; then
           cps_head_rbs=$(git -C "$top" show HEAD:bands.yaml 2> /dev/null | awk -f "$cps_lib/approved-runbooks.awk")
@@ -517,7 +542,7 @@ EOF
     plan_lists "$file" "$plan_file" || outside="${outside}${outside:+, }$file"
   done < "$paths"
   [ -z "$tests" ] || block "These paths are failing tests that a test(...) commit added for this fix: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Stop now. Show this message to the engineer."
-  [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit."
+  [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit. For any other path, ask the engineer first, and add it only after the engineer agrees in the chat."
   ! untested_fix || ask "This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug." "Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>."
 done
 exit 0

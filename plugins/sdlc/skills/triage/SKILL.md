@@ -87,7 +87,7 @@ Run only a runbook that `approved_runbooks` lists.
    Done when the answer is one of those three choices, and a dismissal has its reason for the `rationale:` key.
 4. Write the decision, and a dismissal's reason, under Open questions in `intent.md`.
    Commit `intent.md` with the header `docs(intent): add <slug>`.
-   Push the branch `<slug>`. When no open pull request exists for that branch, open a pull request, ready for review, for the product owner. The product owner reviews the file there. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
+   Push the branch `<slug>`. When no open pull request exists for that branch, open a pull request, ready for review, for the product owner. The product owner reviews the file there. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
    The product owner accepts the file by merging the pull request, or rejects it by closing the pull request. This command never approves, merges, or closes that pull request.
    Done when `intent.md` holds the decision, is committed, and has a pushed branch with a pull request.
 5. On a dismissal, propose the band change in `bands.yaml` that the reason implies, for the service owner to accept.

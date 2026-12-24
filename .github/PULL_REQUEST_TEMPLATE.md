@@ -65,6 +65,10 @@ A breaking change adds a BREAKING CHANGE footer.
 
 <!-- List each risk from Risks in plan.md, or from spec.md for an intent or spec change. Write `none` when the source names no risk. -->
 
+## Known bugs
+
+<!-- List each known bug that this pull request does not fix, or write `none`. An open bug that this pull request causes or exposes, or that is on the same screen or in the same flow, keeps the pull request a draft until the code owner accepts that bug. -->
+
 ## Review
 
 <!-- Name the verifier that checked the change, or write `not run`. Name each skill the change applies, or write `none`. Link each evidence file the verifier saved. -->

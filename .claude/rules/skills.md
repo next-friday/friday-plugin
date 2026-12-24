@@ -10,7 +10,7 @@ A file in `references/` is material a command reads when a step names it.
 Use the present tense.
 Put one fact in each sentence.
 Name the actor.
-Keep these lines exact: `Skills applied: none.` and `No finding.`
+Keep these lines exact: `Skills applied: none.`, `No finding.`, and `Small bug fix approved by <name>.`
 The originator answers in the chat before the skill writes the file.
 In `triage`, the finding's evidence gives those answers, and the detection source is the originator.
 In `authorize`, the diagnosis gives those answers, and the person who reported the incident is the originator.

@@ -488,15 +488,40 @@ function changeSlug(top: string, branch: string): string {
   return branch;
 }
 
-const ORDER_STOP = 'Stop now. Tell the person which command comes first. Do not skip a file because the change is small.';
+const ORDER_STOP = 'Stop now. Tell the person which command comes first. Do not skip a file because the change is small. A person decides whether the change is a small bug fix, not you.';
+const SMALL_FIX = /^# Plan:.*\(small bug fix\)[ \t]*\r?$/im;
+const SMALL_FIX_ASK: string[] = [];
 
-function newArtifactGate(top: string, rel: string): string[] | null {
+function smallFixBlock(planText: string): string[] | null {
+  const risky = new RegExp(readConfigLines('spec-required-paths.txt')[0].slice('path='.length), 'i');
+  const words: string[] = [];
+  let on = false;
+  for (const line of planText.split(/\r?\n/)) {
+    if (/^##\s+/.test(line)) on = /^##\s+files that change\s*$/i.test(line);
+    else if (on) words.push(...line.split(/[\s`"',;]+/).map((w) => w.replace(/[.:]+$/, '')));
+  }
+  const found = [...new Set(words)].filter((w) => /[./]/.test(w) && !/\.md$/i.test(w) && risky.test(w.replace(/([a-z0-9])([A-Z])/g, '$1-$2')));
+  if (!found.length) return null;
+  return [`A small bug fix cannot change a path that needs an accepted spec.md: ${found.join(' ')}.`, 'Take the path out of the plan. When the fix needs that path, run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan.', 'Stop now. Tell the person that this fix takes the full order. Do not rename or split a path to pass this check.'];
+}
+
+function smallFixUpdate(top: string, rel: string, planText: string): string[] | null {
+  if (!SMALL_FIX.test(planText) && !SMALL_FIX.test(runGit(top, ['show', `HEAD:${rel}`]).out)) return null;
+  const ref = defaultRef(top);
+  if (ref && runGit(top, ['cat-file', '-e', `${ref}:${path.posix.dirname(rel)}/spec.md`]).ok) return null;
+  return smallFixBlock(planText);
+}
+
+function newArtifactGate(top: string, rel: string, planText: string): string[] | null {
   const [, slug, file] = rel.split('/');
   const has = (p: string): boolean => fs.existsSync(path.join(top, p)) || runGit(top, ['cat-file', '-e', `HEAD:${p}`]).ok;
   const merged = (p: string, cmd: string): string[] | null => (defaultRef(top) ? mergedGate(top, p, path.posix.basename(p), cmd) : null);
   const intent = `intent/${slug}/intent.md`;
   if (file === 'spec.md') {
     return has(intent) ? merged(intent, '/sdlc:intent') : [`intent/${slug}/ has no intent.md. The order is intent.md, spec.md, then plan.md.`, 'Run /sdlc:intent first. The product owner merges its pull request. Then run /sdlc:spec.', ORDER_STOP];
+  }
+  if (SMALL_FIX.test(planText) && !has(`intent/${slug}/spec.md`)) {
+    return (has(intent) ? merged(intent, '/sdlc:intent') : null) ?? smallFixBlock(planText) ?? SMALL_FIX_ASK;
   }
   for (let s = slug; ; s = s.slice(0, s.lastIndexOf('-'))) {
     if (s !== slug && has(`intent/${s}/plan.md`)) return null;
@@ -811,7 +836,7 @@ export function runWrite(raw: string): number {
       if (!inChangeMd && rel.toLowerCase() !== 'bands.yaml') {
         const acc = acceptedPlanCommit(top, chSlug);
         if (!acc) {
-          return blockWrite(canon, `${changeDir}/plan.md is not committed, so code waits for the plan.`, `Run /sdlc:spec first when the change has no spec.md. Then run /sdlc:plan. After the engineer approves the plan in plan mode, commit ${changeDir}/plan.md on its own, then write the code.`);
+          return blockWrite(canon, `${changeDir}/plan.md is not committed, so code waits for the plan.`, `Run /sdlc:spec first when the change has no spec.md. A small bug fix that a person approves needs no spec.md. Then run /sdlc:plan. After the engineer approves the plan in plan mode, commit ${changeDir}/plan.md on its own, then write the code.`);
         }
         const skipDriftNames = new Set(['intent.md', 'spec.md', 'plan.md', 'claude.md', 'agents.md', 'skill.md', 'verifier.md', 'review.md', 'agent-evals.yml', 'bands.yaml']);
         if (!skipDriftNames.has(lbase) && !/(^|\/)incidents\/[^/]+\.md$/i.test(rel) && !rel.startsWith(`${changeDir}/evidence/`)) {
@@ -819,7 +844,7 @@ export function runWrite(raw: string): number {
           const normRel = toPosix(rel).replace(/^\.\//, '');
           const inPlan = planLists(acc.text, normRel) || (fs.existsSync(wtPlanPath) && planLists(fs.readFileSync(wtPlanPath, 'utf8'), normRel));
           if (!inPlan) {
-            pendingDriftMsg = `Scope drift notice: ${rel} is not listed under ## Files that change in ${changeDir}/plan.md. Confirm with the engineer and add ${rel} to ${changeDir}/plan.md before committing, or keep edits within the listed files.`;
+            pendingDriftMsg = `Scope drift notice: ${rel} is not listed under ## Files that change in ${changeDir}/plan.md. When it fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add ${rel} to ${changeDir}/plan.md before committing. Otherwise confirm with the engineer first, or keep edits within the listed files.`;
           }
         }
       }
@@ -887,8 +912,9 @@ export function runWrite(raw: string): number {
     }
     const planGate = gateSib.sib.exists && top && rel ? mergedGate(top, gateSib.rel, gateSib.name, gateSib.cmd) : null;
     if (planGate) return blockWrite(canon, planGate[0], planGate[1]);
-    const orderGate = top && rel && !runGit(top, ['cat-file', '-e', `HEAD:${rel}`]).ok ? newArtifactGate(top, rel) : null;
-    if (orderGate) return blockWrite(canon, orderGate[0], orderGate[1], orderGate[2]);
+    const planKept = top && rel && runGit(top, ['cat-file', '-e', `HEAD:${rel}`]).ok;
+    const orderGate = top && rel ? (planKept ? smallFixUpdate : newArtifactGate)(top, rel, applied.text) : null;
+    if (orderGate && orderGate !== SMALL_FIX_ASK) return blockWrite(canon, orderGate[0], orderGate[1], orderGate[2]);
     const missing = ['Files that change', 'Order of work', 'Proof', 'Risks'].filter((h) => isSectionMissing(sectionContent(applied.text, h)));
     if (missing.length) {
       return blockWrite(canon, `These sections have no answer: ${missing.join(', ')}.`, 'Write the answer under each empty heading.');
@@ -1942,9 +1968,12 @@ function runBashChecks(raw: string): number {
           askBash(cmd, 'The commit runs on a detached HEAD in a repository with intent/ or incidents/ folders.', 'Switch to the branch <slug>, then commit.');
         }
         for (const f of files) {
-          if (!/^intent\/[^/]+\/(spec|plan)\.md$/.test(f) || runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok || !fs.existsSync(path.join(segTop, f))) continue;
-          const gate = newArtifactGate(segTop, f);
-          if (gate) return blockBash(cmd, gate[0], gate[1], gate[2]);
+          if (!/^intent\/[^/]+\/(spec|plan)\.md$/.test(f) || !fs.existsSync(path.join(segTop, f))) continue;
+          const kept: boolean = runGit(segTop, ['cat-file', '-e', `HEAD:${f}`]).ok;
+          if (kept && f.endsWith('/spec.md')) continue;
+          const gate = (kept ? smallFixUpdate : newArtifactGate)(segTop, f, fs.readFileSync(path.join(segTop, f), 'utf8'));
+          if (gate === SMALL_FIX_ASK) askBash(cmd, `${f} is a small bug fix with no spec.md.`, 'Allow it only when the fix restores behavior that the team already agreed, and it touches no migration, money, permission, personal data, or data deletion. Otherwise deny it. The agent then starts with /sdlc:intent.');
+          else if (gate) return blockBash(cmd, gate[0], gate[1], gate[2]);
         }
         const chSlug = changeSlug(segTop, branch);
         const changeDir = branch ? `intent/${chSlug}` : '';
@@ -1998,7 +2027,7 @@ function runBashChecks(raw: string): number {
               }
               const norm = toPosix(f).replace(/^\.\//, '');
               if (!planLists(acc.text, norm) && !(extraPlanText && planLists(extraPlanText, norm))) {
-                return blockBash(cmd, `${f} is not listed under ## Files that change in ${changeDir}/plan.md.`, `Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in ${changeDir}/plan.md and stage ${changeDir}/plan.md in the same commit.`);
+                return blockBash(cmd, `${f} is not listed under ## Files that change in ${changeDir}/plan.md.`, `Unstage the path. When the path fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add the path under Files that change in ${changeDir}/plan.md and stage ${changeDir}/plan.md in the same commit. For any other path, ask the engineer first, and add it only after the engineer agrees in the chat.`);
               }
             }
             if (untestedFix(segTop, rawCommitSeg, files)) askBash(cmd, 'This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug.', 'Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>.');

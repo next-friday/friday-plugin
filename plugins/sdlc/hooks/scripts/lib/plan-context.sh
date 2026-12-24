@@ -58,6 +58,22 @@ plan_lists() {
   ' "$2"
 }
 
+small_fix_plan() {
+  grep -Eiq '^# Plan:.*\(small bug fix\)[[:space:]]*$'
+}
+
+small_fix_risk() {
+  awk '
+    /^##[[:space:]]+/ { on = (tolower($0) ~ /^##[[:space:]]+files that change[[:space:]]*$/); next }
+    on { gsub(/[[:space:]`"\047,;]+/, "\n"); print }
+  ' "$1" | sed -E 's/[.:]+$//' | grep '[./]' | grep -viE '\.md$' | sort -u | while IFS= read -r sfr_path; do
+    printf '%s' "$sfr_path" | sed -E 's/([a-z0-9])([A-Z])/\1-\2/g' | grep -Eiq -- "$(hook_config_value spec-required-paths.txt path)" && printf '%s ' "$sfr_path"
+  done | sed 's/ $//'
+}
+
+SMALL_FIX_STEP="Take the path out of the plan. When the fix needs that path, run /sdlc:intent first, then /sdlc:spec. The product owner merges the pull request of each file. Then run /sdlc:plan."
+SMALL_FIX_STOP="Stop now. Tell the person that this fix takes the full order. Do not rename or split a path to pass this check."
+
 test_change_allowed() {
   tca_commit=$(accepted=; accepted_plan || exit 1; rm -f "$accepted"; printf '%s' "$accepted_commit") || return 0
   ! git -C "$top" log --format=%s "$tca_commit..HEAD" -- "$1" 2> /dev/null | grep -qE '^test(\(|:)'

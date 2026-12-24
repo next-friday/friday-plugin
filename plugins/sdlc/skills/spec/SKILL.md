@@ -62,6 +62,7 @@ Skills applied: none.
    Done when each matching skill is on `Skills applied`, and each conflict names both skills, an owner, and an open choice.
 3. Read the existing code that the design touches.
    Settle each doubt with the product owner before you write the file, as `ask.md` says.
+   While a doubt is open, write no draft of the spec, in the file or in the chat. End the reply with the question.
    Start with the open questions from the intent.
    Then ask about each requirement that two readers can take two ways, and each design choice that a user sees.
    Answer a question yourself only when the intent, the code, or a skill settles it, and name that source in the file.
@@ -71,13 +72,13 @@ Skills applied: none.
    Under Design, state the design, and name the files and patterns that it builds on.
    When the intent has constraints, fill the section How each constraint in the intent is met. Map each constraint to the requirement or design choice that satisfies it, such as in a `Constraint | Met by` table.
    Write the answer to each open question from the intent under Open questions from the intent.
-   When the product owner cannot answer one question, copy that question there, and say that it is carried forward.
+   When the product owner says that they cannot answer one question, copy that question there, and say that it is carried forward.
    Name each area of concern, its proposed mitigation, and its policy owner from step 2 under Areas of concern.
    Read the file back, and fix each sentence that breaks a rule in `writing.md`.
    Commit `spec.md` beside `intent.md` on the branch `<slug>` with the header `docs(spec): <subject>`, for example `docs(spec): add pay spec`.
    Put the request that started this command in the commit message body.
    Push the branch.
-   Open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Review, and Next in order.
+   Open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
    Put the pull request URL in the chat.
    The step is done when all of these are true:
    - Every open question is answered or carried forward.
