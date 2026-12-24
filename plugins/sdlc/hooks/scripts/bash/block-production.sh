@@ -19,32 +19,45 @@ ask() {
 }
 
 ro_first="cd|pushd|$(hook_config_value read-only-verbs.txt first)"
-live=
-while IFS= read -r seg; do
-  seg=$(printf '%s' "$seg" | tr -d "'\"\\\\" | tr 'A-Z' 'a-z' | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//')
-  [ -n "$seg" ] || continue
-  first=${seg%% *}
-  printf '%s\n' "${first##*/}" | grep -Eqx "$ro_first" && continue
-  live="$live$seg
-"
-done << EOF
-$(shell_segments "$text")
-EOF
-[ -n "$live" ] || exit 0
+ro_reads=$(hook_config_value read-only-verbs.txt reads)
+ro_runs=$(hook_config_value read-only-verbs.txt runs)
+sorted=$(shell_segments "$text" | RO_FIRST="$ro_first" RO_READS="$ro_reads" RO_RUNS="$ro_runs" perl -ne '
+  tr/\x27"\\//d;
+  s/\s+/ /g;
+  s/^ | $//g;
+  next if $_ eq "";
+  my ($first) = split / /, $_, 2;
+  $first =~ s{.*/}{};
+  next if $first =~ /^(?:$ENV{RO_FIRST})$/i;
+  my $kind = /$ENV{RO_READS}/ && !/$ENV{RO_RUNS}/ ? "read" : "run";
+  print "$kind ", lc, "\n";
+')
+live=$(printf '%s\n' "$sorted" | sed -E 's/^(read|run) //')
+runs=$(printf '%s\n' "$sorted" | sed -n 's/^run //p')
+[ -n "$runs" ] || exit 0
+runs_workflow=no
+printf '%s' "$runs" | grep -Eq '(^|[^a-z0-9_.-])gh( .*)? workflow run( |$)|/actions/workflows/[^ ]+/dispatches' && runs_workflow=yes
 
 hit=no
 while IFS= read -r sdlc_dir; do
   [ "$hit" = no ] || break
   sdlc_top=$(git -C "$sdlc_dir" rev-parse --show-toplevel 2> /dev/null) || continue
   sdlc_decl=
-  git -C "$sdlc_top" cat-file -e HEAD:sdlc.yml 2> /dev/null && sdlc_decl=$(git -C "$sdlc_top" show HEAD:sdlc.yml 2> /dev/null | sdlc_extract "$sdlc_top")
+  git -C "$sdlc_top" cat-file -e HEAD:sdlc.yml 2> /dev/null && sdlc_decl=$(git -C "$sdlc_top" show HEAD:sdlc.yml 2> /dev/null | sdlc_extract "$sdlc_top" workflow:)
   [ -f "$sdlc_top/sdlc.yml" ] && sdlc_decl="$sdlc_decl
-$(sdlc_extract "$sdlc_top" < "$sdlc_top/sdlc.yml")"
+$(sdlc_extract "$sdlc_top" workflow: < "$sdlc_top/sdlc.yml")"
   while IFS= read -r declared; do
-    [ "$declared" = SDLC_PARSE_ERROR ] && printf '%s' "$live" | grep -Eq 'deploy|release|prod' && ask "The hook could not read sdlc.yml, so it cannot tell whether this command deploys to production." "Ask the engineer to correct sdlc.yml."
+    [ "$declared" = SDLC_PARSE_ERROR ] && printf '%s' "$runs" | grep -Eq 'deploy|release|prod' && ask "The hook could not read sdlc.yml, so it cannot tell whether this command deploys to production." "Ask the engineer to correct sdlc.yml."
     declared=$(printf '%s' "$declared" | tr 'A-Z' 'a-z' | tr -d "'\"\\\\" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//')
     [ -n "$declared" ] && [ "$declared" != sdlc_parse_error ] || continue
-    if printf '%s' "$live" | SDLC_DECLARED="$declared" perl -0777 -ne 'exit(/(?:^|[^a-z0-9_.-])\Q$ENV{SDLC_DECLARED}\E(?![a-z0-9_.\/-])/ ? 0 : 1)'; then
+    case "$declared" in
+      workflow:*)
+        [ "$runs_workflow" = yes ] || continue
+        declared=${declared#workflow:}
+        [ -n "$declared" ] || continue
+        ;;
+    esac
+    if printf '%s' "$runs" | SDLC_DECLARED="$declared" perl -0777 -ne 'exit(/(?:^|[^a-z0-9_.-])\Q$ENV{SDLC_DECLARED}\E(?:(?![a-z0-9_.\/-])|(?=\/dispatches))/ ? 0 : 1)'; then
       hit=yes
       break
     fi

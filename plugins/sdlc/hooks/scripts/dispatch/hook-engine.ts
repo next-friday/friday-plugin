@@ -1120,15 +1120,34 @@ export function runWrite(raw: string): number {
 function stripQuotedMessages(cmd: string): string {
   const norm = String(cmd || '').replace(/\\\r?\n/g, ' ').replace(/\$\(\s*\)/g, '');
   const risky = /\bexec\b|\beval\b|(?:^|[^0-9&<>])>>?[ \t]*(?!&|\/dev\/null\b)\S|\|[ \t]*(?:sudo[ \t]+)?(?:[^\s;&|]*\/)?(?:ba|da|z|k|fi)?sh\b|\|[ \t]*(?:xargs|source|\.)(?:\s|$)/.test(norm);
-  return norm
+  const accepts = /accepted\s+by\s*:|status\**\s*:\**\s*\**accepted/i;
+  const runsFile = /(?:^|[\n;&|])[ \t]*(?:(?:[^\s;&|]*\/)?(?:env|exec|command|nohup|nice|time|timeout|xargs|sudo|sh|bash|zsh|dash|ksh|node|python3?|perl|ruby|php|lua|chmod)|source|\.)\b/;
+  const text = norm
     .replace(/((?:-m|--message|-F|--body|-b|--title|-t|--notes)[= ]+"?)\$\(\s*cat\s*<<-?\s*(["']?)(\w+)\2\s*\r?\n((?:(?!\r?\n[ \t]*\3[ \t]*(?:\r?\n|\))).)*)\r?\n[ \t]*\3[ \t]*\r?\n?[ \t]*\)/gs, (all, flag: string, q: string, _tag: string, body: string) => {
       if (q === '' && /\$\(|`/.test(body)) return all;
       return `${flag}MESSAGE`;
     })
+    .replace(/(^|\n)([^\n|(&;]*\bcat\b[^\n|&;]*)<<-?\s*(["']?)(\w+)\3([^\n|&;]*)\n((?:(?!\n[ \t]*\4[ \t]*(?:\n|$)).)*)\n[ \t]*\4[ \t]*(?=\n|$)/gs, (all, lead: string, head: string, q: string, _tag: string, redir: string, body: string) => {
+      if ((q === '' && /\$\(|`/.test(body)) || (/>/.test(redir) && runsFile.test(norm)) || accepts.test(body)) return all;
+      return `${lead}${head}${redir}`;
+    })
+    .replace(/(^|\n)((?:[^\n]*[;&|(`])?[ \t]*(?:\w+=[^\s;&|]*[ \t]+)*(?:[^\s;&|]*\/)?(?:python[0-9.]*|node)(?=[\s<])[^\n|;&<]*)<<-?\s*(["'])(\w+)\3([^\n|]*)\n((?:(?!\n[ \t]*\4[ \t]*(?:\n|$)).)*)\n[ \t]*\4[ \t]*(?=\n|$)/gs, (all, lead: string, head: string, _q: string, _tag: string, redir: string, body: string, at: number, whole: string) => {
+      const keep = all.replace(body, () => body.replace(/["'`]/g, '\n'));
+      const open = whole.slice(0, at) + head;
+      const count = (ch: string) => open.split(ch).length - 1;
+      const io = `${head}${redir}`.replace(/[0-9&]*>>?\s*(?:&[0-9]|\/dev\/null\b)/g, '');
+      if (count('(') > count(')') || count('`') % 2 || io.includes('>')) return keep;
+      if (accepts.test(body) || /subprocess|child_process|\b(?:\w*exec\w*|\w*spawn\w*|popen\w*|system|eval|getattr|importlib|import_module|__\w+__|globals|vars|pty|ctypes|runpy|pexpect|plumbum|paramiko|fabric|shelljs|zx)\b/i.test(body)) return keep;
+      return `${lead}${head}${redir}`;
+    })
     .replace(/(\bgit\b[^;&|\n]*?\s(?:commit|tag|merge|stash|notes|revert)\b[^;&|\n]*?\s(?:-[A-Za-z]*m|--message)(?:\s+|=))("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE')
     .replace(/(\bgh\b[^;&|\n]*?\s(?:pr|issue|release)\b[^;&|\n]*?\s(?:-b|--body|-t|--title|--notes)(?:\s+|=))("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE')
-    .replace(/((?:^|[;&|\n]|(?<!\$)\()[ \t]*(?:echo|printf)\b)(?:[ \t]+(?:"(?:[^"\\$`]|\\.)*"|'[^']*'|[^\s;&|<>"'$`]+))+[ \t]*(?=$|[;&|\n)<>]|[0-9]+>)/g, (m, p1) => (risky ? m : `${p1} MESSAGE`))
-    .replace(/(\b(?:grep|egrep|fgrep|rg)\b[^;&|\n]*?\s)("(?:[^"\\$`]|\\.)*"|'[^']*')/g, (m, p1) => ((/--pre\b|\bexec\b|\beval\b|\|[ \t]*(?:sudo[ \t]+)?(?:[^\s;&|]*\/)?(?:ba|da|z|k|fi)?sh\b|\|[ \t]*(?:xargs|source|\.)(?:\s|$)/.test(norm)) ? m : `${p1}MESSAGE`));
+    .replace(/((?:^|[;&|\n]|(?<!\$)\()[ \t]*(?:echo|printf)\b)(?:[ \t]+(?:"(?:[^"\\$`]|\\.)*"|'[^']*'|[^\s;&|<>"'$`]+))+[ \t]*(?=$|[;&|\n)<>]|[0-9]+>)/g, (m, p1) => (risky ? m : `${p1} MESSAGE`));
+  if (/--pre\b|\bexec\b|\beval\b|\|[ \t]*(?:sudo[ \t]+)?(?:[^\s;&|]*\/)?(?:ba|da|z|k|fi)?sh\b|\|[ \t]*(?:xargs|source|\.)(?:\s|$)/.test(norm)) return text;
+  const search = /(\b(?:grep|egrep|fgrep|rg)\b[^;&|\n()`]*?\s)("(?:[^"\\$`]|\\.|\$(?!\())*"|'[^']*')/;
+  let out = text;
+  while (search.test(out)) out = out.replace(search, '$1MESSAGE');
+  return out;
 }
 
 function splitShellSegments(text: string): string[] {
@@ -1388,7 +1407,7 @@ function parseGitSubcommand(toks: string[]): { sub: string; subIdx: number; glob
   return null;
 }
 
-function extractSdlcProdTargetsFromText(src: string, top = ''): string[] {
+function extractSdlcProdTargetsFromText(src: string, top = '', tag = ''): string[] {
   const targets: string[] = [];
   const add = (key: string, value: string) => {
     let v = value.trim().replace(/^["']|["']$/g, '');
@@ -1398,11 +1417,11 @@ function extractSdlcProdTargetsFromText(src: string, top = ''): string[] {
       if (wf && fs.existsSync(wf)) {
         const nameLine = fs.readFileSync(wf, 'utf8').split(/\r?\n/).find((l) => /^\s*name:\s*/i.test(l));
         const wfName = nameLine ? nameLine.replace(/^\s*name:\s*/i, '').replace(/\s+#.*$/, '').trim().replace(/^["']|["']$/g, '') : '';
-        if (wfName) targets.push(wfName.toLowerCase());
+        if (wfName) targets.push(tag + wfName.toLowerCase());
       }
       v = parts[parts.length - 1];
     }
-    if (v && !v.startsWith('<') && !/^[>|][+-]?$/.test(v)) targets.push(v.toLowerCase());
+    if (v && !v.startsWith('<') && !/^[>|][+-]?$/.test(v)) targets.push((key.toLowerCase() === 'workflow' ? tag : '') + v.toLowerCase());
   };
   const lines = String(src || '').split(/\r?\n/);
   let inProd = false;
@@ -1458,9 +1477,9 @@ function extractSdlcProdTargetsFromText(src: string, top = ''): string[] {
 function extractSdlcProdTargets(top: string): string[] {
   const targets: string[] = [];
   const headYml = runGit(top, ['show', 'HEAD:sdlc.yml']);
-  if (headYml.ok && headYml.out) targets.push(...extractSdlcProdTargetsFromText(headYml.out, top));
+  if (headYml.ok && headYml.out) targets.push(...extractSdlcProdTargetsFromText(headYml.out, top, 'workflow:'));
   const wtPath = path.join(top, 'sdlc.yml');
-  if (fs.existsSync(wtPath)) targets.push(...extractSdlcProdTargetsFromText(fs.readFileSync(wtPath, 'utf8'), top));
+  if (fs.existsSync(wtPath)) targets.push(...extractSdlcProdTargetsFromText(fs.readFileSync(wtPath, 'utf8'), top, 'workflow:'));
   return targets;
 }
 
@@ -1569,6 +1588,24 @@ function expandGitAliases(rawCmd: string, cwd: string): { cmd: string; blocked?:
   return { cmd: cur, blocked: 'The hook could not expand a git alias before the pass limit, so it cannot read what the command runs.' };
 }
 
+function apiWrites(seg: string): boolean {
+  const s = seg.toLowerCase().replace(/ (-x ?|--method[= ])get(?= |$)/g, ' GET');
+  return / (-[a-z]*x|--method|\$)/.test(s) || (/ (-[a-z]*f|--field|--raw-field|--input)/.test(s) && !/ GET( |$)/.test(s));
+}
+
+function baseNames(top: string): string[] {
+  let base = runGit(top, ['symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD']).out.trim().replace(/^origin\//, '');
+  if (!base) base = runGit(top, ['config', 'init.defaultBranch']).out.trim();
+  return base ? [base] : ['main', 'master', 'trunk'];
+}
+
+function rebaseOnBase(top: string, args: string[]): boolean {
+  if (args.length !== 1) return false;
+  if (['--continue', '--abort', '--skip'].includes(args[0])) return true;
+  const m = args[0].match(/^(?:origin|upstream)\/(.+)$/);
+  return Boolean(m && baseNames(top).includes(m[1]));
+}
+
 function normalizeCommandWords(cmd: string): string {
   return cmd
     .replace(/\$\(\)/g, '')
@@ -1650,9 +1687,16 @@ function runBashChecks(raw: string): number {
   const grantFix = 'The release manager runs `npx github:next-friday/friday-plugin grant release <sha>` in their own terminal for the commit that ships, then you run the deploy again. One grant covers one commit.';
   const roLine = readConfigLines('read-only-verbs.txt').find((l) => l.startsWith('first=')) || 'first=';
   const roFirst = new Set(['cd', 'pushd', ...roLine.slice(6).split('|')]);
-  const liveSegs = scanSegs.map((x) => unquoteToken(x).toLowerCase().replace(/\s+/g, ' ').trim()).filter((x) => x && !roFirst.has(path.posix.basename(toPosix(x.split(' ')[0]))));
+  const roRule = (key: string) => new RegExp((readConfigLines('read-only-verbs.txt').find((l) => l.startsWith(`${key}=`)) || `${key}=$^`).slice(key.length + 1));
+  const roReads = roRule('reads');
+  const roRuns = roRule('runs');
+  const typedSegs = scanSegs.map((x) => unquoteToken(x).replace(/\s+/g, ' ').trim()).filter((x) => x && !roFirst.has(path.posix.basename(toPosix(x.split(' ')[0])).toLowerCase()));
+  const liveSegs = typedSegs.map((x) => x.toLowerCase());
+  const runSegs = typedSegs.filter((x) => !roReads.test(x) || roRuns.test(x)).map((x) => x.toLowerCase());
   const declaredProd = tops.flatMap((t) => extractSdlcProdTargets(t)).map((t) => t.toLowerCase().replace(/['"\\]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const declaredHit = liveSegs.some((x) => declaredProd.some((t) => new RegExp(`(?:^|[^a-z0-9_.-])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_./-])`).test(x)));
+  const runsWorkflow = runSegs.some((x) => /(?:^|[^a-z0-9_.-])gh(?: .*)? workflow run(?: |$)|\/actions\/workflows\/[^ ]+\/dispatches/.test(x));
+  const activeProd = declaredProd.filter((t) => runsWorkflow || !t.startsWith('workflow:')).map((t) => t.replace(/^workflow:/, ''));
+  const declaredHit = runSegs.some((x) => activeProd.some((t) => new RegExp(`(?:^|[^a-z0-9_.-])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:(?![a-z0-9_./-])|(?=/dispatches))`).test(x)));
   if (declaredHit) {
     let prodDir = cwd;
     for (let sIdx = 0; sIdx < scanSegs.length; sIdx++) {
@@ -1691,7 +1735,7 @@ function runBashChecks(raw: string): number {
     if (/\bgh\b[^;&|\n]*\bpr\b[^;&|\n]*\breview\b[^;&|\n]*(--approve|\s-[a-z]*a[a-z]*\b)/i.test(cleanSeg)) {
       askBash(cmd, 'gh pr review --approve approves a pull request. The code owner approves.', 'Leave the review to the code owner.');
     }
-    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/merge/i.test(cleanSeg)) {
+    if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/merge/i.test(cleanSeg) && apiWrites(cleanSeg)) {
       askBash(cmd, 'The gh api call merges a pull request. The code owner merges.', 'Leave the merge to the code owner.');
     }
     if (/\bgh\b[^;&|\n]*\bapi\b[^;&|\n]*\/reviews/i.test(cleanSeg) && /(--input|-[fF]\S*|--field|--raw-field|-X\S*|--method|\bapprove\b)/i.test(cleanSeg)) {
@@ -1741,7 +1785,7 @@ function runBashChecks(raw: string): number {
       }
     }
 
-    if (['cherry-pick', 'am', 'commit-tree', 'update-ref', 'revert', 'rebase'].includes(g.sub) && segTop && inChangeContext(segTop)) {
+    if (['cherry-pick', 'am', 'commit-tree', 'update-ref', 'revert', 'rebase'].includes(g.sub) && segTop && inChangeContext(segTop) && !(g.sub === 'rebase' && rebaseOnBase(segTop, g.args))) {
       askBash(cmd, `git ${g.sub} alters history without the plan check on an sdlc repository.`, 'To take in the base branch, run `git fetch` and then `git merge origin/<base>`. Otherwise make changes in the working tree and commit with `git commit`.');
     }
 
@@ -1773,9 +1817,7 @@ function runBashChecks(raw: string): number {
         const br = branch.out.trim().replace(/\//g, '-');
         const inContext = fs.existsSync(path.join(segTop, 'intent', br)) || runGit(segTop, ['cat-file', '-e', `HEAD:intent/${br}`]).ok || fs.existsSync(path.join(segTop, 'incidents', `${br}.md`)) || runGit(segTop, ['cat-file', '-e', `HEAD:incidents/${br}.md`]).ok;
         if (inContext) {
-          let base = runGit(segTop, ['symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD']).out.trim().replace(/^origin\//, '');
-          if (!base) base = runGit(segTop, ['config', 'init.defaultBranch']).out.trim();
-          const bases = base ? [base] : ['main', 'master', 'trunk'];
+          const bases = baseNames(segTop);
           let skip = false;
           for (const w of plain) {
             if (skip) { skip = false; continue; }

@@ -1,5 +1,5 @@
 sdlc_extract() {
-  tr -d '\r' | awk -v top="$1" '
+  tr -d '\r' | awk -v top="$1" -v tag="${2:-}" '
     function clean(v,    nm) {
       sub(/^[[:space:]]+/, "", v)
       sub(/[[:space:]]+#.*$/, "", v)
@@ -27,13 +27,13 @@ sdlc_extract() {
             sub(/\r$/, "", wfline)
             if (tolower(wfline) ~ /^[ \t]*name:[ \t]*/) {
               wfname = clean(substr(wfline, index(wfline, ":") + 1))
-              if (wfname != "") print wfname
+              if (wfname != "") print tag wfname
               break
             }
           }
           close(wf)
         }
-        v = part[n]
+        v = tag part[n]
       }
       print v
     }
