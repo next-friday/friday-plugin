@@ -38,13 +38,13 @@ for dt_engine in sh ts; do
   expect 2 "$dt_engine let a dotenv secret on line 3 through" dt_write "$DT/r/.env.local" "$(printf 'A=1\nB=2\nDB_PASSWORD=hunter2hunter2\n')" "$DT/r"
   expect 2 "$dt_engine let a quoted runbook path through" dt_bash 'sh run"books"/evil.sh' "$DT/r"
   expect 2 "$dt_engine let a Stripe live key through" dt_write "$DT/r/src/pay.ts" "const key = \"sk_live_$(printf 'aB3%.0s' 1 2 3 4 5 6 7 8)\"" "$DT/r"
-  for dt_cmd in 'grep -rnE "git push origin main$|gh pr merge 1" README.md' 'grep -e "a b|git push origin main" -e "c d|gh pr merge 1" README.md' "python3 - <<'EOF'${NL}open('README.md', 'a').write('git push origin main; gh pr merge 1')${NL}EOF" "cat > notes.md <<'EOF'${NL}git push origin main${NL}gh pr merge 1${NL}EOF" 'gh api repos/o/r/pulls/1/merge' 'gh api --method GET repos/o/r/pulls/1/merge -i' 'git rebase origin/main' 'git rebase --continue' 'git rebase --abort'; do
+  for dt_cmd in 'grep -rnE "git push origin main$|gh pr merge 1" README.md' 'grep -e "a b|git push origin main" -e "c d|gh pr merge 1" README.md' "python3 - <<'EOF'${NL}open('README.md', 'a').write('git push origin main; gh pr merge 1')${NL}EOF" "D=\$(pwd)${NL}python3 - \"\$D\" <<'EOF' > /dev/null 2>&1${NL}open('README.md', 'a').write('git push origin main')${NL}EOF" "cat > notes.md <<'EOF'${NL}git push origin main${NL}gh pr merge 1${NL}EOF" 'gh api repos/o/r/pulls/1/merge' 'gh api --method GET repos/o/r/pulls/1/merge -i' 'git rebase origin/main' 'git rebase --continue' 'git rebase --abort'; do
     expect 0 "$dt_engine asked before a command that sends, merges, and rewrites nothing: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
   done
   for dt_cmd in 'grep x $(git push origin main)' 'grep x README.md; git push origin main' 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh api -iXPUT repos/o/r/pulls/1/merge' 'gh api -X GET -X PUT repos/o/r/pulls/1/merge' 'gh api repos/o/r/pulls/1/merge -f merge_method=squash' 'gh api repos/o/r/pulls/1/merge $ARGS' 'git rebase main' 'git rebase origin/develop' 'git rebase -i origin/main' 'git rebase --onto origin/main HEAD~1' 'git rebase --exec ./x.sh origin/main'; do
     expect_ask "$dt_engine passed a push, a merge, or a rebase: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
   done
-  [ "$dt_engine" = ts ] || for dt_cmd in 'grep "$(git push origin main)" README.md' "python3 - <<'EOF'${NL}import os${NL}os.system('git push origin main')${NL}EOF"; do
+  [ "$dt_engine" = ts ] || for dt_cmd in 'grep "$(git push origin main)" README.md' "python3 - <<'EOF'${NL}import os${NL}os.system('git push origin main')${NL}EOF" "\$(python3 - <<'EOF'${NL}print('git push origin main')${NL}EOF${NL})" "eval \"\$(python3 - <<'EOF'${NL}print('git push origin main')${NL}EOF${NL})\"" "bash -c \"\$(${NL}python3 - <<'EOF'${NL}print('git push origin main')${NL}EOF${NL})\"" "\`python3 - <<'EOF'${NL}print('git push origin main')${NL}EOF${NL}\`" "python3 - <<'EOF' > x.sh${NL}print('git push origin main')${NL}EOF${NL}sh x.sh" "python3 - > x.sh <<'EOF'${NL}print('git push origin main')${NL}EOF${NL}sh x.sh"; do
     expect_ask "$dt_engine passed a push inside a substitution or a program: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
   done
   (
