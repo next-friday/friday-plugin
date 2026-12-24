@@ -19,20 +19,27 @@ ask() {
 }
 
 ro_first="cd|pushd|$(hook_config_value read-only-verbs.txt first)"
+ro_reads=$(hook_config_value read-only-verbs.txt reads)
+ro_runs=$(hook_config_value read-only-verbs.txt runs)
 live=
+runs=
 while IFS= read -r seg; do
-  seg=$(printf '%s' "$seg" | tr -d "'\"\\\\" | tr 'A-Z' 'a-z' | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//')
-  [ -n "$seg" ] || continue
+  typed=$(printf '%s' "$seg" | tr -d "'\"\\\\" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//')
+  [ -n "$typed" ] || continue
+  seg=$(printf '%s' "$typed" | tr 'A-Z' 'a-z')
   first=${seg%% *}
   printf '%s\n' "${first##*/}" | grep -Eqx "$ro_first" && continue
   live="$live$seg
 "
+  [[ $typed =~ $ro_reads ]] && ! [[ $typed =~ $ro_runs ]] && continue
+  runs="$runs$seg
+"
 done << EOF
 $(shell_segments "$text")
 EOF
-[ -n "$live" ] || exit 0
+[ -n "$runs" ] || exit 0
 runs_workflow=no
-printf '%s' "$live" | grep -Eq '(^|[^a-z0-9_.-])gh( .*)? workflow run( |$)' && runs_workflow=yes
+printf '%s' "$runs" | grep -Eq '(^|[^a-z0-9_.-])gh( .*)? workflow run( |$)|/actions/workflows/[^ ]+/dispatches' && runs_workflow=yes
 
 hit=no
 while IFS= read -r sdlc_dir; do
@@ -43,7 +50,7 @@ while IFS= read -r sdlc_dir; do
   [ -f "$sdlc_top/sdlc.yml" ] && sdlc_decl="$sdlc_decl
 $(sdlc_extract "$sdlc_top" workflow: < "$sdlc_top/sdlc.yml")"
   while IFS= read -r declared; do
-    [ "$declared" = SDLC_PARSE_ERROR ] && printf '%s' "$live" | grep -Eq 'deploy|release|prod' && ask "The hook could not read sdlc.yml, so it cannot tell whether this command deploys to production." "Ask the engineer to correct sdlc.yml."
+    [ "$declared" = SDLC_PARSE_ERROR ] && printf '%s' "$runs" | grep -Eq 'deploy|release|prod' && ask "The hook could not read sdlc.yml, so it cannot tell whether this command deploys to production." "Ask the engineer to correct sdlc.yml."
     declared=$(printf '%s' "$declared" | tr 'A-Z' 'a-z' | tr -d "'\"\\\\" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//')
     [ -n "$declared" ] && [ "$declared" != sdlc_parse_error ] || continue
     case "$declared" in
@@ -53,7 +60,7 @@ $(sdlc_extract "$sdlc_top" workflow: < "$sdlc_top/sdlc.yml")"
         [ -n "$declared" ] || continue
         ;;
     esac
-    if printf '%s' "$live" | SDLC_DECLARED="$declared" perl -0777 -ne 'exit(/(?:^|[^a-z0-9_.-])\Q$ENV{SDLC_DECLARED}\E(?![a-z0-9_.\/-])/ ? 0 : 1)'; then
+    if printf '%s' "$runs" | SDLC_DECLARED="$declared" perl -0777 -ne 'exit(/(?:^|[^a-z0-9_.-])\Q$ENV{SDLC_DECLARED}\E(?:(?![a-z0-9_.\/-])|(?=\/dispatches))/ ? 0 : 1)'; then
       hit=yes
       break
     fi

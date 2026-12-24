@@ -14,7 +14,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The production hook asks about the prod `workflow` in `sdlc.yml` only when the command runs `gh workflow run`. Before, the hook asked about every command that named the workflow file, such as `git add`, `git diff`, `sed -n`, or a script that edits the file.
+- The production hook asks about the prod `workflow` in `sdlc.yml` only when the command starts a workflow. Before, the hook asked about every command that named the workflow file, such as `git add`, `git diff`, `sed -n`, or a script that edits the file.
+- The production hook passes a step that reads, checks, or stages the prod `command` script, such as `git diff`, `git add`, `sed -n 1,20p`, `chmod`, or `bash -n`. `hooks/config/read-only-verbs.txt` lists those steps for both engines.
+- The production hook asks before a call to the `/actions/workflows/<file>/dispatches` endpoint of the prod workflow through `gh api` or `curl`. Before, that deploy passed.
+- The hooks read a quoted `python` or `node` heredoc and a `grep` pattern with `$` as text. Before, a script that wrote `git push origin main` into a document asked the person. A heredoc body that starts a process still asks.
+- The push hook passes a `gh api` read of `/pulls/<pr>/merge`, and still asks before a write.
+- The commit hook passes `git rebase origin/<base>`, `--continue`, `--skip`, and `--abort` on an sdlc branch, as it does for `git pull --rebase origin <base>`. Every other rebase still asks.
 
 ## [1.0.45] - 2026-12-23
 
