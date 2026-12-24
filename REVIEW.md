@@ -8,6 +8,13 @@ Run three passes and tag each finding with its pass.
 - Security: injection risks, authentication gaps, PII in logs.
 - Compliance: the change matches spec.md and plan.md, or intent.md or the incident file when those are absent, and the design principles in this file and CLAUDE.md or AGENTS.md.
 
+## Version
+
+Compare the change with its version bump in `plugins/sdlc/.claude-plugin/plugin.json`.
+Report an Important Compliance finding when the pull request gives the plugin something it did not do before and bumps only the patch number.
+A new command, skill, subagent, hook block, hook question, config key, or screen is such a change, also when the title or the commits say `fix`.
+CI checks only the `feat` label and the `Added` section, so this mismatch is yours to report.
+
 ## What Important means here
 
 Definition: Reserve Important for a finding that breaks behavior, leaks data, or breaches a policy.
