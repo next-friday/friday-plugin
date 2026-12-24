@@ -311,6 +311,22 @@ function cmdVerifyBump(argv: string[]): number {
     process.stderr.write('Fix: run `node scripts/version.ts bump patch` (or `minor` / `major`), update CHANGELOG.md, and commit.\n');
     return 1;
   }
+  if (headVer.major === baseVer.major && headVer.minor === baseVer.minor) {
+    const log = runCmd('git', ['log', '--format=%s', `${baseRef}..HEAD`, '--', ...runtimeChanged], top);
+    if (!log.ok) {
+      process.stderr.write(`Could not read the commits after ${baseRef}.\n`);
+      return 1;
+    }
+    const feat = log.stdout.split(/\r?\n/).find((subject) => /^feat(\(|:|!)/.test(subject));
+    const changelog = runCmd('git', ['show', 'HEAD:CHANGELOG.md'], top);
+    const entry = changelog.stdout.split(/^## /m).find((part) => part.startsWith(`[${headVerStr}]`)) || '';
+    const reason = feat ? `the commit "${feat}"` : /^### Added\s*$/m.test(entry) ? `the Added section of ${headVerStr} in CHANGELOG.md` : '';
+    if (reason) {
+      process.stderr.write(`Minor bump required: ${reason} adds a feature, but ${baseVerStr} -> ${headVerStr} is a patch bump.\n`);
+      process.stderr.write('Fix: run `node scripts/version.ts bump minor`, merge the two CHANGELOG.md entries, and commit.\n');
+      return 1;
+    }
+  }
   const headPkg = runCmd('git', ['show', 'HEAD:package.json'], top);
   const headLock = runCmd('git', ['show', 'HEAD:package-lock.json'], top);
   const headMkt = runCmd('git', ['show', 'HEAD:.claude-plugin/marketplace.json'], top);

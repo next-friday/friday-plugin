@@ -660,7 +660,7 @@ if command -v node > /dev/null 2>&1; then
   [ "$vb_dep" -ne 0 ] || fail "verify-bump allowed a dependencies change without a version bump"
   git -C "$BUMP_TMP" switch -q -c feat-no-bump main
   printf 'Changed skill.\n' >> "$BUMP_TMP/plugins/sdlc/skills/demo/SKILL.md"
-  git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "feat(demo): change skill"
+  git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "fix(demo): change skill"
   set +e
   node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null 2>&1
   vb_fail=$?
@@ -685,6 +685,22 @@ if command -v node > /dev/null 2>&1; then
   grep -F 'This release is version 1.0.1.' "$BUMP_TMP/plugins/sdlc/docs/install.md" > /dev/null || fail "bump patch did not update install.md"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "chore(release): bump to 1.0.1"
   node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump rejected valid bumped branch"
+  vb_minor() { node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" 2>&1 | grep -F 'node scripts/version.ts bump minor' > /dev/null; }
+  git -C "$BUMP_TMP" switch -q -c added-entry
+  sed 's/^### Changed$/### Added/' "$BUMP_TMP/CHANGELOG.md" > "$BUMP_TMP/cl.tmp" && mv "$BUMP_TMP/cl.tmp" "$BUMP_TMP/CHANGELOG.md"
+  git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "docs(changelog): name the addition"
+  vb_minor || fail "verify-bump allowed an Added changelog entry with a patch bump"
+  git -C "$BUMP_TMP" switch -q -c feat-commit feat-no-bump
+  printf 'Another plugin.\n' > "$BUMP_TMP/other.md"
+  git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "feat(other): add a file outside the plugin"
+  node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump required a minor bump for a feat commit outside the runtime files"
+  printf 'New step.\n' >> "$BUMP_TMP/plugins/sdlc/skills/demo/SKILL.md"
+  git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "feat(demo): add a step"
+  vb_minor || fail "verify-bump allowed a feat commit with a patch bump"
+  node "$VERSION_TS" bump 1.1.0 --dir "$BUMP_TMP" > /dev/null
+  git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "chore(release): bump to 1.1.0"
+  node "$VERSION_TS" verify-bump --base main --dir "$BUMP_TMP" > /dev/null || fail "verify-bump rejected a feat commit with a minor bump"
+  git -C "$BUMP_TMP" switch -q feat-no-bump
   printf '      - run: claude plugin marketplace add "next-friday/friday-plugin#v1.0.0"\n' > "$BUMP_TMP/plugins/sdlc/examples/workflows/agent-ci-workflow.yml"
   git -C "$BUMP_TMP" add -A && git -C "$BUMP_TMP" commit -q -m "ci(examples): stale pin"
   set +e
