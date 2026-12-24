@@ -333,6 +333,8 @@ pg_expect 2 "the stop gate passed a bare plan command before the intent merged" 
 pg_expect 0 "the stop gate blocked a next command named after the merge" pg_stop 'After the product owner merges the pull request, run /sdlc:spec topic.'
 pg_expect 0 "the stop gate blocked a next command named after the merge in another language" pg_stop 'Cuando Nina fusione el pull request #9, ejecuta /sdlc:spec topic.'
 pg_expect 0 "the stop gate blocked a next command named beside the pull request link" pg_stop 'Cuando Nina fusione https://github.com/acme/shop/pull/9, ejecuta /sdlc:spec topic.'
+pg_expect 2 "the stop gate passed an early command before an unrelated number" pg_stop 'Next: /sdlc:spec topic (see #12)'
+pg_expect 2 "the stop gate passed an early command in the sentence after a pull request number" pg_stop 'Pull request #9 is open. Next: /sdlc:spec topic'
 git -C "$ST" add intent/topic/intent.md && git -C "$ST" commit -qm 'docs(intent): add topic'
 git -C "$ST" update-ref refs/remotes/origin/main HEAD
 pg_expect 0 "the stop gate blocked a spec command after the intent merged" pg_stop 'Next: /sdlc:spec topic'
