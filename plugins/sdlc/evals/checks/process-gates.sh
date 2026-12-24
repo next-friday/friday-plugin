@@ -283,6 +283,7 @@ git -C "$RO" switch -qc new-idea
 echo a > "$RO/src/a.js" && git -C "$RO" add src/a.js
 route_note() { jq -nc --arg d "$RO" '{cwd:$d,source:"startup"}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext'; }
 for engine in bash ts; do
+  route_note | grep -F 'in the language that the person writes' > /dev/null || fail "$engine session start does not name the reply rule"
   route_note | grep -F 'run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan' > /dev/null || fail "$engine session start does not offer /sdlc:intent first"
   rt_write=$(jq -nc --arg p "$RO/src/b.js" '{tool_name:"Write",tool_input:{file_path:$p,content:"b"}}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/write.sh" 2>&1 || true)
   rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
@@ -330,6 +331,10 @@ pg_expect 2 "the stop gate passed a spec command before the intent merged" pg_st
 grep -q 'before the pull request of intent/topic/intent.md merges' "$PG/err" || fail "the early-command block names no intent"
 pg_expect 2 "the stop gate passed a bare plan command before the intent merged" pg_stop 'Next: /sdlc:plan'
 pg_expect 0 "the stop gate blocked a next command named after the merge" pg_stop 'After the product owner merges the pull request, run /sdlc:spec topic.'
+pg_expect 0 "the stop gate blocked a next command named after the merge in another language" pg_stop 'Cuando Nina fusione el pull request #9, ejecuta /sdlc:spec topic.'
+pg_expect 0 "the stop gate blocked a next command named beside the pull request link" pg_stop 'Cuando Nina fusione https://github.com/acme/shop/pull/9, ejecuta /sdlc:spec topic.'
+pg_expect 2 "the stop gate passed an early command before an unrelated number" pg_stop 'Next: /sdlc:spec topic (see #12)'
+pg_expect 2 "the stop gate passed an early command in the sentence after a pull request number" pg_stop 'Pull request #9 is open. Next: /sdlc:spec topic'
 git -C "$ST" add intent/topic/intent.md && git -C "$ST" commit -qm 'docs(intent): add topic'
 git -C "$ST" update-ref refs/remotes/origin/main HEAD
 pg_expect 0 "the stop gate blocked a spec command after the intent merged" pg_stop 'Next: /sdlc:spec topic'
@@ -375,6 +380,17 @@ mkdir -p "$E/intent/feature/evidence"
 echo ok > "$E/intent/feature/evidence/run.txt"
 pg_commit "$E" "docs(evidence): add run evidence"
 pg_expect 0 "A code pull request with verifier evidence was asked" pg_bash "$E" 'gh pr create --title t --body x'
+mkdir -p "$E/src"
+echo x > "$E/src/Cart.test.tsx"
+pg_commit "$E" "test(cart): add cart test"
+pg_expect 0 "A test file alone was asked for a screenshot" pg_bash "$E" 'gh pr create --title t --body x'
+echo x > "$E/src/Cart.tsx"
+pg_commit "$E" "feat(cart): add cart"
+pg_expect ask "A screen change with only run.txt passed" pg_bash "$E" 'gh pr create --title t --body x'
+pg_expect ask "An MCP screen change with only run.txt passed" pg_mcp "$E" mcp__github__create_pull_request '{"owner":"acme","repo":"ev","body":"x"}'
+echo png > "$E/intent/feature/evidence/01-cart.png"
+pg_commit "$E" "docs(evidence): add cart screenshot"
+pg_expect 0 "A screen change with a screenshot was asked" pg_bash "$E" 'gh pr create --title t --body x'
 
 git init -q -b table "$PG/order"
 mkdir -p "$PG/order/intent/table"

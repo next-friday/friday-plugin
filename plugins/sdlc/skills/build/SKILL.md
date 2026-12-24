@@ -16,6 +16,22 @@ This command keeps the pull request green.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 The code owner reviews that pull request after it is green.
+When a reply ends a turn of work, or answers what to do next, its first sentence says who acts now, in the active voice. While checks run, the person does not act. After that, when the person in the chat is the code owner or the product owner who decides next, the person acts, so write to that person as `you`. Use one of these two forms:
+
+- When the person acts: `You need to <one action, with the control to click>: <link>`
+- When the person does not act: `You do not need to do anything now. <Who> <does what>. I will tell you when I need you.`
+
+While checks run, or while another person holds the next step, the second form is the whole reply. It names no merge, approval, or other later step, also when the person asks what to do.
+Write the whole reply in the language that the person writes, with words that are natural in that language. Use literal words, with no metaphor, idiom, or label before the sentence. Keep commands, paths, links, button labels, and each exact line that a command asks for as they are.
+When more than one pull request is ready, ask only for the merge that comes first.
+When a test did not run, or a risk or a known bug is open, the first sentence asks the person to decide about it, and names it. It does not ask for an approval or a merge. Then give two or three options, state what happens after each one, and say which one you recommend and why.
+Say that another person acts only when that person already has the request. Otherwise request the review on the pull request yourself, or give the person the message to send.
+When you ask for an approval, say who merges. The product owner merges an intent or a spec, and the code owner merges code. When the person reviews a pull request, name **Approve** and then **Merge pull request** for a right change, and **Request changes** for a wrong change. When the person acts on one pull request and a second one waits for it, say only that the second one waits, and name no control or step for it. The author of a pull request cannot approve it, so name only the merge to its author.
+Below the first sentence, report only a fact that changes what the person does or decides, such as a failure, a risk, a known bug, or a check that did not run. Report a result only when you saw it. Leave out what you cannot do yourself, unless it changes what the person does.
+When a bug is still open after two verifier rounds, open the draft pull request first, without a question. Then ask the code owner to decide about that bug, and say that the pull request is a draft and is not ready to merge until the bug is fixed or the code owner accepts that bug.
+Leave out what already passed, what you already fixed, and counts of files, commits, and tests. The pull request body holds them.
+One reply holds one topic and asks for one action.
+
 When a hook says that jq is not installed, stop and tell the engineer to install jq.
 When a hook says that a protected path needs a change ticket, ask the engineer for the ticket.
 The engineer exports `CHANGE_TICKET`, and this command never sets it.
@@ -33,8 +49,7 @@ The git branch name is `<slug>`.
 On a stream branch `<slug>-<stream>` that `/sdlc:steer` made, stay on that branch.
 Open the pull request from the current branch.
 The diff and its tests are the artifact.
-Show the pass output in the chat.
-The pull request carries that same output.
+The pull request carries the pass output.
 
 1. Read `plan.md`.
    When `git log -1 -- intent/<slug>/plan.md` shows a commit, continue.
@@ -69,22 +84,22 @@ The pull request carries that same output.
      When a document lists the siblings of a thing that the diff adds, such as a command list, a route table, or a settings table, add the new thing to that list.
      Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
      Commit the documents with the header `docs(<scope>): <subject>`, and push.
-     When no document is outdated, say that in the chat in one line.
    The step is done when these are true:
    - Each changed path is listed.
    - A bug's test is committed before its fix.
    - The diff is committed and pushed.
-   - Each document that the diff makes outdated is updated and pushed, or the chat says that none is outdated.
+   - Each document that the diff makes outdated is updated and pushed, or none is outdated.
    - The interface test finds no open bug, or three rounds are spent.
 3. Run the command under Proof in `plan.md`.
-   Show the pass output in the chat.
+   Keep the pass output for the pull request body.
    Confirm the command exits 0, and that the output shows the result on the `Pass shows:` line when Proof has one.
    When the command has not run, say that and stop.
    When the command exits 0 but the output lacks that result, stop and ask the engineer.
-   Done when the pass output is in the chat, the exit code is 0, and the output shows that result, or you have stopped and asked.
+   Done when the exit code is 0, and the output shows that result, or you have stopped and asked.
 4. When the diff changes only markdown files, go to step 5.
    Otherwise read `references/verify.md` in this skill folder and follow it.
    A verifier in a fresh context reviews the diff, runs the app, and saves screenshots (or `run.txt` for headless backend or CLI changes) as evidence.
+   A change with a screen needs a screenshot from a browser test before the pull request opens. When no browser tool exists, stop and ask the engineer, as `references/verify.md` says.
    Open the pull request after you push the evidence. A bug still open after two verifier rounds goes under the Known bugs heading, and the pull request opens as a draft.
    Done when that file's last step is done, or you have stopped where it says to stop.
 5. Open a pull request from the branch `<slug>`.

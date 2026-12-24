@@ -98,6 +98,7 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | `blocked this stop one time` | Agent | Finish every step the agent can do in the turn, and commit the planned files. When a step belongs to a person, or a file stays uncommitted on purpose, name it in one line and stop. |
 | `This is the first fix commit on the branch` | Engineer | Decline the prompt when a test can reproduce the problem. The agent then commits the failing test first. Approve it for a fix that no test can reproduce, such as a CI fix. |
 | `is empty, so nothing shows that a verifier ran this code` | Engineer | Decline the prompt when the change has something to run. The agent then runs the verifier and commits its evidence. |
+| `holds no screenshot, so nothing shows that anyone tested the screen` | Engineer | Decline the prompt when the change alters what a person sees. The agent then tests the screen in a browser and commits the screenshots. |
 | `gh pr merge`, `gh pr review --approve`, or `The gh api call approves` | Code owner | The code owner approves the prompt, or merges or approves the pull request on GitHub. |
 | `The command runs git or gh with a subcommand from a variable`, or `defines a git alias` | Engineer | Approve the prompt when the command is right, or ask the agent to write the git subcommand out. |
 | `The hook could not` or `The hook received input` | Engineer | Run the command again one time. When the message repeats, show it to the code owner, and run `/sdlc:install` in `check` mode. |

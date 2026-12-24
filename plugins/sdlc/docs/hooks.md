@@ -20,6 +20,16 @@ Read [README.md](../README.md) first for the commands.
 Each `PreToolUse` entry has a 15-second timeout and `onFailure: block`.
 The session note names each missing prerequisite.
 The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after a compaction.
+The note also holds the reply rule. The first sentence of a reply that ends a turn of work says who acts now, and the reply reports only what changes the person's decision.
+The reply rule follows these sources:
+
+- [W3C cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/): use the active voice to state who has the action, use literal words, and use no metaphor without an explanation.
+- [Apple Human Interface Guidelines, Writing](https://developer.apple.com/design/human-interface-guidelines/writing): put the most important information first.
+- [GitHub pull request reviews](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/about-pull-request-reviews): a reviewer approves a change that is ready to merge, or requests changes. An author cannot approve their own pull request.
+- [Linear Agent Interaction Guidelines](https://linear.app/developers/aig): an agent shows whether it waits for input, works, or is finished.
+- [Slack agent design](https://docs.slack.dev/concepts/agent-design): keep a status brief, and offer two or three clear next steps after a failure.
+- [Consequence-oriented approval, arXiv 2611.28454](https://arxiv.org/abs/2611.28454): in a study with 80 people, a request that states the consequence and keeps each claim checkable gave higher comprehension and faster decisions. The drop in unsafe approvals was not certain.
+- [Misalignment in 20,574 coding agent sessions, arXiv 2605.29442](https://arxiv.org/abs/2605.29442): 22.58% of the problem episodes hold a wrong report about the agent's own work, so the agent reports a result only when it saw it.
 
 ## Where the hooks run
 
@@ -449,6 +459,9 @@ The process gate asks the person before these actions:
 
 - A pull request that holds code, when `intent/<slug>/evidence/` is empty in `HEAD`.
   The person allows it only when the verifier ran and saved no file, or when the change has nothing to run.
+- A pull request that changes a screen file, when `intent/<slug>/evidence/` holds no `.png`, `.jpg`, `.webm`, or `.mp4` file in `HEAD`.
+  A screen file ends in `.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, `.html`, `.css`, `.scss`, `.sass`, or `.less`. A test file and a story file do not count.
+  The person allows it only when the change alters nothing that a person sees.
 - The MCP tools `merge_pull_request` and `enable_pr_auto_merge`, and a pull request review with the event `approve`.
   The gate reads the camelCase names, such as `mergePullRequest`, the same way.
 
@@ -486,6 +499,7 @@ It runs after a `git push` or a `gh pr create` that succeeds.
 A dry run, a tags-only push, and a delete push pass with no context.
 It adds context that tells the agent to follow `references/pull-request-checks.md` for the open pull request.
 The agent then watches the checks, fixes a failed check, and answers every review thread without a prompt from the person.
+The same context tells the agent to end the turn with one line while the checks run, which says that the person does not need to act, and to name no merge or other later step.
 It never blocks a command.
 
 ## The Check gate

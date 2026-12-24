@@ -16,6 +16,6 @@ if [ "$wt_pr" = no ]; then
 fi
 
 wt_root=${CLAUDE_PLUGIN_ROOT:-$(CDPATH= cd "$hook_dir/../.." && pwd)}
-wt_msg="The sdlc plugin hook saw a push or a new pull request. When the branch has an open pull request, read $wt_root/references/pull-request-checks.md and follow it now. Start the check watch in the background, fix a failed check, and answer every review thread. Never ask the person for the check status."
+wt_msg="The sdlc plugin hook saw a push or a new pull request. When the branch has an open pull request, read $wt_root/references/pull-request-checks.md and follow it now. Start the check watch in the background, fix a failed check, and answer every review thread. Never ask the person for the check status. While the watch runs, end the turn with one line: You do not need to do anything now. <what runs>. I will tell you when I need you. Name no merge or other later step."
 printf '%s' "$wt_msg" | perl -MJSON::PP -0777 -ne 'print JSON::PP->new->canonical->encode({hookSpecificOutput => {hookEventName => "PostToolUse", additionalContext => $_}}), "\n"'
 exit 0

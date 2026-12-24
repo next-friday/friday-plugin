@@ -39,12 +39,15 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
       - P2: minor visual polish.
       For a change with no screen, save run.txt with each command you run and its output.
    6. Never capture a screen or an output that shows a credential, a token, or personal data. Stop and report instead.
-   7. Do not install a tool. Do not change a file outside intent/<slug>/evidence/. When no capture tool exists, say so and save run.txt.
+   7. Do not install a tool. Do not change a file outside intent/<slug>/evidence/. Before you say that no capture tool exists, search the session's tools for a browser tool, load a deferred one, and look for the Playwright package in the repository. When none exists, say so and save run.txt.
    8. Report a numbered list of findings, each with a path and what you see. Report each evidence file name with one line on what it shows. Report each command you run.
    Report only. Do not fix anything.
    ```
 
-   Done when the verifier has reported.
+   When the change has a screen and the verifier saves no screenshot, the screen is not tested. Unit tests and `run.txt` do not replace the browser test.
+   When this session has a browser tool, test the screen with it, save the screenshots in `intent/<slug>/evidence/`, and give them to a new verifier to check.
+   When no browser tool exists, stop before the pull request opens. Say that nobody has tested the screen, and that unit tests cannot check how it looks or clicks. Ask the engineer one question: install Playwright with `npm install -D playwright && npx playwright install chromium`, or skip the browser test.
+   Done when the verifier has reported, and a change with a screen has a screenshot of each changed state or the engineer's skip.
 2. Triage the report.
    A real finding that is a bug, including a security finding, or a P0 or P1 visual diff finding, needs a fix in product code on this branch when one of these is true:
    - The pull request causes the bug.
@@ -78,7 +81,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    - The name of the verifier, and the number of rounds it takes.
    - For each screenshot, `![<what it shows>](https://github.com/<owner>/<repo>/blob/<sha>/intent/<slug>/evidence/<file>?raw=true)`.
    - For `run.txt`, a link in the same form.
-   - For a change with a screen, when the verifier captured no screenshot, write `Screenshots: not captured, no capture tool.` Name the install, `npm install -D playwright && npx playwright install chromium`, as one go-or-skip question for the engineer in the build report.
+   - For a change with a screen, when the engineer skipped the browser test in step 1, write `Screenshots: not captured. <name> skipped the browser test.`
 
    A reader who is signed in to GitHub with access to the repo sees the images.
    Done when each evidence file has a line under the Review heading, or the not-captured line is there.
