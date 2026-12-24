@@ -46,11 +46,33 @@ fi
 
 commit_message_check "$cmd"
 
+base_name() {
+  bn=$(git -C "$1" symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null)
+  bn=${bn#origin/}
+  [ -n "$bn" ] || bn=$(git -C "$1" config init.defaultBranch 2> /dev/null)
+  printf '%s' "$bn"
+}
+
+rebase_on_base() {
+  case "$2" in
+    --continue|--abort|--skip) return 0 ;;
+    origin/*|upstream/*) ;;
+    *) return 1 ;;
+  esac
+  rb_base=$(base_name "$1")
+  if [ -n "$rb_base" ]; then
+    [ "${2#*/}" = "$rb_base" ]
+  else
+    case "${2#*/}" in main|master|trunk) return 0 ;; *) return 1 ;; esac
+  fi
+}
+
 for sub in cherry-pick am commit-tree update-ref revert rebase; do
   shell_invocations "$sub" "$scan"
   for i in "${!inv_dir[@]}"; do
     d=${inv_dir[$i]}
     case "${inv_prefix[$i]}" in rg\ *|grep\ *|echo\ *|printf\ *) continue ;; esac
+    [ "$sub" = rebase ] && rebase_on_base "$d" "$(printf '%s' "${inv_args[$i]}" | sed -E 's/^ +//; s/ +$//')" && continue
     if change_context "$d" || incident_context "$d" || { d_top=$(git -C "$d" rev-parse --show-toplevel 2> /dev/null) && { [ -d "$d_top/intent" ] || [ -d "$d_top/incidents" ]; } && ! git -C "$d" symbolic-ref -q HEAD > /dev/null; }; then
       ask "git $sub makes a commit without the plan check on an sdlc branch." "To take in the base branch, run \`git fetch\` and then \`git merge origin/<base>\`. Otherwise make the change in the working tree and commit it with git commit."
     fi
@@ -100,9 +122,7 @@ for sub in merge pull; do
     fi
     change_context "${inv_dir[$i]}" || incident_context "${inv_dir[$i]}" || continue
     remotes=$(git -C "${inv_dir[$i]}" remote 2> /dev/null | tr '\n' ' ')
-    base=$(git -C "${inv_dir[$i]}" symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null)
-    base=${base#origin/}
-    [ -n "$base" ] || base=$(git -C "${inv_dir[$i]}" config init.defaultBranch 2> /dev/null)
+    base=$(base_name "${inv_dir[$i]}")
     skip_value=no
     set -f
     for word in ${inv_args[$i]}; do

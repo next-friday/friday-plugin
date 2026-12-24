@@ -119,7 +119,43 @@ git -C "$PRD/decl4" add -A && git -C "$PRD/decl4" commit -q -m init
 expect 0 "A push of a branch whose name holds the declared prod workflow name was blocked" run_bash_hook block-production.sh 'git push -u origin docs/promote-needs-green-dev' "$PRD/decl4"
 expect_ask "The prod workflow display name Promote ran with no approval" run_bash_hook block-production.sh 'gh workflow run Promote' "$PRD/decl4"
 expect_ask "The prod workflow path ran with no approval" run_bash_hook block-production.sh 'gh workflow run .github/workflows/promote.yml' "$PRD/decl4"
+git init -q -b main "$PRD/decl5"
+printf 'deploy:\n  prod:\n    method: manual\n    command: ./scripts/ship-it.sh\n' > "$PRD/decl5/sdlc.yml"
+git -C "$PRD/decl5" add -A && git -C "$PRD/decl5" commit -q -m init
+HEAD_DECL5=$(git -C "$PRD/decl5" rev-parse HEAD)
+expect 0 "An approved prod script was asked" run_env_hook block-production.sh "RELEASE_APPROVAL=$HEAD_DECL5" './scripts/ship-it.sh' "$PRD/decl5"
+expect_ask "A step that changes the prod script ran under a release grant" run_env_hook block-production.sh "RELEASE_APPROVAL=$HEAD_DECL5" 'chmod +x ./scripts/ship-it.sh && ./scripts/ship-it.sh' "$PRD/decl5"
+run_prod_ts() {
+  bash_input "$1" "$2" | SDLC_HOOK_ENGINE=ts bash "$HOOKS/dispatch/bash.sh"
+}
+run_prod_sh() {
+  run_bash_hook block-production.sh "$1" "$2"
+}
+for runner in run_prod_sh run_prod_ts; do
+  [ "$runner" = run_prod_ts ] && ! command -v node > /dev/null 2>&1 && continue
+  for cmd in 'grep -nE "environment:|API_URL|^  [a-z_-]+:$|env:|sync_job" .github/workflows/promote.yml' 'sed -n 1,50p .github/workflows/promote.yml' "awk '/env:/ {print}' .github/workflows/promote.yml" 'git diff .github/workflows/promote.yml' 'git log --oneline -- .github/workflows/promote.yml' 'git add src/app.py .github/workflows/promote.yml' 'find . -name promote.yml' 'gh workflow view promote.yml' 'gh run list --workflow promote.yml' 'git log --grep Promote' "python3 - <<'EOF'${NL}from pathlib import Path${NL}p = Path('.github/workflows/promote.yml')${NL}p.write_text(p.read_text().replace('a', 'b'))${NL}EOF"; do
+    expect 0 "$runner: a command that names the prod workflow and does not run it asked: $cmd" $runner "$cmd" "$PRD/decl4"
+  done
+  for cmd in 'gh workflow run promote.yml' 'gh workflow run promote.yml -f ref=main' 'gh workflow run --ref main .github/workflows/promote.yml' 'gh -R acme/app workflow run Promote' 'cat .github/workflows/promote.yml && gh workflow run promote.yml' 'W=promote.yml; gh workflow run $W' 'gh api -X POST repos/acme/app/actions/workflows/promote.yml/dispatches -f ref=main' 'curl -X POST https://api.github.com/repos/acme/app/actions/workflows/promote.yml/dispatches -d @body.json'; do
+    expect_ask "$runner: the prod workflow ran with no approval: $cmd" $runner "$cmd" "$PRD/decl4"
+  done
+  for cmd in 'gh workflow run dev.yml && sed -n 1,5p .github/workflows/promote.yml' 'gh api -X POST repos/acme/app/actions/workflows/dev.yml/dispatches -f ref=main' "python3 - <<'EOF'${NL}open('README.md', 'a').write('gh workflow run promote.yml')${NL}EOF"; do
+    expect 0 "$runner: a command that does not run the prod workflow asked: $cmd" $runner "$cmd" "$PRD/decl4"
+  done
+  for cmd in 'sed -n 1,20p ./scripts/ship-it.sh' "sed -n '/env:/,\$p' ./scripts/ship-it.sh" 'git diff ./scripts/ship-it.sh' 'git -C . diff ./scripts/ship-it.sh' 'git add ./scripts/ship-it.sh' 'git log -- ./scripts/ship-it.sh' 'chmod +x ./scripts/ship-it.sh' 'shellcheck ./scripts/ship-it.sh' 'bash -n ./scripts/ship-it.sh' 'rg -n x ./scripts/ship-it.sh' 'grep -nE "a b|c$" ./scripts/ship-it.sh' "awk '/a/ {print}' ./scripts/ship-it.sh" 'find ./scripts/ship-it.sh -newer README.md' 'test -x ./scripts/ship-it.sh' "python3 - <<'EOF'${NL}print(open('./scripts/ship-it.sh').read())${NL}EOF" "cd . && python3 - README.md <<'EOF'${NL}print(open('./scripts/ship-it.sh').read())${NL}EOF"; do
+    expect 0 "$runner: a command that reads or stages the prod script asked: $cmd" $runner "$cmd" "$PRD/decl5"
+  done
+  for cmd in './scripts/ship-it.sh' 'bash ./scripts/ship-it.sh' 'bash -x ./scripts/ship-it.sh' 'timeout 60 ./scripts/ship-it.sh' 'test -x ./scripts/ship-it.sh && ./scripts/ship-it.sh' 'chmod +x ./scripts/ship-it.sh && ./scripts/ship-it.sh' 'rg --pre ./scripts/ship-it.sh x' 'find . -name a -exec ./scripts/ship-it.sh {} +' "awk 'BEGIN {system(\"./scripts/ship-it.sh\")}'" 'git -c core.pager=./scripts/ship-it.sh log' "sed -n '1e ./scripts/ship-it.sh' README.md" "sed -n 1p README.md -e '1e ./scripts/ship-it.sh'" 'sed -n 1p -f ./scripts/ship-it.sh README.md' 'bash -n +n ./scripts/ship-it.sh' 'rg --hostname-bin ./scripts/ship-it.sh x' "\$(python3 - <<'EOF'${NL}print('./scripts/ship-it.sh')${NL}EOF${NL})" "eval \"\$(python3 - <<'EOF'${NL}print('./scripts/ship-it.sh')${NL}EOF${NL})\"" "bash -c \"\$(${NL}python3 - <<'EOF'${NL}print('./scripts/ship-it.sh')${NL}EOF${NL})\"" "\`python3 - <<'EOF'${NL}print('./scripts/ship-it.sh')${NL}EOF${NL}\`" "python3 - <<'EOF' > x.sh${NL}print('./scripts/ship-it.sh')${NL}EOF${NL}sh x.sh" "python3 - > x.sh <<'EOF'${NL}print('./scripts/ship-it.sh')${NL}EOF${NL}sh x.sh" "python3 - <<'EOF'${NL}import subprocess${NL}subprocess.run(['./scripts/ship-it.sh'])${NL}EOF" "docker run -i python:3 sh <<'EOF'${NL}./scripts/ship-it.sh${NL}EOF" "bash -s node <<'EOF'${NL}./scripts/ship-it.sh${NL}EOF" "python3 - <<'EOF' | sh${NL}print('./scripts/ship-it.sh')${NL}EOF" "python3 - <<EOF${NL}\$(./scripts/ship-it.sh)${NL}EOF"; do
+    expect_ask "$runner: the prod script ran with no approval: $cmd" $runner "$cmd" "$PRD/decl5"
+  done
+done
 mk_decl() { mkdir -p "$PRD/$1"; git init -q -b main "$PRD/$1"; printf "$2" > "$PRD/$1/sdlc.yml"; git -C "$PRD/$1" add -A && git -C "$PRD/$1" commit -q -m init; }
+mk_decl y-wfplaceholder 'deploy:\n  prod:\n    workflow: <file>\n'
+mk_decl y-wfempty 'deploy:\n  prod:\n    workflow: .github/workflows/\n'
+for form in y-wfplaceholder y-wfempty; do
+  expect 0 "An unset prod workflow in form $form asked for another workflow" run_prod_sh 'gh workflow run dev.yml' "$PRD/$form"
+  ! command -v node > /dev/null 2>&1 || expect 0 "ts: an unset prod workflow in form $form asked for another workflow" run_prod_ts 'gh workflow run dev.yml' "$PRD/$form"
+done
 mk_decl y-crlf 'deploy:\r\n  prod:\r\n    method: manual\r\n    command: ./scripts/ship-it.sh --live\r\n'
 mk_decl y-tab 'deploy:\n\tprod:\n\t\tmethod: manual\n\t\tcommand:\t./scripts/ship-it.sh --live\n'
 mk_decl y-fold 'deploy:\n  prod:\n    method: manual\n    command: >\n      ./scripts/ship-it.sh\n      --live\n    gate: release manager\n'

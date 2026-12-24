@@ -25,7 +25,7 @@ seg_has() { printf '%s\n' "$lower_segments" | grep -Eq "$1"; }
 if seg_has '(^|[^a-z0-9_.-])gh( |$)'; then
   seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +pr( +-[^ ]+( +[^ -][^ ]*)?)* +merge( |$)' && block "gh pr merge merges a pull request. The code owner merges." ""
   seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +pr( +[^ ]+)* +review( +[^ ]+)* +(--approve[^ ]*|-[a-z]*a[a-z]*)( |$)' && block "gh pr review --approve approves a pull request. The code owner approves." "Leave the review to the code owner."
-  seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*/merge' && block "The gh api call merges a pull request. The code owner merges." ""
+  printf '%s\n' "$lower_segments" | grep -E '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*/merge' | sed -E 's/ (-x ?|--method[= ])get( |$)/ GET\2/g' | awk '/ (-[a-z]*x|--method|\$)/ || (/ (-[a-z]*f|--field|--raw-field|--input)/ && !/ GET( |$)/) { w = 1 } END { exit !w }' && block "The gh api call merges a pull request. The code owner merges." ""
   seg_has '(^|[^a-z0-9_.-])gh( +[^ ]+)* +api .*(reviews.*approve|approve.*reviews)' && block "The gh api call approves a pull request. The code owner approves." "Leave the review to the code owner."
 fi
 shell_runs_git push "$scan" || exit 0

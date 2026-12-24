@@ -198,7 +198,11 @@ A `sed` with another script command or a later option, such as `w`, `e`, `-e`, o
 
 ### The production hook
 
-The production hook (`block-production.sh`) acts only on the prod `command` or `workflow` that `sdlc.yml` declares, as a whole word in a step that is not a read.
+The production hook (`block-production.sh`) acts only on the prod `command` or `workflow` that `sdlc.yml` declares.
+It matches the declared `command` as whole words in a step that can run it.
+A step that reads, checks, or stages the script passes, such as `git diff`, `git add`, `sed -n 1,20p`, `chmod`, or `bash -n`. `hooks/config/read-only-verbs.txt` lists those steps for both engines.
+It matches the declared `workflow` only when the command also runs `gh workflow run` or calls the `/actions/workflows/<file>/dispatches` endpoint.
+A command that reads, edits, stages, or lists the workflow file passes the hook.
 A command that only says `prod` or `production`, such as `docker build -t app:prod .`, passes the hook.
 The production environment and its required reviewers stop an undeclared deploy.
 The hook asks the person before the declared deploy until `RELEASE_APPROVAL`, or an active release grant, names the commit being released.
@@ -210,7 +214,7 @@ The hook also asks when the working tree holds uncommitted changes, when the com
 The push hook (`block-main-push.sh`) asks the person before these actions:
 
 - A push to the default branch, a force push, a mirror push, a push of every branch, and a delete.
-- `gh pr merge`, an approving `gh pr review`, and a merge or an approval through `gh api`.
+- `gh pr merge`, an approving `gh pr review`, and a merge or an approval through `gh api`. A `gh api` read of the merge state passes.
 
 The hook treats `main`, `master`, `trunk`, the branch that `refs/remotes/<remote>/HEAD` names, and the branch that `init.defaultBranch` names as the default.
 The hook blocks a command that runs the accept or grant command.
@@ -280,7 +284,8 @@ The commit hook asks the person before these actions:
   - A git alias.
   - A merge or a commit on a detached `HEAD`, and a commit with `--no-verify`.
 - On an sdlc branch:
-  - `git commit --amend`, `git rebase`, `git cherry-pick`, `git am`, and `git revert`.
+  - `git commit --amend`, `git cherry-pick`, `git am`, and `git revert`.
+  - `git rebase`, except `git rebase origin/<base>` with no option, `--continue`, `--skip`, and `--abort`. That rebase brings in the same commits as `git pull --rebase origin <base>`.
   - A merge of any branch other than `origin/<base>` or this branch.
   - A pull of a branch other than the base or this branch.
 
@@ -360,7 +365,9 @@ The managed settings example lists the same commands and hosts for that case.
 - The production hook reads the prod `command` and `workflow` in the `sdlc.yml` of the repo that holds each folder the command works in.
   Those folders are the working folder and each folder that a `cd`, `pushd`, or `-C` names.
   It reads plain values, quoted values, `>` and `|` block scalars, and one-line flow maps. It accepts keys in any letter case, tab indentation, and Windows line ends.
-  It matches the declared command or the file name of the declared workflow as whole words, with quotes and backslashes dropped, in lower case.
+  It matches the declared command as whole words, with quotes and backslashes dropped, in lower case.
+  It matches the file name or the display name of the declared workflow the same way, and only in a command that runs `gh workflow run` or calls the `/actions/workflows/<file>/dispatches` endpoint.
+  A call to that endpoint with the numeric id of the workflow passes. The production environment and its required reviewers stop that deploy.
   A command that matches asks for the person when no release approval names the commit.
   A command that names prod or production and matches no declared target passes.
   The hook does not read a YAML list under `prod:` or under `command:`.
@@ -369,6 +376,7 @@ The managed settings example lists the same commands and hosts for that case.
 - A deploy passes the production hook until `sdlc.yml` declares it, such as `npx prisma migrate deploy`.
 - An approved deploy can still run a program that its command names, such as a helm post-renderer.
 - The hooks do not read Makefiles, package.json scripts, script files, or programs that an interpreter runs inline.
+  They drop the body of a quoted heredoc that `python` or `node` reads, so a script that writes `git push origin main` into a document passes. They keep a body that names a way to start a process, such as `subprocess`, `system`, `exec`, or `child_process`, and a body whose output goes to a substitution, a pipe, or a file.
 - The shell hooks do not guard a Bash write to `.claude/settings.json`, `.git/`, or a hook file.
   The write hooks guard the file tools only. Code owner review covers a committed change under `.claude/`. A repository that also needs a guard for Bash turns on [the sandbox](#the-sandbox).
 - The push hook lets through every push that [The push hook](#the-push-hook) does not list.
