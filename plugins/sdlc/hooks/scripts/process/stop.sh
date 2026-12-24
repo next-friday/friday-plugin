@@ -21,7 +21,7 @@ st_reply=$(st_field last_assistant_message)
 st_base=$(git -C "$st_top" rev-parse -q --verify refs/remotes/origin/HEAD 2> /dev/null || git -C "$st_top" rev-parse -q --verify refs/remotes/origin/main 2> /dev/null)
 st_branch=$(git -C "$st_top" branch --show-current 2> /dev/null)
 if [ -n "$st_base" ]; then
-  st_early=$(printf '%s\n' "$st_reply" | grep -viE 'merg|#[0-9]|/pull/[0-9]' | grep -oE '/sdlc:(spec|plan)( +[a-z0-9][a-z0-9-]*)?' | while read -r st_cmd st_slug; do
+  st_early=$(printf '%s\n' "$st_reply" | grep -vi 'merg' | sed -E 's@(#|/pull/)[0-9][^.]*@@g' | grep -oE '/sdlc:(spec|plan)( +[a-z0-9][a-z0-9-]*)?' | while read -r st_cmd st_slug; do
     st_slug=${st_slug:-$st_branch}
     [ -n "$st_slug" ] && [ -f "$st_top/intent/$st_slug/intent.md" ] || continue
     if ! git -C "$st_top" cat-file -e "$st_base:intent/$st_slug/intent.md" 2> /dev/null; then
