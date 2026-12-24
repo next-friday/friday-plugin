@@ -39,7 +39,7 @@ if accepted_plan; then
   pf_plan="$top/$change/plan.md"
   [ -f "$pf_plan" ] || pf_plan=$accepted
   if ! plan_lists "$rel" "$pf_plan" && ! plan_lists "$rel" "$accepted"; then
-    jq -n --arg msg "Scope drift notice: $rel is not listed under ## Files that change in $change/plan.md. Confirm with the engineer and add $rel to $change/plan.md before committing, or keep edits within the listed files." '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", additionalContext:$msg}}'
+    jq -n --arg msg "Scope drift notice: $rel is not listed under ## Files that change in $change/plan.md. When it fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add $rel to $change/plan.md before committing. Otherwise confirm with the engineer first, or keep edits within the listed files." '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", additionalContext:$msg}}'
   fi
   exit 0
 fi

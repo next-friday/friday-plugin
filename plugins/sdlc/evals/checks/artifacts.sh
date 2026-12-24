@@ -280,7 +280,7 @@ for sf_engine in bash ts; do
   sf_plan 'fix label' src/label.js
   expect 2 "$sf_engine: an agent skipped the spec with no small bug fix title" sf_write
   expect 2 "$sf_engine: an agent committed a plan with no spec and no small bug fix title" sf_run "$SF_COMMIT"
-  for sf_path in db/migrations/001_label.js src/label.sql src/paymentStatus.js src/refund/label.js 'app/(auth)/label.js' src/userRoles.js src/privacy/label.js src/account/deleteUser.js; do
+  for sf_path in db/migrations/001_label.js src/label.sql src/paymentStatus.js src/refund/label.js 'app/(auth)/label.js' src/userRoles.js src/privacy/label.js src/account/deleteUser.js '(db/label.sql)' '**db/label.sql**' db/label.sql:12 '[label](db/label.prisma)'; do
     sf_plan 'fix label (small bug fix)' "$sf_path"
     for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
       expect 2 "$sf_engine: a small bug fix changed $sf_path with no spec" eval "$sf_way"
@@ -310,6 +310,10 @@ for sf_engine in bash ts; do
   git -C "$SF" add intent && git -C "$SF" commit -qm 'docs(plan): add label fix'
   printf 'b\n' > "$SF/src/label.js"
   expect 0 "$sf_engine: the code of an approved small bug fix was blocked" sf_run 'git add src && git commit -m "refactor(ui): move label"'
+  printf 'x\n' > "$SF/src/other.js"
+  expect 2 "$sf_engine: a path outside the plan was committed" sf_run 'git add src/other.js && git commit -m "fix(ui): repair other"'
+  grep -F 'on the same screen or in the same flow, add the path' "$TMP/err" > /dev/null || fail "$sf_engine: the block asks the engineer about a bug in the same flow"
+  rm "$SF/src/other.js"
   sf_plan 'fix label' db/migrations/001_label.js
   for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
     expect 2 "$sf_engine: an approved small bug fix added a migration with no spec" eval "$sf_way"

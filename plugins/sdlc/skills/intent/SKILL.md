@@ -31,7 +31,7 @@ For a new capability, do not ask for a bug, a reproduction, or a root cause, bec
 Every change starts with an intent, except a small bug fix that a person approves. This includes a new product capability, a change to what users see, and a CI, dependency, config, or tooling change.
 A small bug fix restores behavior that the team already agreed. It touches no migration, money, permission, personal data, or data deletion.
 You never decide that a bug is small. When the originator reports a bug that fits both sentences, ask one question after Problem and Success are settled: a small bug fix in one pull request, or the full order.
-When the originator picks the small bug fix, write no `intent.md`. Say `Small bug fix approved by <name>.`, name `/sdlc:plan <slug>` as the next command, and stop.
+When the originator picks the small bug fix, write no `intent.md`. Write the line `Small bug fix approved by <name>.` in English in any chat language, because the stop hook reads it. Name `/sdlc:plan <slug>` as the next command, and stop.
 For a change that users do not see, the originator is the engineer, and the outcome is what the team gets.
 When the originator reports a bug, record what fails today under Problem and what fixed behavior looks like under Proposed outcome.
 

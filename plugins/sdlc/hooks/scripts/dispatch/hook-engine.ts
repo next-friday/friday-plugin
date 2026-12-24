@@ -844,7 +844,7 @@ export function runWrite(raw: string): number {
           const normRel = toPosix(rel).replace(/^\.\//, '');
           const inPlan = planLists(acc.text, normRel) || (fs.existsSync(wtPlanPath) && planLists(fs.readFileSync(wtPlanPath, 'utf8'), normRel));
           if (!inPlan) {
-            pendingDriftMsg = `Scope drift notice: ${rel} is not listed under ## Files that change in ${changeDir}/plan.md. Confirm with the engineer and add ${rel} to ${changeDir}/plan.md before committing, or keep edits within the listed files.`;
+            pendingDriftMsg = `Scope drift notice: ${rel} is not listed under ## Files that change in ${changeDir}/plan.md. When it fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add ${rel} to ${changeDir}/plan.md before committing. Otherwise confirm with the engineer first, or keep edits within the listed files.`;
           }
         }
       }
@@ -2027,7 +2027,7 @@ function runBashChecks(raw: string): number {
               }
               const norm = toPosix(f).replace(/^\.\//, '');
               if (!planLists(acc.text, norm) && !(extraPlanText && planLists(extraPlanText, norm))) {
-                return blockBash(cmd, `${f} is not listed under ## Files that change in ${changeDir}/plan.md.`, `Unstage the path. When the path belongs in the change, ask the engineer. After the engineer agrees in the chat, add the path under Files that change in ${changeDir}/plan.md and stage ${changeDir}/plan.md in the same commit.`);
+                return blockBash(cmd, `${f} is not listed under ## Files that change in ${changeDir}/plan.md.`, `Unstage the path. When the path fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add the path under Files that change in ${changeDir}/plan.md and stage ${changeDir}/plan.md in the same commit. For any other path, ask the engineer first, and add it only after the engineer agrees in the chat.`);
               }
             }
             if (untestedFix(segTop, rawCommitSeg, files)) askBash(cmd, 'This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug.', 'Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>.');

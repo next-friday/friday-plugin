@@ -14,7 +14,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    Give it only these facts:
    - The slug.
    - The base branch from `git symbolic-ref --short refs/remotes/origin/HEAD`, without the `origin/` prefix. When that ref is absent, use `git config init.defaultBranch`. When that value is absent, use `main`, `master`, or `trunk`, whichever exists on the remote.
-   - The paths of `plan.md`, and of `spec.md` or `intent.md`.
+   - The paths of `plan.md`, and of `spec.md` or `intent.md` when one exists. A small bug fix has only `plan.md`.
    - The run command under Commands in `CLAUDE.md` or `AGENTS.md`.
    - The absolute path of `visual-diff.ts`: `${CLAUDE_PLUGIN_ROOT}/skills/build/scripts/visual-diff.ts`, or `scripts/visual-diff.ts` in this skill folder when `${CLAUDE_PLUGIN_ROOT}` is not set. Write the resolved path, not the variable.
 
@@ -24,7 +24,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    ```text
    Review and run the change on the branch <slug> against the base branch <base>.
    Take <base> from refs/remotes/origin/HEAD, then init.defaultBranch, then main, master, or trunk.
-   1. Read plan.md, and spec.md or intent.md. Read the diff with git diff origin/<base>...HEAD.
+   1. Read plan.md, and spec.md or intent.md when one exists. Read the diff with git diff origin/<base>...HEAD.
    2. List each place where the diff breaks the plan or the spec, each changed behavior that no test covers, and each changed path that Files that change does not list.
    3. Start the app with the run command under Commands in CLAUDE.md or AGENTS.md.
    4. Exercise the changed behavior from start to finish as a tester does. Click each changed control, enter a wrong input, and read each message on the screen. Then exercise the two nearest neighboring flows. Report a bug that the base branch also has, and name the screen or the flow where you see it.

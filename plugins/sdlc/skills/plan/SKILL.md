@@ -51,11 +51,11 @@ When the intent title has a record ID, copy it into the plan title.
 ```
 
 1. Check that `intent.md` and `spec.md` are accepted. Every change needs both files, including a small change and a CI, dependency, config, or tooling change. The one exception is a small bug fix.
-   A change is a small bug fix only when the person says so in the chat. You never decide it, and you never suggest it for a new capability.
+   A change is a small bug fix only when the person says so in the chat. You never decide it. When the person does not say so, do not mention a small bug fix in the reply.
    A small bug fix restores behavior that the team already agreed, and it touches no migration, money, permission, personal data, or data deletion. When it does not fit, say which part does not fit, and name `/sdlc:intent`.
    For a small bug fix, go to step 2. One pull request then holds `plan.md`, the failing test, and the fix.
    A stream branch `<slug>-<stream>` uses the files of its parent `intent/<slug>/`.
-   When `intent.md` does not exist, stop and write no plan. Say that the change starts with an intent, and name `/sdlc:intent`.
+   When `intent.md` does not exist, stop and write no plan. Say what the change does for its users, say that such a change starts with an intent, and name `/sdlc:intent`.
    When only `spec.md` does not exist, stop and write no plan. Name `/sdlc:spec`.
    When both files exist, run `git fetch origin`, and check each one with `git cat-file -e origin/HEAD:intent/<slug>/<file>`.
    When a file is not on the default branch, stop and write no plan. Name the open pull request that the product owner merges, and name `/sdlc:intent` or `/sdlc:spec` when that file has no open pull request.
