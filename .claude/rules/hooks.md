@@ -8,6 +8,9 @@ paths:
 `hooks.json` registers Claude Code `SessionStart` (`dispatch/session-start.sh`) and `PreToolUse` entry points (`dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh`) on `Write|Edit|MultiEdit|NotebookEdit`, on `Bash`, and on `mcp__.*`.
 `hooks.json` also registers a `Stop` entry point (`process/stop.sh`) and a `PostToolUse` entry point (`process/watch.sh`) on `Bash`.
 `hooks.json` also registers `process/gate.sh` on `Bash` and `mcp__.*`, and `process/suppression.pl` on the write tools, as `PreToolUse` entries.
+`hooks.json` also registers the mod `band/register.tsx` under `modules`. It draws the band above the prompt and never blocks.
+`band/stage.ts` decides the steps, the status, and the button. `types/index.d.ts` holds the state contract.
+`plugins/sdlc/evals/checks/band.test.tsx` tests the band, and `claude plugin test plugins/sdlc` runs it.
 `process/watch.sh` adds context after a push or a new pull request and never blocks.
 When `SDLC_HOOK_ENGINE=ts` is set, the dispatcher delegates to `dispatch/hook-engine.ts`.
 A change to a rule or a message in `write/` or `bash/` goes into `dispatch/hook-engine.ts` in the same commit. The checks in `plugins/sdlc/evals/checks/` run both engines.

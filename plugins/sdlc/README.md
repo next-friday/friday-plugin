@@ -3,7 +3,7 @@
 The sdlc plugin is an agent plugin for Claude Code.
 It follows [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 Next Friday publishes the plugin.
-This release is version 1.1.0.
+This release is version 1.2.0.
 The license is MIT.
 
 Install in one step on Claude Code 2.1.328 or later:
@@ -131,6 +131,7 @@ The owners of these files approve or write them:
 The hooks block a write or a command that skips a gate.
 The suppression gate blocks a write or a push that skips, focuses, or disables a test.
 The production gate also covers an MCP tool that releases to production.
+The band above the prompt shows the stage of the branch and a button for the next step. It blocks nothing.
 The command hooks are not a security boundary.
 [docs/hooks.md](docs/hooks.md) lists what each hook blocks, what it cannot stop, and the controls that hold.
 

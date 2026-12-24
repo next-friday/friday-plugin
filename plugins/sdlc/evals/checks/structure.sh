@@ -52,6 +52,7 @@ for pr in suppression.pl template-gaps.pl; do
 done
 grep -F 'process/template-gaps.pl' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer runs process/template-gaps.pl."
 grep -F 'process/verify.sh' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer names process/verify.sh."
+jq -e '.modules == ["./band/register.tsx"]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register band/register.tsx as the one module."
 runner="$HOOKS/dispatch/run.ts"
 [ -x "$runner" ] || fail "$runner is missing or not executable."
 [ -f "$HOOKS/dispatch/hook-engine.ts" ] || fail "$HOOKS/dispatch/hook-engine.ts is missing."

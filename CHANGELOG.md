@@ -10,6 +10,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.2.0] - 2026-12-24
+
+### Added
+
+- A band above the prompt box shows the stage of the current branch: `Intent`, `Spec`, `Plan`, and `Build`. A green check marks a finished step, and a yellow dot marks the current step with its status, such as `Not committed`, `Waiting for product owner`, or `Checks failing`. One button takes the next step: it puts a command or a request in the prompt box, opens the pull request, or checks if the document is merged. The band shows only in a repository with `sdlc.yml`, on a branch other than the default branch. It blocks nothing. It runs `git` and `gh pr list`. `docs/hooks.md` describes it.
+
+### Changed
+
+- `plugins/sdlc/evals/check.sh` runs the band tests with `claude plugin test`, so it needs Claude Code 2.1.328 or later on `PATH`. `node scripts/version.ts verify-bump` counts `plugins/sdlc/types/` as a runtime path.
+
 ## [1.1.0] - 2026-12-24
 
 ### Added

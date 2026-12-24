@@ -12,7 +12,7 @@ The folder name is the command, then what the case checks.
 `intent-asks-one-question` checks that `/sdlc:intent` asks one question.
 A case uses read-only tools, so CI needs no sandbox.
 A case has one grader on the reply and one on a named step or name.
-`sh plugins/sdlc/evals/check.sh` checks the case folders and the hook gates.
+`sh plugins/sdlc/evals/check.sh` checks the case folders, the hook gates, and the band. The band check needs Claude Code 2.1.328 or later on `PATH`. It runs before the other checks, because each band test has a time limit of 5 seconds.
 The `visual-diff.ts` DOM cases run only when `SDLC_PLAYWRIGHT_DIR` names a folder with Playwright installed, and CI sets it.
 To run them locally, install Playwright in a folder outside the repository with `npm init -y && npm i playwright@1.66.0 && npx playwright install chromium` and set `SDLC_PLAYWRIGHT_DIR` to that folder.
 `claude plugin eval ./plugins/sdlc` runs the cases against a live model.
