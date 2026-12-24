@@ -1,3 +1,3 @@
 first=cat|less|more|head|tail|grep|ls|echo|printf|wc|diff|jq
-reads=^((chmod|shellcheck|stat|file|awk|find|rg|test|\[)|(bash|sh|zsh) -n|sed -n (/[^ /]*/|[0-9$]+)(,(/[^ /]*/|[0-9$+]+))?p|git( -C [^ ]+)* (add|diff|log|show|blame|status|ls-files))( |$)
-runs= --pre| -(exec|ok|delete)|system *\(|getline|\|
+reads=^((chmod|shellcheck|stat|file|awk|find|rg|test|\[)|git( -C [^ ]+)* (add|diff|log|show|blame|status|ls-files))( |$)|^((bash|sh|zsh) -n|sed -n (/[^ /]*/|[0-9$]+)(,(/[^ /]*/|[0-9$+]+))?p)( [^ +-][^ ]*)*$
+runs= --pre| --hostname-bin| -(exec|ok|delete)|system *\(|getline|\|

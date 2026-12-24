@@ -376,7 +376,7 @@ The managed settings example lists the same commands and hosts for that case.
 - A deploy passes the production hook until `sdlc.yml` declares it, such as `npx prisma migrate deploy`.
 - An approved deploy can still run a program that its command names, such as a helm post-renderer.
 - The hooks do not read Makefiles, package.json scripts, script files, or programs that an interpreter runs inline.
-  They drop the body of a quoted heredoc that `python` or `node` reads, so a script that writes `git push origin main` into a document passes. They keep a body that starts a process, such as one with `subprocess` or `os.system(`.
+  They drop the body of a quoted heredoc that `python` or `node` reads, so a script that writes `git push origin main` into a document passes. They keep a body that starts a process, such as one with `subprocess` or `os.system(`, and a body whose output goes to a substitution, a pipe, or a file.
 - The shell hooks do not guard a Bash write to `.claude/settings.json`, `.git/`, or a hook file.
   The write hooks guard the file tools only. Code owner review covers a committed change under `.claude/`. A repository that also needs a guard for Bash turns on [the sandbox](#the-sandbox).
 - The push hook lets through every push that [The push hook](#the-push-hook) does not list.

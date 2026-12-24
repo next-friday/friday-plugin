@@ -21,22 +21,19 @@ ask() {
 ro_first="cd|pushd|$(hook_config_value read-only-verbs.txt first)"
 ro_reads=$(hook_config_value read-only-verbs.txt reads)
 ro_runs=$(hook_config_value read-only-verbs.txt runs)
-live=
-runs=
-while IFS= read -r seg; do
-  typed=$(printf '%s' "$seg" | tr -d "'\"\\\\" | tr -s '[:space:]' ' ' | sed -E 's/^ +//; s/ +$//')
-  [ -n "$typed" ] || continue
-  seg=$(printf '%s' "$typed" | tr 'A-Z' 'a-z')
-  first=${seg%% *}
-  printf '%s\n' "${first##*/}" | grep -Eqx "$ro_first" && continue
-  live="$live$seg
-"
-  [[ $typed =~ $ro_reads ]] && ! [[ $typed =~ $ro_runs ]] && continue
-  runs="$runs$seg
-"
-done << EOF
-$(shell_segments "$text")
-EOF
+sorted=$(shell_segments "$text" | RO_FIRST="$ro_first" RO_READS="$ro_reads" RO_RUNS="$ro_runs" perl -ne '
+  tr/\x27"\\//d;
+  s/\s+/ /g;
+  s/^ | $//g;
+  next if $_ eq "";
+  my ($first) = split / /, $_, 2;
+  $first =~ s{.*/}{};
+  next if $first =~ /^(?:$ENV{RO_FIRST})$/i;
+  my $kind = /$ENV{RO_READS}/ && !/$ENV{RO_RUNS}/ ? "read" : "run";
+  print "$kind ", lc, "\n";
+')
+live=$(printf '%s\n' "$sorted" | sed -E 's/^(read|run) //')
+runs=$(printf '%s\n' "$sorted" | sed -n 's/^run //p')
 [ -n "$runs" ] || exit 0
 runs_workflow=no
 printf '%s' "$runs" | grep -Eq '(^|[^a-z0-9_.-])gh( .*)? workflow run( |$)|/actions/workflows/[^ ]+/dispatches' && runs_workflow=yes

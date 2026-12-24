@@ -1131,7 +1131,11 @@ function stripQuotedMessages(cmd: string): string {
       if ((q === '' && /\$\(|`/.test(body)) || (/>/.test(redir) && runsFile.test(norm)) || accepts.test(body)) return all;
       return `${lead}${head}${redir}`;
     })
-    .replace(/(^|\n)((?:[^\n]*[;&|(])?[ \t]*(?:\w+=[^\s;&|]*[ \t]+)*(?:[^\s;&|]*\/)?(?:python[0-9.]*|node)(?=[\s<])[^\n|;&<]*)<<-?\s*(["'])(\w+)\3([^\n|]*)\n((?:(?!\n[ \t]*\4[ \t]*(?:\n|$)).)*)\n[ \t]*\4[ \t]*(?=\n|$)/gs, (all, lead: string, head: string, _q: string, _tag: string, redir: string, body: string) => {
+    .replace(/(^|\n)((?:[^\n]*[;&|(`])?[ \t]*(?:\w+=[^\s;&|]*[ \t]+)*(?:[^\s;&|]*\/)?(?:python[0-9.]*|node)(?=[\s<])[^\n|;&<]*)<<-?\s*(["'])(\w+)\3([^\n|]*)\n((?:(?!\n[ \t]*\4[ \t]*(?:\n|$)).)*)\n[ \t]*\4[ \t]*(?=\n|$)/gs, (all, lead: string, head: string, _q: string, _tag: string, redir: string, body: string, at: number, whole: string) => {
+      const open = whole.slice(0, at) + head;
+      const count = (ch: string) => open.split(ch).length - 1;
+      const io = `${head}${redir}`.replace(/[0-9&]*>>?\s*(?:&[0-9]|\/dev\/null\b)/g, '');
+      if (count('(') > count(')') || count('`') % 2 || io.includes('>')) return all;
       if (accepts.test(body) || /subprocess|child_process|\bpty\b|\b(?:\w*exec\w*|\w*spawn\w*|popen|system|eval|getattr|import_module|__import__)\s*\(/i.test(body)) return all;
       return `${lead}${head}${redir}`;
     })
