@@ -1132,11 +1132,12 @@ function stripQuotedMessages(cmd: string): string {
       return `${lead}${head}${redir}`;
     })
     .replace(/(^|\n)((?:[^\n]*[;&|(`])?[ \t]*(?:\w+=[^\s;&|]*[ \t]+)*(?:[^\s;&|]*\/)?(?:python[0-9.]*|node)(?=[\s<])[^\n|;&<]*)<<-?\s*(["'])(\w+)\3([^\n|]*)\n((?:(?!\n[ \t]*\4[ \t]*(?:\n|$)).)*)\n[ \t]*\4[ \t]*(?=\n|$)/gs, (all, lead: string, head: string, _q: string, _tag: string, redir: string, body: string, at: number, whole: string) => {
+      const keep = all.replace(body, () => body.replace(/["'`]/g, '\n'));
       const open = whole.slice(0, at) + head;
       const count = (ch: string) => open.split(ch).length - 1;
       const io = `${head}${redir}`.replace(/[0-9&]*>>?\s*(?:&[0-9]|\/dev\/null\b)/g, '');
-      if (count('(') > count(')') || count('`') % 2 || io.includes('>')) return all;
-      if (accepts.test(body) || /subprocess|child_process|\bpty\b|\b(?:\w*exec\w*|\w*spawn\w*|popen|system|eval|getattr|import_module|__import__)\s*\(/i.test(body)) return all;
+      if (count('(') > count(')') || count('`') % 2 || io.includes('>')) return keep;
+      if (accepts.test(body) || /subprocess|child_process|\b(?:\w*exec\w*|\w*spawn\w*|popen\w*|system|eval|getattr|importlib|import_module|__\w+__|globals|vars|pty|ctypes|runpy|pexpect|plumbum|paramiko|fabric|shelljs|zx)\b/i.test(body)) return keep;
       return `${lead}${head}${redir}`;
     })
     .replace(/(\bgit\b[^;&|\n]*?\s(?:commit|tag|merge|stash|notes|revert)\b[^;&|\n]*?\s(?:-[A-Za-z]*m|--message)(?:\s+|=))("(?:[^"\\$`]|\\.)*"|'[^']*')/g, '$1MESSAGE')
