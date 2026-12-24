@@ -65,11 +65,11 @@ Put one fact in each sentence, use the present tense, and name the actor.
 
    Done when one exact next step and human actor are selected from the table.
 
-4. **Print these three items.**
-   - **Where you are.** State the branch and the status of each artifact in committed `HEAD`. State the pull request state when `gh` is signed in. Otherwise say that the person needs `gh auth login`.
-   - **Next step.** Give one exact command or one complete block to copy, and name the person who runs it. A git step that the next command runs is not a step for the person.
-   - **Core loop.** Say that four commands cover daily work: `/sdlc:intent`, `/sdlc:spec`, `/sdlc:plan`, and `/sdlc:build`. Cite `${CLAUDE_PLUGIN_ROOT}/docs/quickstart.md` and `${CLAUDE_PLUGIN_ROOT}/docs/cheatsheet.md` when `${CLAUDE_PLUGIN_ROOT}` is set.
-   Done when all three items are in the chat and no repository file or git ref has changed.
+4. **Print these two items, in this order.**
+   - **Next step.** The first words of the reply are `Your turn:` when the person acts, or `Waiting for <name>:` when another person acts. Put no heading before them. Give one exact command or one complete block to copy, and name the person who runs it. A git step that the next command runs is not a step for the person.
+   - **Where you are.** State the branch and the current stage in one line. State the pull request state when `gh` is signed in. Otherwise say that the person needs `gh auth login`.
+   Name the core loop or the documents only when the person asks about them.
+   Done when both items are in the chat and no repository file or git ref has changed.
 
 ## Guardrails
 

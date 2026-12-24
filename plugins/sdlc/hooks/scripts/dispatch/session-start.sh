@@ -78,6 +78,8 @@ if [ "$ss_is_sdlc" = yes ]; then
 
   [ -z "$(check_command "$ss_top")" ] || ss_add "SDLC push: commit first, then run bash \"$ss_dir/process/verify.sh\" && git push origin HEAD"
 
+  ss_add 'SDLC reply rule: when a reply ends a turn of work or answers what to do next, its first line says whose turn it is, in the language of the person. It is `Your turn: <one action, the control to click, and the link>`, or `Working: <what runs>. I will tell you when it is your turn.`, or `Waiting for <name>: <what>. I will tell you when it is your turn.` A `Working:` line is the whole reply, and it names no merge, approval, or other later step. Below a `Your turn:` line, report only a fact that changes what the person does or decides, such as a failure, a risk, a known bug, or a check that did not run. The pull request body holds the rest. One reply holds one topic and asks for one action.'
+
   if command -v jq > /dev/null 2>&1; then
     ss_gdir=$(git -C "$ss_top" rev-parse --git-common-dir 2> /dev/null || git -C "$ss_top" rev-parse --git-dir 2> /dev/null || true)
     case "$ss_gdir" in /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;; ?*) ss_gdir="$ss_top/$ss_gdir" ;; esac

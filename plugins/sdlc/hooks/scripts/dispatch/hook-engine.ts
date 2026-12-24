@@ -2247,6 +2247,7 @@ export function runSessionStart(raw: string): number {
     if (['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md'].some((file) => hasCheck(showRaw(file)))) {
       notes.push(`SDLC push: commit first, then run bash "${path.join(HERE, '..', 'process', 'verify.sh')}" && git push origin HEAD`);
     }
+    notes.push('SDLC reply rule: when a reply ends a turn of work or answers what to do next, its first line says whose turn it is, in the language of the person. It is `Your turn: <one action, the control to click, and the link>`, or `Working: <what runs>. I will tell you when it is your turn.`, or `Waiting for <name>: <what>. I will tell you when it is your turn.` A `Working:` line is the whole reply, and it names no merge, approval, or other later step. Below a `Your turn:` line, report only a fact that changes what the person does or decides, such as a failure, a risk, a known bug, or a check that did not run. The pull request body holds the rest. One reply holds one topic and asks for one action.');
     const tk = activeGrantTicket(top);
     const rel = activeGrantRelease(top);
     if (tk) notes.push(`Active grant ticket: ${tk}`);

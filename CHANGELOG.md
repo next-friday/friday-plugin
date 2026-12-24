@@ -14,7 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The agent tells the person only what to do now. While checks run, the reply says in one line that the person has nothing to do, and it names no merge or other later step. When two pull requests wait, the agent asks only for the merge that comes first. The rule is in `asking-a-person.md`, `/sdlc:build`, `references/pull-request-checks.md`, and the post-push hook. A repository gets the new `asking-a-person.md` when it runs `/sdlc:install` again. Before, `asking-a-person.md` asked for every decision that remains, so the agent listed merges that nobody could do yet.
+- The first line of a reply that ends a turn of work says whose turn it is: `Your turn:`, `Working:`, or `Waiting for <name>:`. The session note, `/sdlc:build`, `/sdlc:help`, `references/pull-request-checks.md`, the post-push hook, and `asking-a-person.md` hold the rule. The session note reaches every sdlc repository with the plugin update. A repository gets the new `asking-a-person.md` when it runs `/sdlc:install` again. Before, the agent said that nothing is left to do and listed later merges in the same reply, so the person had to ask what to do.
+- Below that line, the agent reports only what changes the person's decision, such as a failure, a risk, a known bug, or a check that did not run. The pull request body holds the pass output, the counts, and the list of documents. `/sdlc:build` no longer prints the pass output in the chat, and `/sdlc:help` no longer prints the core loop unless the person asks.
+- A pull request that changes a screen file asks the person when the evidence folder holds no screenshot. Before, one `run.txt` file passed the gate, so an agent shipped a screen that nobody had opened. `/sdlc:build` stops before the pull request when no browser tool exists, and asks the engineer to install Playwright or to skip the browser test.
 
 ## [1.0.46] - 2026-12-24
 
