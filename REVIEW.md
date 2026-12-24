@@ -12,7 +12,8 @@ Run three passes and tag each finding with its pass.
 
 Compare the change with its version bump in `plugins/sdlc/.claude-plugin/plugin.json`.
 Report an Important Compliance finding when the pull request gives the plugin something it did not do before and bumps only the patch number.
-A new command, skill, subagent, hook block, hook question, config key, or screen is such a change, also when the title or the commits say `fix`.
+A new command, skill, subagent, hook block, hook question, screen, or key that a repository sets in `sdlc.yml` is such a change, also when the title or the commits say `fix`.
+A change that makes an existing hook match the right commands is a fix. A file under `plugins/sdlc/hooks/config/` is internal.
 CI checks only the `feat` label and the `Added` section, so this mismatch is yours to report.
 
 ## What Important means here

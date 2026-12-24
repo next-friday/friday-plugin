@@ -10,7 +10,8 @@ Use [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 Decide this before you write the header and before you run `node scripts/version.ts bump`.
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) defines a bug fix as an internal change that fixes incorrect behavior.
 A change that gives the plugin something it did not do before is a feature, also when a complaint or a bug report starts it.
-A new command, skill, subagent, hook block, hook question, config key, or screen is a feature.
+A new command, skill, subagent, hook block, hook question, screen, or key that a repository sets in `sdlc.yml` is a feature.
+A change that makes an existing hook match the right commands is a fix. A file under `plugins/sdlc/hooks/config/` is internal.
 A feature takes `feat`, an `Added` entry in `CHANGELOG.md`, and `bump minor`.
 When one pull request holds a feature and a fix, the title takes `feat` and the version takes `bump minor`.
 
