@@ -32,7 +32,7 @@ db_block() {
   exit 2
 }
 
-shell_self_auth "$SDLC_BASH_SCAN" && db_block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal."
+shell_self_auth "$SDLC_BASH_SCAN" && db_block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal. To read the grants, run \`grant status\` as the whole command."
 
 db_low=$(printf '%s\n%s\n%s' "$SDLC_BASH_SCAN" "$cmd" "$cwd" | tr -d "'\"\\\\" | tr 'A-Z' 'a-z')
 if ! printf '%s' "$db_low" | grep -Eq '(^|[^a-z0-9_])(git|gh)([^a-z0-9_]|$)|prod|runbook|deploy|release'; then

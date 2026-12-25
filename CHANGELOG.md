@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.2.2] - 2026-12-25
+
+### Fixed
+
+- The Bash hook passes `grant status` when it is the whole command. `/sdlc:release` and `/sdlc:authorize` tell the agent to run it before a production deploy, and the hook blocked it as a grant command. Every other `grant` command and every `accept` command stays blocked for the agent. Both engines behave the same.
+
 ## [1.2.1] - 2026-12-25
 
 ### Fixed

@@ -1666,11 +1666,12 @@ function runBashChecks(raw: string): number {
   if (/(^|[^A-Za-z0-9_])(unset(\s+-[a-z]+)*\s+([^;&|]*\s)?CLAUDECODE|-u\s*CLAUDECODE|--unset[= ]CLAUDECODE|CLAUDECODE=|env(\s+-[A-Za-z0-9]+)*\s+(-[A-Za-z]*i|--ignore-environment)(\s|$))/.test(rawUnquoted)) {
     return blockBash(cmd, 'The command removes CLAUDECODE from the environment. The accept and grant commands read CLAUDECODE to refuse an agent.', 'Stop now and ask the person to run the accept or grant command in their own terminal.', 'Stop now. Show this message to the person.');
   }
-  for (const seg of scanSegs) {
+  const readsGrants = /^ *(npx( +(-y|--yes))? +github:next-friday\/friday-plugin|(node +)?([A-Za-z0-9_./~-]+\/)?friday-sdlc(\.(ts|js))?) +grant +status( +--dir +[A-Za-z0-9_./~-]+)?( +2>&1)? *$/.test(rawUnquoted);
+  for (const seg of readsGrants ? [] : scanSegs) {
     if (isSegmentReadOnly(seg)) continue;
     const cleanSeg = unquoteToken(seg);
     if (/(^|[^a-z0-9_.-])((friday-sdlc(\.(ts|js))?|friday-plugin)(\s+[^;&|\n]*?)?\s+(accept|grant)|(sdlc-(accept|grant)\.sh))(\s|$)/i.test(cleanSeg)) {
-      return blockBash(cmd, 'The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code.', 'Stop now and ask the person to run the accept or grant command in their own terminal.', 'Stop now. Show this message to the engineer.');
+      return blockBash(cmd, 'The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code.', 'Stop now and ask the person to run the accept or grant command in their own terminal. To read the grants, run `grant status` as the whole command.', 'Stop now. Show this message to the engineer.');
     }
   }
 

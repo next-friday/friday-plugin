@@ -25,7 +25,7 @@ ask() {
 }
 
 scan=$(shell_strip_messages "$cmd")
-shell_self_auth "$scan" && block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal." "Stop now. Show this message to the engineer."
+shell_self_auth "$scan" && block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal. To read the grants, run \`grant status\` as the whole command." "Stop now. Show this message to the engineer."
 if printf '%s\n' "$scan" | grep -Eq '(^|[ ;&|(/])git( +(-[Cc] +[^ ]+|-[^ ]+))* +--(git-dir|work-tree)([= ]|$)'; then
   ask "The command sets --git-dir or --work-tree. That moves git outside the repository that the plan check reads." "Run git from inside the repository, without --git-dir or --work-tree."
 fi
