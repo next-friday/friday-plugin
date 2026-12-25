@@ -230,6 +230,7 @@ The push hook (`block-main-push.sh`) asks the person before these actions:
 
 The hook treats `main`, `master`, `trunk`, the branch that `refs/remotes/<remote>/HEAD` names, and the branch that `init.defaultBranch` names as the default.
 The hook blocks a command that runs the accept or grant command.
+`grant status` passes when it is the whole command, because it only reads the grants.
 The hook does not read Makefiles, `package.json` scripts, script files, or text piped into a shell.
 The branch ruleset blocks a push to the default branch, and CI runs the Check command on the pull request.
 

@@ -372,11 +372,12 @@ shell_self_auth() {
   ssa_clean=$(printf '%s' "$1" | tr -d "'\"\\\\")
   printf '%s' "$ssa_clean" | grep -Eq '(^|[^A-Za-z0-9_])(unset([[:space:]]+-[a-z]+)*[[:space:]]+([^;&|]*[[:space:]])?CLAUDECODE|-u[[:space:]]*CLAUDECODE|--unset[= ]CLAUDECODE|CLAUDECODE=|env([[:space:]]+-[A-Za-z0-9]+)*[[:space:]]+(-[A-Za-z]*i|--ignore-environment)([[:space:]]|$))' && return 0
   printf '%s' "$ssa_clean" | grep -Eiq '(friday-sdlc|friday-plugin|sdlc-(accept|grant)\.sh)' || return 1
+  [ "$(printf '%s\n' "$ssa_clean" | grep -c '')" -ne 1 ] || ! printf '%s\n' "$ssa_clean" | grep -Eq '^ *(npx( +(-y|--yes))? +github:next-friday/friday-plugin(#[A-Za-z0-9_./-]+)?|(node +)?([A-Za-z0-9_./~-]+/)?friday-sdlc(\.(ts|js))?) +grant +status( +--dir +[A-Za-z0-9_./~-]+)?( +2>&1)? *$' || return 1
   while IFS= read -r ssa_seg; do
     ssa_trim=$(printf '%s' "$ssa_seg" | sed -E 's/^[[:space:]]+//')
     [ -n "$ssa_trim" ] || continue
     printf '%s' "$ssa_trim" | grep -Eiq '^(cat|head|tail|less|more|grep|rg|echo|printf|ls|stat|wc|file|git +(diff|show|log|status))( |$)' && continue
-    printf '%s' "$ssa_trim" | grep -Eiq '(^|[^a-z0-9_.-])((friday-sdlc(\.(ts|js))?|friday-plugin)( +[^;&|]*)? +(accept|grant)|(sdlc-(accept|grant)\.sh))( |$)' && return 0
+    printf '%s' "$ssa_trim" | grep -Eiq '(^|[^a-z0-9_.-])((friday-sdlc(\.(ts|js))?|friday-plugin(#[^ ]*)?)( +[^;&|]*)? +(accept|grant)|(sdlc-(accept|grant)\.sh))( |$)' && return 0
   done << EOF
 $(shell_segments "$1")
 EOF

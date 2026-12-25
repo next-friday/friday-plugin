@@ -26,6 +26,13 @@ dt_result() {
 for dt_engine in sh ts; do
   [ "$dt_engine" = sh ] || command -v node > /dev/null 2>&1 || continue
   expect 2 "$dt_engine let the agent run the grant command" dt_bash 'npx github:next-friday/friday-plugin grant release abc123' "$DT/r"
+  for dt_cmd in 'npx github:next-friday/friday-plugin grant status' 'npx -y github:next-friday/friday-plugin grant status --dir .' 'node bin/friday-sdlc.ts grant status' 'npx github:next-friday/friday-plugin grant status 2>&1' 'npx github:next-friday/friday-plugin#v1.2.2 grant status'; do
+    expect 0 "$dt_engine blocked the grant status command that /sdlc:release and /sdlc:authorize run: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
+  done
+  for dt_cmd in 'npx github:next-friday/friday-plugin grant status && npx github:next-friday/friday-plugin grant release abc123' 'npx github:next-friday/friday-plugin grant status $(npx github:next-friday/friday-plugin grant release abc123)' 'npx github:next-friday/friday-plugin accept plan grant status' 'npx github:next-friday/friday-plugin grant statusx' 'npx github:next-friday/friday-plugin grant revoke' 'npx github:next-friday/friday-plugin grant --dir status release abc123' 'CLAUDECODE= npx github:next-friday/friday-plugin grant status' \
+    'echo revoke | xargs -I status npx github:next-friday/friday-plugin grant status' 'a=(npx github:next-friday/friday-plugin grant status); a[3]=revoke; "${a[@]}"' 'npx() { command npx "$1" "$2" revoke; }; npx github:next-friday/friday-plugin grant status' "alias npx='npx x'${NL}npx github:next-friday/friday-plugin grant status" 'npx github:next-friday/friday-plugin grant status > grants.txt' 'npx github:next-friday/friday-plugin#v1.2.2 grant release abc123' 'npx github:next-friday/friday-plugin#main accept plan x'; do
+    expect 2 "$dt_engine let a grant or accept command through behind grant status: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
+  done
   expect 2 "$dt_engine let a bad header through when a push follows it" dt_bash 'git commit -m "bad header" && git push origin main' "$DT/r"
   expect_ask "$dt_engine did not ask before a push to main" dt_bash 'git push origin main' "$DT/r"
   for dt_cmd in 'tar czf out.tgz --exclude=.git .' 'rsync -a --exclude .git . ../copy' 'npm install git+https://github.com/acme/lib.git' 'ls -la' 'git status'; do
