@@ -10,6 +10,12 @@ The folder holds `prompt.md` and `graders/*.md`.
 `prompt.md` holds a `tags: [<skill>]` line, and `.github/workflows/agent-evals.yml` uses it to run only the cases of the skills a pull request changes.
 The folder name is the command, then what the case checks.
 `intent-asks-one-question` checks that `/sdlc:intent` asks one question.
+`scripts/run-evals.sh` runs the live suite in CI.
+A change to a skill runs the cases of that skill three times each, and the mean score decides.
+A change to `hooks/`, `references/`, or `agents/` runs every case one time.
+In that run, a failed case runs again, because one live answer can differ from the next. The case passes when it passes the next two runs.
+No case runs again when more than four cases fail, or when the run is partial or misses a case.
+A `::warning::` line in the log names each case that passed this way. Fix the plugin when the same case returns there.
 A case uses read-only tools, so CI needs no sandbox.
 A case has one grader on the reply and one on a named step or name.
 `sh plugins/sdlc/evals/check.sh` checks the case folders, the hook gates, and the band. The band check needs Claude Code 2.1.328 or later on `PATH`. It runs before the other checks, because each band test has a time limit of 5 seconds.
