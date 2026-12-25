@@ -523,7 +523,22 @@ A refresh runs `git`. When the branch changes a file, it also runs `gh pr list`,
 When `gh` is missing or not signed in, the band shows `Pushed, not merged` for a pushed document.
 The band reads only a remote named `origin`, and it does not read a pull request from a fork.
 
-The band draws in the terminal, the desktop app, and the VS Code chat panel. A `claude -p` run draws nothing.
+The place where you run Claude Code decides if the band shows:
+
+| Where you run Claude Code | The band |
+| --- | --- |
+| The terminal | It shows. |
+| The Code tab of the desktop app, in a local session | It shows. |
+| The VS Code chat panel | It shows. |
+| The mobile app or claude.ai, connected to your machine with Remote Control | It shows in the terminal on your machine, and not on the phone or in the browser. |
+| A cloud session, on the mobile app or claude.ai | It does not show in every session. |
+| `claude -p` | It does not show. |
+
+A missing band on a phone is not an error, and a plugin update does not add it.
+The hooks still run on your machine when you connect with Remote Control.
+Run `/sdlc:help` where the band does not show. It names the stage of the branch and the next step.
+Claude Code sets these places. [Where mods run](https://code.claude.com/docs/en/plugins/mods/overview#where-mods-run) has the full list.
+
 A mod runs with the permissions of the person and has no sandbox. [The Claude Code mods guide](https://code.claude.com/docs/en/plugins/mods/overview) explains mods.
 `disableAllHooks` in managed settings turns off the band together with the other hooks. The plugin has no setting for the band alone.
 
