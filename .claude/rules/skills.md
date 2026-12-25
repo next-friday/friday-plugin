@@ -14,4 +14,6 @@ Keep these lines exact: `Skills applied: none.`, `No finding.`, and `Small bug f
 The originator answers in the chat before the skill writes the file.
 In `triage`, the finding's evidence gives those answers, and the detection source is the originator.
 In `authorize`, the diagnosis gives those answers, and the person who reported the incident is the originator.
+Every sdlc command keeps `disable-model-invocation: true`, so only a person starts it.
+Read `plugins/sdlc/docs/settings.md` before you change the frontmatter, and update that page in the same pull request.
 When a command asks a person, it reads `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follows that file.
