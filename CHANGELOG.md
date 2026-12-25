@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The Bash hook passes `grant status` when it is the whole command. `/sdlc:release` and `/sdlc:authorize` tell the agent to run it before a production deploy, and the hook blocked it as a grant command. Every other `grant` command and every `accept` command stays blocked for the agent. Both engines behave the same.
+- The Bash hook passes `grant status` when it is the whole command. `/sdlc:release` and `/sdlc:authorize` tell the agent to run it before a production deploy, and the hook blocked it as a grant command. Every other `grant` command and every `accept` command stays blocked for the agent. The hook now also blocks those commands when the plugin name has a tag, such as `friday-plugin#v1.2.2`. Both engines behave the same.
 
 ## [1.2.1] - 2026-12-25
 
