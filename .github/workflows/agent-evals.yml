@@ -89,5 +89,4 @@ jobs:
             echo "Set the CLAUDE_CODE_OAUTH_TOKEN secret (from claude setup-token) or the ANTHROPIC_API_KEY secret." >&2
             exit 1
           fi
-          claude plugin eval ./plugins/sdlc --trust-plugin --no-publish --ablation none \
-            --model claude-sonnet-5-5 --judge-model claude-haiku-5-5 --threshold 0.8 -j 4 --max-cost-usd 5 $EVAL_ARGS
+          sh scripts/run-evals.sh $EVAL_ARGS
