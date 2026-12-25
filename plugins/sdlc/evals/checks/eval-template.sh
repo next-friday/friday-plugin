@@ -20,6 +20,12 @@ et_run() {
   (cd "$ET/repo" && PATH="$ET/bin:$PATH" GITHUB_WORKSPACE="$ET/repo" ANTHROPIC_API_KEY="$1" STUB_VERDICT="$2" EVAL_JOBS=2 EVAL_BUDGET_USD=1 EVAL_TOLERANCE="$3" bash -e "$ET/run.sh")
 }
 expect 0 "The eval workflow failed a passing case, or the judge did not see the diff" et_run key PASS 0
+for et_awk in mawk gawk original-awk; do
+  command -v "$et_awk" > /dev/null 2>&1 || continue
+  ln -s "$(command -v "$et_awk")" "$ET/bin/awk"
+  expect 0 "The eval workflow failed a passing case under $et_awk" et_run key PASS 0
+  rm "$ET/bin/awk"
+done
 expect 1 "The eval workflow passed without an API key" et_run "" PASS 0
 expect 1 "The eval workflow passed when no case passed" et_run key FAIL 0
 printf '{"passed":2,"total":2}\n' > "$ET/repo/evals/results.jsonl"
