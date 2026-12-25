@@ -7,7 +7,7 @@
           {
             "type": "command",
             "timeout": 30,
-            "command": "sh -c 'command -v jq >/dev/null 2>&1 || exit 0; f=$(jq -r \".tool_input.file_path // .tool_input.notebook_path // empty\"); [ -n \"$f\" ] && [ -f \"$f\" ] || exit 0; <lint-command> -- \"$f\"'"
+            "command": "sh -c 'command -v jq >/dev/null 2>&1 || exit 0; f=$(jq -r \".tool_input.file_path // .tool_input.notebook_path // empty\"); [ -n \"$f\" ] && [ -f \"$f\" ] || exit 0; { <lint-command> -- \"$f\"; } >&2 || exit 2'"
           }
         ]
       }
@@ -17,8 +17,8 @@
         "hooks": [
           {
             "type": "command",
-            "timeout": 120,
-            "command": "sh -c 'command -v jq >/dev/null 2>&1 || exit 0; in=$(cat); printf \"%s\" \"$in\" | jq -e \".stop_hook_active == true\" >/dev/null 2>&1 && exit 0; git status --porcelain --no-renames | grep -qvE \"(^$|\\.md$)\" || exit 0; <check-command>'"
+            "timeout": 600,
+            "command": "sh -c 'command -v jq >/dev/null 2>&1 || exit 0; in=$(cat); printf \"%s\" \"$in\" | jq -e \".stop_hook_active == true\" >/dev/null 2>&1 && exit 0; git status --porcelain --no-renames | grep -qvE \"(^$|\\.md$)\" || exit 0; { <check-command>; } >&2 || { echo \"The check failed.\"; exit 2; }'"
           }
         ]
       }

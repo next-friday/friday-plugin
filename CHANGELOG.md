@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.2.1] - 2026-12-25
+
+### Fixed
+
+- The two hooks in `examples/settings/repo-settings.json` now exit 2 when the lint command or the Check command fails, and they send the output to stderr. Before, they exited 1, so Claude Code did not show the failure to the agent, and the agent ended its turn on a failed check. The `Stop` hook waits up to 600 seconds, not 120, because a check that runs longer than the limit does not stop the agent. A repository that copied the template into `.claude/settings.json` changes the two commands there. The plugin update does not change that file.
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

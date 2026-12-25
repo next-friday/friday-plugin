@@ -170,6 +170,9 @@ The sections below hold the full list from the playbook.
   The engineer prepares each control with `/sdlc:project-guide`, `/sdlc:policy`, the plugin hooks, and the `## Proof` command in `plan.md`.
   The agent still stops at the human decision named by each command, and the code owner still approves the pull request on the protected branch.
 - A formatter and linter `PostToolUse` hook with the repository's own commands, and a `Stop` hook that runs the `Check:` command before the agent reports done. [examples/settings/repo-settings.json](../examples/settings/repo-settings.json) shows the `.claude/settings.json` template.
+  Both hooks exit 2 when the command fails, because [Claude Code shows the output to the agent only on exit code 2](https://code.claude.com/docs/en/hooks#exit-code-2-behavior-per-event).
+  The `Stop` hook sends the agent back one time in a turn, and then the agent may stop.
+  Set its `timeout` above the time of the slowest check, because Claude Code lets the agent stop when the hook times out.
 - The full test suite at the commit or the pull request, not in a write hook.
 - A browser tool or a screenshot tool that lets the agent see a user interface it builds.
   The verifier saves its screenshots with Playwright or the repo's browser tool. Without one, the agent stops before the pull request and asks the engineer to install Playwright or to skip the browser test. Add Playwright with `npm install -D playwright && npx playwright install chromium`.
