@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.2.3] - 2026-12-25
+
+### Fixed
+
+- The `agent-evals.yml` template reads the Check command under `mawk` 1.3.4, the default `awk` on Ubuntu 24.04. Before, `mawk` stopped on a regular expression, the workflow found no Check command, and every case failed. The plugin update does not change a workflow that a repository already has. In that file, replace `/^ {0,3}(` with `/^ ? ? ?(` in the `awk` command.
+- The `REVIEW.md` repair runs under `gawk` 5.2.1. Before, `gawk` stopped with an internal error, and the hook blocked the write of a `REVIEW.md` with no `## What Important means here` section.
+
 ## [1.2.2] - 2026-12-25
 
 ### Fixed

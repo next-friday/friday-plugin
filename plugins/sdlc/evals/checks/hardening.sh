@@ -236,6 +236,12 @@ expect 0 "A body file path with a space was blocked" hd_cmd "gh pr create --titl
 
 awk '/^```markdown/ { f = 1; next } /^```/ { f = 0 } f' "$ROOT/hooks/templates/review.md" > "$TMP/review.md"
 [ "$(HOOK_DIR="$HOOKS" awk -f "$HOOKS/lib/collect-sections.awk" -f "$HOOKS/repair/rebuild-review.awk" "$TMP/review.md" | grep -c '^# ')" -eq 1 ] || fail "The REVIEW.md repair doubled the title"
+printf '# Review instructions\n' > "$TMP/review-empty.md"
+for hd_awk in awk mawk gawk original-awk; do
+  command -v "$hd_awk" > /dev/null 2>&1 || continue
+  hd_heads=$(HOOK_DIR="$HOOKS" "$hd_awk" -f "$HOOKS/lib/collect-sections.awk" -f "$HOOKS/repair/rebuild-review.awk" "$TMP/review-empty.md" 2> /dev/null | grep -c '^## ' || true)
+  [ "$hd_heads" -eq "$(grep -c '^## ' "$HOOKS/../templates/review.md")" ] || fail "The REVIEW.md repair lost a section under $hd_awk"
+done
 printf '# Plan: x\n\n## Files that change\n\nAuthor: Ada wrote this note.\n' > "$TMP/plan-in.md"
 HOOK_DIR="$HOOKS" awk -f "$HOOKS/lib/collect-sections.awk" -f "$HOOKS/repair/rebuild-plan.awk" "$TMP/plan-in.md" | grep -F 'Author: Ada wrote this note.' > /dev/null || fail "The plan repair dropped an Author line"
 

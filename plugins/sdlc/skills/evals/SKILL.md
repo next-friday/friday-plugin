@@ -122,7 +122,7 @@ jobs:
           [ "${EVENT:-}" != pull_request ] || trusted=HEAD^1
           check_cmd=
           for guide in CLAUDE.md AGENTS.md; do
-            line=$(git show "$trusted:$guide" 2> /dev/null | tr -d '\r' | awk '/^ {0,3}(```|~~~)/ { f = !f; next } !f && sub(/^- Check:[ \t]*/, "") { print; exit }' || true)
+            line=$(git show "$trusted:$guide" 2> /dev/null | tr -d '\r' | awk '/^ ? ? ?(```|~~~)/ { f = !f; next } !f && sub(/^- Check:[ \t]*/, "") { print; exit }' || true)
             case "$line" in
               '' | '<'*) continue ;;
               *'`'*'`'*)
