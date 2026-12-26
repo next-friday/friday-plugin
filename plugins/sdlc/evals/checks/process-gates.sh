@@ -92,6 +92,18 @@ pg_expect 2 "A push through git -C before the Check passed was not blocked" pg_b
 (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null) || fail "verify.sh did not record a passing Check"
 if (cd "$C" && bash "$HOOKS/process/verify.sh") | grep -q "Running the Check command"; then fail "verify.sh ran the Check again on an unchanged tree"; fi
 pg_expect 0 "A push after the Check passed was blocked" pg_bash "$C" 'git push -u origin feature'
+pg_verify_runs() { (cd "$C" && bash "$HOOKS/process/verify.sh") | grep -q "Running the Check command"; }
+mkdir -p "$C/intent/x/evidence" "$C/skills/y" && echo out > "$C/intent/x/evidence/run.txt"
+pg_commit "$C" "docs(evidence): add run evidence"
+if pg_verify_runs; then fail "verify.sh ran the Check again after a commit that changes only intent/"; fi
+pg_expect 0 "A push of an evidence commit after a passing Check was blocked" pg_bash "$C" 'git push -u origin feature'
+echo skill > "$C/skills/y/SKILL.md"
+pg_commit "$C" "feat(eval): add skill"
+pg_expect 2 "A push of a new markdown file outside intent/ passed with no Check" pg_bash "$C" 'git push -u origin feature'
+pg_verify_runs || fail "verify.sh did not run the Check after a markdown file outside intent/ changed"
+echo more > "$C/intent/x/plan.md" && echo code > "$C/app.txt"
+pg_commit "$C" "feat(eval): change both"
+pg_verify_runs || fail "verify.sh did not run the Check after a commit that changes intent/ and code"
 pg_expect 0 "A pull request after the Check passed was blocked" pg_bash "$C" 'gh pr create --title t --body x'
 pg_expect 2 "A commit chained to a push passed" pg_bash "$C" 'git commit -am x && git push origin feature'
 touch "$C/broken" && git -C "$C" add broken
@@ -103,6 +115,19 @@ pg_expect 0 "A branch deletion waited for the Check" pg_bash "$C" 'git push orig
 printf -- '- Check: `true`\n' > "$C/CLAUDE.md"
 pg_expect 2 "An uncommitted Check line replaced the committed one" pg_bash "$C" 'git push origin feature'
 git -C "$C" checkout -q CLAUDE.md
+
+pg_repo subm
+C="$PG/subm"
+printf -- '- Check: `true`\n' > "$C/CLAUDE.md"
+printf '[submodule "lib"]\n\tpath = lib\n\turl = ../lib\n\tignore = all\n' > "$C/.gitmodules"
+git -C "$C" add -A
+git -C "$C" update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,lib
+git -C "$C" -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false commit -qm "chore(eval): seed"
+pg_verify_runs || fail "verify.sh did not run the Check on a repository with a submodule"
+git -C "$C" update-index --cacheinfo 160000,2222222222222222222222222222222222222222,lib
+git -C "$C" -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false commit -qm "chore(eval): move lib"
+pg_verify_runs || fail "verify.sh kept a pass after a submodule with ignore = all moved"
+C="$PG/chk"
 
 send_bash() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > /dev/null 2>&1; }
 send_bash "bash \"$HOOKS/process/verify.sh\"" || fail "The Bash hooks block verify.sh"

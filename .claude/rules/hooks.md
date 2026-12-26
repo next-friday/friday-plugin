@@ -17,7 +17,7 @@ A change to a rule or a message in `write/` or `bash/` goes into `dispatch/hook-
 The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
 `process/gate.sh` is the process gate. It holds the template gate and the Check gate, it runs the suppression gate on a send, and it runs under both engines.
 `process/suppression.pl` is the suppression gate for skipped tests, for writes and for the diff that a push sends.
-`process/verify.sh` records a passing Check command in `.git/sdlc-verified`.
+`process/verify.sh` records a passing Check command in `.git/sdlc-verified`, and keeps the pass when only `intent/` or `incidents/` changed after it.
 `lib/release-approval.sh` reads `RELEASE_APPROVAL` or the release grant for both production gates.
 `lib/approved-runbooks.awk` reads `approved_runbooks` for both runbook gates.
 `dispatch/mcp.sh` and `runMcp` in `dispatch/hook-engine.ts` implement the MCP production gate, so a change to one goes into the other.
