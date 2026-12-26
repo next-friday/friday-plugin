@@ -39,7 +39,8 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
       - P2: minor visual polish.
       For a change with no screen, save run.txt with each command you run and its output.
    6. Never capture a screen or an output that shows a credential, a token, or personal data. Stop and report instead.
-   7. Do not install a tool. Do not change a file outside intent/<slug>/evidence/. Before you say that no capture tool exists, search the session's tools for a browser tool, load a deferred one, and look for the Playwright package in the repository. When none exists, say so and save run.txt.
+   7. Make no call with an API key that costs money, unless this task names the key and the limit. Report what you did not run.
+      Do not install a tool. Do not change a file outside intent/<slug>/evidence/. Before you say that no capture tool exists, search the session's tools for a browser tool, load a deferred one, and look for the Playwright package in the repository. When none exists, say so and save run.txt.
    8. Report a numbered list of findings, each with a path and what you see. Report each evidence file name with one line on what it shows. Report each command you run.
    Report only. Do not fix anything.
    ```
@@ -58,12 +59,14 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    Add each path that the fix or its regression test needs under Files that change in `plan.md`, and stage `plan.md` in the same commit. This rule is the agreement for those paths, so do not ask the engineer.
    When the fix changes a requirement or the design, update `spec.md` in this pull request too.
    When the hook says that a path needs an accepted `spec.md`, leave that bug open and follow the draft rule below.
-   Commit the failing test with the header `test(<scope>): <subject>`. Fix the code, and commit the fix with the header `fix(<scope>): <subject>`. Push.
+   Commit the failing test with the header `test(<scope>): <subject>`. Fix the code, and commit the fix with the header `fix(<scope>): <subject>`.
+   Push one time, after the last fix of the round.
    A bug that the base branch already has on another screen and in another flow goes into an issue. Search the open issues first with `gh issue list --search "<words>"`, and put bugs of one topic in one issue, so one intent covers them. Name the issue under Known bugs in the pull request body.
    Never start an intent, a branch, or a session for that bug until a person asks for it.
    Record any remaining P2 visual polish item under the Review heading of the pull request body without blocking the pull request.
    A finding that the code proves does not apply gets one line with that proof under the Review heading of the pull request body.
-   After a fix, start the verifier again with the same task. Replace the files in `intent/<slug>/evidence/`.
+   After the fixes of a round, start a new verifier with the same facts and the same task. Add the commits of the fixes, and tell it to check only those fixes and the flows that they affect.
+   Tell it to replace only the screenshots of those flows in `intent/<slug>/evidence/`, and to add its commands and output at the end of `run.txt`.
    After two rounds that still have a bug to fix, list each open bug under the Known bugs heading and open the pull request as a draft with `gh pr create --draft`.
    While a bug is open, never say that the pull request is ready to merge, and never run `gh pr ready`.
    The bug closes when you fix it, or when the code owner accepts that one bug in a pull request comment or in the chat. An approval of the whole pull request does not accept a bug. Write `Accepted by <name>` after each accepted bug.

@@ -32,6 +32,14 @@ When a bug is still open after two verifier rounds, open the draft pull request 
 Leave out what already passed, what you already fixed, and counts of files, commits, and tests. The pull request body holds them.
 One reply holds one topic and asks for one action.
 
+A call with an API key that costs money is a payment, also inside a test suite, the proof command, or a subagent.
+
+- Make the call only when `plan.md` names the key, where the key comes from, the highest number of runs, and the highest cost, and the total stays inside them.
+- Otherwise stop before the run and ask the engineer. Name the key, where the key comes from, what the run is for, the number of calls, and the highest cost. When you do not know the cost, say so.
+- Use the key of a deployed environment only when `plan.md` names that environment as its source, or when the engineer says yes to that key. Access to a key is not permission to spend with it.
+- After a failure, run only the cases that failed and the cases that the fix affects. Run the full suite one time, at the end.
+- After each paid run, check the amount used, and stop at the limit. Write the total under Proof in the pull request body.
+
 When a hook says that jq is not installed, stop and tell the engineer to install jq.
 When a hook says that a protected path needs a change ticket, ask the engineer for the ticket.
 The engineer exports `CHANGE_TICKET`, and this command never sets it.
@@ -57,7 +65,7 @@ The pull request carries the pass output.
    Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.
    Done when the plan is accepted, or you have stopped and named `/sdlc:plan`.
 2. Change the paths under Files that change in `plan.md`.
-   Do every step under Order of work in one run. After each step, commit, push, and start the next step in the same turn.
+   Do every step under Order of work in one run. After each step, commit, and start the next step in the same turn.
    Do not end the turn to report a step or to ask whether to go on. End the turn only at a stop that this file names.
    When the change fixes a bug:
      Write a test that reproduces the bug first.
@@ -76,14 +84,14 @@ The pull request carries the pass output.
      Stop after three rounds. A bug that is still open goes under Known bugs, and the draft rule in `references/verify.md` covers it.
    Commit the diff and its tests on the branch `<slug>` with the header `feat(<scope>): <subject>` for a new behavior, or `fix(<scope>): <subject>` for a bug fix.
    The scope is lower case and names the area changed.
-   Push the branch.
    After the last step under Order of work, update the documents in the same run:
      Run `git diff --name-only origin/<default-branch>...HEAD` to list the paths that the diff changes.
      Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` with `grep -rn` for each behavior, command, path, name, and setting that the diff alters.
      Update each line that the diff makes outdated. Do not ask the engineer first.
      When a document lists the siblings of a thing that the diff adds, such as a command list, a route table, or a settings table, add the new thing to that list.
      Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
-     Commit the documents with the header `docs(<scope>): <subject>`, and push.
+     Commit the documents with the header `docs(<scope>): <subject>`.
+   Then push the branch one time. Each push runs the Check command, and on an open pull request it starts every workflow again.
    The step is done when these are true:
    - Each changed path is listed.
    - A bug's test is committed before its fix.

@@ -182,6 +182,7 @@ FIDELITY_PLAN='# Plan: pay (from intent.md and spec.md)
 
 - Command: npm test
 - Pass shows: all tests pass.
+- Cost: `AI_TEST_KEY`, 58 calls in one run, at most 3 runs, at most 6 US dollars.
 '
 set +e
 send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" "$FIDELITY_PLAN" > "$TMP/out" 2>"$TMP/err"
@@ -195,6 +196,7 @@ else
 fi
 grep -F -x -- '- portal/src/ClaimStatus.tsx (status view ✓) — the status page.' "$TMP/after.md" > /dev/null || fail "Plan hook changed a file line"
 grep -F -x -- '1. The engineer runs `npm test -- --grep "a; b" && make check; echo done`.' "$TMP/after.md" > /dev/null || fail "Plan hook changed a command"
+grep -F -x -- '- Cost: `AI_TEST_KEY`, 58 calls in one run, at most 3 runs, at most 6 US dollars.' "$TMP/after.md" > /dev/null || fail "Plan hook changed the Cost line"
 grep -F -x -- "$FIDELITY_RISK" "$TMP/after.md" > /dev/null || fail "Plan hook wrapped a long line"
 
 expect 2 "A plan without Order of work was not blocked" send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" "$(printf '%s' "$GOOD_PLAN" | awk '/^## Order of work/ { skip = 1; next } /^## / { skip = 0 } !skip')"

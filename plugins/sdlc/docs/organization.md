@@ -249,9 +249,10 @@ The gate owner records each decision in the `Decision` column.
 | Scope drift notice | An edit outside Files that change shows up late | Write hook, notice only | `examples.sh` | Pending |
 | Pull request and issue template gate | An agent skips template sections | `process/gate.sh` | `process-gates.sh` | Pending |
 | Check gate with a recorded pass | A push sends a commit that fails Check | `process/gate.sh`, `process/verify.sh` | `process-gates.sh` | Pending |
-| No second Check run on a passed tree | The same files run through Check again | `process/verify.sh` | `process-gates.sh` | Pending |
+| No second Check run on a passed tree, or when only `intent/` or `incidents/` changed after the pass | The same files run through Check again | `process/verify.sh` | `process-gates.sh` | Pending |
 | Suppression gate | An agent skips, focuses, or disables a test | `process/suppression.pl` | `process-gates.sh` | Pending |
 | Check line guard | An agent weakens the Check command that gates a push | Commit hook | `hardening.sh` | Pending |
 | Stop gate | A turn ends with planned files uncommitted, or names the next command before a merge | `process/stop.sh` | `process-gates.sh` | Pending |
+| Cost of runs: a yes before a paid API key, and no repeated run without a change | An agent spends money without telling the person | Installed rule and command text, and a `permissions.ask` line that the code owner applies | `build-stops-before-paid-run`, `plan-names-cost-of-paid-proof` | Pending |
 | Shell before other tools | Tool manuals cost tokens | Installed rule, text only | None | Pending |
 | Asking a person, evidence before claims, current state, automation-owned checks, constitution changes | Agent behavior that a script cannot judge | Installed rules, text only | None | Pending |
