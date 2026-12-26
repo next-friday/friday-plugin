@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.5.0] - 2026-12-27
+
+### Added
+
+- The spend gate asks the person before a command that can cost money, also when the command is inside a script. Such a command takes keys from a deployed environment, names the key or the host of a paid AI API, or runs a live eval suite. Before, only the rule file `cost-of-runs.md` said this, and a repository that did not run `/sdlc:install setup` again had no protection. Each repository with the plugin gets the gate with the plugin update.
+- The spend gate blocks a test, a lint, a type check, or a check script that already passed on the same code. A changed file, script, or `.env` file opens it again. Before, an agent could run the same check again with no new fact.
+
 ## [1.4.1] - 2026-12-26
 
 ### Fixed

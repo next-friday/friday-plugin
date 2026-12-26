@@ -14,7 +14,8 @@ Read [README.md](../README.md) first for the commands.
 | `PreToolUse` | `mcp__.*` | `dispatch/mcp.sh` | The MCP production hook |
 | `PreToolUse` | `Bash` and `mcp__.*` | `process/gate.sh` | The process gate |
 | `PreToolUse` | `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` | `process/suppression.pl` | The suppression gate |
-| `PostToolUse` | `Bash` | `process/watch.sh` | The post-push hook |
+| `PreToolUse` | `Bash` | `process/spend.mjs` | The spend gate |
+| `PostToolUse` | `Bash` | `process/watch.sh` | The post-push hook, and the record of the spend gate |
 | `Stop` | Every stop | `process/stop.sh` | The stop gate |
 
 The `modules` key of `hooks/hooks.json` registers `band/register.tsx`, which draws [the band](#the-band). The band blocks nothing.
@@ -555,6 +556,22 @@ A change to another markdown file needs a new pass, because a Check command can 
 A branch that changes only `intent/` or `incidents/` passes without a run.
 A repository with no `- Check:` line has no Check gate.
 The gate cannot see an agent that sends commits through its own script, so keep a required CI check on the default branch.
+
+## The spend gate
+
+The spend gate runs on every `Bash` command in each repository that enables the plugin. It needs `node`, and it does nothing without it.
+It asks the person before a command that can cost money:
+
+- A command that takes keys from a deployed environment, such as `railway run`, `doppler run`, `op run`, or `infisical run`.
+- A command that names the key or the host of a paid AI API, such as `GEMINI_API_KEY` or `api.openai.com`.
+- A package script whose name holds `eval`, `evals`, or `evaluate`, `claude -p`, and `claude plugin eval`.
+
+It blocks a test, a lint, a type check, or a check script that already passed on the same code.
+The same code means the same command, the same files in each folder that the command enters, the same scripts, and the same ignored `.env` files.
+A commit of the same files does not open the check again. A failed run, a run in the background, and a build never count.
+The gate records each pass in `.git/sdlc-passed-runs`.
+It reads the scripts that a command names, up to two levels deep. It does not see a command inside a heredoc, a paid service that this list leaves out, a paid call inside a program, a CI workflow, or a subagent's tokens.
+Set a spend limit at the provider too.
 
 ## The suppression gate
 

@@ -12,6 +12,7 @@ paths:
 `band/stage.ts` decides the steps, the status, and the button. `types/index.d.ts` holds the state contract.
 `plugins/sdlc/evals/checks/band.test.tsx` tests the band, and `claude plugin test plugins/sdlc` runs it.
 `process/watch.sh` adds context after a push or a new pull request and never blocks.
+`process/spend.mjs` is the spend gate, as a `PreToolUse` entry on `Bash`. It asks before a paid command and blocks a check that already passed on the same code. `process/watch.sh` also runs it after each command, and it then records a pass in `.git/sdlc-passed-runs`.
 When `SDLC_HOOK_ENGINE=ts` is set, the dispatcher delegates to `dispatch/hook-engine.ts`.
 A change to a rule or a message in `write/` or `bash/` goes into `dispatch/hook-engine.ts` in the same commit. The checks in `plugins/sdlc/evals/checks/` run both engines.
 The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
