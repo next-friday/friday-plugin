@@ -10,9 +10,12 @@ const command = input.tool_input?.command ?? "";
 const cwd = input.cwd ?? process.cwd();
 
 const PAID =
-  /\b(railway|doppler|op|infisical)\s+run\b|\b(GEMINI|GOOGLE|OPENAI|ANTHROPIC|MISTRAL|GROQ|OPENROUTER|DEEPSEEK|XAI)_API_KEY\b|generativelanguage\.googleapis|api\.(openai|anthropic)\.com|\b(pnpm|npm|yarn|bun|npx)(\s+(run|exec|dlx|(-F|-C|-w|--filter|--dir|--cwd|--prefix|--workspace)[= ]\S+|-\S+))*\s+[^\s/]*\b(evaluate|evals?)\b|\bclaude\s+(-p|--print|plugin\s+eval)\b/;
-const CHECK =
-  /\b(vitest|jest|pytest|playwright test|go test|cargo test|eslint|tsc)\b|\b(pnpm|npm|yarn|bun)\b.*\b(test|check|lint|typecheck)\b/;
+  /\b(railway|doppler|op|infisical)\s+run\b|\b(GEMINI|GOOGLE|OPENAI|ANTHROPIC|MISTRAL|GROQ|OPENROUTER|DEEPSEEK|XAI)_API_KEY\b|generativelanguage\.googleapis|api\.(openai|anthropic)\.com|\bclaude\s+(-p|--print|plugin\s+eval)\b/;
+const CHECK_TOOL = /\b(vitest|jest|pytest|playwright test|go test|cargo test|eslint|tsc)\b/;
+const CHECK_SCRIPT = /\b(test|check|lint|typecheck)\b/;
+const EVAL_SCRIPT = /^[^/]*\b(evaluate|evals?)\b/;
+const PACKAGE_MANAGER = /\b(pnpm|npm|yarn|bun|npx)$/;
+const VALUE_FLAG = /^(-F|-C|-w|--filter|--dir|--cwd|--prefix|--workspace)$/;
 const READ_ONLY = /^\s*(grep|rg|cat|sed|awk|head|tail|ls|echo|printf|git|gh|find|wc|diff|jq)\b/;
 const UNCLEAR = /\b(exit|code) [1-9]|\b[1-9]\d* (failed|errors?)\b|\u2716|\bERR!|FAIL\b/;
 
@@ -27,23 +30,39 @@ const scriptText = (path) => {
   }
 };
 
+const withoutDocuments = (text) => {
+  const rows = text.split("\n");
+  const lastRow = new Map(rows.map((row, index) => [row.trim(), index]));
+  let end;
+  return rows
+    .filter((row, index) => {
+      if (end !== undefined) {
+        if (row.trim() === end) end = undefined;
+        return false;
+      }
+      const word = /<<-?\s*['"]?(\w+)/.exec(row)?.[1];
+      if (lastRow.get(word) > index) end = word;
+      return true;
+    })
+    .join("\n");
+};
+
 const linesOf = (text) =>
-  text
-    .replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\s*\1(?=\n|$)/g, "")
+  withoutDocuments(text)
     .split(/&&|\|\||[;\n|]/)
     .filter((line) => !READ_ONLY.test(line));
 
 const linesWithScripts = (text, depth = 0) =>
   linesOf(text).flatMap((line) => [
     line,
-    ...(depth < 2 ? (line.match(/[^\s"'=]+\.(sh|bash|zsh|mjs|js|py)\b/g) ?? []) : []).flatMap((path) =>
+    ...(depth < 2 ? line.split(/[\s"'=()]+/).filter((word) => /\.(sh|bash|zsh|mjs|js|py)$/.test(word)) : []).flatMap((path) =>
       linesWithScripts(scriptText(path), depth + 1),
     ),
   ]);
 
 const foldersOf = (text) => {
   const targets = [
-    ...text.matchAll(/(?:^|[;&|(\n])\s*cd\s+("[^"]*"|'[^']*'|[^\s;&|)]+)|\s(?:-C|--dir|--cwd|--prefix)[= ]("[^"]*"|'[^']*'|[^\s;&|)]+)/g),
+    ...text.matchAll(/(?:^|[;&|(\n])[ \t]*cd\s+("[^"]*"|'[^']*'|[^\s;&|)]+)|\s(?:-C|--dir|--cwd|--prefix)[= ]("[^"]*"|'[^']*'|[^\s;&|)]+)/g),
   ].map((match) => (match[1] ?? match[2]).replace(/^["']|["']$/g, ""));
   return targets.some((target) => /[$`*]/.test(target)) ? undefined : [cwd, ...targets.map((target) => pathOf(target))];
 };
@@ -95,9 +114,22 @@ const answer = (permissionDecision, permissionDecisionReason) => {
   process.exit(0);
 };
 
+const scriptsOf = (line) => {
+  const words = line.trim().split(/\s+/);
+  let isAfterManager = false;
+  return words.filter((word, index) => {
+    const isScript = isAfterManager && !/^(-.*|run|exec|dlx)$/.test(word) && !VALUE_FLAG.test(words[index - 1]);
+    isAfterManager = PACKAGE_MANAGER.test(word) || (isAfterManager && !isScript);
+    return isScript;
+  });
+};
+
+const isPaidLine = (line) => PAID.test(line) || scriptsOf(line).some((script) => EVAL_SCRIPT.test(script));
+const isCheckLine = (line) => CHECK_TOOL.test(line) || scriptsOf(line).some((script) => CHECK_SCRIPT.test(script));
+
 const lines = linesWithScripts(command);
-const isPaid = lines.some((line) => PAID.test(line));
-const isCheck = lines.some((line) => CHECK.test(line));
+const isPaid = lines.some(isPaidLine);
+const isCheck = lines.some(isCheckLine);
 
 if (input.hook_event_name === "PreToolUse") {
   if (isPaid) {
