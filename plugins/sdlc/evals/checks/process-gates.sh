@@ -87,10 +87,17 @@ for pg_line in 'Part of #66.' 'Refs #66' '#66' 'https://github.com/acme/iss/issu
   pg_expect 2 "A pull request that names an issue and does not close it passed: $pg_line" pg_issue "$pg_line"
 done
 grep -Fq 'Closes #<number>' "$PG/err" || fail "The template gate does not name the closing line: $(cat "$PG/err")"
-for pg_line in 'Closes #66' 'fixes: #66' 'Resolves acme/other#66' 'Closes https://github.com/acme/iss/issues/66' 'none' 'none. The code pull request closes #66.'; do
+for pg_line in 'Closes #66' 'fixes: #66' 'Resolves acme/other#66' 'Closes https://github.com/acme/iss/issues/66' 'none' 'none. The code pull request for #66 comes later.'; do
   pg_expect 0 "A pull request with a right issue line was blocked: $pg_line" pg_issue "$pg_line"
 done
 pg_expect 2 "A pull request with only the issue comment passed" pg_issue '<!-- Closes #n, or none. -->'
+printf '## Why\n\n<!-- The problem. When an issue exists, link it with `Closes #123`. -->\n' > "$I/.github/PULL_REQUEST_TEMPLATE.md"
+pg_commit "$I"
+pg_why() { printf '## Why\n\n%s\n' "$1" > "$PG/iss.md"; pg_bash "$I" "gh pr create --title t --body-file $PG/iss.md"; }
+pg_expect 2 "A Why section that names an issue and does not close it passed" pg_why 'The app stops. Part of #66.'
+for pg_line in 'The app stops after #45.' 'The app stops. Closes #66' "$(printf 'The intent for issue #66.\nnone. The code pull request for #66 comes later.')"; do
+  pg_expect 0 "A Why section with a right issue line was blocked: $pg_line" pg_why "$pg_line"
+done
 
 pg_repo plain
 pg_commit "$PG/plain"

@@ -3,6 +3,7 @@ use warnings;
 
 my ($template_path, $body_path) = @ARGV;
 my $issue = qr{(?:[\w.-]+/[\w.-]+)?#\d+|https?://[^\s/]+/[^\s/]+/[^\s/]+/issues/\d+};
+my $loose = qr/\b(?:part of|refs?|references|related to|issues?)\b:?\s+$issue/i;
 my $closing = qr/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+/i;
 
 sub slurp {
@@ -77,7 +78,7 @@ for my $section (@wanted) {
   if (!exists $written{$name}) { push @gaps, "'$name' is missing"; }
   elsif (!length $written{$name}) { push @gaps, "'$name' is empty"; }
   elsif (length $section->{content} && $written{$name} eq $section->{content}) { push @gaps, "'$name' still holds the template text"; }
-  elsif ($closes{$name} && $written{$name} =~ $issue && $written{$name} !~ /$closing$issue/ && $written{$name} !~ /\Anone\b/i) { push @gaps, "'$name' names an issue and does not close it. Write 'Closes #<number>'"; }
+  elsif ($closes{$name} && $written{$name} =~ ($name =~ /\bissues?\b/i ? $issue : $loose) && $written{$name} !~ /$closing$issue/ && $written{$name} !~ /^none\b/im) { push @gaps, "'$name' names an issue and does not close it. Write 'Closes #<number>'"; }
 }
 print join(', ', @gaps), "\n" if @gaps;
 exit(@gaps ? 1 : 0);
