@@ -22,6 +22,13 @@ if grep -qx "$tree" "$record" 2> /dev/null; then
   echo "A pass is already recorded for this tree, so Check does not run again. Push now."
   exit 0
 fi
+for passed in $(tail -n 20 "$record" 2> /dev/null); do
+  if git -C "$top" diff --quiet --no-ext-diff "$passed" "$tree" -- . ':(exclude)intent' ':(exclude)incidents' 2> /dev/null; then
+    echo "$tree" >> "$record" || exit 1
+    echo "Only files under intent/ or incidents/ changed after a recorded pass, so Check does not run again. Push now."
+    exit 0
+  fi
+done
 head=$(git -C "$top" rev-parse HEAD) || exit 1
 echo "Running the Check command: $check"
 if ! (cd "$top" && bash -c "$check"); then

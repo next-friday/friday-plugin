@@ -75,6 +75,8 @@ When the intent title has a record ID, copy it into the plan title.
    Write one command on the `Command:` line.
    That command runs the checks and exits non-zero when one fails.
    On the `Pass shows:` line, write a result the agent can check without asking, for example `all tests in test_status.py pass`.
+   When the proof or a step under Order of work calls an API with a key that costs money, add a `Cost:` line under Proof. Name the key, the calls in one run, the highest number of runs, and the highest total cost. When you cannot find a cost, write `unknown` for it, and say that `/sdlc:build` stops before that run.
+   The engineer's approval of the plan is the yes to that amount.
    List each test file that the change edits or adds under Files that change.
    For a small bug fix, the first step under Order of work writes the test that fails, and the next step fixes the code.
    Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` with `grep -rn` for each behavior, command, path, name, and setting that the change alters. List each document that the change makes outdated under Files that change. Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.

@@ -549,6 +549,8 @@ The committed `CLAUDE.md` or `AGENTS.md` names one command on its `- Check:` lin
 The gate blocks the send until that command passes on the commit being sent.
 The agent runs `process/verify.sh`, which runs the command on a clean working tree and records the pass inside `.git`.
 `verify.sh` does not run Check again for a tree that already has a recorded pass.
+It also keeps the pass when only files under `intent/` or `incidents/` changed after it, such as the evidence of a verifier.
+A change to another markdown file needs a new pass, because a Check command can test it.
 A branch that changes only `intent/` or `incidents/` passes without a run.
 A repository with no `- Check:` line has no Check gate.
 The gate cannot see an agent that sends commits through its own script, so keep a required CI check on the default branch.

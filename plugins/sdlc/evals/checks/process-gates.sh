@@ -92,6 +92,18 @@ pg_expect 2 "A push through git -C before the Check passed was not blocked" pg_b
 (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null) || fail "verify.sh did not record a passing Check"
 if (cd "$C" && bash "$HOOKS/process/verify.sh") | grep -q "Running the Check command"; then fail "verify.sh ran the Check again on an unchanged tree"; fi
 pg_expect 0 "A push after the Check passed was blocked" pg_bash "$C" 'git push -u origin feature'
+pg_verify_runs() { (cd "$C" && bash "$HOOKS/process/verify.sh") | grep -q "Running the Check command"; }
+mkdir -p "$C/intent/x/evidence" "$C/skills/y" && echo out > "$C/intent/x/evidence/run.txt"
+pg_commit "$C" "docs(evidence): add run evidence"
+if pg_verify_runs; then fail "verify.sh ran the Check again after a commit that changes only intent/"; fi
+pg_expect 0 "A push of an evidence commit after a passing Check was blocked" pg_bash "$C" 'git push -u origin feature'
+echo skill > "$C/skills/y/SKILL.md"
+pg_commit "$C" "feat(eval): add skill"
+pg_expect 2 "A push of a new markdown file outside intent/ passed with no Check" pg_bash "$C" 'git push -u origin feature'
+pg_verify_runs || fail "verify.sh did not run the Check after a markdown file outside intent/ changed"
+echo more > "$C/intent/x/plan.md" && echo code > "$C/app.txt"
+pg_commit "$C" "feat(eval): change both"
+pg_verify_runs || fail "verify.sh did not run the Check after a commit that changes intent/ and code"
 pg_expect 0 "A pull request after the Check passed was blocked" pg_bash "$C" 'gh pr create --title t --body x'
 pg_expect 2 "A commit chained to a push passed" pg_bash "$C" 'git commit -am x && git push origin feature'
 touch "$C/broken" && git -C "$C" add broken

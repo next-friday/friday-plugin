@@ -7,7 +7,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.2.4.
+This release is version 1.3.0.
 The license is MIT.
 
 ## Requirements
@@ -112,6 +112,8 @@ That pull request holds `sdlc.yml` with the deploy path of each environment, and
 The command replaces a rule file in `.claude/rules/sdlc/` whose text differs from the plugin's copy of the same name.
 The command writes each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` into that pull request, and the owners approve them.
 The command prints the content of `.claude/settings.json` and `.claude/protected-paths` in the chat.
+That content has a `permissions.ask` line for each command that costs money, such as a live AI test suite. Claude Code then asks the person before each run.
+The line [does not match a command inside `sh -c` or another script](https://code.claude.com/docs/en/permissions), and `claude -p` denies the command, because nobody can answer. Set a spend limit at the provider too.
 The plugin hook blocks an agent write to those files.
 The code owner applies that content.
 The repo admin sets the branch rule and the prod environment reviewers in GitHub. The command reads them and never changes them.
