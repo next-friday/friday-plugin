@@ -114,6 +114,7 @@ The pull request carries the pass output.
    Open it as a draft while Known bugs lists a bug that nobody has fixed and the code owner has not accepted.
    When the plan title has a record ID, put it in the pull request title.
    Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`. Keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
+   When an issue asks for this change, write `Closes #<number>` in the pull request body, so the merge closes the issue.
    Include the proof command and its pass output in the pull request body.
    Name each document that step 2 updates in the pull request body.
    Add the verifier's evidence under the `## Review` heading, as `references/verify.md` says.

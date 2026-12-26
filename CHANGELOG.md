@@ -10,6 +10,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+- The template gate blocks a pull request that names an issue under a heading whose template text holds `Closes #n`, and that does not close the issue. A section that starts with `none` passes. Before, a body with `Part of #<number>` passed, and the issue stayed open after the merge.
+- The pull request rules tell the author to write `Closes #<number>` in the pull request that delivers the change, and to ask the engineer before a part of the issue is left out.
+
+### Changed
+
+- `examples/workflows/pr-review-action.yml` cancels the review of an old commit when a newer push starts a review. A comment does not cancel a running review. A repository that already has this workflow copies the `cancel-in-progress` line.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added
