@@ -475,7 +475,7 @@ It reads the templates from the last commit.
 A pull request body keeps each heading of one pull request template and writes text under it.
 An issue body answers each required field of one issue form, or each heading of one Markdown issue template.
 A section that is empty or still holds the template text blocks the call.
-When the template text of a section holds a closing line such as `Closes #n`, a pull request that names an issue in that section without a closing keyword blocks the call. A section that starts with `none` passes.
+When the template text of a section holds a closing line such as `Closes #n`, a pull request that names an issue in that section without a closing keyword blocks the call. Under an `Issue` heading, each `#<number>` counts as an issue. Under another heading, only a form such as `Part of #<number>`, `Refs #<number>`, or `issue #<number>` counts. A line that starts with `none` passes.
 With `gh`, the body comes from `--body-file`.
 A repository with no template has no template gate.
 The gate does not judge whether the text is true or useful.

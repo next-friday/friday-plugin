@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.4.1] - 2026-12-26
+
+### Fixed
+
+- The template gate no longer blocks a plain pull request number, such as `#45`, under a heading other than `Issue`. Under such a heading, only a form such as `Part of #<number>`, `Refs #<number>`, or `issue #<number>` counts as an issue. Before, a template with `Closes #123` under `Why` blocked each body that named another pull request there.
+- The advised line for an intent, spec, or plan pull request is `none. The code pull request for #<number> comes later.` A line that starts with `none` passes under each heading. Before, the advised line held `closes #<number>`, so GitHub closed the issue when that pull request merged.
+
 ## [1.4.0] - 2026-12-26
 
 ### Added
