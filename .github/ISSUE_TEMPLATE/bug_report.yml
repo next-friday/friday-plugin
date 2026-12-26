@@ -79,7 +79,7 @@ body:
     attributes:
       label: Plugin version
       description: The version in `plugins/<plugin>/.claude-plugin/plugin.json`.
-      placeholder: "1.2.3"
+      placeholder: "1.2.4"
     validations:
       required: true
   - type: dropdown

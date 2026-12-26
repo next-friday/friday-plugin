@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.2.4] - 2026-12-25
+
+### Fixed
+
+- `/sdlc:spec` tells the agent to read `references/ask.md` in the step that asks the product owner, and at the top of the command as `/sdlc:intent` and `/sdlc:plan` do. Before, that step only named the file, and in one eval run the agent asked its question without reading it.
+
 ## [1.2.3] - 2026-12-25
 
 ### Fixed
