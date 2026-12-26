@@ -7,7 +7,8 @@ Use these six headings in this order, and keep every heading even when its text 
 The title is `type(scope): subject`. The type is one of the types in the commit header list in `docs/hooks.md`. When `${CLAUDE_PLUGIN_ROOT}` is not set, the type is one of `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, or `wip`.
 When an issue asks for the change, the pull request that delivers the change closes it. The author writes `Closes #<number>` under the `Issue` heading of the template, or under Summary when the template has no such heading.
 The author never writes `Part of #<number>` or `Refs #<number>` in its place, because GitHub leaves that issue open after the merge. Before the author leaves a part of the issue out, the author asks the engineer.
-An intent, spec, or plan pull request does not deliver the change, so its author writes `none. The code pull request for #<number> comes later.` on its own line. The author leaves out the word `closes` there, because GitHub closes the issue on that word.
+An intent, spec, or plan pull request does not deliver the change, so its author writes ``none. The code pull request for `#<number>` comes later.`` on its own line. The author leaves out the word `closes` there, because GitHub closes the issue on that word.
+The author writes a plain `#<number>` only for the issue that the pull request closes. GitHub links each plain number, and a reader takes the linked issue as done. The author puts the number of every other issue in backticks, which GitHub does not link.
 Write one fact in each sentence. Name the actor.
 The author writes the body to a new file with the Write tool, and passes `gh pr create --body-file <path>`. The hook blocks `--body` and a heredoc when the repository has a template.
 The author commits every file of the change before the push or the pull request. The author runs `git commit` in its own call, and never chains it with a push.
@@ -44,7 +45,7 @@ Write `none` when the source names no risk.
 List each bug that the author, the verifier, or a reviewer knows about and that this pull request does not fix.
 Write `none` when no bug is known. Never leave this section empty.
 For an open bug that the pull request causes or exposes, or that is on the same screen or in the same flow, write what fails and open the pull request as a draft. Write `Accepted by <name>` after the code owner accepts that bug.
-For a bug elsewhere, name its issue.
+For a bug elsewhere, name its issue number in backticks.
 
 ## Review
 

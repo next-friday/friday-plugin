@@ -817,6 +817,45 @@ done
 for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml"; do
   [ -f "$cr" ] || continue
   grep -F 'mcp__github_inline_comment__create_inline_comment' "$cr" > /dev/null || fail "$cr does not allow inline review comments"
+  RC_DIR="$TMP/review-coverage"
+  rm -rf "$RC_DIR"
+  mkdir -p "$RC_DIR/bin" "$RC_DIR/repo/docs"
+  awk '/- name: Check that every open finding has a review thread/ { exit } /- name: Check that the review read every changed file/ { s = 1 } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$cr" > "$RC_DIR/check.sh"
+  [ -s "$RC_DIR/check.sh" ] || fail "$cr does not check that the review read every changed file"
+  printf '#!/bin/sh\ncat "$RC_DIR/summary.md"\n' > "$RC_DIR/bin/gh"
+  chmod +x "$RC_DIR/bin/gh"
+  git init -q -b main "$RC_DIR/repo"
+  printf 'a\n' | tee "$RC_DIR/repo/one.js" "$RC_DIR/repo/gone.js" > /dev/null
+  seq 1 30 > "$RC_DIR/repo/old.js"
+  git -C "$RC_DIR/repo" add -A && git -C "$RC_DIR/repo" commit -q -m "chore(init): seed"
+  rc_base=$(git -C "$RC_DIR/repo" rev-parse HEAD)
+  printf 'b\n' > "$RC_DIR/repo/one.js"
+  printf 'b\n' > "$RC_DIR/repo/docs/two words.md"
+  printf 'b\n' > "$RC_DIR/repo/docs/$(printf '\303\251').md"
+  git -C "$RC_DIR/repo" rm -q gone.js && git -C "$RC_DIR/repo" mv old.js new.js
+  git -C "$RC_DIR/repo" add -A && git -C "$RC_DIR/repo" commit -q -m "chore(init): change"
+  rc_head=$(git -C "$RC_DIR/repo" rev-parse HEAD)
+  rc_diff=$(git -C "$RC_DIR/repo" diff "$rc_base" "$rc_head")
+  rc_part=$(git -C "$RC_DIR/repo" diff "$rc_base" "$rc_head" -- one.js)
+  rc_rest=$(git -C "$RC_DIR/repo" diff "$rc_base" "$rc_head" -- docs gone.js new.js)
+  rc_call() { jq -n --arg c "$1" --arg o "$2" --argjson e "$3" '[{type: "assistant", message: {content: [{type: "tool_use", id: $c, name: "Bash", input: {command: $c}}]}}, {type: "user", message: {content: [{type: "tool_result", tool_use_id: $c, is_error: $e, content: $o}]}}]'; }
+  review_coverage() {
+    printf '<!-- sdlc-review:summary -->\nReviewed commit: `%s`\n' "$3" > "$RC_DIR/summary.md"
+    jq -s 'add' > "$RC_DIR/log.json"
+    rc_rc=0
+    (cd "$RC_DIR/repo" && RC_DIR="$RC_DIR" PATH="$RC_DIR/bin:$PATH" GITHUB_REPOSITORY=o/r NUMBER=1 BASE="$rc_base" HEAD="$rc_head" LOG="$RC_DIR/log.json" bash "$RC_DIR/check.sh") > "$RC_DIR/out" 2>&1 || rc_rc=$?
+    [ "$rc_rc" -eq "$1" ] || fail "$cr coverage check: $2 (exit $rc_rc, expected $1): $(cat "$RC_DIR/out")"
+  }
+  rc_call "git diff $rc_base $rc_head" "$rc_diff" false | review_coverage 0 "a review that read the whole diff failed" "$rc_head"
+  { rc_call "git diff $rc_base $rc_head -- one.js" "$rc_part" false; rc_call "git diff $rc_base $rc_head -- docs gone.js new.js" "$rc_rest" false; } | review_coverage 0 "a review that read the diff in parts failed" "$rc_head"
+  rc_call "gh pr diff 1" "$rc_diff" false | review_coverage 0 "a review that read gh pr diff failed" "$rc_head"
+  rc_call "git diff $rc_base $rc_head -- one.js" "$rc_part" false | review_coverage 1 "a review that skipped files passed" "$rc_head"
+  grep -F 'docs/two words.md' "$RC_DIR/out" > /dev/null || fail "$cr coverage check does not name an unread file: $(cat "$RC_DIR/out")"
+  if grep -Fx 'one.js' "$RC_DIR/out" > /dev/null; then fail "$cr coverage check names a file that the review read"; fi
+  rc_call "gh pr diff 1" "HTTP 406: Sorry, the diff exceeded the maximum number of lines (20000)" true | review_coverage 1 "a review with no diff passed" "$rc_head"
+  rc_call "git diff --name-only $rc_base $rc_head" "one.js" false | review_coverage 1 "a review that only listed the files passed" "$rc_head"
+  rc_call "gh api repos/o/r/issues/1/comments" "$rc_diff" false | review_coverage 1 "a comment that holds a diff counted as a read" "$rc_head"
+  rc_call "git diff $rc_base $rc_head" "$rc_diff" false | review_coverage 1 "a summary of another commit passed" "$rc_base"
   RT_DIR="$TMP/review-threads"
   mkdir -p "$RT_DIR/bin"
   awk '/- name: Check that every open finding has a review thread/ { s = 1 } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$cr" > "$RT_DIR/check.sh"

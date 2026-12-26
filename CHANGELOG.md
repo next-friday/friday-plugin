@@ -14,8 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `examples/workflows/pr-review-action.yml` fails when the review did not read the diff of every changed file, and names each missing file. It also fails when the summary names another commit. The prompt tells the review to read a large diff in parts. Before, a review of 26,350 changed lines passed after 24 seconds with no proof that it read the diff. A repository that already has this workflow copies the new version.
+- The pull request rules allow a plain `#<number>` only for the issue that the pull request closes. The number of every other issue goes in backticks. Before, a pull request could link an issue that it did not fix, and a reader took that issue as done.
 - The template gate no longer blocks a plain pull request number, such as `#45`, under a heading other than `Issue`. Under such a heading, only a form such as `Part of #<number>`, `Refs #<number>`, or `issue #<number>` counts as an issue. Before, a template with `Closes #123` under `Why` blocked each body that named another pull request there.
-- The advised line for an intent, spec, or plan pull request is `none. The code pull request for #<number> comes later.` A line that starts with `none` passes under each heading. Before, the advised line held `closes #<number>`, so GitHub closed the issue when that pull request merged.
+- The advised line for an intent, spec, or plan pull request is ``none. The code pull request for `#<number>` comes later.`` A line that starts with `none` passes under each heading. Before, the advised line held `closes #<number>`, so GitHub closed the issue when that pull request merged.
 
 ## [1.4.0] - 2026-12-26
 
