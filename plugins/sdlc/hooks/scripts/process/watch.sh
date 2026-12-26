@@ -1,7 +1,8 @@
 #!/bin/bash
+input=$(cat)
+command -v node > /dev/null 2>&1 && printf '%s' "$input" | node "$(CDPATH= cd "$(dirname "$0")" && pwd)/spend.mjs"
 command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || exit 0
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/shell-command.sh"
-input=$(cat)
 shell_command_read "$input"
 [ -n "$cmd" ] || exit 0
 shell_is_sdlc_repo_dir "$cwd" || exit 0

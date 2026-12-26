@@ -9,7 +9,7 @@ sg_repo() {
   mkdir -p "$1" && git -C "$1" init -q && echo 1 > "$1/a.ts" && sg_commit "$1"
 }
 sg_hook() {
-  jq -nc --arg e "$1" --arg c "$2" --arg o "${3:-}" --argjson b "${4:-false}" --arg d "$SG/repo" '{hook_event_name:$e,cwd:$d,tool_name:"Bash",tool_input:{command:$c,run_in_background:$b},tool_response:{stdout:$o}}' | node "$HOOKS/process/spend.mjs"
+  jq -nc --arg e "$1" --arg c "$2" --arg o "${3:-}" --argjson b "${4:-false}" --arg d "$SG/repo" '{hook_event_name:$e,cwd:$d,tool_name:"Bash",tool_input:{command:$c,run_in_background:$b},tool_response:{stdout:$o}}' | if [ "$1" = PreToolUse ]; then node "$HOOKS/process/spend.mjs"; else bash "$HOOKS/process/watch.sh"; fi
 }
 sg_expect() {
   sg_out=$(sg_hook PreToolUse "$2") || fail "The spend gate failed on: $2"
@@ -34,6 +34,9 @@ sg_expect pass 'pnpm exec eslint test/evals/a.ts' "A lint of an eval file was ta
 sg_expect pass "cat > n.md <<'EOF'
 pnpm evaluate GEMINI_API_KEY
 EOF" "A document that names a paid command was stopped"
+mkdir "$SG/repo/next.js"
+sg_expect pass 'node next.js' "A folder with a script name stopped a command"
+sg_expect pass "cd $SG && pnpm test" "A check outside a git repository was stopped"
 sg_expect pass 'git push origin HEAD' "A push was stopped by the spend gate"
 
 sg_expect pass 'pnpm test' "The first run of a check was blocked"

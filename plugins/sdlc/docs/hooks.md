@@ -14,13 +14,13 @@ Read [README.md](../README.md) first for the commands.
 | `PreToolUse` | `mcp__.*` | `dispatch/mcp.sh` | The MCP production hook |
 | `PreToolUse` | `Bash` and `mcp__.*` | `process/gate.sh` | The process gate |
 | `PreToolUse` | `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` | `process/suppression.pl` | The suppression gate |
-| `PreToolUse` and `PostToolUse` | `Bash` | `process/spend.mjs` | The spend gate |
-| `PostToolUse` | `Bash` | `process/watch.sh` | The post-push hook |
+| `PreToolUse` | `Bash` | `process/spend.mjs` | The spend gate |
+| `PostToolUse` | `Bash` | `process/watch.sh` | The post-push hook, and the record of the spend gate |
 | `Stop` | Every stop | `process/stop.sh` | The stop gate |
 
 The `modules` key of `hooks/hooks.json` registers `band/register.tsx`, which draws [the band](#the-band). The band blocks nothing.
 
-Each `PreToolUse` entry has a 15-second timeout and `onFailure: block`. The spend gate has the timeout only, so its own failure stops no command.
+Each `PreToolUse` entry has a 15-second timeout and `onFailure: block`.
 The session note names each missing prerequisite.
 The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after a compaction.
 The note also holds the reply rule. The first sentence of a reply that ends a turn of work says who acts now, and the reply reports only what changes the person's decision.

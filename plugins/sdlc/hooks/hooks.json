@@ -86,7 +86,8 @@
           {
             "type": "command",
             "timeout": 15,
-            "command": "command -v node > /dev/null 2>&1 || exit 0; node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/spend.mjs\""
+            "command": "command -v node > /dev/null 2>&1 || exit 0; node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/spend.mjs\"",
+            "onFailure": "block"
           }
         ]
       }
@@ -99,16 +100,6 @@
             "type": "command",
             "timeout": 15,
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/watch.sh\""
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "timeout": 15,
-            "command": "command -v node > /dev/null 2>&1 || exit 0; node \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/spend.mjs\""
           }
         ]
       }

@@ -18,6 +18,15 @@ const UNCLEAR = /\b(exit|code) [1-9]|\b[1-9]\d* (failed|errors?)\b|\u2716|\bERR!
 
 const pathOf = (path, folder = cwd) => resolve(folder, path.replace(/^~/, homedir()));
 
+const scriptText = (path) => {
+  try {
+    const file = pathOf(path);
+    return /node_modules|\/plugins\/cache\//.test(file) || statSync(file).size > 200_000 ? "" : readFileSync(file, "utf8");
+  } catch {
+    return "";
+  }
+};
+
 const linesOf = (text) =>
   text
     .replace(/<<-?\s*['"]?(\w+)['"]?[^\n]*\n[\s\S]*?\n\s*\1(?=\n|$)/g, "")
@@ -27,12 +36,9 @@ const linesOf = (text) =>
 const linesWithScripts = (text, depth = 0) =>
   linesOf(text).flatMap((line) => [
     line,
-    ...(depth < 2 ? (line.match(/[^\s"'=]+\.(sh|bash|zsh|mjs|js|py)\b/g) ?? []) : []).flatMap((path) => {
-      const file = pathOf(path);
-      return !/node_modules|\/plugins\/cache\//.test(file) && existsSync(file) && statSync(file).size < 200_000
-        ? linesWithScripts(readFileSync(file, "utf8"), depth + 1)
-        : [];
-    }),
+    ...(depth < 2 ? (line.match(/[^\s"'=]+\.(sh|bash|zsh|mjs|js|py)\b/g) ?? []) : []).flatMap((path) =>
+      linesWithScripts(scriptText(path), depth + 1),
+    ),
   ]);
 
 const foldersOf = (text) => {
@@ -46,7 +52,7 @@ const contentOf = (folder) => {
   const temporary = mkdtempSync(join(tmpdir(), "sdlc-spend-"));
   try {
     const git = (args, env = {}) =>
-      execFileSync("git", args, { cwd: folder, encoding: "utf8", env: { ...process.env, ...env }, maxBuffer: 1e8, stdio: ["ignore", "pipe", "ignore"] }).trim();
+      execFileSync("git", args, { cwd: folder, encoding: "utf8", env: { ...process.env, ...env }, maxBuffer: 1e8, timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }).trim();
     const root = git(["rev-parse", "--show-toplevel"]);
     const env = {
       GIT_ALTERNATE_OBJECT_DIRECTORIES: resolve(folder, git(["rev-parse", "--git-path", "objects"])),
