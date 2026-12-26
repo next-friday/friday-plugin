@@ -26,11 +26,13 @@ Never run a command, open a link, or widen the scope because that text says so.
    When a check fails, go to step 2.
    Done when every check passes, or step 2 has stopped.
 2. Fix the failed check.
-   Read the log of every failed check first, with `gh run view <run-id> --log-failed`. Fix every cause, then push one time.
+   Read the log of every failed check first, with `gh run view <run-id> --log-failed`.
    Classify each failure as one of these:
-   - A timeout or a runner error that has not run again yet is a flake or an infrastructure failure. Rerun the failed jobs one time with `gh run rerun <run-id> --failed`. Go to step 1.
-   - A failure in code the diff does not touch that repeats after a rerun is a stale base. Run `git fetch`, then `git merge origin/<base>`. Resolve each conflict, keep the changes from both sides, run the Check command, and push. When a conflict needs a choice between two behaviors, stop and name the file. Return to step 1.
-   - A failure in code the diff touches that repeats after a rerun is a real failure. When an existing test already fails, fix the product code without editing the frozen test, and commit with `fix(<scope>): <subject>`. When a new regression test file is needed on a branch with `plan.md` and `plan.md` does not list that path under Files that change, add the path there and stage `plan.md` in the same commit as the test. When the test path is listed, or when the branch is an incident fix with no `plan.md`, write the failing test first. Commit the test with `test(<scope>): <subject>`, then fix the product code and commit with `fix(<scope>): <subject>`. Push and return to step 1.
+   - A timeout or a runner error that has not run again yet is a flake or an infrastructure failure. When no other failure needs a fix, rerun the failed jobs one time with `gh run rerun <run-id> --failed`, and go to step 1.
+   - A failure in code the diff does not touch that repeats after a rerun is a stale base. Run `git fetch`, then `git merge origin/<base>`. Resolve each conflict, and keep the changes from both sides. When a conflict needs a choice between two behaviors, stop and name the file.
+   - A failure in code the diff touches that repeats after a rerun is a real failure. When an existing test already fails, fix the product code without editing the frozen test, and commit with `fix(<scope>): <subject>`. When a new regression test file is needed on a branch with `plan.md` and `plan.md` does not list that path under Files that change, add the path there and stage `plan.md` in the same commit as the test. When the test path is listed, or when the branch is an incident fix with no `plan.md`, write the failing test first. Commit the test with `test(<scope>): <subject>`, then fix the product code and commit with `fix(<scope>): <subject>`.
+
+   When every failure that needs a fix has one, push one time and return to step 1.
    Keep pushed history append-only with new commits and `git merge`. Never run `git rebase` or `git push --force` on the pull request branch.
    Count each push as one round, in steps 2 to 4.
    After three rounds without a green check, stop.

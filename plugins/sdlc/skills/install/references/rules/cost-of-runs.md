@@ -2,7 +2,7 @@
 
 These rules cover every command, test, review, subagent, and background run, and every service and provider.
 
-- A call with an API key that costs money is a payment. Before the first call, the agent names the key, what the run is for, the number of calls, and the highest cost, and waits for a yes.
+- A call with an API key that costs money is a payment. Before the first call, the agent names the key, where the key comes from, what the run is for, the number of calls, and the highest cost, and waits for a yes.
 - An accepted `plan.md` that states those facts is the yes. The yes covers that amount only. Before a run that goes over it, the agent asks again.
 - When the agent does not know the cost, it says so and does not run.
 - Access to a key is not permission to spend with it. A test uses its own key with its own limit. The agent never uses the key of a deployed environment for a test, unless the person says yes to that key.

@@ -116,6 +116,19 @@ printf -- '- Check: `true`\n' > "$C/CLAUDE.md"
 pg_expect 2 "An uncommitted Check line replaced the committed one" pg_bash "$C" 'git push origin feature'
 git -C "$C" checkout -q CLAUDE.md
 
+pg_repo subm
+C="$PG/subm"
+printf -- '- Check: `true`\n' > "$C/CLAUDE.md"
+printf '[submodule "lib"]\n\tpath = lib\n\turl = ../lib\n\tignore = all\n' > "$C/.gitmodules"
+git -C "$C" add -A
+git -C "$C" update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,lib
+git -C "$C" -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false commit -qm "chore(eval): seed"
+pg_verify_runs || fail "verify.sh did not run the Check on a repository with a submodule"
+git -C "$C" update-index --cacheinfo 160000,2222222222222222222222222222222222222222,lib
+git -C "$C" -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false commit -qm "chore(eval): move lib"
+pg_verify_runs || fail "verify.sh kept a pass after a submodule with ignore = all moved"
+C="$PG/chk"
+
 send_bash() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > /dev/null 2>&1; }
 send_bash "bash \"$HOOKS/process/verify.sh\"" || fail "The Bash hooks block verify.sh"
 

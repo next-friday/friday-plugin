@@ -14,14 +14,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- `/sdlc:build` stops and asks the engineer before a call with an API key that costs money, unless `plan.md` names the key, the highest number of runs, and the highest cost. The key of a deployed environment needs its own yes. The agent checks the amount used after each paid run and reports the total in the pull request body. Before, the agent ran a paid test suite again after each fix and told nobody.
+- `/sdlc:build` stops and asks the engineer before a call with an API key that costs money, unless `plan.md` names the key, where it comes from, the highest number of runs, and the highest cost. The agent uses the key of a deployed environment only when the plan names that environment, or the engineer says yes to that key. The agent checks the amount used after each paid run and reports the total in the pull request body. Before, the agent ran a paid test suite again after each fix and told nobody.
 - `/sdlc:plan` writes a `Cost:` line under Proof for a paid proof or step. The engineer's approval of the plan is the yes to that amount.
-- `/sdlc:install` writes the rule file `cost-of-runs.md` to `.claude/rules/sdlc/`. It also asks which commands cost money, and prints a `permissions.ask` line for each one. A repository that already has the plugin runs `/sdlc:install setup` again to get both.
+- `/sdlc:install` writes the rule file `cost-of-runs.md` to `.claude/rules/sdlc/`. It also asks which commands cost money, and prints a `permissions.ask` line for each one, also when `.claude/settings.json` exists and lacks it. A repository that already has the plugin runs `/sdlc:install setup` again to get both.
 
 ### Changed
 
 - `/sdlc:build` commits after each step and pushes one time after the last step. The pull request loop fixes every failed check and every review finding before it pushes one time. Before, each step and each finding had its own push, and each push started the Check command or every workflow again.
-- The second verifier round checks only the fixes and the flows that they affect. Before, it repeated the whole task.
+- The second verifier round checks only the fixes and the flows that they affect. It keeps the evidence of the first round. Before, it repeated the whole task.
 - `verify.sh` keeps a recorded pass when only files under `intent/` or `incidents/` changed after it. Before, a commit of evidence ran the full Check command again.
 
 ## [1.2.4] - 2026-12-25

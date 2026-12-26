@@ -75,7 +75,7 @@ When the intent title has a record ID, copy it into the plan title.
    Write one command on the `Command:` line.
    That command runs the checks and exits non-zero when one fails.
    On the `Pass shows:` line, write a result the agent can check without asking, for example `all tests in test_status.py pass`.
-   When the proof or a step under Order of work calls an API with a key that costs money, add a `Cost:` line under Proof. Name the key, the calls in one run, the highest number of runs, and the highest total cost. When you cannot find a cost, write `unknown` for it, and say that `/sdlc:build` stops before that run.
+   When the proof or a step under Order of work calls an API with a key that costs money, add a `Cost:` line under Proof. Name the key and where it comes from, such as a test key or the variables of staging. Name the calls in one run, the highest number of runs, and the highest total cost. When you cannot find a cost, write `unknown` for it, and say that `/sdlc:build` stops before that run.
    The engineer's approval of the plan is the yes to that amount.
    List each test file that the change edits or adds under Files that change.
    For a small bug fix, the first step under Order of work writes the test that fails, and the next step fixes the code.

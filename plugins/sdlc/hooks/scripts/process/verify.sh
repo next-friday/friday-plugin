@@ -23,7 +23,7 @@ if grep -qx "$tree" "$record" 2> /dev/null; then
   exit 0
 fi
 for passed in $(tail -n 20 "$record" 2> /dev/null); do
-  if git -C "$top" diff --quiet --no-ext-diff "$passed" "$tree" -- . ':(exclude)intent' ':(exclude)incidents' 2> /dev/null; then
+  if git -C "$top" diff --quiet --no-ext-diff --ignore-submodules=none "$passed" "$tree" -- . ':(exclude)intent' ':(exclude)incidents' 2> /dev/null; then
     echo "$tree" >> "$record" || exit 1
     echo "Only files under intent/ or incidents/ changed after a recorded pass, so Check does not run again. Push now."
     exit 0

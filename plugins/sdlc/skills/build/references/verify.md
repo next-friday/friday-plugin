@@ -66,7 +66,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    Record any remaining P2 visual polish item under the Review heading of the pull request body without blocking the pull request.
    A finding that the code proves does not apply gets one line with that proof under the Review heading of the pull request body.
    After the fixes of a round, start a new verifier with the same facts and the same task. Add the commits of the fixes, and tell it to check only those fixes and the flows that they affect.
-   Replace only the files in `intent/<slug>/evidence/` that show a fixed flow.
+   Tell it to replace only the screenshots of those flows in `intent/<slug>/evidence/`, and to add its commands and output at the end of `run.txt`.
    After two rounds that still have a bug to fix, list each open bug under the Known bugs heading and open the pull request as a draft with `gh pr create --draft`.
    While a bug is open, never say that the pull request is ready to merge, and never run `gh pr ready`.
    The bug closes when you fix it, or when the code owner accepts that one bug in a pull request comment or in the chat. An approval of the whole pull request does not accept a bug. Write `Accepted by <name>` after each accepted bug.

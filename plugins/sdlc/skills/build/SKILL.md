@@ -34,9 +34,9 @@ One reply holds one topic and asks for one action.
 
 A call with an API key that costs money is a payment, also inside a test suite, the proof command, or a subagent.
 
-- Make the call only when `plan.md` names the key, the highest number of runs, and the highest cost, and the total stays inside them.
-- Otherwise stop before the run and ask the engineer. Name the key, what the run is for, the number of calls, and the highest cost. When you do not know the cost, say so.
-- The key of a deployed environment needs its own yes. Access to a key is not permission to spend with it.
+- Make the call only when `plan.md` names the key, where the key comes from, the highest number of runs, and the highest cost, and the total stays inside them.
+- Otherwise stop before the run and ask the engineer. Name the key, where the key comes from, what the run is for, the number of calls, and the highest cost. When you do not know the cost, say so.
+- Use the key of a deployed environment only when `plan.md` names that environment as its source, or when the engineer says yes to that key. Access to a key is not permission to spend with it.
 - After a failure, run only the cases that failed and the cases that the fix affects. Run the full suite one time, at the end.
 - After each paid run, check the amount used, and stop at the limit. Write the total under Proof in the pull request body.
 

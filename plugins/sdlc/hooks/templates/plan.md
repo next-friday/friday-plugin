@@ -9,7 +9,7 @@ Name the files from the repo.
 Under Risks, write what this change could break, which step is most risky, and which other options you chose not to take, with the engineer's corrections.
 Under Proof, name the tests that prove the change.
 A `Command:` line and a `Pass shows:` line are optional. `Pass shows:` states a result the agent can check without asking, for example `all tests in test_status.py pass`.
-When the proof or a step calls an API with a key that costs money, a `Cost:` line names the key, the calls in one run, the highest number of runs, and the highest total cost.
+When the proof or a step calls an API with a key that costs money, a `Cost:` line names the key, where the key comes from, the calls in one run, the highest number of runs, and the highest total cost.
 Use these lines in this order.
 
 ```markdown
