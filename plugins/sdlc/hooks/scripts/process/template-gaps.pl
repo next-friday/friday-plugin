@@ -2,6 +2,8 @@ use strict;
 use warnings;
 
 my ($template_path, $body_path) = @ARGV;
+my $issue = qr{(?:[\w.-]+/[\w.-]+)?#\d+|https?://[^\s/]+/[^\s/]+/[^\s/]+/issues/\d+};
+my $closing = qr/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+/i;
 
 sub slurp {
   my ($path) = @_;
@@ -12,10 +14,10 @@ sub slurp {
 }
 
 sub sections {
-  my ($text) = @_;
+  my ($text, $keeps_comments) = @_;
   $text =~ s/\r//g;
   $text =~ s/\A---\n.*?\n---[ \t]*(\n|\z)//s;
-  $text =~ s/<!--.*?-->//sg;
+  $text =~ s/<!--.*?-->//sg unless $keeps_comments;
   my @lines = split /\n/, $text;
   my @headings;
   my $fenced = '';
@@ -62,6 +64,8 @@ my $template = slurp($template_path);
 my @wanted = $template_path =~ /\.ya?ml$/i ? required_fields($template) : sections($template);
 exit 3 unless @wanted;
 
+my %closes = map { $_->{name} => 1 } grep { $_->{content} =~ /$closing\(?#/ } sections($template, 1);
+
 my %written;
 for my $section (sections(slurp($body_path))) {
   $written{ $section->{name} } = $section->{content} unless length($written{ $section->{name} } // '');
@@ -73,6 +77,7 @@ for my $section (@wanted) {
   if (!exists $written{$name}) { push @gaps, "'$name' is missing"; }
   elsif (!length $written{$name}) { push @gaps, "'$name' is empty"; }
   elsif (length $section->{content} && $written{$name} eq $section->{content}) { push @gaps, "'$name' still holds the template text"; }
+  elsif ($closes{$name} && $written{$name} =~ $issue && $written{$name} !~ /$closing$issue/ && $written{$name} !~ /\Anone\b/i) { push @gaps, "'$name' names an issue and does not close it. Write 'Closes #<number>'"; }
 }
 print join(', ', @gaps), "\n" if @gaps;
 exit(@gaps ? 1 : 0);

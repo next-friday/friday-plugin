@@ -78,6 +78,20 @@ printf '## Summary of fix\n' > "$T/.github/PULL_REQUEST_TEMPLATE/fix.md"
 pg_commit "$T"
 pg_expect 0 "A pull request that follows one of two templates was blocked" pg_bash "$T" "gh pr create --body-file $PG/good.md"
 
+pg_repo iss
+I="$PG/iss"
+printf '## Why\n\n<!-- the problem -->\n\n## Issue\n\n<!-- Closes #n, or none. -->\n' > "$I/.github/PULL_REQUEST_TEMPLATE.md"
+pg_commit "$I"
+pg_issue() { printf '## Why\n\nPart of #7.\n\n## Issue\n\n%s\n' "$1" > "$PG/iss.md"; pg_bash "$I" "gh pr create --title t --body-file $PG/iss.md"; }
+for pg_line in 'Part of #66.' 'Refs #66' '#66' 'https://github.com/acme/iss/issues/66'; do
+  pg_expect 2 "A pull request that names an issue and does not close it passed: $pg_line" pg_issue "$pg_line"
+done
+grep -Fq 'Closes #<number>' "$PG/err" || fail "The template gate does not name the closing line: $(cat "$PG/err")"
+for pg_line in 'Closes #66' 'fixes: #66' 'Resolves acme/other#66' 'Closes https://github.com/acme/iss/issues/66' 'none' 'none. The code pull request closes #66.'; do
+  pg_expect 0 "A pull request with a right issue line was blocked: $pg_line" pg_issue "$pg_line"
+done
+pg_expect 2 "A pull request with only the issue comment passed" pg_issue '<!-- Closes #n, or none. -->'
+
 pg_repo plain
 pg_commit "$PG/plain"
 pg_expect 0 "A repository with no template was blocked" pg_bash "$PG/plain" 'gh pr create --title t --body x'

@@ -5,6 +5,9 @@ A repository template wins: when the repository has a pull request template, kee
 Use the shape below only when the repository has no pull request template.
 Use these six headings in this order, and keep every heading even when its text is `none`.
 The title is `type(scope): subject`. The type is one of the types in the commit header list in `docs/hooks.md`. When `${CLAUDE_PLUGIN_ROOT}` is not set, the type is one of `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, or `wip`.
+When an issue asks for the change, the pull request that delivers the change closes it. The author writes `Closes #<number>` under the `Issue` heading of the template, or under Summary when the template has no such heading.
+The author never writes `Part of #<number>` or `Refs #<number>` in its place, because GitHub leaves that issue open after the merge. Before the author leaves a part of the issue out, the author asks the engineer.
+An intent, spec, or plan pull request does not deliver the change, so its author writes `none. The code pull request closes #<number>.`
 Write one fact in each sentence. Name the actor.
 The author writes the body to a new file with the Write tool, and passes `gh pr create --body-file <path>`. The hook blocks `--body` and a heredoc when the repository has a template.
 The author commits every file of the change before the push or the pull request. The author runs `git commit` in its own call, and never chains it with a push.
@@ -19,6 +22,7 @@ When a gate blocks the push, the author reads the hook message and follows its `
 
 State what changed and why.
 Name the record ID from the intent or spec title, or write `none`.
+Write the closing line of the issue, or write `none`.
 Name each file of the change folder: `intent/<slug>/intent.md`, `spec.md`, and `plan.md`, or write `none`.
 
 ## Proof
