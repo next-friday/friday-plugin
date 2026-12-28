@@ -119,7 +119,8 @@ The owners of the workflow files approve or write them:
 
 - The code owner approves `CLAUDE.md` or `AGENTS.md` in the pull request.
 - The policy owner signs off a skill change.
-- The engineer steering checks the verifier into git.
+- The engineer steering checks `.claude/agents/verifier.md` into git.
+- The team that owns the configuration change owns `.github/workflows/agent-evals.yml`.
 - The tech lead owns `REVIEW.md`.
 - The incident commander owns `incidents/<slug>.md`.
 
