@@ -33,7 +33,7 @@ The diagnosis gives the two facts that `/sdlc:intent` needs: what fails or is mi
 The person who reports the incident is the originator.
 When the incident has a record ID, write it in the `intent.md` title as `# Intent: <name> (<record id>)`.
 When you write `intent.md`, keep these headings in this order.
-Write the headings below in English.
+The hook rewrites the file to the headings below, in English.
 
 ```markdown
 # Intent: <name>

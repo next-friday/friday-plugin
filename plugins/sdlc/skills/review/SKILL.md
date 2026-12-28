@@ -90,7 +90,7 @@ When that output is absent, stop and name the missing check output.
 
 Read `REVIEW.md` at the repo root.
 `REVIEW.md` is the tech lead's policy for this repo.
-When you write that file, use these headings in this order.
+The hook rewrites that file to these headings before the write lands.
 
 ```markdown
 # Review instructions

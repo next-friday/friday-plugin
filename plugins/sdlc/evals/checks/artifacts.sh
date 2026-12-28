@@ -46,7 +46,12 @@ send "$HOOKS/write/check-intent.sh" "$ART/intent/pay/intent.md" "$DECIDED_INTENT
 code=$?
 set -e
 [ "$code" -eq 0 ] || fail "Intent accepted by a named product owner was blocked"
-[ ! -s "$TMP/out" ] || fail "The write hook changed a valid file"
+if [ -s "$TMP/out" ]; then
+  jq -r '.hookSpecificOutput.updatedInput.content' "$TMP/out" > "$TMP/after.md"
+else
+  printf '%s' "$DECIDED_INTENT" > "$TMP/after.md"
+fi
+grep -F -x "Author: Ada. Status: Accepted by Bob." "$TMP/after.md" > /dev/null || fail "Intent hook reset a product owner decision"
 
 REPO="$ART/repo"
 mkdir -p "$REPO/intent/pay"
@@ -184,7 +189,15 @@ send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" "$FIDELITY_PLAN" > "
 code=$?
 set -e
 [ "$code" -eq 0 ] || fail "Plan with non-ASCII text, a semicolon, or a long line was blocked"
-[ ! -s "$TMP/out" ] || fail "The write hook changed a valid file"
+if [ -s "$TMP/out" ]; then
+  jq -r '.hookSpecificOutput.updatedInput.content' "$TMP/out" > "$TMP/after.md"
+else
+  printf '%s' "$FIDELITY_PLAN" > "$TMP/after.md"
+fi
+grep -F -x -- '- portal/src/ClaimStatus.tsx (status view ✓) — the status page.' "$TMP/after.md" > /dev/null || fail "Plan hook changed a file line"
+grep -F -x -- '1. The engineer runs `npm test -- --grep "a; b" && make check; echo done`.' "$TMP/after.md" > /dev/null || fail "Plan hook changed a command"
+grep -F -x -- '- Cost: `AI_TEST_KEY`, 58 calls in one run, at most 3 runs, at most 6 US dollars.' "$TMP/after.md" > /dev/null || fail "Plan hook changed the Cost line"
+grep -F -x -- "$FIDELITY_RISK" "$TMP/after.md" > /dev/null || fail "Plan hook wrapped a long line"
 
 expect 2 "A plan without Order of work was not blocked" send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" "$(printf '%s' "$GOOD_PLAN" | awk '/^## Order of work/ { skip = 1; next } /^## / { skip = 0 } !skip')"
 expect 2 "An Order of work with only bullets was not blocked" send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" "$(printf '%s' "$GOOD_PLAN" | sed 's/^1\. /- /')"
@@ -360,5 +373,13 @@ sk_save 'docs(plan): add node'
 
 printf 'b\n' > "$SK/src/a.js"
 SK_FIX='git add src && git commit -m "fix(ci): repair node"'
-expect 0 "A first fix with no test was stopped" sk_run "$SK_FIX"
+expect_ask "A first fix with no test passed with no question" sk_run "$SK_FIX"
 expect 0 "A feature commit was blocked" sk_run 'git add src && git commit -m "feat(ci): add node"'
+git -C "$SK" commit -qam 'fix(ci): repair node'
+printf 'c\n' > "$SK/src/a.js"
+expect 0 "A second fix was blocked" sk_run "$SK_FIX"
+git -C "$SK" reset -q --hard refs/remotes/origin/main
+printf 't\n' > "$SK/src/a.test.js"
+git -C "$SK" add -A && git -C "$SK" commit -qm 'test(ci): add failing test'
+printf 'b\n' > "$SK/src/a.js"
+expect 0 "A fix after its failing test was blocked" sk_run "$SK_FIX"

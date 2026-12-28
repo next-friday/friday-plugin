@@ -3,6 +3,7 @@ cps_lib="$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib"
 . "$cps_lib/sdlc-targets.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/plan-context.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/shell-command.sh"
+. "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/commit-message.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/secrets.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/protected.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/check-command.sh"
@@ -25,6 +26,140 @@ ask() {
 
 scan=$(shell_strip_messages "$cmd")
 shell_self_auth "$scan" && block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal. To read the grants, run \`grant status\` as the whole command." "Stop now. Show this message to the engineer."
+if printf '%s\n' "$scan" | grep -Eq '(^|[ ;&|(/])git( +(-[Cc] +[^ ]+|-[^ ]+))* +--(git-dir|work-tree)([= ]|$)'; then
+  ask "The command sets --git-dir or --work-tree. That moves git outside the repository that the plan check reads." "Run git from inside the repository, without --git-dir or --work-tree."
+fi
+sdlc_repo() {
+  sr_top=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) && { [ -d "$sr_top/intent" ] || [ -d "$sr_top/incidents" ]; }
+}
+shell_var_subcommand "$scan" && ask "The command runs git or gh with a subcommand from a variable or a substitution, so the hook cannot tell what it runs." "Run the git subcommand by its own name."
+shell_invocations '[A-Za-z][A-Za-z-]*' "$scan"
+git_dirs=("${cwd:-.}" "${inv_dir[@]}")
+if shell_git_alias "$scan"; then
+  for d in "${git_dirs[@]}"; do
+    sdlc_repo "$d" && ask "The command defines a git alias in a repository with intent/ or incidents/ folders. An alias can hide a commit from the plan check." "Run the git subcommand by its own name."
+  done
+fi
+if shell_git_env "$scan" && [ "${#inv_dir[@]}" -gt 0 ]; then
+  ask "The command sets a GIT_ environment variable that moves the repository, the index, or the config away from what the plan check reads." "Run git from inside the repository, without GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, or GIT_CONFIG variables."
+fi
+
+commit_message_check "$cmd"
+
+base_name() {
+  bn=$(git -C "$1" symbolic-ref -q --short refs/remotes/origin/HEAD 2> /dev/null)
+  bn=${bn#origin/}
+  [ -n "$bn" ] || bn=$(git -C "$1" config init.defaultBranch 2> /dev/null)
+  printf '%s' "$bn"
+}
+
+rebase_on_base() {
+  case "$2" in
+    --continue|--abort|--skip) return 0 ;;
+    origin/*|upstream/*) ;;
+    *) return 1 ;;
+  esac
+  rb_base=$(base_name "$1")
+  if [ -n "$rb_base" ]; then
+    [ "${2#*/}" = "$rb_base" ]
+  else
+    case "${2#*/}" in main|master|trunk) return 0 ;; *) return 1 ;; esac
+  fi
+}
+
+for sub in cherry-pick am commit-tree update-ref revert rebase; do
+  shell_invocations "$sub" "$scan"
+  for i in "${!inv_dir[@]}"; do
+    d=${inv_dir[$i]}
+    case "${inv_prefix[$i]}" in rg\ *|grep\ *|echo\ *|printf\ *) continue ;; esac
+    [ "$sub" = rebase ] && rebase_on_base "$d" "$(printf '%s' "${inv_args[$i]}" | sed -E 's/^ +//; s/ +$//')" && continue
+    if change_context "$d" || incident_context "$d" || { d_top=$(git -C "$d" rev-parse --show-toplevel 2> /dev/null) && { [ -d "$d_top/intent" ] || [ -d "$d_top/incidents" ]; } && ! git -C "$d" symbolic-ref -q HEAD > /dev/null; }; then
+      ask "git $sub makes a commit without the plan check on an sdlc branch." "To take in the base branch, run \`git fetch\` and then \`git merge origin/<base>\`. Otherwise make the change in the working tree and commit it with git commit."
+    fi
+  done
+done
+for sub in reset branch checkout switch fetch; do
+  shell_invocations "$sub" "$scan"
+  for i in "${!inv_dir[@]}"; do
+    case "${inv_prefix[$i]}" in rg\ *|grep\ *|echo\ *|printf\ *) continue ;; esac
+    d=${inv_dir[$i]}
+    sdlc_repo "$d" || continue
+    args=" ${inv_args[$i]} "
+    case "$sub" in
+      reset)
+        set -f
+        for word in ${inv_args[$i]}; do
+          case "$word" in --) break ;; -*) continue ;; esac
+          git -C "$d" rev-parse -q --verify "$word^{commit}" > /dev/null 2>&1 || continue
+          git -C "$d" merge-base --is-ancestor "$word" HEAD 2> /dev/null || ask "git reset $word moves the branch to commits that are not on it, so they skip the plan check." "Merge only the base branch, for example \`git merge origin/main\`. Ask the engineer about any other reset."
+        done
+        set +f
+        ;;
+      branch) [[ $args =~ \ (--force|--move|-[A-Za-z]*[fMCm][A-Za-z]*)\  ]] && ask "git branch ${BASH_REMATCH[1]} can move a branch to commits that skip the plan check." "Leave this branch as it is and create a new one with \`git switch -c <slug>\`." ;;
+      fetch)
+        set -f
+        for word in ${inv_args[$i]}; do
+          case "$word" in
+            *:*)
+              fe_dst=${word#*:}
+              case "$fe_dst" in refs/remotes/*) ;; *) set +f; ask "git fetch $word writes a local branch, so the plan check does not see the commits that arrive." "Fetch without a refspec, then merge origin/<base>. Ask the engineer about any other fetch." ;; esac
+              ;;
+          esac
+        done
+        set +f
+        ;;
+      *) [[ $args =~ \ (--force-create|-[A-Za-z]*[BC][A-Za-z]*)\  ]] && ask "git $sub ${BASH_REMATCH[1]} can reset a branch to commits that skip the plan check." "Switch with \`git switch <slug>\`, or create a new branch with \`git switch -c <name>\`." ;;
+    esac
+  done
+done
+
+for sub in merge pull; do
+  shell_invocations "$sub" "$scan"
+  for i in "${!inv_args[@]}"; do
+    case "${inv_prefix[$i]}" in rg\ *|grep\ *|echo\ *|printf\ *) continue ;; esac
+    if sdlc_repo "${inv_dir[$i]}" && ! git -C "${inv_dir[$i]}" symbolic-ref -q HEAD > /dev/null; then
+      ask "git $sub runs on a detached HEAD in a repository with intent/ or incidents/ folders, so the hook cannot find the plan." "Switch to the branch <slug>, then merge the base branch."
+    fi
+    change_context "${inv_dir[$i]}" || incident_context "${inv_dir[$i]}" || continue
+    remotes=$(git -C "${inv_dir[$i]}" remote 2> /dev/null | tr '\n' ' ')
+    base=$(base_name "${inv_dir[$i]}")
+    skip_value=no
+    set -f
+    for word in ${inv_args[$i]}; do
+      if [ "$skip_value" = yes ]; then skip_value=no; continue; fi
+      case "$word" in
+        -m|--message|-s|-X|-F|--strategy|--strategy-option|--file) skip_value=yes; continue ;;
+        -*) continue ;;
+      esac
+      case "$word" in
+        */*)
+          mr_remote=${word%%/*}
+          mr_name=${word#*/}
+          case " origin upstream " in *" $mr_remote "*) ;; *) ask "git $sub $word brings commits from a remote that is not origin or upstream onto the sdlc branch." "Merge only origin/<base>, for example \`git merge origin/main\`. Ask the engineer about any other merge." ;; esac
+          mr_ok=no
+          if [ -n "$base" ]; then
+            [ "$mr_name" = "$base" ] && mr_ok=yes
+          else
+            case "$mr_name" in main|master|trunk) mr_ok=yes ;; esac
+          fi
+          [ "$mr_ok" = yes ] || ask "git $sub $word brings commits that the plan does not list onto the sdlc branch." "Merge only origin/<base>, for example \`git merge origin/main\`. Ask the engineer about any other merge."
+          ;;
+        "$branch") ;;
+        main|master|trunk|"$base")
+          [ "$sub" = pull ] && continue
+          ask "git merge $word merges a local branch. That branch can hold commits that skip the plan check." "Merge origin/<base>, for example \`git merge origin/main\`. Ask the engineer about any other merge."
+          ;;
+        origin|upstream)
+          [ "$sub" = pull ] && continue
+          ask "git $sub $word names a remote, not a branch, so the hook cannot tell what arrives." "Name origin/<base> for a merge. Ask the engineer about any other merge."
+          ;;
+        *) ask "git $sub $word brings commits that the plan does not list onto the sdlc branch." "Merge only origin/<base>, for example \`git merge origin/main\`. Ask the engineer about any other merge." ;;
+      esac
+    done
+    set +f
+  done
+done
+
 shell_invocations commit "$scan"
 [ "${#inv_args[@]}" -gt 0 ] || exit 0
 real_commit=no
@@ -218,6 +353,19 @@ new_artifact_source() {
   block "intent/$nas_slug/ has no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small. A person decides whether the change is a small bug fix, not you."
 }
 
+untested_fix() {
+  printf '%s\n' "${cmc_headers_text:-}" | grep -q '^fix(' || return 1
+  uf_ref=$(default_ref "$top") || return 1
+  git -C "$top" log --format=%s "$uf_ref..HEAD" 2> /dev/null | grep -Eq '^(fix|test)\(' && return 1
+  grep -qivE '\.md$' "$paths" || return 1
+  while IFS= read -r uf_file; do
+    is_test_path "$uf_file" && return 1
+  done << EOF
+$(cat "$paths"; git -C "$top" -c core.quotePath=false diff --no-renames --name-only "$uf_ref...HEAD" 2> /dev/null)
+EOF
+  return 0
+}
+
 commits=("${inv_args[@]}")
 commit_dirs=("${inv_dir[@]}")
 drop_base_merge() {
@@ -234,6 +382,7 @@ drop_base_merge() {
 
 for i in "${!commits[@]}"; do
   dir=${commit_dirs[$i]}
+  printf ' %s ' "${commits[$i]}" | grep -Eq '(^| )(--no-veri[fy]*|-[aeiopqsvz]*n[a-zA-Z]*)( |$)' && block "git commit --no-verify skips repository commit hooks." "Commit without --no-verify or -n so repository hooks run."
   top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || block "The commit runs in $dir, and the hook cannot find the repository root." "Run git commit from inside the repository."
   only=no
   commit_only "${commits[$i]}" && only=yes
@@ -293,6 +442,9 @@ for i in "${!commits[@]}"; do
     esac
   done < "$paths"
 
+  if ! git -C "$dir" symbolic-ref -q HEAD > /dev/null && { [ -d "$top/intent" ] || [ -d "$top/incidents" ]; }; then
+    ask "The commit runs on a detached HEAD in a repository with intent/ or incidents/ folders, so the hook cannot find the plan." "Switch to the branch <slug>, then commit."
+  fi
   while IFS= read -r file; do
     case "$file" in
       intent/*/*/*) ;;
@@ -337,6 +489,9 @@ EOF
     esac
   done < "$paths"
   if incident_context "$dir"; then
+    case " ${commits[$i]} " in
+      *" --amend "*) ask "git commit --amend rewrites the last commit on an sdlc branch. That can alter an incident record or a committed test." "Make a new commit instead of --amend. Ask the engineer when a commit must be rewritten." ;;
+    esac
     tests=
     while IFS= read -r file; do
       is_test_path "$file" && git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null && tests="${tests}${tests:+, }$file"
@@ -351,11 +506,13 @@ EOF
         case "${branch:-}:$file" in sdlc-install:.github/CODEOWNERS|sdlc-install:.github/PULL_REQUEST_TEMPLATE.md) continue ;; esac
         case "$file" in intent/*|incidents/*|*.md|*.MD|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml|.github/workflows/artifact-status.yml|.github/workflows/auto-accept-status.yml) ;; *) nf_outside="${nf_outside}${nf_outside:+, }$file" ;; esac
       done < "$paths"
-      [ -z "$nf_outside" ] || [ -n "$branch" ] || block "HEAD is detached, so these paths have no plan: $nf_outside." "Switch to the branch of the change, then commit."
       [ -z "$nf_outside" ] || block "The branch $branch has no intent/$branch/plan.md, so these paths wait for an accepted plan: $nf_outside." "Unstage those paths. Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:intent."
     fi
     continue
   fi
+  case " ${commits[$i]} " in
+    *" --amend "*) ask "git commit --amend rewrites the last commit on an sdlc branch. That can alter an acceptance commit or a committed test." "Make a new commit instead of --amend. Ask the engineer when a commit must be rewritten." ;;
+  esac
   while IFS= read -r file; do
     case "$file" in
       "$change/evidence/"*.png|"$change/evidence/"*.jpg|"$change/evidence/"*.webm|"$change/evidence/"*.mp4|"$change/evidence/"*.txt) ;;
@@ -374,7 +531,7 @@ EOF
   if ! accepted_plan; then
     plan_file=$accepted
     bands_ok=no
-    printf '%s' "$cmd" | perl -0777 -ne 'exit(/\bcommit\b(?:(?!\s(?:-[A-Za-z]*m|--message))[^;&|\n])*\s(?:-[A-Za-z]*m|--message)(?:\s+|=)?(?:"\$\(\s*cat\s*<<-?\s*["\x27]?\w+["\x27]?\s*\n\s*|["\x27])?chore\(bands\): /s ? 0 : 1)' && bands_ok=yes
+    if printf '%s\n' "${cmc_headers_text:-}" | grep -Eq '^chore\(bands\): '; then bands_ok=yes; fi
     while IFS= read -r file; do
       case "$file" in "$change/"*.md|*.md|*.MD) continue ;; esac
       [ "$bands_ok" = yes ] && [ "$file" = bands.yaml ] && continue
@@ -406,5 +563,6 @@ EOF
   done < "$paths"
   [ -z "$tests" ] || block "These paths are failing tests that a test(...) commit added for this fix: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Stop now. Show this message to the engineer."
   [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit. For any other path, ask the engineer first, and add it only after the engineer agrees in the chat."
+  ! untested_fix || ask "This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug." "Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>."
 done
 exit 0

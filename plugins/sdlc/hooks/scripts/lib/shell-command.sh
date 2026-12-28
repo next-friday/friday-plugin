@@ -280,6 +280,15 @@ shell_runs_git() {
   shell_segments "$2" | grep -Eq "(^|[^A-Za-z0-9_.-])git($SHELL_GIT_GLOBALS)* +$1( |$)"
 }
 
+shell_git_alias() {
+  shell_segments "$1" | grep -Eiq '(^|[^A-Za-z0-9_.-])git( +[^ ]+)* +-c +alias\.|(^|[^A-Za-z0-9_])GIT_CONFIG_[A-Z0-9_]*=' && return 0
+  shell_segments "$1" | grep -Ei '(^|[^A-Za-z0-9_.-])git( +[^ ]+)* +config( +[^ ]+)* +alias\.[^ ]*(( +-[^ ]+)* +[^ -]|=)' | grep -Eivq ' (--get[a-z-]*|--list|-l)( |=|$)'
+}
+
+shell_git_env() {
+  printf '%s\n' "$1" | grep -Eq '(^|[^A-Za-z0-9_])GIT_(DIR|WORK_TREE|INDEX_FILE|NAMESPACE|CONFIG[A-Z0-9_]*|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES)='
+}
+
 shell_strip_messages() {
   if [ "${SDLC_BASH_SCAN_SET:-}" = 1 ] && [ "$1" = "${SDLC_BASH_CMD:-}" ]; then
     printf '%s' "$SDLC_BASH_SCAN"
@@ -350,6 +359,13 @@ shell_invocations() {
   done <<EOF
 $(shell_segments "$2")
 EOF
+}
+
+shell_var_subcommand() {
+  svs_q="\"'"
+  printf '%s' "$1" |
+    sed -E 's/([[:space:]]-C[[:space:]]+)("[^"@`(|]*"|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?(\/[A-Za-z0-9_.\/-]*)?)([[:space:]]+(status|log|diff|show|rev-parse|ls-files|ls-tree|describe|blame|grep|cat-file|rev-list|merge-base|for-each-ref|shortlog)([[:space:]]|$))/\1DIR\4/g' |
+    grep -Eq "(^|[^a-z0-9_.-])(git|gh)( +(-[Cc] +[^ ]+|--[^ ]+|-[^ -][^ ]*))* +([^ ;&|()-][^ ;&|()]*[\$\`]|[${svs_q}]?[\$\`])"
 }
 
 shell_self_auth() {

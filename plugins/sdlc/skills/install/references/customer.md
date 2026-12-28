@@ -47,7 +47,9 @@ The person approves the prompt or declines it.
 The hooks do not check a command that you run in your own terminal.
 Branch protection and the CI checks are the gate for those commands.
 
+- Rebase, cherry-pick, revert, or `git am` on an sdlc branch.
 - Force-push, push to the default branch, or push a refspec that deletes a remote branch.
+- Merge a branch other than the base branch on an sdlc branch.
 - Approve a pull request, or merge a pull request.
 - Run a production command that `sdlc.yml` declares, with no release approval for the commit.
 
@@ -55,9 +57,9 @@ Branch protection and the CI checks are the gate for those commands.
 
 The hooks block these actions in an agent session.
 
-- Push or open a pull request before the Check command passes, or with a skipped test.
+- Push or open a pull request before the Check command passes, with a body that skips the template, or with a skipped test.
 - Run the accept or grant command.
-- Commit files that the accepted plan does not list.
+- Commit with a bad header, or commit files that the accepted plan does not list.
 - Write a credential, a protected path, or `.claude/settings.json` with an edit tool.
 
 ## When a hook blocks you or asks
@@ -85,11 +87,20 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | `matches the line ... in .claude/protected-paths` without the ticket word | Code owner | The path stays protected. The agent changes the source it is generated from, or the code owner changes the protected path list. |
 | `RELEASE_APPROVAL is not set`, or `RELEASE_APPROVAL is ... which does not name the commit` | Release manager or incident commander | Take the exact SHA from `/sdlc:release` and run `npx github:next-friday/friday-plugin grant release <sha>`, or export `RELEASE_APPROVAL=<sha>` and restart the editor. One approval covers one commit. |
 | `is a committed test`, or `These paths are committed tests` | Engineer | Fix the code, not the test. The hook freezes a test only on an incident branch or after a `test(...)` commit. When that test itself is wrong, the engineer edits it. |
+| `The commit has no -m message` | Engineer or agent | Add `-m "<type>(<scope>): <subject>"` to the commit. |
+| `The header does not have the form`, `The type is not one of`, `The subject`, or `The scope` | Engineer or agent | Rewrite the header as `type(scope): subject`. Use a type from the list in `docs/hooks.md`. Keep the subject lower case, short, and without a full stop. |
 | `The push targets the default branch`, or `The refspec ... force-pushes` | Engineer | Decline the prompt. Push a branch with `git push origin <slug>`, then open a pull request. The code owner merges it. |
 | `The Check command` and `has not passed on the commit you are sending` | Agent, with the engineer | The agent commits the work, then runs `bash "<plugin>/hooks/scripts/process/verify.sh" && git push <arguments>`. When the check also fails without the change, the agent stops and names the failing check for the engineer. |
 | `The command changes commits and sends them in one call` | Agent | Run the git commands first. Then run the push or the pull request command on its own. |
+| `The hook cannot read the default branch of origin` | Agent | Run `git fetch origin`, then run the command again. The hook reads only the local `refs/remotes/origin` refs. |
+| `has a template, and the hook found no body file`, or `The body does not follow the repository template` | Agent | Read the template, write the body to a new file with the Write tool, keep the headings of one template, fill each one, and pass the file as `--body-file <path>`. Write `none` under a section that does not apply. |
 | `This branch skips or disables a test` | Agent, then engineer | The agent fixes the code until the test passes, and commits. When the test itself is wrong, the engineer decides. |
+| `blocked this stop one time` | Agent | Finish every step the agent can do in the turn, and commit the planned files. When a step belongs to a person, or a file stays uncommitted on purpose, name it in one line and stop. |
+| `This is the first fix commit on the branch` | Engineer | Decline the prompt when a test can reproduce the problem. The agent then commits the failing test first. Approve it for a fix that no test can reproduce, such as a CI fix. |
+| `is empty, so nothing shows that a verifier ran this code` | Engineer | Decline the prompt when the change has something to run. The agent then runs the verifier and commits its evidence. |
+| `holds no screenshot, so nothing shows that anyone tested the screen` | Engineer | Decline the prompt when the change alters what a person sees. The agent then tests the screen in a browser and commits the screenshots. |
 | `gh pr merge`, `gh pr review --approve`, or `The gh api call approves` | Code owner | The code owner approves the prompt, or merges or approves the pull request on GitHub. |
+| `The command runs git or gh with a subcommand from a variable`, or `defines a git alias` | Engineer | Approve the prompt when the command is right, or ask the agent to write the git subcommand out. |
 | `The hook could not` or `The hook received input` | Engineer | Run the command again one time. When the message repeats, show it to the code owner, and run `/sdlc:install` in `check` mode. |
 | A credential in the content, such as `holds a credential` | Engineer | Remove the value. Read it from the secret store or an environment variable that the engineer sets in a shell. Never commit a secret. |
 | `Order of work has no numbered step`, or `Skills applied` | Agent, with the engineer | The agent fills in the section from the chat, then writes the file again. |

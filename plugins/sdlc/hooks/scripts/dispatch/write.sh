@@ -19,7 +19,9 @@ fi
 
 rw_meta=$(jq -r '
   [
+    (if .tool_input.file_path != null then "file_path" elif .tool_input.notebook_path != null then "notebook_path" else "target_notebook" end),
     (if .tool_input.content != null then "content" elif .tool_input.new_source != null then "new_source" else "" end),
+    (if (.tool_input.edits | type) == "array" then "yes" else "no" end),
     (.cwd // .tool_input.cwd // ""),
     (.tool_input.file_path // .tool_input.notebook_path // .tool_input.target_notebook // "")
   ] | join("\u001f")
@@ -28,7 +30,7 @@ rw_meta=$(jq -r '
 }
 
 rw_us=$(printf '\037')
-IFS=$rw_us read -r content_key base_dir given_path << EOF
+IFS=$rw_us read -r path_key content_key multi_edit base_dir given_path << EOF
 $rw_meta
 EOF
 [ -n "$given_path" ] || exit 0
@@ -44,7 +46,9 @@ lhome=$(basename "$(dirname "$(dirname "$path")")" | tr 'A-Z' 'a-z')
 
 export RW_DISPATCH=1
 export RW_INPUT_FILE="$dw_in"
+export RW_PATH_KEY="$path_key"
 export RW_CONTENT_KEY="$content_key"
+export RW_MULTI_EDIT="$multi_edit"
 export RW_BASE_DIR="$base_dir"
 export RW_GIVEN_PATH="$given_path"
 export RW_CANON_PATH="$path"
@@ -77,7 +81,11 @@ case "$lbase" in
   intent.md) sh "$dw_dir/write/check-intent.sh" < /dev/null || exit $? ;;
   spec.md) sh "$dw_dir/write/check-spec.sh" < /dev/null || exit $? ;;
   plan.md) sh "$dw_dir/write/check-plan.sh" < /dev/null || exit $? ;;
+  claude.md|agents.md) sh "$dw_dir/write/check-project-guide.sh" < /dev/null || exit $? ;;
   skill.md) sh "$dw_dir/write/check-skill.sh" < /dev/null || exit $? ;;
+  verifier.md) sh "$dw_dir/write/check-verifier.sh" < /dev/null || exit $? ;;
+  review.md) sh "$dw_dir/write/check-review.sh" < /dev/null || exit $? ;;
+  agent-evals.yml) sh "$dw_dir/write/check-agent-evals.sh" < /dev/null || exit $? ;;
   bands.yaml) sh "$dw_dir/write/check-bands.sh" < /dev/null || exit $? ;;
 esac
 

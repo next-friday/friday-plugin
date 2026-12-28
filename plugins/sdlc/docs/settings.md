@@ -38,7 +38,7 @@ For a command other than `intent` and `spec`, `plugins/sdlc/evals/checks/structu
 
 **Where the line does not belong.** A policy skill in the `.claude/skills/` folder of a product repository works the other way.
 Claude loads a policy skill when the task matches it, so nobody has to remember the policy.
-`/sdlc:policy` leaves the line out of that file.
+The write hook removes the line from that file. [hooks.md](hooks.md) describes the repair.
 
 Do not confuse this line with `user-invocable: false`.
 That setting hides a skill from the person and leaves it available to Claude.

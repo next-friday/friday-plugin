@@ -311,12 +311,13 @@ expect 2 "dispatch/write.sh let a secret through under SDLC_HOOK_SCOPE=repo" env
 expect 2 "dispatch/write.sh let .claude/settings.json through under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'printf "%s" "{}" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_PLAIN/.claude/settings.json" "$HOOKS/dispatch/write.sh"
 expect 0 "dispatch/write.sh blocked normal edit under SDLC_HOOK_SCOPE=repo in plain repo" env SDLC_HOOK_SCOPE=repo sh -c 'printf "%s" "const x = 1;" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_PLAIN/src/a.js" "$HOOKS/dispatch/write.sh"
 expect 2 "dispatch/write.sh skipped plan-first under SDLC_HOOK_SCOPE=repo in sdlc repo" env SDLC_HOOK_SCOPE=repo sh -c 'printf "%s" "const x = 1;" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_SDLC/src/a.js" "$HOOKS/dispatch/write.sh"
-dw_out=$(printf '# Review instructions\n' | jq -Rs --arg p "$DP_PLAIN/REVIEW.md" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh")
-[ -z "$dw_out" ] || fail "dispatch/write.sh changed a REVIEW.md write"
+dw_rep=$(printf '# Review instructions\n' | jq -Rs --arg p "$DP_PLAIN/REVIEW.md" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh")
+printf '%s' "$dw_rep" | jq -e '.hookSpecificOutput.updatedInput.content | contains("## Always check")' > /dev/null || fail "dispatch/write.sh did not emit repaired updatedInput"
 
+expect 2 "dispatch/bash.sh let bad commit header through by default" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
 expect 0 "dispatch/bash.sh blocked plain repo commit under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
-expect 2 "dispatch/bash.sh skipped sdlc repo commit check under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'touch x && git commit -m "wip"' "$DP_SDLC" "$HOOKS/dispatch/bash.sh"
-expect 2 "dispatch/bash.sh failed open on unknown SDLC_HOOK_SCOPE value" env SDLC_HOOK_SCOPE=off sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'touch x && git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+expect 2 "dispatch/bash.sh skipped sdlc repo commit check under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_SDLC" "$HOOKS/dispatch/bash.sh"
+expect 2 "dispatch/bash.sh failed open on unknown SDLC_HOOK_SCOPE value" env SDLC_HOOK_SCOPE=off sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
 
 VD_SCRIPT="$ROOT/skills/build/scripts/visual-diff.ts"
 [ -x "$VD_SCRIPT" ] || fail "skills/build/scripts/visual-diff.ts is missing or not executable"
@@ -422,18 +423,39 @@ if command -v node > /dev/null 2>&1; then
     echo "visual-diff.ts DOM cases skipped: SDLC_PLAYWRIGHT_DIR is unset." >&2
   fi
 
+  expect 2 "The hook let a secret through" sh -c 'printf "%s" "$3" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_PLAIN/src/k.js" "$HOOKS/dispatch/write.sh" "const k = \"$AWS_KEY\""
+  expect 2 "The hook let .claude/settings.json through" sh -c 'printf "%s" "{}" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_PLAIN/.claude/settings.json" "$HOOKS/dispatch/write.sh"
+  expect 0 "The hook blocked plain edit under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'printf "%s" "const x = 1;" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_PLAIN/src/a.js" "$HOOKS/dispatch/write.sh"
+  expect 2 "The hook skipped plan-first in sdlc repo" sh -c 'printf "%s" "const x = 1;" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_SDLC/src/a.js" "$HOOKS/dispatch/write.sh"
+  ne_rep=$(printf '# Review instructions\n' | jq -Rs --arg p "$DP_PLAIN/REVIEW.md" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh")
+  printf '%s' "$ne_rep" | jq -e '(.hookSpecificOutput.updatedInput.content | contains("## Always check")) and ((.hookSpecificOutput.updatedInput.content | contains("```markdown")) | not)' > /dev/null || fail "The hook did not cleanly repair REVIEW.md"
+  expect 2 "The hook let bad commit header through" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 0 "The hook blocked plain repo commit under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "The hook let git push origin main through" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git push origin main' "$DP_SDLC" "$HOOKS/dispatch/bash.sh"
+  expect_ask "The hook let unapproved prod deploy through" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ './ship.sh' "$DP_SDLC" "$HOOKS/dispatch/bash.sh"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: The hook let PowerShell Set-Content on settings.json through" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'Set-Content .claude\settings.json "{}"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 0 "The hook blocked valid commit header" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "feat(app): add pay view"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 2 "The hook let compound echo && git commit bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'echo ok && git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 0 "The shell hook stopped a case that the sandbox and rulesets own: The hook let compound ls && kubectl apply prod bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'ls && kubectl apply -f prod.yaml' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect_ask "The hook let git -C . push on main bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git -C . push' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
+  expect 2 "The hook let ls && ./runbooks/unlisted.sh bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'ls && ./runbooks/unlisted.sh' "$PK_DIR" "$HOOKS/dispatch/bash.sh"
+
   ln -s "$DP_PLAIN/.git/objects" "$DP_PLAIN/src/symo"
   expect 2 "dispatch/write.sh allowed symlink+.. collapse into .git/hooks" send "$HOOKS/dispatch/write.sh" "$DP_PLAIN/src/symo/../hooks/pre-commit" "echo pwn"
+  expect 2 "The hook allowed symlink+.. collapse into .git/hooks" sh -c 'printf "%s" "echo pwn" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_PLAIN/src/symo/../hooks/pre-commit" "$HOOKS/dispatch/write.sh"
   expect 2 "dispatch/write.sh allowed uppercase .claude/Settings.local.json" send "$HOOKS/dispatch/write.sh" "$DP_PLAIN/.claude/Settings.local.json" "{}"
   expect_ask "dispatch/bash.sh allowed heredoc+exec bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ "$(printf "cat <<'EOF' > /tmp/p0.sh\ngit push --force origin main\nEOF\nsh /tmp/p0.sh")" "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 0 "The shell hook stopped a case that the sandbox and rulesets own: dispatch/bash.sh allowed .git/sdlc-grant.json overwrite" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'printf "{}" > .git/sdlc-grant.json' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 2 "dispatch/bash.sh allowed CLAUDECODE= friday-sdlc accept self-auth" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'CLAUDECODE= friday-sdlc accept plan --no-push' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 0 "The shell hook stopped a case that the sandbox and rulesets own: dispatch/bash.sh skipped .claude/settings.json under SDLC_HOOK_SCOPE=repo" env SDLC_HOOK_SCOPE=repo sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'echo "{}" > .claude/settings.json' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect 0 "The shell hook stopped a case that the sandbox and rulesets own: block-production.sh allowed quoted kubectl apply -n get bypass" run_bash_hook block-production.sh 'kubectl "apply" -f prod.yaml -n get' "$DP_PLAIN"
+  expect 2 "check-plan-sync.sh allowed git commit --no-verify" run_bash_hook check-plan-sync.sh 'git commit --no-verify -m "feat(app): bypass hook"' "$DP_PLAIN"
   expect 2 "check-bands.sh allowed YAML block-list 2sigma.tools Write" send "$HOOKS/write/check-bands.sh" "$PK_DIR/bands.yaml" "$(printf 'metric: err\nbaseline: rolling_30d\nrules: western_electric\napproved_runbooks:\n  - safe-rb\ntiers:\n  1sigma:\n    action: log\n  2sigma:\n    action: diagnose\n    tools:\n      - Read\n      - Write\n  3sigma:\n    action: propose\n    routes: oncall\n')"
   printf 'status — 3σ ✓\n' > "$DP_PLAIN/src/utf8.txt"
   expect 0 "dispatch/write.sh broke UTF-8 Edit" sh -c 'jq -n --arg p "$1" --arg o "status — 3σ ✓" --arg n "status — fixed ✓" "{tool_input:{file_path:\$p, old_string:\$o, new_string:\$n}}" | sh "$2"' _ "$DP_PLAIN/src/utf8.txt" "$HOOKS/dispatch/write.sh"
   expect 2 "dispatch/write.sh missed secret in UTF-8 Edit" sh -c 'jq -n --arg p "$1" --arg o "status — 3σ ✓" --arg n "$3" "{tool_input:{file_path:\$p, old_string:\$o, new_string:\$n}}" | sh "$2"' _ "$DP_PLAIN/src/utf8.txt" "$HOOKS/dispatch/write.sh" "status — $AWS_KEY"
+  expect 2 "dispatch/write.sh let a secret through" sh -c 'printf "%s" "const k = \"$3\"" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$DP_PLAIN/src/k.js" "$HOOKS/dispatch/write.sh" "$AWS_KEY"
+  expect 2 "dispatch/bash.sh let a bad commit header through" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' _ 'git commit -m "wip"' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   ss_out=$(jq -n --arg d "$DP_SDLC" '{cwd:$d, source:"compact"}' | sh "$HOOKS/dispatch/session-start.sh")
   printf '%s' "$ss_out" | jq -e '.hookSpecificOutput.hookEventName == "SessionStart" and (.hookSpecificOutput.additionalContext | contains("SDLC branch pay"))' > /dev/null || fail "dispatch/session-start.sh did not emit SessionStart context"
   WT_DIR="$TMP/wt-grant-worktree"
@@ -477,6 +499,11 @@ printf '%s' "$dr_sh" | jq -e '.hookSpecificOutput.additionalContext | contains("
 dr_sh_ok=$(printf 'const x = 2;\n' | jq -Rs --arg p "$DRIFT_DIR/src/in-plan.ts" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh")
 [ -z "$dr_sh_ok" ] || fail "dispatch/write.sh emitted scope drift notice for listed file"
 if command -v node > /dev/null 2>&1; then
+  dr_sh=$(printf 'const y = 2;\n' | jq -Rs --arg p "$DRIFT_DIR/src/out-of-plan.ts" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh")
+  printf '%s' "$dr_sh" | jq -e '.hookSpecificOutput.additionalContext | contains("Scope drift notice")' > /dev/null || fail "The hook did not emit scope drift notice for unlisted file"
+  dr_sh_ok=$(printf 'const x = 2;\n' | jq -Rs --arg p "$DRIFT_DIR/src/in-plan.ts" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh")
+  [ -z "$dr_sh_ok" ] || fail "The hook emitted scope drift notice for listed file"
+
   expect_ask "shell dispatch allowed double-EOF heredoc smuggling" sh -c 'printf "%s" "$1" | jq -Rs --arg d "$2" "{tool_input:{command:.},cwd:\$d}" | bash "$3"' _ "$(printf 'echo -m "$(cat <<'\''EOF'\''\nhi\nEOF\ngit push origin main\nEOF\n)"')" "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect_ask "shell dispatch allowed git -c quoted space bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git -c "x.y=a b" push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
   expect_ask "shell dispatch allowed git --config-env bypass" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git --config-env x.y=HOME push origin main' "$DP_PLAIN" "$HOOKS/dispatch/bash.sh"
@@ -502,14 +529,25 @@ if command -v node > /dev/null 2>&1; then
   git -C "$TA_DIR" add -A && git -C "$TA_DIR" commit -q -m "chore(repo): seed trust anchors"
   BAD_RB_BANDS=$(printf '%s' "$GOOD_BANDS" | sed 's/\[rollback-deploy\]/[rollback-deploy, evil-rb]/')
   expect 2 "check-bands.sh allowed self-approving a runbook in committed bands.yaml" send "$HOOKS/write/check-bands.sh" "$TA_DIR/bands.yaml" "$BAD_RB_BANDS"
+  expect 2 "The hook allowed self-approving a runbook in committed bands.yaml" sh -c 'printf "%s" "$3" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$TA_DIR/bands.yaml" "$HOOKS/dispatch/write.sh" "$BAD_RB_BANDS"
   printf '%s' "$BAD_RB_BANDS" > "$TA_DIR/bands.yaml"
   git -C "$TA_DIR" add bands.yaml
   expect 2 "check-plan-sync.sh allowed committing a self-approved runbook" run_bash_hook check-plan-sync.sh 'git commit -m "chore(bands): approve evil-rb"' "$TA_DIR"
+  expect 2 "The hook allowed committing a self-approved runbook" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git commit -m "chore(bands): approve evil-rb"' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
   git -C "$TA_DIR" checkout -- bands.yaml
   printf 'deploy:\n  prod:\n    method: manual\n' > "$TA_DIR/sdlc.yml"
   git -C "$TA_DIR" add sdlc.yml
   expect 2 "check-plan-sync.sh allowed stripping deploy.prod target from sdlc.yml" run_bash_hook check-plan-sync.sh 'git commit -m "chore(sdlc): weaken prod"' "$TA_DIR"
+  expect 2 "The hook allowed stripping deploy.prod target from sdlc.yml" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git commit -m "chore(sdlc): weaken prod"' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
+  rewrites "rebuild-verifier.awk allowed capital Tools: Write" "tools: Bash, Read" send "$HOOKS/write/check-verifier.sh" "$TA_DIR/.claude/agents/verifier.md" "$(printf -- "---\nname: verifier\nTools: Bash, Read, Write\n---\nRun the app.")"
+  ! jq -r '.hookSpecificOutput.updatedInput.content' "$TMP/out" | grep -Eiq '^tools:.*write' || fail "rebuild-verifier.awk leaked capital Tools: Write"
+  ss_sh_out=$(jq -n --arg d "$DP_SDLC" '{cwd:$d, source:"compact"}' | sh "$HOOKS/dispatch/session-start.sh")
+  printf '%s' "$ss_sh_out" | jq -e '.hookSpecificOutput.hookEventName == "SessionStart" and (.hookSpecificOutput.additionalContext | contains("SDLC branch pay"))' > /dev/null || fail "The hook session-start did not emit SessionStart context"
   expect 2 "The hook allowed invalid skill without when trigger" sh -c 'printf "%s" "$3" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$TA_DIR/.claude/skills/bad-skill/SKILL.md" "$HOOKS/dispatch/write.sh" "$(printf -- '---\nname: bad-skill\ndescription: Does stuff.\n---\n# Bad\nStep 1.\n')"
+  ae_sh_out=$(printf 'name: x\n' | jq -Rs --arg p "$TA_DIR/.github/workflows/agent-evals.yml" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh")
+  printf '%s' "$ae_sh_out" | jq -r '.hookSpecificOutput.updatedInput.content // empty' | grep -F 'evals/*.json' > /dev/null || fail "The hook did not rebuild agent-evals.yml"
+  pg_sh_out=$(printf '# Guide\n' | jq -Rs --arg p "$TA_DIR/CLAUDE.md" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh")
+  printf '%s' "$pg_sh_out" | jq -r '.hookSpecificOutput.updatedInput.content // empty' | grep -F '## Commands' > /dev/null || fail "The hook did not rebuild CLAUDE.md"
   git -C "$TA_DIR" config alias.sneak "push origin main"
   expect_ask "The hook missed repo git alias push origin main" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git sneak' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
 

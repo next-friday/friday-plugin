@@ -35,7 +35,7 @@ Give that subagent these three facts:
 A verifier runs the app, checks it against `plan.md`, and reports only.
 When this split adds a verifier, write `.claude/agents/verifier.md` in the shape below.
 A plugin ships the same file at `agents/verifier.md`.
-Keep the `disallowedTools` line in both files, so the verifier cannot edit the code it checks.
+The hook rewrites both paths to the shape before the write lands.
 
 ```markdown
 ---

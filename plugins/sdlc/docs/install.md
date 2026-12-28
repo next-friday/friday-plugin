@@ -112,13 +112,13 @@ The command replaces a rule file in `.claude/rules/sdlc/` whose text differs fro
 The command writes each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` into that pull request, and the owners approve them.
 The command prints the content of `.claude/settings.json` and `.claude/protected-paths` in the chat.
 That content has a `permissions.ask` line for each command that costs money, such as a live AI test suite. Claude Code then asks the person before each run.
-The line [does not match a command inside `sh -c` or another script](https://code.claude.com/docs/en/permissions), and `claude -p` denies the command, because nobody can answer. Add a line for each script that runs such a command. Set a spend limit at the provider too.
+The line [does not match a command inside `sh -c` or another script](https://code.claude.com/docs/en/permissions), and `claude -p` denies the command, because nobody can answer. Add a line for each script that runs such a command. The [spend gate](hooks.md#the-spend-gate) reads the script that a command names only for the commands that it knows. Set a spend limit at the provider too.
 The plugin hook blocks an agent write to those files.
 The code owner applies that content.
 The repo admin sets the branch rule and the prod environment reviewers in GitHub. The command reads them and never changes them.
 
 - The code owner approves `CLAUDE.md` or `AGENTS.md` at the root. `/sdlc:project-guide` edits the file that exists, or asks the code owner which one to create.
-- The tech lead owns `REVIEW.md` at the root. `/sdlc:install` writes the first version from the template.
+- The tech lead owns `REVIEW.md` at the root. The write hook adds the template when the file lacks its shape.
 - The service owner writes `bands.yaml` at the root. The hook blocks a file that names no metric.
 - The team that owns the configuration change owns `.github/workflows/agent-evals.yml`. `/sdlc:evals` writes it.
 - The code owner lists the protected paths in `.claude/protected-paths`, one glob per line.

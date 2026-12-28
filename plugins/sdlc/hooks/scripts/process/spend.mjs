@@ -9,8 +9,10 @@ const input = JSON.parse(readFileSync(0, "utf8"));
 const command = input.tool_input?.command ?? "";
 const cwd = input.cwd ?? process.cwd();
 
+const PAID = /\bclaude\s+(-p|--print|plugin\s+eval)\b/;
 const CHECK_TOOL = /\b(vitest|jest|pytest|playwright test|go test|cargo test|eslint|tsc)\b/;
 const CHECK_SCRIPT = /\b(test|check|lint|typecheck)\b/;
+const EVAL_SCRIPT = /^[^/]*\b(evaluate|evals?)\b/;
 const PACKAGE_MANAGER = /\b(pnpm|npm|yarn|bun|npx)$/;
 const VALUE_FLAG = /^(-F|-C|-w|--filter|--dir|--cwd|--prefix|--workspace)$/;
 const READ_ONLY = /^\s*(grep|rg|cat|sed|awk|head|tail|ls|echo|printf|git|gh|find|wc|diff|jq)\b/;
@@ -121,9 +123,11 @@ const scriptsOf = (line) => {
   });
 };
 
+const isPaidLine = (line) => PAID.test(line) || scriptsOf(line).some((script) => EVAL_SCRIPT.test(script));
 const isCheckLine = (line) => CHECK_TOOL.test(line) || scriptsOf(line).some((script) => CHECK_SCRIPT.test(script));
 
 const lines = linesWithScripts(command);
+const isPaid = lines.some(isPaidLine);
 const isCheck = lines.some(isCheckLine);
 
 const keepsExitCode = (text) => {
@@ -136,6 +140,12 @@ const keepsExitCode = (text) => {
 };
 
 if (input.hook_event_name === "PreToolUse") {
+  if (isPaid) {
+    answer(
+      "ask",
+      "The sdlc plugin hook asks before a command that can cost money. Approve it only when the agent or plan.md names the key, the number of calls, and the highest cost. When you did not see those facts, deny it.",
+    );
+  }
   const key = isCheck && contentKey();
   const passed = key && readRecord(recordFile()).find((line) => line.startsWith(key));
   if (passed) {
@@ -144,7 +154,7 @@ if (input.hook_event_name === "PreToolUse") {
       `The sdlc plugin hook blocked this command.\nProblem: The same command passed on the same code at ${passed.slice(key.length + 1)}, so the result cannot change.\nFix: Use that result. Run a check again only after a file that it reads changed.\nRetry: Do not run it with another command or script.`,
     );
   }
-} else if (isCheck) {
+} else if (isCheck && !isPaid) {
   const response = input.tool_response ?? {};
   const isUnclear =
     input.tool_input.run_in_background ||

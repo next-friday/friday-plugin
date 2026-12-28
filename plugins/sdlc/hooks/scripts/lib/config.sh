@@ -40,3 +40,27 @@ json_cwd() {
   jc_dir=$(printf '%s' "$jc_flat" | sed -nE 's/.*"cwd"[[:space:]]*:[[:space:]]*"([^"\\]*)".*/\1/p')
   printf '%s' "$jc_dir"
 }
+
+template_sections() {
+  awk -v mode="$1" '
+    /^[[:space:]]*required[[:space:]]*=/ {
+      v = $0
+      sub(/^[^=]*=/, "", v)
+      gsub(/[[:space:]]/, "", v)
+      required = v
+      next
+    }
+    /^[[:space:]]*head\[[0-9]+\][[:space:]]*=/ {
+      v = $0
+      sub(/^[^=]*=[[:space:]]*["\047]?/, "", v)
+      sub(/["\047][[:space:]]*$/, "", v)
+      heads[++n] = v
+    }
+    END {
+      if (required == "") required = n
+      limit = (mode == "required" ? required : n)
+      for (i = 1; i <= limit; i++) printf "%s%s", (i > 1 ? "|" : ""), heads[i]
+    }
+  ' "$2"
+}
+

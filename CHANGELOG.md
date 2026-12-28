@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [2.0.0] - 2026-12-28
 
-A hook now only supports a skill. This version removes each hook rule that no skill needs or that stopped the person in the middle of a build. It adds no hook.
+This version removes the second copy of the hooks. Every hook rule of `1.5.0` stays, except the fixed list of AI providers in the spend gate.
 
 ### Added
 
@@ -20,22 +20,12 @@ A hook now only supports a skill. This version removes each hook rule that no sk
 
 ### Removed
 
-- The environment variable `SDLC_HOOK_ENGINE` and the second hook engine in TypeScript. The shell hooks are the only hooks. Remove the variable from your shell or settings. The hooks ignore it.
-- The silent rewrite of `intent.md`, `spec.md`, `plan.md`, incident files, `CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, skill files, `verifier.md`, and `agent-evals.yml`. The skill holds the template. The hook blocks an intent, a spec, a plan, an incident file, `bands.yaml`, or a skill that lacks a required part, and it names that part. No hook reads the other files now.
-- The questions before these git steps:
-  - `git commit --amend`, `git commit --no-verify`, `git am`, `git commit-tree`, and `git update-ref`.
-  - A rebase, a reset, a cherry-pick, a revert, a branch move, and a fetch into a local branch.
-  - A merge or a pull of another branch, and a merge or a pull on a detached `HEAD`.
-  - `--git-dir`, `--work-tree`, a git alias, a `GIT_` variable, and a git subcommand from a variable.
-- The questions before a first `fix` commit with no test, a pull request with no verifier evidence, and a pull request with no screenshot. `/sdlc:build` still asks for the failing test, the verifier, and the screenshot.
-- The block on a commit header that breaks the convention. Add a CI check or a `commit-msg` hook when your repository needs one.
-- Two blocks on pull requests and issues. One stopped a body that skips the template. The other stopped a pull request that names an issue and does not close it. `references/pull-request.md` still holds both rules, and the reviewer checks them.
-- The `Stop` hook. It read the last reply of the agent, and it stopped the agent from ending a turn while a planned file was uncommitted.
-- The hook templates that no file reads.
+- The environment variable `SDLC_HOOK_ENGINE` and the second hook engine in TypeScript. It repeated the shell hooks and was off by default. The shell hooks are the only hooks, and they need `jq`. Remove the variable from your shell or settings. The hooks ignore it.
+- The fixed list of AI keys, hosts, and secret tools in the spend gate. The list missed every other provider. The gate still asks before `claude -p`, `claude plugin eval`, and a package script whose name holds `eval`, `evals`, or `evaluate`. Each repository names its other paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks before each one. `/sdlc:install setup` finds these commands and prints the lines.
 
 ### Changed
 
-- On a detached `HEAD`, the hook now blocks a commit of code in a repository with `intent/` or `incidents/`. Before, the hook asked.
+- The commit hook now blocks `git commit --no-verify` and `git commit -n`. Before, the hook asked.
 
 ### Fixed
 
@@ -44,8 +34,6 @@ A hook now only supports a skill. This version removes each hook rule that no sk
 - The spend gate no longer records a pass when a pipe, `;`, or `||` follows the check.
 - The session note holds the rules of `asking-a-person.md`, not an older copy of them. It leaves them out when the repository holds the same file.
 - The rules that `/sdlc:install` writes no longer tell the agent to use a browser tool for a fact that a command shows. The rules also tell the agent to find why a deploy did not start before it asks a person. The agent now reports a defect that it sees, also when its change did not cause it. When a reply only says to wait, the agent now also names an open risk or a known bug. `/sdlc:build` follows the same two rules. Run `/sdlc:install` again to take the new rules.
-- The spend gate names no provider. Version `1.5.0` held a fixed list of AI keys, hosts, and secret tools, and it asked the person before each command that matched. The list missed every other provider, and the question stopped the build. Each repository names its own paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks before each one. `/sdlc:install setup` finds these commands and prints the lines. A repository with no such line gets no question before a paid command.
-- The spend gate still blocks a check that already passed on the same code. The gate now also blocks a repeat of a check that `1.5.0` treated as a paid run.
 
 ## [1.5.0] - 2026-12-27
 

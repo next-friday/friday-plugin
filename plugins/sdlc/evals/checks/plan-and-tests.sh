@@ -67,12 +67,14 @@ for name in OrderIT.java PayTest.cs PayTests.kt PayTest.cpp; do
 done
 printf 'old\n' > "$PT/src/Audit.java"
 pt_commit "test(app): add named failing tests"
+send_write() { printf '%s' "$2" | jq -Rs --arg p "$1" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh"; }
 for name in OrderIT.java PayTest.cs PayTests.kt PayTest.cpp; do
   expect 2 "An edit to a committed $name was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/src/$name" 'new'
+  expect 2 "The hook let an edit to a committed $name through" send_write "$PT/src/$name" 'new'
 done
 expect 0 "Audit.java was treated as a test" send "$HOOKS/write/check-test-edit.sh" "$PT/src/Audit.java" 'new'
-expect 2 "An edit to a committed conftest.py was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/conftest.py" 'new'
-expect 0 "An OpenAPI spec file was treated as a test" send "$HOOKS/write/check-test-edit.sh" "$PT/api/openapi.spec.yaml" 'x'
+expect 2 "The hook let an edit to a committed conftest.py through" send_write "$PT/conftest.py" 'new'
+expect 0 "The hook treated an OpenAPI spec file as a test" send_write "$PT/api/openapi.spec.yaml" 'x'
 
 ln -s tests "$PT/tlink"
 expect 2 "A directory symlink got an edit to a committed test through" send "$HOOKS/write/check-test-edit.sh" "$PT/tlink/listed.test.ts" 'new'

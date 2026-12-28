@@ -28,9 +28,7 @@ It names when to run the skill.
 The body is one heading, then numbered steps from the source.
 A last line may name a command the source already names.
 The skill stays model-invoked, so the description is the trigger.
-Write `.claude/skills/<name>/SKILL.md` in the shape below, in English.
-The hook blocks a skill with no description, with a description that does not say when to use it, or with no body.
-Leave out `disable-model-invocation`, because that line stops Claude from loading the policy.
+The hook rewrites `.claude/skills/<name>/SKILL.md` to the shape below, in English.
 The hook checks `.claude/skills/` only, so a plugin skill gets no hook check.
 Put facts that apply only to this repo in `CLAUDE.md` or `AGENTS.md`, whichever exists at the root.
 

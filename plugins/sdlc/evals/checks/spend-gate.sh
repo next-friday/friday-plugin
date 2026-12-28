@@ -22,10 +22,19 @@ sg_passed() {
 
 sg_repo "$SG/repo"
 sg_repo "$SG/other"
+echo 'pnpm --filter core evaluate:assistant' > "$SG/repo/live.sh"
 echo 'pnpm exec vitest run "$1"' > "$SG/repo/wrap.sh"
 
 sg_expect pass 'SOME_VENDOR_API_KEY=x node call.mjs' "The gate stopped a command for the name of a key"
-sg_expect pass 'pnpm evaluate' "The gate stopped a command for the name of a script"
+sg_expect ask 'bash live.sh' "A paid command inside a script passed"
+sg_expect ask 'cd x && pnpm --filter core evaluate:assistant' "A paid package script passed"
+sg_expect ask 'claude plugin eval ./plugins/sdlc' "A live eval run passed"
+sg_expect ask 'npx -y pnpm -C apps/core run evaluate' "A paid script after two package managers passed"
+sg_expect pass 'grep -rn evaluate src | head' "A search for a script name was stopped"
+sg_expect pass 'pnpm exec eslint test/evals/a.ts' "A lint of an eval file was taken for a paid run"
+sg_expect pass "cat > n.md <<'EOF'
+pnpm evaluate
+EOF" "A document that names a paid command was stopped"
 sg_passed "cat > n.md <<'EOF'
 pnpm test
 EOF"
@@ -45,6 +54,8 @@ rm "$SG/repo/long.sh"
 printf 'let a = 1 << size\npnpm test\n' > "$SG/repo/shift.sh"
 sg_passed 'bash shift.sh'
 sg_expect deny 'bash shift.sh' "A shift operator hid a check"
+printf 'let a = 1 << size\npnpm evaluate\n' > "$SG/repo/shift.sh"
+sg_expect ask 'bash shift.sh' "A shift operator hid a paid command"
 sg_passed "npx -y pnpm -C $SG/other run test"
 sg_expect deny "npx -y pnpm -C $SG/other run test" "A check after two package managers ran again"
 sg_expect pass 'git push origin HEAD' "A push was stopped by the spend gate"

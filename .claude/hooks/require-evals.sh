@@ -83,14 +83,18 @@ case "$rel" in
     base=$(basename "$rel")
     name=${base%.*}
     case "$name" in
-      check-intent) add intent ;;
-      check-spec) add spec ;;
-      check-plan) add plan ;;
-      check-skill) add policy ;;
+      check-intent|rebuild-intent) add intent ;;
+      check-spec|rebuild-spec) add spec ;;
+      check-plan|rebuild-plan) add plan ;;
+      check-project-guide|rebuild-project-guide) add project-guide ;;
+      check-skill|rebuild-skill) add policy ;;
+      check-verifier|rebuild-verifier) add steer ;;
+      check-review|rebuild-review) add review ;;
+      check-agent-evals) add evals ;;
       check-bands|check-runbook) add triage ;;
-      check-incident) add authorize ;;
+      check-incident|rebuild-incident) add authorize ;;
       block-production) add release ;;
-      check-test-edit|check-plan-sync|check-secrets|check-protected|block-main-push|plan-context|shell-command|protected|secrets) add build ;;
+      check-test-edit|check-plan-sync|check-secrets|check-protected|block-main-push|plan-context|shell-command|protected|secrets|commit-message) add build ;;
       check-plan-first) add plan ;;
       *) add_all ;;
     esac

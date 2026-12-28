@@ -53,7 +53,7 @@ A case from an incident or a recurring review finding stays in the suite.
 A case stops discriminating when it has passed on every recorded run.
 The team that owns the suite retires such a case, unless the case is from an incident or a recurring review finding, and adds a case from recent monitoring.
 The suite workflow is `.github/workflows/agent-evals.yml`.
-Write that file in the shape below. Keep these three parts in a workflow that already exists:
+The hook rewrites that file to the shape below when it lacks any of these three parts:
 
 - A `claude -p` run over `evals/*.json` that reads `.prompt`.
 - The `CLAUDE.md` or `AGENTS.md` path, and the `.claude/**` path, in the scope step.

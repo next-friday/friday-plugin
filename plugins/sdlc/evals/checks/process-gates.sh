@@ -35,25 +35,73 @@ pg_expect() {
 
 pg_repo tpl
 T="$PG/tpl"
+printf '## Why\n\n<!-- the problem -->\n\n## Risk\n\n- [ ] low\n- [ ] high\n' > "$T/.github/PULL_REQUEST_TEMPLATE.md"
+mkdir -p "$T/.github/ISSUE_TEMPLATE"
+printf 'name: Bug\nbody:\n  - type: markdown\n    attributes:\n      value: hi\n  - type: textarea\n    attributes:\n      label: Steps to reproduce\n    validations:\n      required: true\n  - type: input\n    attributes:\n      label: Version\n' > "$T/.github/ISSUE_TEMPLATE/bug.yml"
+printf 'blank_issues_enabled: false\n' > "$T/.github/ISSUE_TEMPLATE/config.yml"
 pg_commit "$T"
+printf '## Why\n\nA user cannot log in.\n\n## Risk\n\n- [x] low\n' > "$PG/good.md"
+printf '## Why\n\nA user cannot log in.\n' > "$PG/missing.md"
+printf '## Why\n\n<!-- the problem -->\n\n## Risk\n\n- [x] low\n' > "$PG/empty.md"
+printf '## Why\n\nA user cannot log in.\n\n## Risk\n\n- [ ] low\n- [ ] high\n' > "$PG/unchanged.md"
+printf '### Steps to reproduce\n\nOpen the page.\n' > "$PG/issue.md"
+
+pg_expect 2 "A pull request with an inline body passed" pg_bash "$T" 'gh pr create --title t --body "Everything works"'
+pg_expect 2 "A pull request with --fill passed" pg_bash "$T" 'gh pr create --fill'
+pg_expect 2 "A pull request with --web passed" pg_bash "$T" 'gh pr create --web'
+pg_expect 0 "A pull request that follows the template was blocked" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
 git -C "$T" update-ref -d refs/remotes/origin/main
 git init -q --bare "$PG/empty-remote.git"
 git -C "$T" remote set-url origin "$PG/empty-remote.git"
-pg_expect 0 "A pull request to an empty origin was blocked" pg_bash "$T" 'gh pr create --title t --body x'
+pg_expect 0 "A pull request to an empty origin was blocked" pg_bash "$T" "gh pr create --title t --body-file $PG/good.md"
 git -C "$T" remote set-url origin https://github.com/acme/tpl.git
 git -C "$T" update-ref refs/remotes/origin/main HEAD
-printf -- '- Check: `false`\n' > "$T/CLAUDE.md"
-pg_commit "$T"
-pg_expect 2 "A pull request that names this repository passed with no Check" pg_bash "$T" 'gh pr create --repo acme/tpl --body x'
-pg_expect 2 "An MCP pull request passed with no Check" pg_mcp "$T" mcp__github__create_pull_request '{"owner":"acme","repo":"tpl","body":"done"}'
+pg_expect 2 "A pull request with a missing section passed" pg_bash "$T" "gh pr create --title t -F $PG/missing.md"
+pg_expect 2 "A pull request with an empty section passed" pg_bash "$T" "gh pr create --title t --body-file \"$PG/empty.md\""
+pg_expect 2 "A pull request with untouched template text passed" pg_bash "$T" "gh pr create --title t --body-file=$PG/unchanged.md"
+pg_expect 2 "An edit that replaces the body with free text passed" pg_bash "$T" 'gh pr edit 1 --body "done"'
+pg_expect 0 "An edit of the title was blocked" pg_bash "$T" 'gh pr edit 1 --title new'
 pg_expect 0 "A pull request on another repository was blocked" pg_bash "$T" 'gh pr create -R other/thing --body x'
+pg_expect 2 "A pull request that names this repository passed without the template" pg_bash "$T" 'gh pr create --repo acme/tpl --body x'
 pg_expect 0 "A command that only quotes gh pr create was blocked" pg_bash "$T" 'git log --grep "gh pr create"'
+pg_expect 0 "An issue that fills the required field was blocked" pg_bash "$T" "gh issue create --title t --body-file $PG/issue.md"
+pg_expect 2 "An issue without the required field passed" pg_bash "$T" 'gh issue create --title t --body "it broke"'
+pg_expect 0 "An MCP pull request that follows the template was blocked" pg_mcp "$T" mcp__github__create_pull_request "$(jq -nc --rawfile b "$PG/good.md" '{owner:"acme",repo:"tpl",body:$b}')"
+pg_expect 2 "An MCP pull request with free text passed" pg_mcp "$T" mcp__github__create_pull_request '{"owner":"acme","repo":"tpl","body":"done"}'
+pg_expect 2 "An MCP issue with free text passed" pg_mcp "$T" mcp__github__issue_write '{"method":"create","owner":"acme","repo":"tpl","title":"t"}'
+pg_expect 0 "An MCP issue state change was blocked" pg_mcp "$T" mcp__github__issue_write '{"method":"update","owner":"acme","repo":"tpl","state":"closed"}'
 pg_expect ask "An MCP merge was not asked" pg_mcp "$T" mcp__github__merge_pull_request '{"owner":"acme","repo":"tpl","pullNumber":1}'
 pg_expect 0 "An unrelated MCP tool was blocked" pg_mcp "$T" mcp__slack__send_message '{"text":"gh pr create"}'
 
+mkdir -p "$T/.github/PULL_REQUEST_TEMPLATE"
+printf '## Summary of fix\n' > "$T/.github/PULL_REQUEST_TEMPLATE/fix.md"
+pg_commit "$T"
+pg_expect 0 "A pull request that follows one of two templates was blocked" pg_bash "$T" "gh pr create --body-file $PG/good.md"
+
+pg_repo iss
+I="$PG/iss"
+printf '## Why\n\n<!-- the problem -->\n\n## Issue\n\n<!-- Closes #n, or none. -->\n' > "$I/.github/PULL_REQUEST_TEMPLATE.md"
+pg_commit "$I"
+pg_issue() { printf '## Why\n\nPart of #7.\n\n## Issue\n\n%s\n' "$1" > "$PG/iss.md"; pg_bash "$I" "gh pr create --title t --body-file $PG/iss.md"; }
+for pg_line in 'Part of #66.' 'Refs #66' '#66' 'https://github.com/acme/iss/issues/66'; do
+  pg_expect 2 "A pull request that names an issue and does not close it passed: $pg_line" pg_issue "$pg_line"
+done
+grep -Fq 'Closes #<number>' "$PG/err" || fail "The template gate does not name the closing line: $(cat "$PG/err")"
+for pg_line in 'Closes #66' 'fixes: #66' 'Resolves acme/other#66' 'Closes https://github.com/acme/iss/issues/66' 'none' 'none. The code pull request for #66 comes later.'; do
+  pg_expect 0 "A pull request with a right issue line was blocked: $pg_line" pg_issue "$pg_line"
+done
+pg_expect 2 "A pull request with only the issue comment passed" pg_issue '<!-- Closes #n, or none. -->'
+printf '## Why\n\n<!-- The problem. When an issue exists, link it with `Closes #123`. -->\n' > "$I/.github/PULL_REQUEST_TEMPLATE.md"
+pg_commit "$I"
+pg_why() { printf '## Why\n\n%s\n' "$1" > "$PG/iss.md"; pg_bash "$I" "gh pr create --title t --body-file $PG/iss.md"; }
+pg_expect 2 "A Why section that names an issue and does not close it passed" pg_why 'The app stops. Part of #66.'
+for pg_line in 'The app stops after #45.' 'The app stops. Closes #66' "$(printf 'The intent for issue #66.\nnone. The code pull request for #66 comes later.')"; do
+  pg_expect 0 "A Why section with a right issue line was blocked: $pg_line" pg_why "$pg_line"
+done
+
 pg_repo plain
 pg_commit "$PG/plain"
-pg_expect 0 "A pull request with no Check line was blocked" pg_bash "$PG/plain" 'gh pr create --title t --body x'
+pg_expect 0 "A repository with no template was blocked" pg_bash "$PG/plain" 'gh pr create --title t --body x'
 pg_expect 0 "A push with no Check line was blocked" pg_bash "$PG/plain" 'git push -u origin feature'
 
 pg_repo chk
@@ -279,10 +327,10 @@ for bad in "bash \"$V\"; git push" "bash \"$V\" || git push" "bash -n \"$V\" && 
 done
 for bad in "bash \"$V\" && git commit -am x && git push" "bash \"$V\" && git push
 git commit -am x && git push"; do
-  pg_expect 2 "The hook passed a commit between the check and the push: $bad" pg_chain "$bad"
+  pg_expect 2 "The hook passed a bad header before a push: $bad" pg_chain "$bad"
 done
 pg_ss=$(jq -nc --arg d "$PG/vp" '{cwd:$d,source:"startup"}' | sh "$HOOKS/dispatch/session-start.sh")
-printf '%s' "$pg_ss" | jq -e --arg v "$V" '.hookSpecificOutput.additionalContext | contains("verify.sh\" && git push")' > /dev/null || fail "session start names no push command"
+printf '%s' "$pg_ss" | jq -e --arg v "$V" '.hookSpecificOutput.additionalContext | contains("verify.sh\" && git push")' > /dev/null || fail "The session start names no push command"
 touch "$PG/vp/broken" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'feat(x): broken'
 (cd "$PG/vp" && bash -c "bash \"$V\" && git push -u origin topic") > /dev/null 2>&1 && fail "a failing check still pushed"
 git -C "$PG/vp.git" rev-parse -q --verify refs/heads/topic > /dev/null && fail "a failing check reached the remote"
@@ -296,21 +344,69 @@ git -C "$RO" add -A && git -C "$RO" commit -qm 'docs(intent): add old'
 git -C "$RO" switch -qc new-idea
 echo a > "$RO/src/a.js" && git -C "$RO" add src/a.js
 route_note() { jq -nc --arg d "$RO" '{cwd:$d,source:"startup"}' | sh "$HOOKS/dispatch/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext'; }
-route_note | grep -F 'in the language that the person writes' > /dev/null || fail "session start does not name the reply rule"
-route_note | grep -F 'also in a reply that only says to wait' > /dev/null || fail "session start holds another reply rule than the rules file"
+route_note | grep -F 'in the language that the person writes' > /dev/null || fail "The session start does not name the reply rule"
+route_note | grep -F 'also in a reply that only says to wait' > /dev/null || fail "The session start holds another reply rule than the rules file"
 mkdir -p "$RO/.claude/rules/sdlc" && cp "$ROOT/skills/install/references/rules/asking-a-person.md" "$RO/.claude/rules/sdlc/"
-if route_note | grep -F 'in the language that the person writes' > /dev/null; then fail "session start repeats a reply rule that the repository holds"; fi
+if route_note | grep -F 'in the language that the person writes' > /dev/null; then fail "The session start repeats a reply rule that the repository holds"; fi
 rm -rf "$RO/.claude"
-route_note | grep -F 'run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan' > /dev/null || fail "session start does not offer /sdlc:intent first"
+route_note | grep -F 'run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan' > /dev/null || fail "The session start does not offer /sdlc:intent first"
 rt_write=$(jq -nc --arg p "$RO/src/b.js" '{tool_name:"Write",tool_input:{file_path:$p,content:"b"}}' | sh "$HOOKS/dispatch/write.sh" 2>&1 || true)
 rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
 for rt_out in "$rt_write" "$rt_commit"; do
-  printf '%s' "$rt_out" | grep -F 'Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan.' > /dev/null || fail "The hook block on a branch with no plan does not name /sdlc:intent first: $rt_out"
-  ! printf '%s' "$rt_out" | grep -F 'or /sdlc:plan' > /dev/null || fail "The hook block on a branch with no plan offers /sdlc:plan as a shortcut: $rt_out"
+  printf '%s' "$rt_out" | grep -F 'Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan.' > /dev/null || fail "The block on a branch with no plan does not name /sdlc:intent first: $rt_out"
+  ! printf '%s' "$rt_out" | grep -F 'or /sdlc:plan' > /dev/null || fail "The block on a branch with no plan offers /sdlc:plan as a shortcut: $rt_out"
 done
 mkdir -p "$RO/intent/new-idea" && printf '# Intent\n' > "$RO/intent/new-idea/intent.md"
-route_note | grep -F 'next after acceptance: /sdlc:spec, then /sdlc:plan' > /dev/null || fail "session start does not offer /sdlc:spec after an intent"
+route_note | grep -F 'next after acceptance: /sdlc:spec, then /sdlc:plan' > /dev/null || fail "The session start does not offer /sdlc:spec after an intent"
 rm -r "$RO/intent/new-idea"
+
+ST="$PG/st"
+git init -q -b main "$ST"
+git -C "$ST" commit -q --allow-empty -m 'chore(x): init'
+git -C "$ST" switch -qc topic
+mkdir -p "$ST/intent/topic" "$ST/src"
+printf '# Plan\n' > "$ST/intent/topic/plan.md"
+echo a > "$ST/src/a"
+git -C "$ST" add -A && git -C "$ST" commit -qm 'docs(plan): add plan'
+pg_stop() {
+  jq -nc --arg d "${3:-$ST}" --arg m "$1" --argjson a "${2:-false}" '{cwd:$d,last_assistant_message:$m,stop_hook_active:$a}' | sh "$HOOKS/process/stop.sh" > "$PG/out" 2> "$PG/err"
+}
+printf '# Plan\n\nAccepted by: p on 2026-01-01 10:00.\n' > "$ST/intent/topic/plan.md"
+git -C "$ST" add -A && git -C "$ST" commit -qm 'docs(plan): accept plan'
+pg_expect 0 "the stop gate blocked a finished turn" pg_stop 'Done.'
+pg_expect 0 "the stop gate blocked a reply that waits for a person" pg_stop 'Waiting for the product owner to accept the spec.'
+for wait in 'You can run npm test to see it.' 'Let me know when the CI checks finish.' 'Tell me once the deploy is green.'; do
+  pg_expect 0 "the stop gate blocked a reply that waits for the person: $wait" pg_stop "$wait"
+done
+pg_expect 0 "the stop gate blocked a plugin command for the person" pg_stop 'You can now run /sdlc:plan.'
+pg_expect 0 "the stop gate blocked an acceptance command" pg_stop 'Please run npx github:next-friday/friday-plugin accept plan.'
+pg_expect 0 "the stop gate blocked the agent opening a pull request" pg_stop 'I opened the pull request and the checks pass.'
+pg_expect 0 "the stop gate blocked a decision" pg_stop 'Do you want the retry limit to be 3 or 5?'
+pg_expect 0 "the stop gate blocked twice in one turn" pg_stop "I'll run the tests now." true
+echo draft > "$ST/intent/topic/notes.md"
+pg_expect 0 "the stop gate blocked an artifact that waits for a person" pg_stop 'Done.'
+echo b > "$ST/src/a"
+pg_expect 2 "the stop gate passed uncommitted planned files" pg_stop 'Done.'
+grep -q '^Retry: When a step belongs to a person' "$PG/err" || fail "the stop block names no exit"
+git -C "$ST" checkout -q src/a
+git -C "$ST" update-ref refs/remotes/origin/main main
+printf '# Intent\n' > "$ST/intent/topic/intent.md"
+pg_expect 2 "the stop gate passed a spec command before the intent merged" pg_stop 'The next step is the spec: /sdlc:spec topic'
+grep -q 'before the pull request of intent/topic/intent.md merges' "$PG/err" || fail "the early-command block names no intent"
+pg_expect 2 "the stop gate passed a bare plan command before the intent merged" pg_stop 'Next: /sdlc:plan'
+pg_expect 0 "the stop gate blocked a next command named after the merge" pg_stop 'After the product owner merges the pull request, run /sdlc:spec topic.'
+pg_expect 0 "the stop gate blocked a next command named after the merge in another language" pg_stop 'Cuando Nina fusione el pull request #9, ejecuta /sdlc:spec topic.'
+pg_expect 0 "the stop gate blocked a next command named beside the pull request link" pg_stop 'Cuando Nina fusione https://github.com/acme/shop/pull/9, ejecuta /sdlc:spec topic.'
+pg_expect 2 "the stop gate passed an early command before an unrelated number" pg_stop 'Next: /sdlc:spec topic (see #12)'
+pg_expect 2 "the stop gate passed an early command in the sentence after a pull request number" pg_stop 'Pull request #9 is open. Next: /sdlc:spec topic'
+git -C "$ST" add intent/topic/intent.md && git -C "$ST" commit -qm 'docs(intent): add topic'
+git -C "$ST" update-ref refs/remotes/origin/main HEAD
+pg_expect 0 "the stop gate blocked a spec command after the intent merged" pg_stop 'Next: /sdlc:spec topic'
+printf '# Spec\n' > "$ST/intent/topic/spec.md"
+pg_expect 2 "the stop gate passed a plan command before the spec merged" pg_stop 'Next: /sdlc:plan topic'
+rm "$ST/intent/topic/spec.md"
+git init -q "$PG/plain"
+pg_expect 0 "the stop gate ran outside an sdlc repository" pg_stop "I'll run the tests now." false "$PG/plain"
 
 pg_repo fmt
 F="$PG/fmt"
@@ -330,3 +426,46 @@ git -C "$F" update-ref refs/remotes/origin/main HEAD
 echo x > "$F/README.md"
 pg_commit "$F"
 pg_expect 0 "A push was blocked by a file that the branch did not change" pg_bash "$F" 'git push origin feature'
+
+pg_repo ev
+E="$PG/ev"
+pg_commit "$E"
+mkdir -p "$E/intent/feature"
+printf '# Plan\n' > "$E/intent/feature/plan.md"
+pg_commit "$E" "docs(plan): add plan"
+pg_expect 0 "A plan pull request waited for the verifier" pg_bash "$E" 'gh pr create --title t --body x'
+echo x > "$E/a.js"
+pg_commit "$E" "feat(eval): add a"
+pg_expect ask "A code pull request with no verifier evidence passed" pg_bash "$E" 'gh pr create --title t --body x'
+pg_expect ask "An MCP code pull request with no verifier evidence passed" pg_mcp "$E" mcp__github__create_pull_request '{"owner":"acme","repo":"ev","body":"x"}'
+git -C "$E" update-ref refs/remotes/origin/feature HEAD
+pg_expect ask "A code pull request with no verifier evidence passed after a push" pg_bash "$E" 'gh pr create --title t --body x'
+mkdir -p "$E/intent/feature/evidence"
+echo ok > "$E/intent/feature/evidence/run.txt"
+pg_commit "$E" "docs(evidence): add run evidence"
+pg_expect 0 "A code pull request with verifier evidence was asked" pg_bash "$E" 'gh pr create --title t --body x'
+mkdir -p "$E/src"
+echo x > "$E/src/Cart.test.tsx"
+pg_commit "$E" "test(cart): add cart test"
+pg_expect 0 "A test file alone was asked for a screenshot" pg_bash "$E" 'gh pr create --title t --body x'
+echo x > "$E/src/Cart.tsx"
+pg_commit "$E" "feat(cart): add cart"
+pg_expect ask "A screen change with only run.txt passed" pg_bash "$E" 'gh pr create --title t --body x'
+pg_expect ask "An MCP screen change with only run.txt passed" pg_mcp "$E" mcp__github__create_pull_request '{"owner":"acme","repo":"ev","body":"x"}'
+echo png > "$E/intent/feature/evidence/01-cart.png"
+pg_commit "$E" "docs(evidence): add cart screenshot"
+pg_expect 0 "A screen change with a screenshot was asked" pg_bash "$E" 'gh pr create --title t --body x'
+
+git init -q -b table "$PG/order"
+mkdir -p "$PG/order/intent/table"
+printf '# Intent\n' > "$PG/order/intent/table/intent.md"
+pg_commit "$PG/order" 'docs(intent): add table'
+pg_stop() { jq -nc --arg d "$PG/order" --arg m "$1" '{cwd:$d,last_assistant_message:$m,stop_hook_active:false}' | sh "$HOOKS/process/stop.sh" > "$PG/out" 2> "$PG/err"; }
+pg_expect 2 "A reply that skips the spec passed" pg_stop 'The intent is merged. This is a small change, so run `/sdlc:plan table` next.'
+pg_expect 2 "A reply that calls its own change a small bug fix passed" pg_stop 'This is a small bug fix, so run `/sdlc:plan table` next.'
+pg_expect 0 "A reply that names a small bug fix that a person approved was blocked" pg_stop 'Small bug fix approved by Ada. Run `/sdlc:plan table` next.'
+pg_expect 0 "A reply that names the spec first was blocked" pg_stop 'The intent is merged. Run `/sdlc:spec table` next, then `/sdlc:plan table`.'
+printf '# Spec\n' > "$PG/order/intent/table/spec.md"
+pg_commit "$PG/order" 'docs(spec): add table'
+git -C "$PG/order" update-ref refs/remotes/origin/main HEAD
+pg_expect 0 "A reply that names the plan after an accepted spec was blocked" pg_stop 'Run `/sdlc:plan table` next.'

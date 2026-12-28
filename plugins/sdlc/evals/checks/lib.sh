@@ -57,6 +57,18 @@ notebook_edit() {
   jq -n --arg p "$2" --arg s "$3" '{tool_input:{notebook_path:$p, new_source:$s}}' | sh "$HOOKS/write/$1"
 }
 
+rewrites() {
+  label=$1
+  want=$2
+  shift 2
+  set +e
+  "$@" > "$TMP/out" 2>"$TMP/err"
+  got=$?
+  set -e
+  [ "$got" -eq 0 ] || fail "$label (exit $got)"
+  jq -r '.hookSpecificOutput.updatedInput.content // empty' "$TMP/out" | grep -F -- "$want" > /dev/null || fail "$label"
+}
+
 export SDLC_HOOK_SCOPE=all
 export GIT_AUTHOR_NAME=check GIT_AUTHOR_EMAIL=check@example.com GIT_COMMITTER_NAME=check GIT_COMMITTER_EMAIL=check@example.com
 
