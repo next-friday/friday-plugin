@@ -16,9 +16,7 @@ read_write_begin() {
   hook_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
   if [ "${RW_DISPATCH:-}" = 1 ] && [ -n "${RW_INPUT_FILE:-}" ] && [ -r "$RW_INPUT_FILE" ]; then
     input=$(cat "$RW_INPUT_FILE")
-    path_key=$RW_PATH_KEY
     content_key=$RW_CONTENT_KEY
-    multi_edit=$RW_MULTI_EDIT
     base_dir=$RW_BASE_DIR
     given_path=$RW_GIVEN_PATH
     path=$RW_CANON_PATH
@@ -61,9 +59,7 @@ read_write_begin() {
   fi
   rw_meta=$(printf '%s' "$input" | jq -r '
     [
-      (if .tool_input.file_path != null then "file_path" elif .tool_input.notebook_path != null then "notebook_path" else "target_notebook" end),
       (if .tool_input.content != null then "content" elif .tool_input.new_source != null then "new_source" else "" end),
-      (if (.tool_input.edits | type) == "array" then "yes" else "no" end),
       (.cwd // .tool_input.cwd // ""),
       (.tool_input.file_path // .tool_input.notebook_path // .tool_input.target_notebook // "")
     ] | join("\u001f")
@@ -71,7 +67,7 @@ read_write_begin() {
     read_write_block "The hook received input that is not JSON." "Write the file again. When the same block repeats, show this message to the plugin maintainer."
   }
   rw_us=$(printf '\037')
-  IFS=$rw_us read -r path_key content_key multi_edit base_dir given_path << EOF
+  IFS=$rw_us read -r content_key base_dir given_path << EOF
 $rw_meta
 EOF
   [ -n "$given_path" ] || exit 0

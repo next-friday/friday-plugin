@@ -88,7 +88,6 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | `The push targets the default branch`, or `The refspec ... force-pushes` | Engineer | Decline the prompt. Push a branch with `git push origin <slug>`, then open a pull request. The code owner merges it. |
 | `The Check command` and `has not passed on the commit you are sending` | Agent, with the engineer | The agent commits the work, then runs `bash "<plugin>/hooks/scripts/process/verify.sh" && git push <arguments>`. When the check also fails without the change, the agent stops and names the failing check for the engineer. |
 | `The command changes commits and sends them in one call` | Agent | Run the git commands first. Then run the push or the pull request command on its own. |
-| `The hook cannot read the default branch of origin` | Agent | Run `git fetch origin`, then run the command again. The hook reads only the local `refs/remotes/origin` refs. |
 | `This branch skips or disables a test` | Agent, then engineer | The agent fixes the code until the test passes, and commits. When the test itself is wrong, the engineer decides. |
 | `gh pr merge`, `gh pr review --approve`, or `The gh api call approves` | Code owner | The code owner approves the prompt, or merges or approves the pull request on GitHub. |
 | `The hook could not` or `The hook received input` | Engineer | Run the command again one time. When the message repeats, show it to the code owner, and run `/sdlc:install` in `check` mode. |

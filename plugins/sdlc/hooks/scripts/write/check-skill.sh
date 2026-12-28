@@ -10,7 +10,7 @@ claude_dir=$(basename "$(dirname "$(dirname "$(dirname "$path")")")" | tr "A-Z" 
 [ "$claude_dir" = .claude ] || exit 0
 printf '%s' "$skill_name" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' || read_write_block "The skill folder name $skill_name is not lower-case words joined by single hyphens, so the hook cannot check the skill." "Rename the folder to lower-case words joined by single hyphens. The policy owner signs off the skill."
 read_write_load
-description=$(awk 'f && /^[[:space:]]+[^[:space:]]/ { sub(/^[[:space:]]+/, ""); printf "%s ", $0; next } f { exit } /^description:/ { v = $0; sub(/^description:[[:space:]]*/, "", v); if (v !~ /^[>|][-+0-9]*[[:space:]]*$/) printf "%s ", v; f = 1; next }' "$text_file" | sed 's/[[:space:]]*$//')
+description=$(awk '/^---[[:space:]]*$/ && fence++ { exit } f && /^[[:space:]]+[^[:space:]]/ { sub(/^[[:space:]]+/, ""); printf "%s ", $0; next } f { exit } /^description:/ { v = $0; sub(/^description:[[:space:]]*/, "", v); if (v !~ /^[>|][-+0-9]*[[:space:]]*$/) printf "%s ", v; f = 1; next }' "$text_file" | sed 's/[[:space:]]*$//')
 [ -n "$description" ] || read_write_block "The skill has no description, so Claude cannot tell when to load it." "Write \`description:\` in the frontmatter. Say what the skill does, then \`Use when <the task that triggers it>.\` Take the trigger from the source of the policy_owner in \`roles:\` of \`sdlc.yml\`."
 printf '%s' "$description" | grep -iq 'when' || read_write_block "The description does not say when the skill triggers: $description" "Add \`Use when <the task that triggers it>.\` to the description. Take the trigger from the source of the policy_owner in \`roles:\` of \`sdlc.yml\`."
 body=$(awk 'f >= 2 && !/^# / && NF { print; exit } /^---[[:space:]]*$/ { f++ }' "$text_file")

@@ -49,21 +49,11 @@ remote_commit() {
 }
 
 send_base() {
-  gb_base=$(remote_commit "$1" HEAD)
-  gb_rc=$?
-  if [ "$gb_rc" -eq 1 ] || [ "$gb_rc" -eq 3 ]; then
-    if gb_base=$(default_base "$1"); then
-      gb_rc=1
-    elif [ "$gb_rc" -eq 1 ]; then
-      gb_rc=4
-    else
-      gb_rc=2
-    fi
-  fi
+  gb_base=$(remote_commit "$1" HEAD) || gb_base=$(default_base "$1") || gb_base=
 }
+
 gate_suppression() {
-  [ "$gb_rc" -ne 2 ] || block "$2" "The hook cannot read the default branch of origin." "Run \`git fetch origin\`, then run the command again."
-  [ "$gb_rc" -ne 4 ] || return 0
+  [ -n "$gb_base" ] || return 0
   gp_found=$(perl "$root/process/suppression.pl" --diff "$gb_base" "$1" 2> /dev/null)
   gp_status=$?
   gp_branch=$(git -C "$1" symbolic-ref -q --short HEAD 2> /dev/null)

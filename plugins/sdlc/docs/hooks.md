@@ -290,6 +290,7 @@ These forms pass the hooks:
 
 - A program name that a glob builds, such as `/usr/bin/gi? push`, or a copy or symlink of `git` under another name.
 - A guarded path that a glob, a variable, or a symlink builds, such as `.cla*/settings.json`.
+- An alias that the same command defines, such as `git -c alias.p=push p origin main` or `git config alias.p push && git p`. The push hook does not ask before it, also for the default branch. A ruleset on the default branch stops that push. The commit hook does not check a commit that such an alias or `git commit-tree` makes, as in `git -c alias.ci=commit ci -m x`.
 - An alias in the user's own `~/.gitconfig` or `gh` config, and a `HOME` or `GH_CONFIG_DIR` that points at another config.
 - A database or remote shell client that names a production host, such as `ssh` or `psql`.
 - The first commit of `bands.yaml`, and a `deploy:` map that `sdlc.yml` writes in flow style.
