@@ -20,7 +20,7 @@ Remove a rule that no skill needs. Do not turn it off behind a setting.
 `process/watch.sh` adds context after a push or a new pull request and never blocks.
 `process/spend.mjs` is the spend gate, as a `PreToolUse` entry on `Bash`. It blocks a check that already passed on the same code. It names no provider, because each repository names its paid commands in `permissions.ask`. `process/watch.sh` also runs it after each command, and it then records a pass in `.git/sdlc-passed-runs`.
 The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
-`process/gate.sh` is the process gate. It runs the Check gate. On a send, it also runs the suppression gate.
+`process/gate.sh` is the process gate. It runs the Check gate. On a send, it also runs the suppression gate. It exits 2 to block a send that fails a gate.
 `process/suppression.pl` is the suppression gate for skipped tests, for writes and for the diff that a push sends.
 `process/verify.sh` records a passing Check command in `.git/sdlc-verified`, and keeps the pass when only `intent/` or `incidents/` changed after it.
 `lib/release-approval.sh` reads `RELEASE_APPROVAL` or the release grant for both production gates.
@@ -34,7 +34,6 @@ A check script exits 2 to block a write.
 `bash/check-plan-sync.sh` asks before the first commit of a small bug fix plan.
 Both scripts block that plan when it lists a path in `config/spec-required-paths.txt`.
 A gate that parses a shell command for a push, a merge, or a production deploy prints a `permissionDecision: "ask"` JSON object and exits 0.
-`process/gate.sh` exits 2 to block a send that fails the Check or suppression gate.
 A write under `intent/<slug>/` stays on the branch `<slug>`.
 `hooks/templates/` holds the `REVIEW.md`, `bands.yaml`, and `agent-evals.yml` templates that `/sdlc:install` and the checks read.
 Keep a marker line in the reference the same as the line in the skill.

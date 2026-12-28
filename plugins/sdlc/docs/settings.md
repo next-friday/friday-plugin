@@ -30,6 +30,7 @@ Claude names the next command, and the person runs it.
 **Why `intent` and `spec` do not have it.** The hooks require `intent.md` and `spec.md` before a plan.
 With the line, Claude cannot open the skill that asks the questions, so it writes the file from its own guesses.
 Without the line, Claude can open the skill when a task needs one of those files. Claude does not open it every time, so a person can still type the command.
+The `description` of each of the two skills ends with a `Use when` sentence that names that task.
 Each command still stops, and the product owner merges the pull request of the file.
 
 **What happens when you remove it.** Claude can start that command when a task looks like a match.

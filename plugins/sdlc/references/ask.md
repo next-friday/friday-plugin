@@ -43,7 +43,6 @@ The question states the one decision, with the full command, file, or text ready
 When the person must run a script, the agent writes the whole script in one block, with the output that shows it worked.
 The agent reads a pull request, a CI log, a repository setting, or a deploy with a command line tool, such as `gh` or the CLI of the service.
 The agent uses a browser tool only to test a screen, or when no command shows the fact.
-The agent acts on a page where the hooks and the rules allow.
 Some steps on a page belong to a person, such as an approval, a password, a payment, or a security setting.
 For such a step, the agent opens the page with a shell command, such as `open` or `xdg-open`.
 The agent gives the link and names the one control that the person clicks.
