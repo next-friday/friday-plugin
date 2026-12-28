@@ -492,7 +492,7 @@ The spend gate runs on every `Bash` command in each repository that enables the 
 It blocks a test, a lint, a type check, or a check script that already passed on the same code.
 The same code means the same command, the same files in each folder that the command enters, the same scripts, and the same ignored `.env` files.
 A commit of the same files does not open the check again. A failed run, a run in the background, and a build never count.
-When a pipe, `;`, or `||` follows the check, the run counts only when the output names a pass, such as `5 passed` or `0 errors`.
+A run never counts when a pipe, `;`, or `||` follows the check, because the exit code of the check is then hidden.
 The gate records each pass in `.git/sdlc-passed-runs`.
 It reads the scripts that a command names, up to two levels deep. It does not read a command inside a heredoc.
 The gate does not know which command costs money, and it names no provider.

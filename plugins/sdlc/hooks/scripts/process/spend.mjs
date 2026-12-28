@@ -15,7 +15,6 @@ const PACKAGE_MANAGER = /\b(pnpm|npm|yarn|bun|npx)$/;
 const VALUE_FLAG = /^(-F|-C|-w|--filter|--dir|--cwd|--prefix|--workspace)$/;
 const READ_ONLY = /^\s*(grep|rg|cat|sed|awk|head|tail|ls|echo|printf|git|gh|find|wc|diff|jq)\b/;
 const UNCLEAR = /\b(exit|code) [1-9]|\b[1-9]\d* (failed|errors?)\b|\u2716|\bERR!|FAIL\b/;
-const PASS_SIGN = /\b[1-9]\d* passed\b|\b0 (errors?|problems?)\b/i;
 
 const pathOf = (path, folder = cwd) => resolve(folder, path.replace(/^~/, homedir()));
 
@@ -147,13 +146,12 @@ if (input.hook_event_name === "PreToolUse") {
   }
 } else if (isCheck) {
   const response = input.tool_response ?? {};
-  const output = `${response.stdout ?? ""}${response.stderr ?? ""}`;
   const isUnclear =
     input.tool_input.run_in_background ||
     response.backgroundTaskId ||
     response.interrupted ||
-    UNCLEAR.test(output) ||
-    (!keepsExitCode(command) && !PASS_SIGN.test(output));
+    UNCLEAR.test(`${response.stdout ?? ""}${response.stderr ?? ""}`) ||
+    !keepsExitCode(command);
   const key = !isUnclear && contentKey();
   if (key) {
     const file = recordFile();

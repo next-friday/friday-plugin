@@ -93,6 +93,7 @@ push_sources() {
   ps_remote=
   ps_any=no
   ps_skip=no
+  ps_out=
   set -f
   for ps_word in $1; do
     if [ "$ps_skip" = yes ]; then
@@ -114,10 +115,11 @@ push_sources() {
     case "$ps_word" in :?*) continue ;; esac
     ps_src=${ps_word#+}
     ps_src=${ps_src%%:*}
-    printf '%s\n' "${ps_src:-HEAD}"
+    ps_out="$ps_out ${ps_src:-HEAD}"
   done
   set +f
-  [ "$ps_any" = yes ] || echo HEAD
+  [ "$ps_any" = yes ] || ps_out=HEAD
+  printf '%s' "$ps_out"
 }
 
 sent_rev() {

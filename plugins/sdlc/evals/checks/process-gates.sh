@@ -85,6 +85,9 @@ pg_commit "$C" "fix(eval): break"
 if (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "verify.sh recorded a failing Check"; fi
 pg_expect 2 "A push of a commit that fails the Check passed" pg_bash "$C" 'git push origin feature'
 pg_expect 0 "A branch deletion waited for the Check" pg_bash "$C" 'git push origin --delete old'
+for cmd in 'git push origin feature --dry-run' 'git push origin feature -n' 'git push origin old --delete'; do
+  pg_expect 0 "A push that sends nothing waited for the Check: $cmd" pg_bash "$C" "$cmd"
+done
 pg_expect 0 "A push that only deletes branches waited for the Check" pg_bash "$C" 'git push origin :old :older'
 pg_expect 2 "A push that also deletes a branch skipped the Check" pg_bash "$C" 'git push origin feature :old'
 pg_expect 2 "A matching push skipped the Check" pg_bash "$C" 'git push origin :'
@@ -116,7 +119,9 @@ echo code > "$C/app.txt"
 pg_commit "$C" "feat(eval): add code"
 git -C "$C" switch -q feature
 pg_verify_runs || fail "verify.sh did not run the Check on a new repository"
-pg_expect 2 "A push of a branch with no Check pass skipped the Check" pg_bash "$C" 'git push origin unrun'
+for cmd in 'git push origin unrun' 'git push origin "unrun"' "git push origin 'unrun'" 'git push origin +unrun' 'git push origin unrun:unrun'; do
+  pg_expect 2 "A push of a branch with no Check pass skipped the Check: $cmd" pg_bash "$C" "$cmd"
+done
 pg_expect 2 "A push of a branch with a skipped test passed" pg_bash "$C" 'git push origin side'
 pg_expect 2 "A verified HEAD opened the push of another branch" pg_bash "$C" "bash \"$HOOKS/process/verify.sh\" && git push origin unrun"
 for cmd in 'git push' 'git push origin' 'git push -u origin feature' 'git push origin HEAD:feature' 'git push origin v1' 'git push -o ci.skip origin feature'; do
