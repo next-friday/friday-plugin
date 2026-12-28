@@ -22,10 +22,15 @@ sg_passed() {
 
 sg_repo "$SG/repo"
 sg_repo "$SG/other"
-echo 'pnpm --filter core evaluate:assistant' > "$SG/repo/live.sh"
+echo 'railway run -s core -- pnpm --filter core evaluate:assistant' > "$SG/repo/live.sh"
 echo 'pnpm exec vitest run "$1"' > "$SG/repo/wrap.sh"
 
-sg_expect pass 'SOME_VENDOR_API_KEY=x node call.mjs' "The gate stopped a command for the name of a key"
+sg_expect ask 'curl -H "x: $GEMINI_API_KEY" https://example.com' "A call with a paid key passed"
+sg_expect ask 'SOME_VENDOR_API_KEY=x node call.mjs' "A call with the key of an unlisted provider passed"
+for sg_tool in railway doppler op infisical; do
+  sg_expect ask "$sg_tool run -- node call.mjs" "A command that takes keys from $sg_tool passed"
+done
+sg_expect pass 'grep -rn GEMINI_API_KEY src | head' "A search for a key name was stopped"
 sg_expect ask 'bash live.sh' "A paid command inside a script passed"
 sg_expect ask 'cd x && pnpm --filter core evaluate:assistant' "A paid package script passed"
 sg_expect ask 'claude plugin eval ./plugins/sdlc' "A live eval run passed"
@@ -33,7 +38,7 @@ sg_expect ask 'npx -y pnpm -C apps/core run evaluate' "A paid script after two p
 sg_expect pass 'grep -rn evaluate src | head' "A search for a script name was stopped"
 sg_expect pass 'pnpm exec eslint test/evals/a.ts' "A lint of an eval file was taken for a paid run"
 sg_expect pass "cat > n.md <<'EOF'
-pnpm evaluate
+pnpm evaluate GEMINI_API_KEY
 EOF" "A document that names a paid command was stopped"
 sg_passed "cat > n.md <<'EOF'
 pnpm test

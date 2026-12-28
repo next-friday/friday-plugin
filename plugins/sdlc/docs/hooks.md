@@ -559,8 +559,9 @@ The gate cannot see an agent that sends commits through its own script, so keep 
 The spend gate runs on every `Bash` command in each repository that enables the plugin. It needs `node`, and it does nothing without it.
 It asks the person before a command that can cost money:
 
-- A package script whose name holds `eval`, `evals`, or `evaluate`.
-- `claude -p` and `claude plugin eval`.
+- A command that takes keys from a deployed environment, such as `railway run`, `doppler run`, `op run`, or `infisical run`.
+- A command that names a variable that ends in `_API_KEY`, for any provider.
+- A package script whose name holds `eval`, `evals`, or `evaluate`, `claude -p`, and `claude plugin eval`.
 
 It blocks a test, a lint, a type check, or a check script that already passed on the same code.
 The same code means the same command, the same files in each folder that the command enters, the same scripts, and the same ignored `.env` files.
@@ -568,7 +569,8 @@ A commit of the same files does not open the check again. A failed run, a run in
 A run never counts when a pipe, `;`, or `||` follows the check, because the exit code of the check is then hidden.
 The gate records each pass in `.git/sdlc-passed-runs`.
 It reads the scripts that a command names, up to two levels deep. It does not read a command inside a heredoc.
-The gate names no AI provider and no key, because each repository uses its own.
+The gate holds no list of AI providers, because each repository uses its own.
+It does not see a key with another name, a paid call inside a program, a CI workflow, or a subagent's tokens.
 Each repository names its other paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks the person before each one. `/sdlc:install` finds these commands and prints the lines.
 Set a spend limit at the provider too.
 

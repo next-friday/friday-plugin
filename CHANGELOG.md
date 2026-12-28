@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [2.0.0] - 2026-12-28
 
-This version removes the second copy of the hooks. Every hook rule of `1.5.0` stays, except the fixed list of AI providers in the spend gate.
+This version removes the second copy of the hooks. Every hook rule of `1.5.0` stays.
 
 ### Added
 
@@ -21,10 +21,10 @@ This version removes the second copy of the hooks. Every hook rule of `1.5.0` st
 ### Removed
 
 - The environment variable `SDLC_HOOK_ENGINE` and the second hook engine in TypeScript. It repeated the shell hooks and was off by default. The shell hooks are the only hooks, and they need `jq`. Remove the variable from your shell or settings. The hooks ignore it.
-- The fixed list of AI keys, hosts, and secret tools in the spend gate. The list missed every other provider. The gate still asks before `claude -p`, `claude plugin eval`, and a package script whose name holds `eval`, `evals`, or `evaluate`. Each repository names its other paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks before each one. `/sdlc:install setup` finds these commands and prints the lines.
 
 ### Changed
 
+- The spend gate asks before a command that names a variable that ends in `_API_KEY`, for any provider. Before, the gate held a fixed list of nine AI keys and three AI hosts, and it missed every other provider. Each repository names its other paid commands in `permissions.ask` in `.claude/settings.json`.
 - The commit hook now blocks `git commit --no-verify` and `git commit -n`. Before, the hook asked.
 
 ### Fixed
