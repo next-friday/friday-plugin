@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.5.1] - 2026-12-28
+
+### Fixed
+
+- The spend gate names no provider. Version `1.5.0` held a fixed list of AI keys, hosts, and secret tools, and it asked the person before each command that matched. The list missed every other provider, and the question stopped the build. Each repository names its own paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks before each one. `/sdlc:install setup` finds these commands and prints the lines. A repository with no such line gets no question before a paid command.
+- The spend gate still blocks a check that already passed on the same code. This now also covers a check that `1.5.0` took for a paid run.
+
 ## [1.5.0] - 2026-12-27
 
 ### Added

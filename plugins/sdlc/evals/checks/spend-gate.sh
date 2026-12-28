@@ -22,31 +22,31 @@ sg_passed() {
 
 sg_repo "$SG/repo"
 sg_repo "$SG/other"
-echo 'railway run -s core -- pnpm --filter core evaluate:assistant' > "$SG/repo/live.sh"
 echo 'pnpm exec vitest run "$1"' > "$SG/repo/wrap.sh"
 
-sg_expect ask 'bash live.sh' "A paid command inside a script passed"
-sg_expect ask 'cd x && pnpm --filter core evaluate:assistant' "A paid package script passed"
-sg_expect ask 'claude plugin eval ./plugins/sdlc' "A live eval run passed"
-sg_expect ask 'curl -H "x: $GEMINI_API_KEY" https://example.com' "A call with a paid key passed"
-sg_expect pass 'grep -rn GEMINI_API_KEY src | head' "A search for a key name was stopped"
-sg_expect pass 'pnpm exec eslint test/evals/a.ts' "A lint of an eval file was taken for a paid run"
+sg_expect pass 'SOME_VENDOR_API_KEY=x node call.mjs' "The gate stopped a command for the name of a key"
+sg_expect pass 'pnpm evaluate' "The gate stopped a command for the name of a script"
+sg_passed "cat > n.md <<'EOF'
+pnpm test
+EOF"
 sg_expect pass "cat > n.md <<'EOF'
-pnpm evaluate GEMINI_API_KEY
-EOF" "A document that names a paid command was stopped"
+pnpm test
+EOF" "A document that names a check was taken for a check"
 mkdir "$SG/repo/next.js"
 sg_expect pass 'node next.js' "A folder with a script name stopped a command"
 sg_expect pass "cd $SG && pnpm test" "A check outside a git repository was stopped"
-sg_expect pass "npm $(perl -e 'print "-C=! " x 40') x" "Repeated flags were taken for a paid run"
+sg_expect pass "npm $(perl -e 'print "-C=! " x 40') x" "Repeated flags were taken for a check"
 for sg_word in 'a' 'a.' "<<A
 " '<<A ' 'npm '; do
   perl -e 'print $ARGV[0] x (190000 / length $ARGV[0])' "$sg_word" > "$SG/repo/long.sh"
   sg_expect pass 'bash long.sh' "A long script stopped the gate"
 done
 rm "$SG/repo/long.sh"
-printf 'let a = 1 << size\npnpm evaluate\n' > "$SG/repo/shift.sh"
-sg_expect ask 'bash shift.sh' "A shift operator hid a paid command"
-sg_expect ask 'npx -y pnpm -C apps/core run evaluate' "A paid script after two package managers passed"
+printf 'let a = 1 << size\npnpm test\n' > "$SG/repo/shift.sh"
+sg_passed 'bash shift.sh'
+sg_expect deny 'bash shift.sh' "A shift operator hid a check"
+sg_passed "npx -y pnpm -C $SG/other run test"
+sg_expect deny "npx -y pnpm -C $SG/other run test" "A check after two package managers ran again"
 sg_expect pass 'git push origin HEAD' "A push was stopped by the spend gate"
 
 sg_expect pass 'pnpm test' "The first run of a check was blocked"
