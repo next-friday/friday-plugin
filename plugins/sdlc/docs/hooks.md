@@ -16,7 +16,6 @@ Read [README.md](../README.md) first for the commands.
 | `PreToolUse` | `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` | `process/suppression.pl` | The suppression gate |
 | `PreToolUse` | `Bash` | `process/spend.mjs` | The spend gate |
 | `PostToolUse` | `Bash` | `process/watch.sh` | The post-push hook, and the record of the spend gate |
-| `Stop` | Every stop | `process/stop.sh` | The stop gate |
 
 The `modules` key of `hooks/hooks.json` registers `band/register.tsx`, which draws [the band](#the-band). The band blocks nothing.
 
@@ -40,13 +39,9 @@ The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `inciden
 Secret scanning and the `.git` and `.claude` write guards run in every repository.
 Set `SDLC_HOOK_SCOPE=all` to run the workflow hooks in every repository.
 
-## Engines and required tools
+## Required tools
 
-The shell engine is the default, and it does not need Node.js.
-When `SDLC_HOOK_ENGINE=ts` is set, `dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh` delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts`.
-The TypeScript engine needs Node.js 22.18 or newer, and it does not need `jq`.
-The TypeScript engine checks fewer file formats than the shell engine. It does not check the `Skills applied:` line, and it checks fewer `bands.yaml` keys, such as `sigma` and `window`. The shell engine is the reference for those format checks.
-The process gate, the suppression gate, and the stop gate have no TypeScript port, so they run under `bash` and `perl` with either engine.
+The hooks run under `bash` and `perl`, and they need `jq`. The spend gate needs Node.js, and it does nothing without it.
 
 When Perl 5.14 or newer is missing, each hook allows the call without a check, and the session note names the missing tool.
 On native Windows without Git Bash, Claude Code runs hooks in PowerShell.
@@ -55,9 +50,9 @@ The `sh`, `bash`, and `perl` commands in `hooks.json` cannot start there, so the
 ## Block or ask
 
 A hook that checks an artifact blocks with exit code 2.
-The artifacts are `intent.md`, `spec.md`, `plan.md`, incident files, `bands.yaml`, protected paths, credentials, and commit headers.
-A hook that reads a shell command for a push, a merge, a production deploy, or a history rewrite returns a Claude Code `permissionDecision` of `ask`.
-A first `fix(...)` commit with no test, a code pull request with no verifier evidence, and the first commit of a small bug fix plan also get an `ask`.
+The artifacts are `intent.md`, `spec.md`, `plan.md`, incident files, `bands.yaml`, skill files, protected paths, and credentials.
+A hook that reads a shell command for a push, a merge, or a production deploy returns a Claude Code `permissionDecision` of `ask`.
+The first commit of a small bug fix plan also gets an `ask`.
 Claude Code then shows the reason to the person, and the person decides.
 In auto mode, an `ask` goes to the permission prompt.
 In a headless `claude -p` run with no permission host, nobody can answer an `ask`, so the call does not run.
@@ -70,29 +65,20 @@ The suppression gate checks only what the last fetched `origin` branch does not 
 ## The write hooks on artifacts
 
 A write hook runs when an agent writes one of the paths that [README.md](../README.md#files-the-write-hook-guards) lists.
-It rewrites the template headings into their canonical order, except where a rule below says otherwise.
-It keeps the text under each heading as the author writes it.
-The templates are the `hooks/templates/*` files for those paths.
+It changes no text. The skill holds the headings, and the hook blocks a file that lacks an answer and names what is missing.
 `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan` follow `references/writing.md`, which holds the writing rules, such as English, the present tense, one fact in each sentence, and a named actor.
 The intent, spec, and plan hooks block a write to `intent/<slug>/` files when the current branch is not named `<slug>`.
 
-The repairs work as follows:
+The hooks block a file in each of these cases:
 
-- The intent, spec, and plan hooks keep the words under each heading.
-- The `CLAUDE.md` or `AGENTS.md`, `REVIEW.md`, skill, and verifier repairs add missing lines.
-  The `CLAUDE.md` or `AGENTS.md` repair runs only on a new or an empty file. It leaves a file that already has text alone, so an edit changes only the lines that the author changes.
-  The repair keeps the text between the title and the first heading in that place.
-- When one of those files has none of its shape, the repair writes the whole template.
-- The agent-evals repair writes the whole template when the workflow lacks one of its markers.
-  The repair leaves an existing workflow alone when that workflow already lacks a marker.
-- The skill repair removes `disable-model-invocation`, so a policy skill loads whenever the task matches it. The plugin's own commands keep that line. [settings.md](settings.md#who-can-start-a-command) explains both cases.
-- The verifier repair removes the edit tools from a `tools:` list. A verifier with no `tools:` line inherits the session tools, such as a browser MCP tool, and `disallowedTools` keeps Edit and Write out.
-  The repair reads a `tools:` list in flow style, and in block style with or without an indent.
-- The intent, spec, and plan repairs read `Author:`, `From:`, and `Skills applied:` only above the first heading, so a later line with one of those words stays in its section.
-- The skill repair turns a second `# ` title into a `## ` heading, and it keeps blank lines inside a code fence.
+- `intent.md` has no answer under Problem or Proposed outcome, or its status line is not in the template form.
+- `spec.md` has no answer under Requirements or Design, or its `Skills applied:` line is empty or holds a placeholder.
+- `plan.md` has no answer under Files that change, Order of work, Risks, or Proof, or its Order of work has no numbered step.
+- `incidents/<slug>.md` has no name in its first line.
+- `.claude/skills/<name>/SKILL.md` has no description, a description with no `when`, or no body.
 
-The bands hook repairs nothing, because the service owner writes `bands.yaml`.
-It blocks a `bands.yaml` in each of these cases:
+The service owner writes `bands.yaml`.
+The bands hook blocks that file in each of these cases:
 
 - The file names no metric.
 - The file lacks `baseline`, `rules`, or a tier.
@@ -164,9 +150,9 @@ The test hook blocks an edit to a committed test while a fix is in progress:
 - On a branch with an `intent/<slug>/` folder, the hook blocks an edit to a committed test that a `test(...)` commit changes after the last commit of `plan.md`.
   A bug fix commits the failing test with that header, so the test freezes during the fix.
 - On an incident-fix branch with `incidents/<slug>.md`, the hook blocks every edit to a committed test.
-- On a detached `HEAD`, the edit passes, and the commit hook asks.
+- On a detached `HEAD`, the edit passes, and the commit hook blocks a code file, because it cannot find the plan.
 
-The hook reads a file as a test in these cases, and both engines read the patterns from `hooks/config/test-patterns.txt`:
+The hook reads a file as a test in these cases, and it reads the patterns from `hooks/config/test-patterns.txt`:
 
 - The file name matches a test pattern, such as `*.test.*`, `*_test.*`, `test_*.py`, `*Test.java`, or `*IT.java`.
 - The file is under a root `spec/` or `specs/` folder.
@@ -213,7 +199,7 @@ A `sed` with another script command or a later option, such as `w`, `e`, `-e`, o
 
 The production hook (`block-production.sh`) acts only on the prod `command` or `workflow` that `sdlc.yml` declares.
 It matches the declared `command` as whole words in a step that can run it.
-A step that reads, checks, or stages the script passes, such as `git diff`, `git add`, `sed -n 1,20p`, `chmod`, or `bash -n`. `hooks/config/read-only-verbs.txt` lists those steps for both engines.
+A step that reads, checks, or stages the script passes, such as `git diff`, `git add`, `sed -n 1,20p`, `chmod`, or `bash -n`. `hooks/config/read-only-verbs.txt` lists those steps.
 It matches the declared `workflow` only when the command also runs `gh workflow run` or calls the `/actions/workflows/<file>/dispatches` endpoint.
 A command that reads, edits, stages, or lists the workflow file passes the hook.
 A command that only says `prod` or `production`, such as `docker build -t app:prod .`, passes the hook.
@@ -264,7 +250,7 @@ It blocks a commit for its files in these cases:
 A small bug fix has the plan title `# Plan: <name> (small bug fix)` and no `spec.md`.
 It takes one pull request with `plan.md`, the failing test, and the fix.
 The commit hook asks the person before the first commit of that plan, so the agent cannot approve the shortcut.
-Both engines read the paths that need a `spec.md` from `hooks/config/spec-required-paths.txt`. The list covers migrations, money, permissions, personal data, and data deletion.
+The hooks read the paths that need a `spec.md` from `hooks/config/spec-required-paths.txt`. The list covers migrations, money, permissions, personal data, and data deletion.
 The hooks check those paths again on each later change to that plan, until its own `spec.md` is on the default branch.
 The hooks read path names, not the code, so the person who answers the question checks what the fix touches.
 This exception is a rule of Next Friday. The playbook does not state it.
@@ -273,35 +259,11 @@ It blocks a commit for its command in these cases:
 
 - The commit is chained after another command, such as `npm test && git commit -am x`. The agent runs the two commands one after the other.
   A command that commits may hold only `cd`, `git add`, `git rm`, `git mv`, and git reads, because the hook reads the files before the command runs.
-- The commit uses `--git-dir` or `--work-tree`, because the hook cannot read its files.
 - The message holds `$(...)` or a backtick outside single quotes, because the shell runs that text as code. A message in a quoted heredoc, as in `-m "$(cat <<'EOF'`, passes.
 
-It blocks a commit whose header breaks the commit convention `type(scope): subject`:
-
-- The type is one of `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, and `wip`.
-  The hook defines that list, so a change to `.claude/rules/commits.md` does not change it.
-- The scope is lower case.
-- The header has 100 characters or fewer, and it holds no `!`.
-- The subject has 50 characters or fewer, does not start with a capital letter, and has no full stop. A subject that starts with a digit passes.
-
-The hook reads the first `-m` message of each commit, so it blocks a commit with `-F` or an editor.
-A commit with `--no-edit`, `-C`, or `--reuse-message` and no `-m` or `-F` keeps the message of an earlier commit, and the hook does not read that message.
-The hook reads a commit message as text, not as paths.
-
-The commit hook asks the person before these actions:
-
-- The first `fix(...)` commit with code on a branch that changes no test. The person allows it only when no test can reproduce the problem.
-- `git fetch` with a refspec that writes a local branch, and `git branch -m`.
-- A git command that sets `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, or a `GIT_CONFIG` variable.
-- In a repository with an `intent/` or `incidents/` folder:
-  - A `git reset` to a commit that is not on the branch, `git branch -f`, `git checkout -B`, and `git switch -C`.
-  - A git alias.
-  - A merge or a commit on a detached `HEAD`, and a commit with `--no-verify`.
-- On an sdlc branch:
-  - `git commit --amend`, `git cherry-pick`, `git am`, and `git revert`.
-  - `git rebase`, except `git rebase origin/<base>` with no option, `--continue`, `--skip`, and `--abort`. That rebase brings in the same commits as `git pull --rebase origin <base>`.
-  - A merge of any branch other than `origin/<base>` or this branch.
-  - A pull of a branch other than the base or this branch.
+The commit hook asks the person before the first commit of a small bug fix plan, and before nothing else.
+It does not check the commit header. A CI check or a repository `commit-msg` hook checks the header.
+It does not stop `git commit --amend`, a rebase, a reset, a merge, a cherry-pick, or an alias definition. The commits still reach the pull request, where the code owner reads the diff.
 
 The hook also reads the paths from `git add -f` and `--pathspec-from-file`.
 It reads a staged binary file as text, so a `-diff` attribute does not hide a credential.
@@ -321,7 +283,7 @@ An organization with another default branch must set `origin/HEAD` or `init.defa
 The hooks match commands and file writes by pattern.
 The Check guard reads the `- Check:` line only, so an edit to the script that the line runs passes.
 The suppression gate trusts a `@generated` marker in the first five lines of a new file that a push sends, so a generator run through the shell can write one.
-An offline merge trusts the local `origin` ref, which a `git update-ref` outside an sdlc repository rule can move.
+An offline merge trusts the local `origin` ref, which a `git update-ref` can move.
 A pattern cannot match a command that builds its words when it runs.
 These forms pass the hooks:
 
@@ -372,8 +334,9 @@ The managed settings example lists the same commands and hosts for that case.
   The hooks expand the command once for each definition, up to four times. Because of that, a read-only alias can block a command that git would run without writing to the remote.
   The hooks block a command when an alias name is still a git subcommand after those passes.
   The hooks do not expand an alias name that reaches git through `xargs` or another program's input.
-- The commit hook asks before a git subcommand that a shell variable supplies, as in `SUB=push; git $SUB`.
-- A directory variable after `git -C` passes before a read command, as in `git -C "$dir" status`. The hooks ask before a command that writes, as in `git -C "$dir" push`.
+- The commit hook reads the files of the working folder and of each folder that `cd` or `-C` names. A commit that `--git-dir` or `--work-tree` points at another repository passes with no check of that repository.
+- A git subcommand that a shell variable supplies passes, as in `SUB=push; git $SUB`.
+- A directory variable after `git -C` passes before a read command, as in `git -C "$dir" status`. The push hook asks before a push, as in `git -C "$dir" push`.
 - A command that the hooks cannot read passes, such as `C='git push origin main'; $C`, `eval "$x"`, or a pipe into a shell.
   The branch ruleset and the CI checks stop such a command from changing the default branch.
 - The production hook reads the prod `command` and `workflow` in the `sdlc.yml` of the repo that holds each folder the command works in.
@@ -420,11 +383,6 @@ The managed settings example lists the same commands and hosts for that case.
 - The skill hook blocks a skill folder whose name is not lower-case words joined by hyphens.
 - The bands hook checks the keys of `bands.yaml`. `approved_runbooks` is optional.
   It does not check that the service owner chose the thresholds or listed the right runbooks.
-- The artifact repairs can move a heading before `## Commands`, or a list in another bullet style.
-- The agent-evals hook checks that `.github/workflows/agent-evals.yml` contains the required non-comment markers (`evals/*.json`, `claude -p`, `.prompt`, `CLAUDE.md` or `AGENTS.md`, `.claude/**`, and `schedule:`).
-  The hook rebuilds the workflow from `hooks/templates/agent-evals.md` only when a marker is missing.
-  A workflow with every marker keeps its own changes.
-  It does not check that the workflow runs the right tests in the target repository.
 - A commit message of many thousands of words can run the commit hook past its 15-second timeout.
 
 ### Acceptance
@@ -438,7 +396,7 @@ The managed settings example lists the same commands and hosts for that case.
 
 ### Gates outside the hooks
 
-- The shipped hooks return `allow`, `ask`, or `block`. An `allow` can carry a template repair in `updatedInput` or a scope-drift notice in `additionalContext`. For an approval gate that asks a named approver, add an `ask` hook from [examples/scripts/approval-ask-hook.sh](../examples/scripts/approval-ask-hook.sh).
+- The shipped hooks return `allow`, `ask`, or `block`. An `allow` can carry a scope-drift notice in `additionalContext`. For an approval gate that asks a named approver, add an `ask` hook from [examples/scripts/approval-ask-hook.sh](../examples/scripts/approval-ask-hook.sh).
 - Engineers can turn off the plugin hooks in their own settings, unless managed settings ship them.
 - The process gate reads only the local `refs/remotes/origin` refs and makes no network call, so a stale or forged local ref can hide a suppression from the push block. CI reads the real remote.
 - The visual diff reads only 8-bit RGB and RGBA PNG files.
@@ -454,47 +412,15 @@ The managed settings example lists the same commands and hosts for that case.
 ## The process gate
 
 The process gate (`process/gate.sh`) runs before each shell command and each MCP tool call.
-It holds the template gate, the Check gate, and the push side of the suppression gate. The sections below describe each one.
+It holds the Check gate and the push side of the suppression gate. The sections below describe both.
 
 The process gate blocks a command that changes commits and sends them in one call.
 The agent runs the git commands first, then runs the push or the pull request command on its own.
 
 The process gate asks the person before these actions:
 
-- A pull request that holds code, when `intent/<slug>/evidence/` is empty in `HEAD`.
-  The person allows it only when the verifier ran and saved no file, or when the change has nothing to run.
-- A pull request that changes a screen file, when `intent/<slug>/evidence/` holds no `.png`, `.jpg`, `.webm`, or `.mp4` file in `HEAD`.
-  A screen file ends in `.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, `.html`, `.css`, `.scss`, `.sass`, or `.less`. A test file and a story file do not count.
-  The person allows it only when the change alters nothing that a person sees.
 - The MCP tools `merge_pull_request` and `enable_pr_auto_merge`, and a pull request review with the event `approve`.
   The gate reads the camelCase names, such as `mergePullRequest`, the same way.
-
-## The template gate
-
-The template gate runs when an agent opens or edits a pull request or an issue with `gh` or a GitHub MCP tool.
-It reads the templates from the last commit.
-A pull request body keeps each heading of one pull request template and writes text under it.
-An issue body answers each required field of one issue form, or each heading of one Markdown issue template.
-A section that is empty or still holds the template text blocks the call.
-When the template text of a section holds a closing line such as `Closes #n`, a pull request that names an issue in that section without a closing keyword blocks the call. Under an `Issue` heading, each `#<number>` counts as an issue. Under another heading, only a form such as `Part of #<number>`, `Refs #<number>`, or `issue #<number>` counts. A line that starts with `none` passes.
-With `gh`, the body comes from `--body-file`.
-A repository with no template has no template gate.
-The gate does not judge whether the text is true or useful.
-
-## The stop gate
-
-One `Stop` hook (`process/stop.sh`) keeps the agent from ending a turn with work it can finish.
-It runs only in a repository with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
-It blocks a stop in these cases:
-
-- The branch has an accepted plan, and a tracked file or a file that the plan lists under `## Files that change` is uncommitted outside `intent/` and `incidents/`.
-- The reply names `/sdlc:spec` for a slug whose `intent.md` is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
-- The reply names `/sdlc:plan` for a slug whose `intent.md` or `spec.md` is not on that ref. A line that names a merge passes.
-- The reply names `/sdlc:plan` for a slug with no `spec.md`, and it names neither `/sdlc:intent` nor `/sdlc:spec`. A reply that says `Small bug fix approved by <name>` passes.
-
-It reads the reply only for the command names `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan`.
-It reads the accepted plan the same way as the other hooks.
-It blocks one time in each turn, so it cannot hold a session.
 
 ## The post-push hook
 

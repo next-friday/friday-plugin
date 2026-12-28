@@ -1,18 +1,6 @@
 #!/bin/sh
 unset RW_DISPATCH RW_INPUT_FILE
 dw_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-if [ "${SDLC_HOOK_ENGINE:-}" = ts ]; then
-  if command -v node > /dev/null 2>&1; then
-    node "$dw_dir/dispatch/run.ts" write
-    dw_rc=$?
-    [ "$dw_rc" -eq 0 ] && exit 0
-    [ "$dw_rc" -eq 2 ] && exit 2
-    echo "SDLC_HOOK_ENGINE=ts failed (exit $dw_rc). Ensure node >= 22.18 is on PATH." >&2
-    exit 2
-  fi
-  echo "SDLC_HOOK_ENGINE=ts requires node (>= 22.18) on PATH." >&2
-  exit 2
-fi
 command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || exit 0
 . "$dw_dir/lib/read-write.sh"
 
@@ -93,11 +81,7 @@ case "$lbase" in
   intent.md) sh "$dw_dir/write/check-intent.sh" < /dev/null || exit $? ;;
   spec.md) sh "$dw_dir/write/check-spec.sh" < /dev/null || exit $? ;;
   plan.md) sh "$dw_dir/write/check-plan.sh" < /dev/null || exit $? ;;
-  claude.md|agents.md) sh "$dw_dir/write/check-project-guide.sh" < /dev/null || exit $? ;;
   skill.md) sh "$dw_dir/write/check-skill.sh" < /dev/null || exit $? ;;
-  verifier.md) sh "$dw_dir/write/check-verifier.sh" < /dev/null || exit $? ;;
-  review.md) sh "$dw_dir/write/check-review.sh" < /dev/null || exit $? ;;
-  agent-evals.yml) sh "$dw_dir/write/check-agent-evals.sh" < /dev/null || exit $? ;;
   bands.yaml) sh "$dw_dir/write/check-bands.sh" < /dev/null || exit $? ;;
 esac
 

@@ -23,8 +23,8 @@ The file is `CLAUDE.md` or `AGENTS.md` at the repo root.
 Keep it under a page.
 Build, Test, and Lint each name an example of healthy output. Check is optional.
 Run, Deploy dev, and Rollback are optional. Write them only when the repository has them.
-The hook rewrites a new file to the headings below, in English.
-The hook leaves a file that already has text alone, so add each missing heading and command line yourself.
+Write a new file with the headings below, in English.
+In a file that already has text, add each missing heading and command line, and leave the other lines alone.
 
 ```markdown
 # <repo>

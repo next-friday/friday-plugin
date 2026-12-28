@@ -6,9 +6,8 @@ read_write_begin
 repo_root "$path" || exit 0
 [ "$top" = "$dir" ] || exit 0
 read_write_load
-fixed_file=$(mktemp)
 flat=$(mktemp)
-trap 'rm -f "$flat" "$text_file" "$fixed_file" "$plain_a" "$plain_b"' EXIT
+trap 'rm -f "$flat" "$text_file"' EXIT
 awk '
 function key_of(s,    k) {
   k = s
@@ -173,8 +172,7 @@ if grep -Eq '^key=metric$' "$flat"; then
 $new_rbs
 EOF
   fi
-  cp "$text_file" "$fixed_file"
 else
   read_write_block "bands.yaml names no metric, so the hook cannot tell which tiers apply." "The service owner writes the metric, the baseline, the rule, and the three tiers. The template is hooks/templates/bands.md in the sdlc plugin. The agent does not choose the metric." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
 fi
-read_write_emit "$fixed_file"
+exit 0

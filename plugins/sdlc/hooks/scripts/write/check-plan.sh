@@ -62,12 +62,9 @@ if git -C "$plan_root" rev-parse --git-dir > /dev/null 2>&1; then
     read_write_block "intent/$plan_slug/ has no spec.md. The order is intent.md, spec.md, then plan.md." "Run /sdlc:spec first. The product owner merges the pull request of spec.md. Then run /sdlc:plan." "Stop now. Tell the person which command comes first. Do not skip a file because the change is small. A person decides whether the change is a small bug fix, not you."
   fi
 fi
-fixed_file=$(mktemp)
-awk -f "$hook_dir/lib/collect-sections.awk" -f "$hook_dir/repair/rebuild-plan.awk" "$text_file" > "$fixed_file" || read_write_rebuild_failed
-sections_src="$hook_dir/repair/rebuild-plan.awk"
-names=$(template_sections required "$sections_src")
-all_names=$(template_sections all "$sections_src")
-missing=$(awk -v mode=missing -v names="$names" -v ph_prefix="$placeholder_prefix" -v ph_exact="$placeholder_exact" -f "$hook_dir/lib/sections.awk" "$fixed_file")
+names='Files that change|Order of work|Risks|Proof'
+all_names=$names
+missing=$(awk -v mode=missing -v names="$names" -v ph_prefix="$placeholder_prefix" -v ph_exact="$placeholder_exact" -f "$hook_dir/lib/sections.awk" "$text_file")
 if [ -n "$missing" ]; then
   extra=$(awk -v mode=extra -v names="$all_names" -v ph_prefix="$placeholder_prefix" -v ph_exact="$placeholder_exact" -f "$hook_dir/lib/sections.awk" "$text_file")
   read_write_block_sections "$missing" "$extra" "$(printf '%s' "$all_names" | sed 's/|/, /g')" 'the engineer'
@@ -78,5 +75,5 @@ on && /^[[:space:]]*[0-9]+[.)][[:space:]]+[^[:space:]]/ { steps = 1; pending = 0
 on && /^[[:space:]]*[0-9]+[.)][[:space:]]*$/ { pending = 1; next }
 on && pending && /[^[:space:]]/ { steps = 1; pending = 0 }
 END { exit steps ? 0 : 1 }
-' "$fixed_file" || read_write_block "Order of work has no numbered step." "Under Order of work, write the steps as a numbered list, \`1.\` then \`2.\`. Each step names one change, the files it touches, and the requirement it cites."
-read_write_emit "$fixed_file"
+' "$text_file" || read_write_block "Order of work has no numbered step." "Under Order of work, write the steps as a numbered list, \`1.\` then \`2.\`. Each step names one change, the files it touches, and the requirement it cites."
+exit 0

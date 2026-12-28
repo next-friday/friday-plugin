@@ -67,14 +67,12 @@ for name in OrderIT.java PayTest.cs PayTests.kt PayTest.cpp; do
 done
 printf 'old\n' > "$PT/src/Audit.java"
 pt_commit "test(app): add named failing tests"
-send_ts() { printf '%s' "$2" | jq -Rs --arg p "$1" '{tool_input:{file_path:$p, content:.}}' | env SDLC_HOOK_ENGINE=ts node "$HOOKS/dispatch/run.ts" write; }
 for name in OrderIT.java PayTest.cs PayTests.kt PayTest.cpp; do
   expect 2 "An edit to a committed $name was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/src/$name" 'new'
-  expect 2 "The TypeScript engine let an edit to a committed $name through" send_ts "$PT/src/$name" 'new'
 done
 expect 0 "Audit.java was treated as a test" send "$HOOKS/write/check-test-edit.sh" "$PT/src/Audit.java" 'new'
-expect 2 "The TypeScript engine let an edit to a committed conftest.py through" send_ts "$PT/conftest.py" 'new'
-expect 0 "The TypeScript engine treated an OpenAPI spec file as a test" send_ts "$PT/api/openapi.spec.yaml" 'x'
+expect 2 "An edit to a committed conftest.py was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/conftest.py" 'new'
+expect 0 "An OpenAPI spec file was treated as a test" send "$HOOKS/write/check-test-edit.sh" "$PT/api/openapi.spec.yaml" 'x'
 
 ln -s tests "$PT/tlink"
 expect 2 "A directory symlink got an edit to a committed test through" send "$HOOKS/write/check-test-edit.sh" "$PT/tlink/listed.test.ts" 'new'
@@ -159,12 +157,6 @@ git init -q -b pc "$PC"
 printf 'x\n' > "$PC/README.md"
 git -C "$PC" add -A && git -C "$PC" commit -q -m init
 printf '# Plan: pc\n\n## Files that change\n\n- src/a.ts\n' > "$PC/intent/pc/plan.md"
-for pc_engine in sh ts; do
-  [ "$pc_engine" = sh ] || command -v node > /dev/null 2>&1 || continue
-  expect 2 "$pc_engine let code through with an uncommitted plan" env SDLC_HOOK_ENGINE=$pc_engine sh -c 'printf x | jq -Rs --arg p "$1" "{tool_name:\"Write\",tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$PC/src/a.ts" "$HOOKS/dispatch/write.sh"
-done
+expect 2 "The hook let code through with an uncommitted plan" sh -c 'printf x | jq -Rs --arg p "$1" "{tool_name:\"Write\",tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$PC/src/a.ts" "$HOOKS/dispatch/write.sh"
 git -C "$PC" add -A && git -C "$PC" commit -q -m "docs(plan): add pc plan"
-for pc_engine in sh ts; do
-  [ "$pc_engine" = sh ] || command -v node > /dev/null 2>&1 || continue
-  expect 0 "$pc_engine blocked code after the plan was committed with no Accepted by line" env SDLC_HOOK_ENGINE=$pc_engine sh -c 'printf x | jq -Rs --arg p "$1" "{tool_name:\"Write\",tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$PC/src/a.ts" "$HOOKS/dispatch/write.sh"
-done
+expect 0 "The hook blocked code after the plan was committed with no Accepted by line" sh -c 'printf x | jq -Rs --arg p "$1" "{tool_name:\"Write\",tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$PC/src/a.ts" "$HOOKS/dispatch/write.sh"

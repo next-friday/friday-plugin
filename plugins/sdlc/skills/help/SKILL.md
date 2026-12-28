@@ -13,7 +13,7 @@ Before asking a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follo
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every read-only check first, and route directly from the table and rules in this file.
 
 Reply in the person's language when they ask in chat.
-When you reply in another language, keep these Conventional Commit headers in English, because the hooks check them: `docs(intent): add <slug>`, `docs(spec): add <slug>`, `docs(plan): add <slug> plan`, and `docs(incident): add lessons`.
+When you reply in another language, keep these Conventional Commit headers in English: `docs(intent): add <slug>`, `docs(spec): add <slug>`, `docs(plan): add <slug> plan`, and `docs(incident): add lessons`.
 Put one fact in each sentence, use the present tense, and name the actor.
 
 - **Role:** engineer, product owner, or reviewer asking what to run next.

@@ -27,7 +27,10 @@ for skill in "$ROOT"/skills/*/SKILL.md; do
   fi
   sk_name=$(basename "$dir")
   grep -Eq "^name:[[:space:]]*$sk_name[[:space:]]*$" "$skill" || fail "$skill frontmatter name does not match folder $sk_name"
-  grep -Eq '^disable-model-invocation:[[:space:]]*true[[:space:]]*$' "$skill" || fail "$skill is missing disable-model-invocation: true"
+  case "$sk_name" in
+    intent|spec) ! grep -q '^disable-model-invocation:' "$skill" || fail "$skill sets disable-model-invocation, so Claude writes the file without the questions of the skill" ;;
+    *) grep -Eq '^disable-model-invocation:[[:space:]]*true[[:space:]]*$' "$skill" || fail "$skill is missing disable-model-invocation: true" ;;
+  esac
 done
 monitor=$(grep -rn 'mcp__ccd_pr__set_monitor' "$ROOT/references" "$ROOT/skills" "$ROOT/agents" "$ROOT/hooks" | grep -v 'Only when the person asked for Auto-fix in the chat' || true)
 [ -z "$monitor" ] || fail "A line turns on Auto-fix without the person's request: $monitor"
@@ -36,8 +39,6 @@ for ag in "$ROOT"/agents/*.md; do
   ag_name=$(basename "$ag" .md)
   grep -Eq "^name:[[:space:]]*$ag_name[[:space:]]*$" "$ag" || fail "$ag frontmatter name does not match file $ag_name"
 done
-[ -x "$HOOKS/process/stop.sh" ] || fail "$HOOKS/process/stop.sh is missing or not executable."
-jq -e '[.hooks.Stop[].hooks[].command | contains("hooks/scripts/process/stop.sh")] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/stop.sh as the one Stop hook."
 [ -x "$HOOKS/process/watch.sh" ] || fail "$HOOKS/process/watch.sh is missing or not executable."
 jq -e '[.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[].command | contains("hooks/scripts/process/watch.sh")] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/watch.sh as the one PostToolUse Bash hook."
 jq -e '[.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command | select(contains("hooks/scripts/process/spend.mjs"))] | length == 1' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/spend.mjs as a PreToolUse Bash hook."
@@ -48,15 +49,9 @@ done
 for pr in gate.sh verify.sh; do
   [ -f "$HOOKS/process/$pr" ] && bash -n "$HOOKS/process/$pr" || fail "$HOOKS/process/$pr is missing or fails bash -n."
 done
-for pr in suppression.pl template-gaps.pl; do
-  [ -f "$HOOKS/process/$pr" ] && perl -c "$HOOKS/process/$pr" > /dev/null 2>&1 || fail "$HOOKS/process/$pr is missing or fails perl -c."
-done
-grep -F 'process/template-gaps.pl' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer runs process/template-gaps.pl."
+[ -f "$HOOKS/process/suppression.pl" ] && perl -c "$HOOKS/process/suppression.pl" > /dev/null 2>&1 || fail "$HOOKS/process/suppression.pl is missing or fails perl -c."
 grep -F 'process/verify.sh' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer names process/verify.sh."
 jq -e '.modules == ["./band/register.tsx"]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register band/register.tsx as the one module."
-runner="$HOOKS/dispatch/run.ts"
-[ -x "$runner" ] || fail "$runner is missing or not executable."
-[ -f "$HOOKS/dispatch/hook-engine.ts" ] || fail "$HOOKS/dispatch/hook-engine.ts is missing."
 [ -x "$HOOKS/dispatch/session-start.sh" ] || fail "$HOOKS/dispatch/session-start.sh is missing or not executable."
 ssn=$(jq -r '.. | .command? // empty' "$ROOT/hooks/hooks.json" | grep -c 'hooks/scripts/dispatch/session-start.sh"' || true)
 [ "$ssn" -eq 1 ] || fail "hooks.json registers dispatch/session-start.sh $ssn times. SessionStart needs one Claude Code entry."

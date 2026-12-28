@@ -14,7 +14,6 @@ read_write_block() {
 
 read_write_begin() {
   hook_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-  export HOOK_DIR="$hook_dir"
   if [ "${RW_DISPATCH:-}" = 1 ] && [ -n "${RW_INPUT_FILE:-}" ] && [ -r "$RW_INPUT_FILE" ]; then
     input=$(cat "$RW_INPUT_FILE")
     path_key=$RW_PATH_KEY
@@ -226,11 +225,8 @@ read_write_apply_edits() {
 
 read_write_load() {
   text_file=$(mktemp)
-  plain_a=$(mktemp)
-  plain_b=$(mktemp)
-  trap 'rm -f "$text_file" "$fixed_file" "$plain_a" "$plain_b"' EXIT
-  if [ -n "$content_key" ]; then has_content=yes; else has_content=no; fi
-  if [ "$has_content" = yes ]; then
+  trap 'rm -f "$text_file"' EXIT
+  if [ -n "$content_key" ]; then
     printf '%s' "$input" | jq -r --arg k "$content_key" '.tool_input[$k]' > "$text_file"
   else
     read_write_apply_edits "$text_file"
@@ -240,25 +236,6 @@ read_write_load() {
       *) read_write_block "The hook could not apply this edit to check the file it leaves." "Write the whole file with the Write tool instead." ;;
     esac
   fi
-}
-
-read_write_emit() {
-  fixed_file=$1
-  awk '{ lines[NR] = $0 } END { n = NR; while (n > 0 && lines[n] == "") n--; for (i = 1; i <= n; i++) print lines[i] }' "$text_file" > "$plain_a"
-  awk '{ lines[NR] = $0 } END { n = NR; while (n > 0 && lines[n] == "") n--; for (i = 1; i <= n; i++) print lines[i] }' "$fixed_file" > "$plain_b"
-  if cmp -s "$plain_a" "$plain_b"; then
-    exit 0
-  fi
-  old_src=$path
-  [ -f "$path" ] || old_src=/dev/null
-  if [ "$has_content" = yes ]; then
-    jq -n --arg pk "$path_key" --arg ck "$content_key" --arg path "$given_path" --rawfile content "$fixed_file" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", updatedInput:{($pk):$path, ($ck):$content}}}'
-  elif [ "$multi_edit" = yes ]; then
-    jq -n --arg pk "$path_key" --arg path "$given_path" --rawfile old "$old_src" --rawfile new "$fixed_file" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", updatedInput:{($pk):$path, edits:[{old_string:$old, new_string:$new}]}}}'
-  else
-    jq -n --arg pk "$path_key" --arg path "$given_path" --rawfile old "$old_src" --rawfile new "$fixed_file" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", updatedInput:{($pk):$path, old_string:$old, new_string:$new, replace_all:false}}}'
-  fi
-  exit 0
 }
 
 read_write_require_slug_branch() {
@@ -346,20 +323,4 @@ read_write_block_sections() {
     fix="Write the answer from the chat under each empty heading. When the chat has no answer for a section, ask $4 that one question only."
   fi
   read_write_block "$problem" "$fix"
-}
-
-read_write_rebuild_failed() {
-  read_write_block "The hook could not rebuild this file from its template." "Check that the file is plain text Markdown. When it is, show this message to the plugin maintainer."
-}
-
-read_write_finish() {
-  repair=$1
-  [ -n "${text_file:-}" ] && [ -f "$text_file" ] || read_write_load
-  fixed_file=$(mktemp)
-  if [ "$2" = plain ]; then
-    awk -f "$hook_dir/repair/$repair" "$text_file" > "$fixed_file" || read_write_rebuild_failed
-  else
-    awk -f "$hook_dir/lib/collect-sections.awk" -f "$hook_dir/repair/$repair" "$text_file" > "$fixed_file" || read_write_rebuild_failed
-  fi
-  read_write_emit "$fixed_file"
 }

@@ -16,4 +16,4 @@ esac
 read_write_load
 id_line=$(head -n 1 "$text_file" | tr -d '\r')
 printf '%s' "$id_line" | grep -Eq '^# Lessons: [^<[:space:]]' || read_write_block "The incident file has no name in its first line." "Write the first line as \`# Lessons: <record ID or incident name>\`." "Stop now. Show this message to the incident commander."
-read_write_finish rebuild-incident.awk
+exit 0

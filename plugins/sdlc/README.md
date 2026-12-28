@@ -3,7 +3,7 @@
 The sdlc plugin is an agent plugin for Claude Code.
 It follows [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 Next Friday publishes the plugin.
-This release is version 1.5.1.
+This release is version 2.0.0.
 The license is MIT.
 
 Install in one step on Claude Code 2.1.328 or later:
@@ -44,7 +44,7 @@ The pull request carries the review findings.
 ## Commands
 
 The fifteen commands are the only `/sdlc:` names a person runs.
-Only a person starts a command. Claude names the next one and does not run it.
+Only a person starts a command, except `/sdlc:intent` and `/sdlc:spec`. Claude can open those two when a task needs the file, and it names every other command and does not run it.
 [docs/settings.md](docs/settings.md) explains the setting that does this, the other settings in the plugin files, and the environment variables.
 
 ### Feature flow
@@ -100,7 +100,6 @@ The git branch name is `<slug>`.
 The agent asks in the originator's language and writes `intent.md`, `spec.md`, `plan.md`, and other artifacts in English on that branch.
 The agent commits each file, and each decision, on that branch.
 Each commit header names its type and scope, for example `docs(intent): add pay intent`.
-The commit hook blocks a header that breaks the convention.
 The repo is the source of truth for these files, the incident records, the triage log, and the pull-request findings.
 When a ticket or a record already exists, the intent title names its ID.
 The playbook names `lessons/` for the post-incident record.
@@ -113,12 +112,10 @@ The write hook runs on these paths:
 
 - `intent/<slug>/intent.md`, `spec.md`, and `plan.md`
 - `incidents/<slug>.md`
-- the root `CLAUDE.md` or `AGENTS.md`, the root `REVIEW.md`, and the root `bands.yaml`
+- the root `bands.yaml`
 - `.claude/skills/<name>/SKILL.md`, but not a plugin's `skills/` folder
-- `.claude/agents/verifier.md` and a plugin `agents/verifier.md`
-- `.github/workflows/agent-evals.yml`
 
-The owners of these files approve or write them:
+The owners of the workflow files approve or write them:
 
 - The code owner approves `CLAUDE.md` or `AGENTS.md` in the pull request.
 - The policy owner signs off a skill change.
@@ -138,7 +135,7 @@ The command hooks are not a security boundary.
 [docs/hooks.md](docs/hooks.md) lists what each hook blocks, what it cannot stop, and the controls that hold.
 
 Every hook needs `bash` and `perl`. Native Windows needs Git Bash or WSL for them.
-The default shell engine also needs `jq`. When `SDLC_HOOK_ENGINE=ts` is set, the TypeScript engine runs the write, command, and MCP hooks without `jq`.
+The hooks also need `jq`.
 [docs/install.md](docs/install.md#requirements) lists what each missing tool changes.
 
 A block message gives Problem, Fix, and Retry.

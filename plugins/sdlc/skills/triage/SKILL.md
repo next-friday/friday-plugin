@@ -23,7 +23,7 @@ Name the actor.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
 When you write `intent.md`, keep these headings in this order.
-The hook rewrites the file to the headings below, in English.
+Write the headings below in English.
 
 ```markdown
 # Intent: <name>

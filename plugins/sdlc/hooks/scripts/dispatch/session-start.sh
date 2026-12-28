@@ -1,11 +1,5 @@
 #!/bin/sh
 ss_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-if [ "${SDLC_HOOK_ENGINE:-}" = ts ]; then
-  if command -v node > /dev/null 2>&1; then
-    node "$ss_dir/dispatch/run.ts" session-start
-    exit $?
-  fi
-fi
 . "$ss_dir/lib/config.sh"
 . "$ss_dir/lib/check-command.sh"
 

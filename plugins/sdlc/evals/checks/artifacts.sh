@@ -46,12 +46,7 @@ send "$HOOKS/write/check-intent.sh" "$ART/intent/pay/intent.md" "$DECIDED_INTENT
 code=$?
 set -e
 [ "$code" -eq 0 ] || fail "Intent accepted by a named product owner was blocked"
-if [ -s "$TMP/out" ]; then
-  jq -r '.hookSpecificOutput.updatedInput.content' "$TMP/out" > "$TMP/after.md"
-else
-  printf '%s' "$DECIDED_INTENT" > "$TMP/after.md"
-fi
-grep -F -x "Author: Ada. Status: Accepted by Bob." "$TMP/after.md" > /dev/null || fail "Intent hook reset a product owner decision"
+[ ! -s "$TMP/out" ] || fail "The write hook changed a valid file"
 
 REPO="$ART/repo"
 mkdir -p "$REPO/intent/pay"
@@ -189,15 +184,7 @@ send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" "$FIDELITY_PLAN" > "
 code=$?
 set -e
 [ "$code" -eq 0 ] || fail "Plan with non-ASCII text, a semicolon, or a long line was blocked"
-if [ -s "$TMP/out" ]; then
-  jq -r '.hookSpecificOutput.updatedInput.content' "$TMP/out" > "$TMP/after.md"
-else
-  printf '%s' "$FIDELITY_PLAN" > "$TMP/after.md"
-fi
-grep -F -x -- '- portal/src/ClaimStatus.tsx (status view ✓) — the status page.' "$TMP/after.md" > /dev/null || fail "Plan hook changed a file line"
-grep -F -x -- '1. The engineer runs `npm test -- --grep "a; b" && make check; echo done`.' "$TMP/after.md" > /dev/null || fail "Plan hook changed a command"
-grep -F -x -- '- Cost: `AI_TEST_KEY`, 58 calls in one run, at most 3 runs, at most 6 US dollars.' "$TMP/after.md" > /dev/null || fail "Plan hook changed the Cost line"
-grep -F -x -- "$FIDELITY_RISK" "$TMP/after.md" > /dev/null || fail "Plan hook wrapped a long line"
+[ ! -s "$TMP/out" ] || fail "The write hook changed a valid file"
 
 expect 2 "A plan without Order of work was not blocked" send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" "$(printf '%s' "$GOOD_PLAN" | awk '/^## Order of work/ { skip = 1; next } /^## / { skip = 0 } !skip')"
 expect 2 "An Order of work with only bullets was not blocked" send "$HOOKS/write/check-plan.sh" "$ART/intent/pay/plan.md" "$(printf '%s' "$GOOD_PLAN" | sed 's/^1\. /- /')"
@@ -266,124 +253,112 @@ set -e
 expect 2 "An incident file with a placeholder name was not blocked" send "$HOOKS/write/check-incident.sh" "$ART/incidents/inc-43.md" "$(printf '# Lessons: <record ID>\n\n## What happened\n\nNothing.\n')"
 grep -F "has no name in its first line" "$TMP/err" > /dev/null || fail "Incident name message missing"
 
-for sf_engine in bash ts; do
-  SF="$TMP/small-$sf_engine"
-  SFP="$SF/intent/fix-label"
-  mkdir -p "$SFP" "$SF/src"
-  git -C "$SF" init -q -b fix-label
-  printf 'a\n' > "$SF/src/label.js"
-  git -C "$SF" add -A && git -C "$SF" commit -qm 'chore(eval): seed'
-  git -C "$SF" update-ref refs/remotes/origin/main HEAD
-  sf_run() { jq -nc --arg c "$1" --arg d "$SF" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$sf_engine bash "$HOOKS/dispatch/bash.sh"; }
-  sf_write() { jq -nc --arg p "$SFP/plan.md" --arg c "$(cat "$SFP/plan.md")" '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}' | SDLC_HOOK_ENGINE=$sf_engine sh "$HOOKS/dispatch/write.sh"; }
-  sf_plan() { printf '%s' "$GOOD_PLAN" | SF_TITLE="$1" SF_PATH="$2" perl -pe 's|^# Plan: .*|# Plan: $ENV{SF_TITLE}|; s|- portal/src/ClaimStatus.tsx|- $ENV{SF_PATH}|' > "$SFP/plan.md"; }
-  SF_COMMIT='git add intent && git commit -m "docs(plan): add label fix"'
+SF="$TMP/small"
+SFP="$SF/intent/fix-label"
+mkdir -p "$SFP" "$SF/src"
+git -C "$SF" init -q -b fix-label
+printf 'a\n' > "$SF/src/label.js"
+git -C "$SF" add -A && git -C "$SF" commit -qm 'chore(eval): seed'
+git -C "$SF" update-ref refs/remotes/origin/main HEAD
+sf_run() { jq -nc --arg c "$1" --arg d "$SF" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh"; }
+sf_write() { jq -nc --arg p "$SFP/plan.md" --arg c "$(cat "$SFP/plan.md")" '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}' | sh "$HOOKS/dispatch/write.sh"; }
+sf_plan() { printf '%s' "$GOOD_PLAN" | SF_TITLE="$1" SF_PATH="$2" perl -pe 's|^# Plan: .*|# Plan: $ENV{SF_TITLE}|; s|- portal/src/ClaimStatus.tsx|- $ENV{SF_PATH}|' > "$SFP/plan.md"; }
+SF_COMMIT='git add intent && git commit -m "docs(plan): add label fix"'
 
-  sf_plan 'fix label' src/label.js
-  expect 2 "$sf_engine: an agent skipped the spec with no small bug fix title" sf_write
-  expect 2 "$sf_engine: an agent committed a plan with no spec and no small bug fix title" sf_run "$SF_COMMIT"
-  for sf_path in db/migrations/001_label.js src/label.sql src/paymentStatus.js src/refund/label.js 'app/(auth)/label.js' src/userRoles.js src/privacy/label.js src/account/deleteUser.js '(db/label.sql)' '**db/label.sql**' db/label.sql:12 '[label](db/label.prisma)'; do
-    sf_plan 'fix label (small bug fix)' "$sf_path"
-    for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
-      expect 2 "$sf_engine: a small bug fix changed $sf_path with no spec" eval "$sf_way"
-      grep -F "needs an accepted spec.md: $sf_path" "$TMP/err" > /dev/null || fail "$sf_engine: the block does not name $sf_path"
-    done
-  done
-  for sf_path in src/label.js src/authors.js docs/payments.md; do
-    sf_plan 'fix label (small bug fix)' "$sf_path"
-    expect 0 "$sf_engine: a write of a small bug fix plan for $sf_path was blocked" sf_write
-    expect_ask "$sf_engine: a small bug fix plan for $sf_path was committed with no question" sf_run "$SF_COMMIT"
-  done
-  mkdir -p "$SF/intent/fix" && printf '# Intent\n' > "$SF/intent/fix/intent.md" && printf '# Spec\n' > "$SF/intent/fix/spec.md"
-  git -C "$SF" add intent/fix && git -C "$SF" commit -qm 'docs(spec): add fix'
-  git -C "$SF" update-ref refs/remotes/origin/main HEAD
-  sf_plan 'fix label (small bug fix)' src/label.js
-  expect_ask "$sf_engine: the spec of another change approved a small bug fix" sf_run "$SF_COMMIT"
-  sf_plan 'fix label (small bug fix)' src/label.sql
+sf_plan 'fix label' src/label.js
+expect 2 "An agent skipped the spec with no small bug fix title" sf_write
+expect 2 "An agent committed a plan with no spec and no small bug fix title" sf_run "$SF_COMMIT"
+for sf_path in db/migrations/001_label.js src/label.sql src/paymentStatus.js src/refund/label.js 'app/(auth)/label.js' src/userRoles.js src/privacy/label.js src/account/deleteUser.js '(db/label.sql)' '**db/label.sql**' db/label.sql:12 '[label](db/label.prisma)'; do
+  sf_plan 'fix label (small bug fix)' "$sf_path"
   for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
-    expect 2 "$sf_engine: the spec of another change let a small bug fix change a database file" eval "$sf_way"
-  done
-  printf '# Intent\n' > "$SFP/intent.md"
-  sf_plan 'fix label (small bug fix)' src/label.js
-  expect 2 "$sf_engine: a small bug fix passed an intent.md that nobody merged" sf_run "$SF_COMMIT"
-  rm "$SFP/intent.md"
-
-  sf_plan 'fix label (small bug fix)' src/label.js
-  git -C "$SF" add intent && git -C "$SF" commit -qm 'docs(plan): add label fix'
-  printf 'b\n' > "$SF/src/label.js"
-  expect 0 "$sf_engine: the code of an approved small bug fix was blocked" sf_run 'git add src && git commit -m "refactor(ui): move label"'
-  printf 'x\n' > "$SF/src/other.js"
-  expect 2 "$sf_engine: a path outside the plan was committed" sf_run 'git add src/other.js && git commit -m "fix(ui): repair other"'
-  grep -F 'on the same screen or in the same flow, add the path' "$TMP/err" > /dev/null || fail "$sf_engine: the block asks the engineer about a bug in the same flow"
-  rm "$SF/src/other.js"
-  sf_plan 'fix label' db/migrations/001_label.js
-  for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
-    expect 2 "$sf_engine: an approved small bug fix added a migration with no spec" eval "$sf_way"
-  done
-  mkdir -p "$TMP/keep-$sf_engine" && cp "$SFP/plan.md" "$TMP/keep-$sf_engine/plan.md"
-  git -C "$SF" checkout -q -- intent
-  printf '# Intent\n' > "$SFP/intent.md" && printf '# Spec\n' > "$SFP/spec.md"
-  git -C "$SF" add intent && git -C "$SF" commit -qm 'docs(spec): add label'
-  git -C "$SF" update-ref refs/remotes/origin/main HEAD
-  cp "$TMP/keep-$sf_engine/plan.md" "$SFP/plan.md"
-  for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
-    expect 0 "$sf_engine: a small bug fix with an accepted spec.md stayed blocked" eval "$sf_way"
+    expect 2 "A small bug fix changed $sf_path with no spec" eval "$sf_way"
+    grep -F "needs an accepted spec.md: $sf_path" "$TMP/err" > /dev/null || fail "The block does not name $sf_path"
   done
 done
-
-for sk_engine in bash ts; do
-  SK="$TMP/skip-$sk_engine"
-  SKP="$SK/intent/node-22-ci"
-  mkdir -p "$SKP" "$SK/src"
-  git -C "$SK" init -q -b node-22-ci
-  printf 'a\n' > "$SK/src/a.js"
-  git -C "$SK" add -A && git -C "$SK" commit -qm 'chore(eval): seed'
-  git -C "$SK" update-ref refs/remotes/origin/main HEAD
-  sk_run() { jq -nc --arg c "$1" --arg d "$SK" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$sk_engine bash "$HOOKS/dispatch/bash.sh"; }
-  sk_save() { git -C "$SK" add -A && git -C "$SK" commit -qm "$1" && git -C "$SK" update-ref refs/remotes/origin/main HEAD; }
-  SK_PLAN='git add intent && git commit -m "docs(plan): add node"'
-
-  printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/a.js\n- src/a.test.js|' > "$SKP/plan.md"
-  sk_write() { jq -nc --arg p "$SKP/plan.md" --arg c "$GOOD_PLAN" '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}' | SDLC_HOOK_ENGINE=$sk_engine sh "$HOOKS/dispatch/write.sh"; }
-  for sk_way in 'sk_run "$SK_PLAN"' sk_write; do
-    expect 2 "$sk_engine: a plan with no intent.md passed" eval "$sk_way"
-    grep -F 'has no intent.md and no spec.md' "$TMP/err" > /dev/null || fail "$sk_engine: the block does not name the intent"
-  done
-  mkdir -p "$SK/intent/node" && printf '%s' "$GOOD_PLAN" > "$SK/intent/node/plan.md"
-  git -C "$SK" add intent/node && git -C "$SK" commit -qm 'docs(plan): add parent'
-  expect 0 "$sk_engine: a stream plan was blocked" sk_run "$SK_PLAN"
-  git -C "$SK" reset -q --hard refs/remotes/origin/main
-  mkdir -p "$SKP"
-
-  printf '# Intent\n' > "$SKP/intent.md"
-  printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/a.js\n- src/a.test.js|' > "$SKP/plan.md"
-  expect 2 "$sk_engine: a plan with an intent.md that nobody merged was committed" sk_run "$SK_PLAN"
-  git -C "$SK" add intent/node-22-ci/intent.md && git -C "$SK" commit -qm 'docs(intent): add node'
-  git -C "$SK" update-ref refs/remotes/origin/main HEAD
-  for sk_way in 'sk_run "$SK_PLAN"' sk_write; do
-    expect 2 "$sk_engine: a plan with no spec.md passed" eval "$sk_way"
-    grep -F 'has no spec.md. The order is' "$TMP/err" > /dev/null || fail "$sk_engine: the block does not name the spec"
-  done
-  printf '# Spec\n' > "$SKP/spec.md"
-  git -C "$SK" add intent/node-22-ci/spec.md && git -C "$SK" commit -qm 'docs(spec): add node'
-  git -C "$SK" update-ref refs/remotes/origin/main HEAD
-  expect 0 "$sk_engine: a plan with an accepted spec.md was blocked" sk_run "$SK_PLAN"
-  expect 0 "$sk_engine: a write of a plan with an accepted spec.md was blocked" sk_write
-  mkdir -p "$SK/intent/other" && printf '# Spec\n' > "$SK/intent/other/spec.md"
-  expect 2 "$sk_engine: a spec with no intent.md was committed" sk_run 'git add intent/other && git commit -m "docs(spec): add other"'
-  rm -r "$SK/intent/other"
-  sk_save 'docs(plan): add node'
-
-  printf 'b\n' > "$SK/src/a.js"
-  SK_FIX='git add src && git commit -m "fix(ci): repair node"'
-  expect_ask "$sk_engine: a first fix with no test passed with no question" sk_run "$SK_FIX"
-  expect 0 "$sk_engine: a feature commit was blocked" sk_run 'git add src && git commit -m "feat(ci): add node"'
-  git -C "$SK" commit -qam 'fix(ci): repair node'
-  printf 'c\n' > "$SK/src/a.js"
-  expect 0 "$sk_engine: a second fix was blocked" sk_run "$SK_FIX"
-  git -C "$SK" reset -q --hard refs/remotes/origin/main
-  printf 't\n' > "$SK/src/a.test.js"
-  git -C "$SK" add -A && git -C "$SK" commit -qm 'test(ci): add failing test'
-  printf 'b\n' > "$SK/src/a.js"
-  expect 0 "$sk_engine: a fix after its failing test was blocked" sk_run "$SK_FIX"
+for sf_path in src/label.js src/authors.js docs/payments.md; do
+  sf_plan 'fix label (small bug fix)' "$sf_path"
+  expect 0 "A write of a small bug fix plan for $sf_path was blocked" sf_write
+  expect_ask "A small bug fix plan for $sf_path was committed with no question" sf_run "$SF_COMMIT"
 done
+mkdir -p "$SF/intent/fix" && printf '# Intent\n' > "$SF/intent/fix/intent.md" && printf '# Spec\n' > "$SF/intent/fix/spec.md"
+git -C "$SF" add intent/fix && git -C "$SF" commit -qm 'docs(spec): add fix'
+git -C "$SF" update-ref refs/remotes/origin/main HEAD
+sf_plan 'fix label (small bug fix)' src/label.js
+expect_ask "The spec of another change approved a small bug fix" sf_run "$SF_COMMIT"
+sf_plan 'fix label (small bug fix)' src/label.sql
+for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
+  expect 2 "The spec of another change let a small bug fix change a database file" eval "$sf_way"
+done
+printf '# Intent\n' > "$SFP/intent.md"
+sf_plan 'fix label (small bug fix)' src/label.js
+expect 2 "A small bug fix passed an intent.md that nobody merged" sf_run "$SF_COMMIT"
+rm "$SFP/intent.md"
+
+sf_plan 'fix label (small bug fix)' src/label.js
+git -C "$SF" add intent && git -C "$SF" commit -qm 'docs(plan): add label fix'
+printf 'b\n' > "$SF/src/label.js"
+expect 0 "The code of an approved small bug fix was blocked" sf_run 'git add src && git commit -m "refactor(ui): move label"'
+printf 'x\n' > "$SF/src/other.js"
+expect 2 "A path outside the plan was committed" sf_run 'git add src/other.js && git commit -m "fix(ui): repair other"'
+grep -F 'on the same screen or in the same flow, add the path' "$TMP/err" > /dev/null || fail "The block asks the engineer about a bug in the same flow"
+rm "$SF/src/other.js"
+sf_plan 'fix label' db/migrations/001_label.js
+for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
+  expect 2 "An approved small bug fix added a migration with no spec" eval "$sf_way"
+done
+mkdir -p "$TMP/keep" && cp "$SFP/plan.md" "$TMP/keep/plan.md"
+git -C "$SF" checkout -q -- intent
+printf '# Intent\n' > "$SFP/intent.md" && printf '# Spec\n' > "$SFP/spec.md"
+git -C "$SF" add intent && git -C "$SF" commit -qm 'docs(spec): add label'
+git -C "$SF" update-ref refs/remotes/origin/main HEAD
+cp "$TMP/keep/plan.md" "$SFP/plan.md"
+for sf_way in sf_write 'sf_run "$SF_COMMIT"'; do
+  expect 0 "A small bug fix with an accepted spec.md stayed blocked" eval "$sf_way"
+done
+
+SK="$TMP/skip"
+SKP="$SK/intent/node-22-ci"
+mkdir -p "$SKP" "$SK/src"
+git -C "$SK" init -q -b node-22-ci
+printf 'a\n' > "$SK/src/a.js"
+git -C "$SK" add -A && git -C "$SK" commit -qm 'chore(eval): seed'
+git -C "$SK" update-ref refs/remotes/origin/main HEAD
+sk_run() { jq -nc --arg c "$1" --arg d "$SK" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh"; }
+sk_save() { git -C "$SK" add -A && git -C "$SK" commit -qm "$1" && git -C "$SK" update-ref refs/remotes/origin/main HEAD; }
+SK_PLAN='git add intent && git commit -m "docs(plan): add node"'
+
+printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/a.js\n- src/a.test.js|' > "$SKP/plan.md"
+sk_write() { jq -nc --arg p "$SKP/plan.md" --arg c "$GOOD_PLAN" '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}' | sh "$HOOKS/dispatch/write.sh"; }
+for sk_way in 'sk_run "$SK_PLAN"' sk_write; do
+  expect 2 "A plan with no intent.md passed" eval "$sk_way"
+  grep -F 'has no intent.md and no spec.md' "$TMP/err" > /dev/null || fail "The block does not name the intent"
+done
+mkdir -p "$SK/intent/node" && printf '%s' "$GOOD_PLAN" > "$SK/intent/node/plan.md"
+git -C "$SK" add intent/node && git -C "$SK" commit -qm 'docs(plan): add parent'
+expect 0 "A stream plan was blocked" sk_run "$SK_PLAN"
+git -C "$SK" reset -q --hard refs/remotes/origin/main
+mkdir -p "$SKP"
+
+printf '# Intent\n' > "$SKP/intent.md"
+printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- src/a.js\n- src/a.test.js|' > "$SKP/plan.md"
+expect 2 "A plan with an intent.md that nobody merged was committed" sk_run "$SK_PLAN"
+git -C "$SK" add intent/node-22-ci/intent.md && git -C "$SK" commit -qm 'docs(intent): add node'
+git -C "$SK" update-ref refs/remotes/origin/main HEAD
+for sk_way in 'sk_run "$SK_PLAN"' sk_write; do
+  expect 2 "A plan with no spec.md passed" eval "$sk_way"
+  grep -F 'has no spec.md. The order is' "$TMP/err" > /dev/null || fail "The block does not name the spec"
+done
+printf '# Spec\n' > "$SKP/spec.md"
+git -C "$SK" add intent/node-22-ci/spec.md && git -C "$SK" commit -qm 'docs(spec): add node'
+git -C "$SK" update-ref refs/remotes/origin/main HEAD
+expect 0 "A plan with an accepted spec.md was blocked" sk_run "$SK_PLAN"
+expect 0 "A write of a plan with an accepted spec.md was blocked" sk_write
+mkdir -p "$SK/intent/other" && printf '# Spec\n' > "$SK/intent/other/spec.md"
+expect 2 "A spec with no intent.md was committed" sk_run 'git add intent/other && git commit -m "docs(spec): add other"'
+rm -r "$SK/intent/other"
+sk_save 'docs(plan): add node'
+
+printf 'b\n' > "$SK/src/a.js"
+SK_FIX='git add src && git commit -m "fix(ci): repair node"'
+expect 0 "A first fix with no test was stopped" sk_run "$SK_FIX"
+expect 0 "A feature commit was blocked" sk_run 'git add src && git commit -m "feat(ci): add node"'

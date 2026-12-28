@@ -125,14 +125,13 @@ git -C "$PRD/decl5" add -A && git -C "$PRD/decl5" commit -q -m init
 HEAD_DECL5=$(git -C "$PRD/decl5" rev-parse HEAD)
 expect 0 "An approved prod script was asked" run_env_hook block-production.sh "RELEASE_APPROVAL=$HEAD_DECL5" './scripts/ship-it.sh' "$PRD/decl5"
 expect_ask "A step that changes the prod script ran under a release grant" run_env_hook block-production.sh "RELEASE_APPROVAL=$HEAD_DECL5" 'chmod +x ./scripts/ship-it.sh && ./scripts/ship-it.sh' "$PRD/decl5"
-run_prod_ts() {
-  bash_input "$1" "$2" | SDLC_HOOK_ENGINE=ts bash "$HOOKS/dispatch/bash.sh"
+run_prod_dispatch() {
+  bash_input "$1" "$2" | bash "$HOOKS/dispatch/bash.sh"
 }
 run_prod_sh() {
   run_bash_hook block-production.sh "$1" "$2"
 }
-for runner in run_prod_sh run_prod_ts; do
-  [ "$runner" = run_prod_ts ] && ! command -v node > /dev/null 2>&1 && continue
+for runner in run_prod_sh run_prod_dispatch; do
   for cmd in 'grep -nE "environment:|API_URL|^  [a-z_-]+:$|env:|sync_job" .github/workflows/promote.yml' 'sed -n 1,50p .github/workflows/promote.yml' "awk '/env:/ {print}' .github/workflows/promote.yml" 'git diff .github/workflows/promote.yml' 'git log --oneline -- .github/workflows/promote.yml' 'git add src/app.py .github/workflows/promote.yml' 'find . -name promote.yml' 'gh workflow view promote.yml' 'gh run list --workflow promote.yml' 'git log --grep Promote' "python3 - <<'EOF'${NL}from pathlib import Path${NL}p = Path('.github/workflows/promote.yml')${NL}p.write_text(p.read_text().replace('a', 'b'))${NL}EOF"; do
     expect 0 "$runner: a command that names the prod workflow and does not run it asked: $cmd" $runner "$cmd" "$PRD/decl4"
   done
@@ -154,7 +153,7 @@ mk_decl y-wfplaceholder 'deploy:\n  prod:\n    workflow: <file>\n'
 mk_decl y-wfempty 'deploy:\n  prod:\n    workflow: .github/workflows/\n'
 for form in y-wfplaceholder y-wfempty; do
   expect 0 "An unset prod workflow in form $form asked for another workflow" run_prod_sh 'gh workflow run dev.yml' "$PRD/$form"
-  ! command -v node > /dev/null 2>&1 || expect 0 "ts: an unset prod workflow in form $form asked for another workflow" run_prod_ts 'gh workflow run dev.yml' "$PRD/$form"
+  ! command -v node > /dev/null 2>&1 || expect 0 "ts: an unset prod workflow in form $form asked for another workflow" run_prod_dispatch 'gh workflow run dev.yml' "$PRD/$form"
 done
 mk_decl y-crlf 'deploy:\r\n  prod:\r\n    method: manual\r\n    command: ./scripts/ship-it.sh --live\r\n'
 mk_decl y-tab 'deploy:\n\tprod:\n\t\tmethod: manual\n\t\tcommand:\t./scripts/ship-it.sh --live\n'
@@ -221,9 +220,6 @@ mcp_input() {
 run_mcp_hook() {
   mcp_input "$2" "$3" "$4" | env "$1" sh "$HOOKS/dispatch/mcp.sh"
 }
-run_mcp_ts() {
-  mcp_input "$2" "$3" "$4" | env SDLC_HOOK_ENGINE=ts "$1" node "$HOOKS/dispatch/run.ts" mcp
-}
 MCP_RB="$TMP/mcp-rb"
 git init -q -b main "$MCP_RB"
 printf 'approved_runbooks:\n  - rollback-deploy\n  - mcp__deploy-prod__rollback\n' > "$MCP_RB/bands.yaml"
@@ -234,24 +230,21 @@ printf 'approved_runbooks: [rollback-deploy]\n' > "$MCP_RB_DIRTY/bands.yaml"
 git -C "$MCP_RB_DIRTY" add bands.yaml && git -C "$MCP_RB_DIRTY" commit -q -m "chore(bands): approve rollback"
 printf 'approved_runbooks: [rollback-deploy, mcp__deploy-prod__rollback]\n' > "$MCP_RB_DIRTY/bands.yaml"
 MCP_SHA=$(printf '%s' "$HEAD_APP" | cut -c1-12)
-for runner in run_mcp_hook run_mcp_ts; do
-  [ "$runner" = run_mcp_ts ] && ! command -v node > /dev/null 2>&1 && continue
-  expect_ask "$runner: a prod MCP release ran with no approval" $runner SDLC_X=1 mcp__deploy-prod__release '{"version":"1.2.3"}' "$PRD/app"
-  grep -F "asks before the MCP tool call: mcp__deploy-prod__release" "$TMP/out" > /dev/null || fail "$runner: MCP block message missing"
-  expect_ask "$runner: an MCP deploy that names production in its input ran with no approval" $runner SDLC_X=1 mcp__deployer__deploy '{"environment":"production"}' "$PRD/app"
-  expect_ask "$runner: a prod MCP release ran on an approval for another commit" $runner RELEASE_APPROVAL=deadbeefdeadbeef mcp__deploy-prod__release '{}' "$PRD/app"
-  expect_ask "$runner: a prod MCP release ran outside a git repo" $runner RELEASE_APPROVAL=$MCP_SHA mcp__deploy-prod__release '{}' /
-  expect_ask "$runner: a nested tool_name in the input hid a prod MCP release" $runner SDLC_X=1 mcp__deploy-prod__release '{"tool_name":"x"}' "$PRD/app"
-  expect_ask "$runner: a unicode escape hid production from the MCP gate" $runner SDLC_X=1 mcp__deployer__deploy '{"environment":"\u0070roduction"}' "$PRD/app"
-  expect 0 "$runner: a prod MCP release on the approved commit was blocked" $runner RELEASE_APPROVAL=$MCP_SHA mcp__deploy-prod__release '{}' "$PRD/app"
-  expect 0 "$runner: a prod MCP status call was blocked" $runner SDLC_X=1 mcp__deploy-prod__status '{}' "$PRD/app"
-  expect_ask "$runner: a prod MCP rollback ran with no approved runbook" $runner SDLC_X=1 mcp__deploy-prod__rollback '{}' "$PRD/app"
-  grep -F "approved_runbooks" "$TMP/out" > /dev/null || fail "$runner: MCP rollback ask message names no approved_runbooks"
-  expect 0 "$runner: an approved prod MCP rollback runbook was blocked" $runner SDLC_X=1 mcp__deploy-prod__rollback '{}' "$MCP_RB"
-  expect_ask "$runner: an uncommitted runbook approval let a prod MCP rollback through" $runner SDLC_X=1 mcp__deploy-prod__rollback '{}' "$MCP_RB_DIRTY"
-  expect 0 "$runner: a staging MCP rollback was blocked" $runner SDLC_X=1 mcp__deploy-staging__rollback '{}' "$PRD/app"
-  expect 0 "$runner: a staging MCP release was blocked" $runner SDLC_X=1 mcp__deploy-staging__release '{"version":"1.2.3"}' "$PRD/app"
-  expect 0 "$runner: an MCP tool that is not a release was blocked" $runner SDLC_X=1 mcp__github__create_issue '{"title":"prod outage"}' "$PRD/app"
-  expect 0 "$runner: a prune verb read as run asked" $runner SDLC_X=1 mcp__x__prune_cache '{"env":"prod"}' "$PRD/app"
-  expect 0 "$runner: a run_query tool asked" $runner SDLC_X=1 mcp__db__run_query '{"db":"prod","sql":"select 1"}' "$PRD/app"
-done
+expect_ask "A prod MCP release ran with no approval" run_mcp_hook SDLC_X=1 mcp__deploy-prod__release '{"version":"1.2.3"}' "$PRD/app"
+grep -F "asks before the MCP tool call: mcp__deploy-prod__release" "$TMP/out" > /dev/null || fail "MCP block message missing"
+expect_ask "An MCP deploy that names production in its input ran with no approval" run_mcp_hook SDLC_X=1 mcp__deployer__deploy '{"environment":"production"}' "$PRD/app"
+expect_ask "A prod MCP release ran on an approval for another commit" run_mcp_hook RELEASE_APPROVAL=deadbeefdeadbeef mcp__deploy-prod__release '{}' "$PRD/app"
+expect_ask "A prod MCP release ran outside a git repo" run_mcp_hook RELEASE_APPROVAL=$MCP_SHA mcp__deploy-prod__release '{}' /
+expect_ask "A nested tool_name in the input hid a prod MCP release" run_mcp_hook SDLC_X=1 mcp__deploy-prod__release '{"tool_name":"x"}' "$PRD/app"
+expect_ask "A unicode escape hid production from the MCP gate" run_mcp_hook SDLC_X=1 mcp__deployer__deploy '{"environment":"\u0070roduction"}' "$PRD/app"
+expect 0 "A prod MCP release on the approved commit was blocked" run_mcp_hook RELEASE_APPROVAL=$MCP_SHA mcp__deploy-prod__release '{}' "$PRD/app"
+expect 0 "A prod MCP status call was blocked" run_mcp_hook SDLC_X=1 mcp__deploy-prod__status '{}' "$PRD/app"
+expect_ask "A prod MCP rollback ran with no approved runbook" run_mcp_hook SDLC_X=1 mcp__deploy-prod__rollback '{}' "$PRD/app"
+grep -F "approved_runbooks" "$TMP/out" > /dev/null || fail "MCP rollback ask message names no approved_runbooks"
+expect 0 "An approved prod MCP rollback runbook was blocked" run_mcp_hook SDLC_X=1 mcp__deploy-prod__rollback '{}' "$MCP_RB"
+expect_ask "An uncommitted runbook approval let a prod MCP rollback through" run_mcp_hook SDLC_X=1 mcp__deploy-prod__rollback '{}' "$MCP_RB_DIRTY"
+expect 0 "A staging MCP rollback was blocked" run_mcp_hook SDLC_X=1 mcp__deploy-staging__rollback '{}' "$PRD/app"
+expect 0 "A staging MCP release was blocked" run_mcp_hook SDLC_X=1 mcp__deploy-staging__release '{"version":"1.2.3"}' "$PRD/app"
+expect 0 "An MCP tool that is not a release was blocked" run_mcp_hook SDLC_X=1 mcp__github__create_issue '{"title":"prod outage"}' "$PRD/app"
+expect 0 "A prune verb read as run asked" run_mcp_hook SDLC_X=1 mcp__x__prune_cache '{"env":"prod"}' "$PRD/app"
+expect 0 "A run_query tool asked" run_mcp_hook SDLC_X=1 mcp__db__run_query '{"db":"prod","sql":"select 1"}' "$PRD/app"

@@ -20,7 +20,7 @@ This command writes `plan.md` only.
 Read `${CLAUDE_PLUGIN_ROOT}/references/writing.md` before you write the file, and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, write in English, put one fact in each sentence, use the present tense, and name the actor.
 Keep the headings below in this order.
-The hook rewrites the file to the headings below, in English.
+Write the headings below in English.
 The hook blocks the write until `intent.md` and `spec.md` are on the default branch, except for a small bug fix.
 The product owner accepts each of those files by merging its pull request.
 The hook blocks the write when Files that change, Order of work, Risks, or Proof has no answer.

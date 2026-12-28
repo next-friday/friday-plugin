@@ -57,39 +57,33 @@ expect 0 "A new test listed in the same commit as plan.md was blocked" run_bash_
 git -C "$CM" reset -q --hard
 git -C "$CM" clean -qfd
 
-for engine in sh ts; do
-  printf 'new\n' > "$CM/tests/listed.test.ts"
-  printf 'new\n' > "$CM/uv.lock"
-  git -C "$CM" add tests/listed.test.ts uv.lock
-  expect 0 "$engine blocked a listed path that comes after a committed test" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-  printf 'new\n' > "$CM/vendor.lock"
-  git -C "$CM" add vendor.lock
-  expect 2 "$engine passed an unlisted path that comes after a committed test" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-  grep '^Problem: .*vendor\.lock' "$TMP/err" > /dev/null || fail "$engine does not name the unlisted path"
-  ! grep '^Problem: .*uv\.lock' "$TMP/err" > /dev/null || fail "$engine names a listed path as unlisted"
-  git -C "$CM" reset -q --hard
-  git -C "$CM" clean -qfd
-done
+printf 'new\n' > "$CM/tests/listed.test.ts"
+printf 'new\n' > "$CM/uv.lock"
+git -C "$CM" add tests/listed.test.ts uv.lock
+expect 0 "The hook blocked a listed path that comes after a committed test" sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+printf 'new\n' > "$CM/vendor.lock"
+git -C "$CM" add vendor.lock
+expect 2 "The hook passed an unlisted path that comes after a committed test" sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+grep '^Problem: .*vendor\.lock' "$TMP/err" > /dev/null || fail "The hook does not name the unlisted path"
+! grep '^Problem: .*uv\.lock' "$TMP/err" > /dev/null || fail "The hook names a listed path as unlisted"
+git -C "$CM" reset -q --hard
+git -C "$CM" clean -qfd
 
 git -C "$CM" switch -qc pay-api
-for engine in sh ts; do
-  printf 'x\n' > "$CM/src/app.ts"
-  git -C "$CM" add src/app.ts
-  expect 0 "$engine blocked a listed file on a stream branch of an accepted plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-  printf 'x\n' > "$CM/src/other.ts"
-  git -C "$CM" add src/other.ts
-  expect 2 "$engine passed an unlisted file on a stream branch" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add other\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-  git -C "$CM" reset -q --hard
-  git -C "$CM" clean -qfd
-done
+printf 'x\n' > "$CM/src/app.ts"
+git -C "$CM" add src/app.ts
+expect 0 "The hook blocked a listed file on a stream branch of an accepted plan" sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+printf 'x\n' > "$CM/src/other.ts"
+git -C "$CM" add src/other.ts
+expect 2 "The hook passed an unlisted file on a stream branch" sh -c 'jq -n --arg c "git commit -m \"feat(app): add other\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+git -C "$CM" reset -q --hard
+git -C "$CM" clean -qfd
 git -C "$CM" switch -q pay
 git -C "$CM" branch -qD pay-api
 git -C "$CM" switch -qc nope-api
 printf 'x\n' > "$CM/src/app.ts"
 git -C "$CM" add src/app.ts
-for engine in sh ts; do
-  expect 2 "$engine passed code on a branch with no change folder and no parent plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-done
+expect 2 "The hook passed code on a branch with no change folder and no parent plan" sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
 git -C "$CM" reset -q --hard
 git -C "$CM" switch -q pay
 git -C "$CM" branch -qD nope-api
@@ -160,9 +154,6 @@ expect 0 "An untracked file blocked a git add of a planned file" run_bash_hook c
 git -C "$CM" checkout -q -- src/tracked.ts src/app.ts
 rm -f "$CM/notes.txt"
 git -C "$CM" branch -q scratch
-expect_ask "A merge of another branch got off-plan commits through" run_bash_hook check-plan-sync.sh 'git merge --no-edit scratch' "$CM"
-expect 0 "A merge of the base branch was blocked" run_bash_hook check-plan-sync.sh 'git merge origin/main' "$CM"
-expect_ask "A cherry-pick on an sdlc branch was not blocked" run_bash_hook check-plan-sync.sh 'git cherry-pick scratch' "$CM"
 
 git -C "$CM" switch -q -c inc-1
 mkdir -p "$CM/incidents"
@@ -174,9 +165,6 @@ expect 2 "An incident fix committed a test change" run_bash_hook check-plan-sync
 git -C "$CM" reset -q --hard
 git -C "$CM" switch -q pay
 
-for cmd in 'git am fix.patch' 'git commit-tree HEAD^{tree} -m x' 'git update-ref refs/heads/pay HEAD~1' 'git revert --no-edit HEAD'; do
-  expect_ask "This commit without the plan check was not blocked: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
-done
 printf 'z\n' > "$CM/src/tracked.ts"
 perl -i -pe 's|^- src/app.ts$|- src/app.ts\n- src/tracked.ts|' "$CM/intent/pay/plan.md"
 expect 0 "git commit -a with an unstaged plan that lists the path was blocked" run_bash_hook check-plan-sync.sh 'git commit -am "feat(app): tracked"' "$CM"
@@ -202,16 +190,6 @@ printf 'x\n' > "$CM/src/other.ts"
 expect 2 "git stage got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git stage src/other.ts && git commit -m "feat(app): x"' "$CM"
 rm -f "$CM/src/other.ts"
 expect 2 "git mv got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git mv src/app.ts src/other.ts && git commit -m "feat(app): x"' "$CM"
-for cmd in 'git config alias.ci commit' 'git rebase main' 'git pull origin scratch' 'git merge -s ours scratch'; do
-  expect_ask "This command was not blocked on an sdlc branch: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
-done
-for cmd in 'git pull origin main' 'git pull' 'git merge -X theirs origin/main' 'git merge -m "merge scratch later" origin/main'; do
-  expect 0 "This base-branch command was blocked: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
-done
-expect_ask "A merge of a non-default branch was not blocked" run_bash_hook check-plan-sync.sh 'git merge origin/develop' "$CM"
-git -C "$CM" config init.defaultBranch develop
-expect 0 "A merge of the init.defaultBranch base was blocked" run_bash_hook check-plan-sync.sh 'git merge origin/develop' "$CM"
-git -C "$CM" config --unset init.defaultBranch
 printf 'x\n' > "$CM/src/other.ts"
 git -C "$CM" add src/other.ts
 expect 2 "git --work-tree got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git --work-tree . commit -m "feat(app): x"' "$CM"
@@ -232,13 +210,9 @@ git -C "$SD" add -A && git -C "$SD" commit -q -m init && git -C "$SD" branch -q 
 printf 'hacked\n' > "$SD/src/other.ts"
 git -C "$SD" add src/other.ts
 expect 2 "The commit hook let a -c commit through" run_bash_hook check-plan-sync.sh 'git -c user.name="Ada Lovelace" commit -m "feat(app): x"' "$SD"
-for cmd in 'git -c Alias.ci=commit ci -m "feat(app): x"' 'git config --file .git/config alias.ci commit'; do
-  expect_ask "The commit hook did not ask: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$SD"
-done
 for cmd in "git --git-dir=$SD/.git --work-tree=$SD commit -m \"feat(app): x\"" "export GIT_DIR=$SD/.git GIT_WORK_TREE=$SD; git commit -m \"feat(app): x\""; do
   expect 2 "The commit hook let this through from /: $cmd" run_bash_hook check-plan-sync.sh "$cmd" /
 done
-expect_ask "The commit hook did not ask from / before an alias" run_bash_hook check-plan-sync.sh "git -C $SD config alias.ci commit" /
 git -C "$SD" reset -q && git -C "$SD" checkout -q -- src/other.ts
 printf 'v2\n' > "$SD/src/app.ts"
 git -C "$SD" add src/app.ts
@@ -252,10 +226,6 @@ printf 'src/other.ts\n' > "$TMP/cm-sd-paths.txt"
 printf 'h2\n' > "$SD/src/other.ts"
 expect 2 "git add --pathspec-from-file of an off-plan path passed" run_bash_hook check-plan-sync.sh "git add --pathspec-from-file=$TMP/cm-sd-paths.txt && git commit -m \"feat(app): x\"" "$SD"
 git -C "$SD" checkout -q -- src/other.ts
-expect_ask "A merge of feature/main passed as the base branch" run_bash_hook check-plan-sync.sh 'git merge --no-edit feature/main' "$SD"
-git -C "$SD" checkout -q --detach
-expect_ask "A merge on a detached HEAD passed" run_bash_hook check-plan-sync.sh 'git merge --no-edit scratch' "$SD"
-git -C "$SD" checkout -q pay
 
 PR="$TMP/cm-prot"
 mkdir -p "$PR/.claude" "$PR/migrations" "$PR/src/gen"
@@ -306,15 +276,9 @@ for cmd in "git commit \\${NL} -am \"feat(app): x\"" 'echo z > src/c.js && git a
 done
 expect 0 "A plain planned commit was blocked" run_bash_hook check-plan-sync.sh 'git add src/a.js && git commit -m "feat(app): x"' "$R6"
 expect 0 "A commit with a quoted heredoc message was blocked" run_bash_hook check-plan-sync.sh "git add src/a.js && git commit -m \"\$(cat <<'EOF'${NL}fix(gate): fix the gate${NL}EOF${NL})\"" "$R6"
-expect 0 "A reset to HEAD was blocked" run_bash_hook check-plan-sync.sh 'git reset --soft HEAD' "$R6"
 for cmd in 'git --git-dir=.git/ commit -am "feat(app): x"' 'git --work-tree=/tmp commit -m "feat(app): x"'; do
   expect 2 "The commit hook let this through: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$R6"
 done
-for cmd in 'git reset --hard side' 'git branch -f pay side' 'git checkout -B pay side' 'git switch -C pay side' 'git fetch . +side:pay' 'git fetch . side:feat' 'git branch -m pay pay-old' 'git merge main' 'git merge evil/main'; do
-  expect_ask "The commit hook did not ask before a branch move: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$R6"
-done
-expect 0 "A merge of origin/main was blocked" run_bash_hook check-plan-sync.sh 'git merge origin/main' "$R6"
-expect 0 "A pull of origin main was blocked" run_bash_hook check-plan-sync.sh 'git pull origin main' "$R6"
 expect 0 "A planned commit followed by a push was blocked" run_bash_hook check-plan-sync.sh 'git add src/a.js && git commit -m "feat(app): x" && git push -u origin pay' "$R6"
 expect 0 "A planned commit piped to tail was blocked" run_bash_hook check-plan-sync.sh 'git add src/a.js && git commit -m "feat(app): x" 2>&1 | tail -1' "$R6"
 printf 'x\n' > "$R6/intent/pay/run.sh"
@@ -334,8 +298,7 @@ printf 'k = "%s"\n' "$AWS_KEY" >> "$R8/src/a.js"
 git -C "$R8" add src/a.js
 expect 2 "A staged key hidden by a -diff attribute passed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): x"' "$R8"
 
-expect_ask "A commit from a variable passed the commit hook" run_bash_hook check-plan-sync.sh 'c=commit; git $c -m "feat(app): x"' "$R6"
-expect 2 "A printf-built commit piped to sh passed the commit hook" run_bash_hook check-plan-sync.sh 'printf "git commit -m x" | sh' "$R6"
+expect 2 "A printf-built commit piped to sh passed the commit hook" run_bash_hook check-plan-sync.sh 'printf "git commit -am x" | sh' "$R6"
 expect 0 "The shell hook stopped a case that the sandbox and rulesets own: A variable commit run through sh -c passed the commit hook" run_bash_hook check-plan-sync.sh 'C="git commit -m x"; sh -c "$C"' "$R6"
 expect 0 "The shell hook stopped a case that the sandbox and rulesets own: A whole commit command from a variable passed the commit hook" run_bash_hook check-plan-sync.sh 'C="git commit -m x"; $C' "$R6"
 mv "$R6/intent/pay/plan.md" "$TMP/plan.bak"
@@ -363,11 +326,9 @@ mkdir -p "$A11/docs"
 printf '# Guide\n' > "$A11/docs/guide.md"
 expect 0 "A commit of a document on a branch with no change folder was blocked" run_bash_hook check-plan-sync.sh 'git add docs/guide.md && git commit -m "docs(guide): sync"' "$A11"
 expect 2 "A commit mixing a document with code on a branch with no change folder passed" run_bash_hook check-plan-sync.sh 'git add docs/guide.md src/app.ts && git commit -m "docs(guide): mixed"' "$A11"
-for engine in sh ts; do
-  expect 0 "$engine blocked a document write on a branch with no change folder" env SDLC_HOOK_ENGINE=$engine sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/docs/guide.md" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
-  expect 0 "$engine blocked a document commit on a branch with no change folder" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git add docs/guide.md && git commit -m \"docs(guide): sync\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$A11" "$HOOKS"
-  expect 2 "$engine passed a code write on a branch with no change folder" env SDLC_HOOK_ENGINE=$engine sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/src/app.ts" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
-done
+expect 0 "The hook blocked a document write on a branch with no change folder" sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/docs/guide.md" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
+expect 0 "The hook blocked a document commit on a branch with no change folder" sh -c 'jq -n --arg c "git add docs/guide.md && git commit -m \"docs(guide): sync\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$A11" "$HOOKS"
+expect 2 "The hook passed a code write on a branch with no change folder" sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/src/app.ts" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
 git -C "$A11" reset -q
 rm -rf "$A11/docs"
 
@@ -403,7 +364,17 @@ mkdir -p "$TOCTOU/intent/pay" "$TOCTOU/src"
 git init -q -b pay "$TOCTOU"
 printf '%s' "$GOOD_PLAN" > "$TOCTOU/intent/pay/plan.md"
 git -C "$TOCTOU" add -A && git -C "$TOCTOU" commit -q -m "docs(plan): add pay plan"
-expect_ask "git commit --amend on an sdlc branch bypassed check-plan-sync" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$TOCTOU"
+for cmd in 'git commit --amend --no-edit' 'git commit -m "Any header."' 'git commit -F msg.txt' 'git merge side' 'git merge origin/develop' 'git pull origin side' 'git cherry-pick side' 'git revert --no-edit HEAD' 'git rebase main' 'git rebase -i origin/main' 'git am fix.patch' 'git reset --hard side' 'git branch -f pay side' 'git checkout -B pay side' 'git fetch . +side:pay' 'git config alias.ci commit'; do
+  expect 0 "The commit hook stopped a git step that takes no file outside the plan: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$TOCTOU"
+done
+printf 'x\n' > "$TOCTOU/src/other.ts"
+git -C "$TOCTOU" add src/other.ts
+git -C "$TOCTOU" config alias.ci commit
+git -C "$TOCTOU" config alias.save '!git commit'
+for cmd in 'git commit --amend --no-edit' 'git ci -m "feat(app): x"' 'git save -m "feat(app): x"' 'git "ci" -m "feat(app): x"' 'git c\i -m "feat(app): x"' 'git CI -m "feat(app): x"' "cd -- $TOCTOU && git ci -m \"feat(app): x\""; do
+  expect 2 "The plan check missed an unlisted file: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$TOCTOU"
+done
+expect 2 "The plan check missed an unlisted file behind git -C" run_bash_hook check-plan-sync.sh "git -C $TOCTOU save -m \"feat(app): x\"" "$TMP"
 
 RW="$TMP/retired-wf"
 mkdir -p "$RW/intent/other" "$RW/.github/workflows"
@@ -413,25 +384,17 @@ printf 'x\n' > "$RW/intent/other/intent.md"
 printf 'name: artifact-status\n' > "$RW/.github/workflows/artifact-status.yml"
 printf 'name: ci\n' > "$RW/.github/workflows/ci.yml"
 git -C "$RW" add -A && git -C "$RW" commit -q -m base
-for engine in sh ts; do
-  rw_write() { printf '{"tool_input":{"file_path":"%s","content":"x"},"cwd":"%s"}' "$RW/.github/workflows/artifact-status.yml" "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) sh "$HOOKS/dispatch/write.sh"; }
-  expect 2 "The $engine engine let an edit to the retired artifact-status.yml through" rw_write
-  grep -F "git rm .github/workflows/artifact-status.yml" "$TMP/err" > /dev/null || fail "The $engine engine does not name git rm for the retired artifact-status.yml"
-done
+rw_write() { printf '{"tool_input":{"file_path":"%s","content":"x"},"cwd":"%s"}' "$RW/.github/workflows/artifact-status.yml" "$RW" | sh "$HOOKS/dispatch/write.sh"; }
+expect 2 "The hook let an edit to the retired artifact-status.yml through" rw_write
+grep -F "git rm .github/workflows/artifact-status.yml" "$TMP/err" > /dev/null || fail "The hook does not name git rm for the retired artifact-status.yml"
 git -C "$RW" rm -q .github/workflows/artifact-status.yml
-for engine in sh ts; do
-  rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) bash "$HOOKS/dispatch/bash.sh"; }
-  expect 0 "The $engine engine blocked the removal of the retired artifact-status.yml on a branch with no intent" rw_run 'git commit -m \"ci(workflows): remove artifact status\"'
-done
+rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | bash "$HOOKS/dispatch/bash.sh"; }
+expect 0 "The hook blocked the removal of the retired artifact-status.yml on a branch with no intent" rw_run 'git commit -m \"ci(workflows): remove artifact status\"'
 git -C "$RW" reset -q --hard
 printf 'name: ci2\n' > "$RW/.github/workflows/ci.yml"
 git -C "$RW" add -A
-for engine in sh ts; do
-  rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) bash "$HOOKS/dispatch/bash.sh"; }
-  expect 2 "The $engine engine let another workflow change through on a branch with no intent" rw_run 'git commit -m \"ci(workflows): change ci\"'
-done
+rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | bash "$HOOKS/dispatch/bash.sh"; }
+expect 2 "The hook let another workflow change through on a branch with no intent" rw_run 'git commit -m \"ci(workflows): change ci\"'
 git -C "$RW" reset -q --hard
-for engine in sh ts; do
-  printf '{"cwd":"%s"}' "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) sh "$HOOKS/dispatch/session-start.sh" > "$TMP/out" 2> "$TMP/err" || fail "SessionStart failed in the $engine engine"
-  grep -F ".github/workflows/artifact-status.yml is retired" "$TMP/out" > /dev/null || fail "SessionStart in the $engine engine did not name the retired artifact-status.yml"
-done
+printf '{"cwd":"%s"}' "$RW" | sh "$HOOKS/dispatch/session-start.sh" > "$TMP/out" 2> "$TMP/err" || fail "SessionStart failed"
+grep -F ".github/workflows/artifact-status.yml is retired" "$TMP/out" > /dev/null || fail "SessionStart did not name the retired artifact-status.yml"

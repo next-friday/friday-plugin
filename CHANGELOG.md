@@ -10,7 +10,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
-## [1.5.1] - 2026-12-28
+## [2.0.0] - 2026-12-28
+
+A hook now only supports a skill. This version removes each hook rule that no skill needs or that stopped the person in the middle of a build. It adds no hook.
+
+### Removed
+
+- The environment variable `SDLC_HOOK_ENGINE` and the second hook engine in TypeScript. The shell hooks are the only hooks. Remove the variable from your shell or settings. The hooks ignore it.
+- The silent rewrite of `intent.md`, `spec.md`, `plan.md`, incident files, `CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, skill files, `verifier.md`, and `agent-evals.yml`. The skill holds the template. The hook blocks an intent, a spec, a plan, an incident file, `bands.yaml`, or a skill that lacks a required part, and it names that part. No hook reads the other files now.
+- The questions before `git commit --amend`, `git commit --no-verify`, a rebase, a reset, a cherry-pick, a revert, a merge or a pull of another branch, a branch move, a fetch into a local branch, a git alias, a `GIT_` variable, and a git subcommand from a variable.
+- The questions before a first `fix` commit with no test, a pull request with no verifier evidence, and a pull request with no screenshot. `/sdlc:build` still asks for the failing test, the verifier, and the screenshot.
+- The block on a commit header that breaks the convention. Add a CI check or a `commit-msg` hook when your repository needs one.
+- The block on a pull request or an issue body that skips the template, and the block on a pull request that names an issue and does not close it. `references/pull-request.md` still holds both rules, and the reviewer checks them.
+- The `Stop` hook. It read the last reply of the agent, and it held a turn with uncommitted planned files.
+- The hook templates that no file reads.
+
+### Changed
+
+- Claude can open `/sdlc:intent` and `/sdlc:spec` when a task needs one of those files, because both skills drop `disable-model-invocation: true`. Before, the hooks required the files and Claude could not open the skill that asks the questions, so it wrote the files from its own guesses. Claude does not open the skill every time, so a person can still type the command. Every other command still starts only from a person.
+- On a detached `HEAD`, a commit of code in a repository with `intent/` or `incidents/` is blocked. Before, the hook asked.
 
 ### Fixed
 
