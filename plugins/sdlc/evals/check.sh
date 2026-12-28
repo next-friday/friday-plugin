@@ -46,6 +46,7 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 . "$EVALS/checks/band.sh"
+(. "$EVALS/checks/spend-gate.sh")
 
 parts=""
 part() {
@@ -54,7 +55,7 @@ part() {
   parts="$parts $!:$1"
 }
 
-for name in artifacts skill-writes secrets-and-protected plan-and-tests commit-hook push-hook production-hook no-jq structure examples eval-template live-evals process-gates spend-gate hardening dispatch-table; do
+for name in artifacts skill-writes secrets-and-protected plan-and-tests commit-hook push-hook production-hook no-jq structure examples eval-template live-evals process-gates hardening dispatch-table; do
   part "$name" ". \"\$EVALS/checks/$name.sh\""
 done
 part generated '. "$EVALS/checks/generated.sh"; check_generated_references'
