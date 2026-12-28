@@ -143,7 +143,7 @@ What happens next:
 
 Every hook block prints `Problem:`, `Fix:`, and `Retry:`.
 Read the `Fix:` line first.
-Then run `/sdlc:help` and paste the message, or open [cheatsheet.md](cheatsheet.md#top-8-hook-blocks-and-fixes) for the eight most common fixes.
+Then run `/sdlc:help` and paste the message, or open [cheatsheet.md](cheatsheet.md#top-7-hook-blocks-and-fixes) for the seven most common fixes.
 
 ## Next steps
 

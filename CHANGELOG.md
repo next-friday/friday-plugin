@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 A hook now only supports a skill. This version removes each hook rule that no skill needs or that stopped the person in the middle of a build. It adds no hook.
 
+### Added
+
+- Claude can open `/sdlc:intent` and `/sdlc:spec` when a task needs one of those files, because both skills drop `disable-model-invocation: true`. Before, the hooks required the files and Claude could not open the skill that asks the questions, so it wrote the files from its own guesses. Claude does not open the skill every time, so a person can still type the command. Every other command still starts only from a person.
+
 ### Removed
 
 - The environment variable `SDLC_HOOK_ENGINE` and the second hook engine in TypeScript. The shell hooks are the only hooks. Remove the variable from your shell or settings. The hooks ignore it.
@@ -27,7 +31,6 @@ A hook now only supports a skill. This version removes each hook rule that no sk
 
 ### Changed
 
-- Claude can open `/sdlc:intent` and `/sdlc:spec` when a task needs one of those files, because both skills drop `disable-model-invocation: true`. Before, the hooks required the files and Claude could not open the skill that asks the questions, so it wrote the files from its own guesses. Claude does not open the skill every time, so a person can still type the command. Every other command still starts only from a person.
 - On a detached `HEAD`, a commit of code in a repository with `intent/` or `incidents/` is blocked. Before, the hook asked.
 
 ### Fixed

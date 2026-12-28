@@ -259,6 +259,7 @@ It blocks a commit for its command in these cases:
 
 - The commit is chained after another command, such as `npm test && git commit -am x`. The agent runs the two commands one after the other.
   A command that commits may hold only `cd`, `git add`, `git rm`, `git mv`, and git reads, because the hook reads the files before the command runs.
+- The commit uses `--git-dir` or `--work-tree` with a folder that is not in the work tree of a repository, because the hook cannot read its files.
 - The message holds `$(...)` or a backtick outside single quotes, because the shell runs that text as code. A message in a quoted heredoc, as in `-m "$(cat <<'EOF'`, passes.
 
 The commit hook asks the person before the first commit of a small bug fix plan, and before nothing else.
@@ -334,7 +335,6 @@ The managed settings example lists the same commands and hosts for that case.
   The hooks expand the command once for each definition, up to four times. Because of that, a read-only alias can block a command that git would run without writing to the remote.
   The hooks block a command when an alias name is still a git subcommand after those passes.
   The hooks do not expand an alias name that reaches git through `xargs` or another program's input.
-- The commit hook reads the files of the working folder and of each folder that `cd` or `-C` names. A commit that `--git-dir` or `--work-tree` points at another repository passes with no check of that repository.
 - A git subcommand that a shell variable supplies passes, as in `SUB=push; git $SUB`.
 - A directory variable after `git -C` passes before a read command, as in `git -C "$dir" status`. The push hook asks before a push, as in `git -C "$dir" push`.
 - A command that the hooks cannot read passes, such as `C='git push origin main'; $C`, `eval "$x"`, or a pipe into a shell.
