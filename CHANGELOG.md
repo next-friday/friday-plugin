@@ -35,6 +35,7 @@ A hook now only supports a skill. This version removes each hook rule that no sk
 
 ### Fixed
 
+- The rules that `/sdlc:install` writes no longer send the agent to a browser tool for a fact that a command shows. They also tell the agent to find why a deploy did not start before it asks a person, and to report a defect that it sees, also when its change did not cause it. A reply that only waits now names an open risk or known bug. `/sdlc:build` follows the same two rules. Run `/sdlc:install` again to take the new rules.
 - The spend gate names no provider. Version `1.5.0` held a fixed list of AI keys, hosts, and secret tools, and it asked the person before each command that matched. The list missed every other provider, and the question stopped the build. Each repository names its own paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks before each one. `/sdlc:install setup` finds these commands and prints the lines. A repository with no such line gets no question before a paid command.
 - The spend gate still blocks a check that already passed on the same code. This now also covers a check that `1.5.0` took for a paid run.
 
