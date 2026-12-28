@@ -22,7 +22,7 @@ The `modules` key of `hooks/hooks.json` registers `band/register.tsx`, which dra
 Each `PreToolUse` entry has a 15-second timeout and `onFailure: block`.
 The session note names each missing prerequisite.
 The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after a compaction.
-The note also holds the reply rule. The first sentence of a reply that ends a turn of work says who acts now, and the reply reports only what changes the person's decision.
+The note also holds the reply rule from `rules/asking-a-person.md` of the install skill, unless the repository holds the same file in `.claude/rules/sdlc/`. The first sentence of a reply that ends a turn of work says who acts now, and the reply reports only what changes the person's decision.
 The reply rule follows these sources:
 
 - [W3C cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/): use the active voice to state who has the action, use literal words, and use no metaphor without an explanation.
@@ -212,7 +212,7 @@ The hook also asks when the working tree holds uncommitted changes, when the com
 
 The push hook (`block-main-push.sh`) asks the person before these actions:
 
-- A push to the default branch, a force push, a mirror push, a push of every branch, and a delete.
+- A push to the default branch, a force push, a mirror push, a push of every branch, and a delete. A short flag that holds `f` or `d`, such as `-uf`, counts.
 - `gh pr merge`, an approving `gh pr review`, and a merge or an approval through `gh api`. A `gh api` read of the merge state passes.
 
 The hook treats `main`, `master`, `trunk`, the branch that `refs/remotes/<remote>/HEAD` names, and the branch that `init.defaultBranch` names as the default.
@@ -414,6 +414,8 @@ The managed settings example lists the same commands and hosts for that case.
 
 The process gate (`process/gate.sh`) runs before each shell command and each MCP tool call.
 It runs the Check gate and the push side of the suppression gate. The sections below describe both.
+Both gates read each branch that a push sends, also a branch that is not checked out.
+A push that only deletes branches passes.
 
 The process gate blocks a command that changes commits and sends them in one call.
 The agent runs the git commands first, then runs the push or the pull request command on its own.
@@ -490,6 +492,7 @@ The spend gate runs on every `Bash` command in each repository that enables the 
 It blocks a test, a lint, a type check, or a check script that already passed on the same code.
 The same code means the same command, the same files in each folder that the command enters, the same scripts, and the same ignored `.env` files.
 A commit of the same files does not open the check again. A failed run, a run in the background, and a build never count.
+When a pipe, `;`, or `||` follows the check, the run counts only when the output names a pass, such as `5 passed` or `0 errors`.
 The gate records each pass in `.git/sdlc-passed-runs`.
 It reads the scripts that a command names, up to two levels deep. It does not read a command inside a heredoc.
 The gate does not know which command costs money, and it names no provider.

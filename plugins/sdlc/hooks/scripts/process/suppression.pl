@@ -40,12 +40,13 @@ sub git_show {
 }
 
 if (@ARGV && $ARGV[0] eq '--diff') {
-  my (undef, $base, $top) = @ARGV;
-  open my $list, '-|', 'git', '-C', $top, '-c', 'core.quotepath=false', 'diff', '--name-status', '--diff-filter=AMR', '-M', "$base...HEAD" or exit 0;
+  my (undef, $base, $top, $rev) = @ARGV;
+  $rev //= 'HEAD';
+  open my $list, '-|', 'git', '-C', $top, '-c', 'core.quotepath=false', 'diff', '--name-status', '--diff-filter=AMR', '-M', "$base...$rev" or exit 0;
   my @changes = <$list>;
   close $list or exit 3;
   exit 0 unless @changes;
-  open my $ancestor, '-|', 'git', '-C', $top, 'merge-base', $base, 'HEAD' or exit 0;
+  open my $ancestor, '-|', 'git', '-C', $top, 'merge-base', $base, $rev or exit 0;
   chomp(my $from = <$ancestor> // '');
   close $ancestor;
   exit 0 unless $from;
@@ -55,7 +56,7 @@ if (@ARGV && $ARGV[0] eq '--diff') {
     my ($status, @paths) = split /\t/, $line;
     my ($old_path, $path) = ($paths[0], $paths[-1]);
     my $old = $status =~ /^A/ ? '' : git_show($top, "$from:$old_path");
-    my @names = added($path, $old, git_show($top, "HEAD:$path"), $status =~ /^A/ ? 0 : 1, undef);
+    my @names = added($path, $old, git_show($top, "$rev:$path"), $status =~ /^A/ ? 0 : 1, undef);
     push @found, "$path (" . join(', ', @names) . ")" if @names;
   }
   print join(', ', @found), "\n" if @found;

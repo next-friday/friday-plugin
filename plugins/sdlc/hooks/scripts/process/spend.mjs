@@ -15,6 +15,7 @@ const PACKAGE_MANAGER = /\b(pnpm|npm|yarn|bun|npx)$/;
 const VALUE_FLAG = /^(-F|-C|-w|--filter|--dir|--cwd|--prefix|--workspace)$/;
 const READ_ONLY = /^\s*(grep|rg|cat|sed|awk|head|tail|ls|echo|printf|git|gh|find|wc|diff|jq)\b/;
 const UNCLEAR = /\b(exit|code) [1-9]|\b[1-9]\d* (failed|errors?)\b|\u2716|\bERR!|FAIL\b/;
+const PASS_SIGN = /\b[1-9]\d* passed\b|\b0 (errors?|problems?)\b/i;
 
 const pathOf = (path, folder = cwd) => resolve(folder, path.replace(/^~/, homedir()));
 
@@ -126,6 +127,15 @@ const isCheckLine = (line) => CHECK_TOOL.test(line) || scriptsOf(line).some((scr
 const lines = linesWithScripts(command);
 const isCheck = lines.some(isCheckLine);
 
+const keepsExitCode = (text) => {
+  const parts = withoutDocuments(text)
+    .replace(/\d*>&\d*-?|&>/g, ">")
+    .replace(/[;\s]+$/, "")
+    .split(/(&&|\|\||[;\n|&])/);
+  const first = parts.findIndex((part, index) => index % 2 === 0 && linesWithScripts(part).some(isCheckLine));
+  return first < 0 || parts.slice(first + 1).every((part, index) => index % 2 === 1 || part === "&&");
+};
+
 if (input.hook_event_name === "PreToolUse") {
   const key = isCheck && contentKey();
   const passed = key && readRecord(recordFile()).find((line) => line.startsWith(key));
@@ -137,11 +147,13 @@ if (input.hook_event_name === "PreToolUse") {
   }
 } else if (isCheck) {
   const response = input.tool_response ?? {};
+  const output = `${response.stdout ?? ""}${response.stderr ?? ""}`;
   const isUnclear =
     input.tool_input.run_in_background ||
     response.backgroundTaskId ||
     response.interrupted ||
-    UNCLEAR.test(`${response.stdout ?? ""}${response.stderr ?? ""}`);
+    UNCLEAR.test(output) ||
+    (!keepsExitCode(command) && !PASS_SIGN.test(output));
   const key = !isUnclear && contentKey();
   if (key) {
     const file = recordFile();

@@ -64,6 +64,14 @@ sg_passed 'bash wrap.sh q' 'q: exit 0 Tests 2 passed, 0 failed'
 sg_expect deny 'bash wrap.sh q' "A passed check in a script ran again"
 sg_passed 'pnpm lint' '' true
 sg_expect pass 'pnpm lint' "A start in the background counted as a pass"
+sg_passed 'pnpm typecheck > /dev/null 2>&1; echo "rc=$?"' 'rc=3'
+sg_expect pass 'pnpm typecheck > /dev/null 2>&1; echo "rc=$?"' "A check behind another step counted with no pass in the output"
+sg_passed 'pnpm typecheck | tail -1' 'see the log'
+sg_expect pass 'pnpm typecheck | tail -1' "A piped check counted with no pass in the output"
+sg_passed 'pnpm typecheck | tail -3'
+sg_expect deny 'pnpm typecheck | tail -3' "A piped check that names a pass ran again"
+sg_passed 'pnpm typecheck 2>&1 && echo ok' 'ok'
+sg_expect deny 'pnpm typecheck 2>&1 && echo ok' "A check joined with && ran again"
 sg_passed 'pnpm build' 'done'
 sg_expect pass 'pnpm build' "A build was blocked"
 

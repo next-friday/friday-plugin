@@ -85,6 +85,9 @@ pg_commit "$C" "fix(eval): break"
 if (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "verify.sh recorded a failing Check"; fi
 pg_expect 2 "A push of a commit that fails the Check passed" pg_bash "$C" 'git push origin feature'
 pg_expect 0 "A branch deletion waited for the Check" pg_bash "$C" 'git push origin --delete old'
+pg_expect 0 "A push that only deletes branches waited for the Check" pg_bash "$C" 'git push origin :old :older'
+pg_expect 2 "A push that also deletes a branch skipped the Check" pg_bash "$C" 'git push origin feature :old'
+pg_expect 2 "A matching push skipped the Check" pg_bash "$C" 'git push origin :'
 printf -- '- Check: `true`\n' > "$C/CLAUDE.md"
 pg_expect 2 "An uncommitted Check line replaced the committed one" pg_bash "$C" 'git push origin feature'
 git -C "$C" checkout -q CLAUDE.md
@@ -100,6 +103,26 @@ pg_verify_runs || fail "verify.sh did not run the Check on a repository with a s
 git -C "$C" update-index --cacheinfo 160000,2222222222222222222222222222222222222222,lib
 git -C "$C" -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false commit -qm "chore(eval): move lib"
 pg_verify_runs || fail "verify.sh kept a pass after a submodule with ignore = all moved"
+pg_repo sends
+C="$PG/sends"
+printf -- '- Check: `true`\n' > "$C/CLAUDE.md"
+pg_commit "$C"
+git -C "$C" tag v1
+git -C "$C" switch -qc side
+printf "it.skip('x', () => {})\n" > "$C/a.test.ts"
+pg_commit "$C" "fix(eval): hide"
+git -C "$C" switch -qc unrun feature
+echo code > "$C/app.txt"
+pg_commit "$C" "feat(eval): add code"
+git -C "$C" switch -q feature
+pg_verify_runs || fail "verify.sh did not run the Check on a new repository"
+pg_expect 2 "A push of a branch with no Check pass skipped the Check" pg_bash "$C" 'git push origin unrun'
+pg_expect 2 "A push of a branch with a skipped test passed" pg_bash "$C" 'git push origin side'
+pg_expect 2 "A verified HEAD opened the push of another branch" pg_bash "$C" "bash \"$HOOKS/process/verify.sh\" && git push origin unrun"
+for cmd in 'git push' 'git push origin' 'git push -u origin feature' 'git push origin HEAD:feature' 'git push origin v1' 'git push -o ci.skip origin feature'; do
+  pg_expect 0 "A push of the verified HEAD or a tag was blocked: $cmd" pg_bash "$C" "$cmd"
+done
+
 C="$PG/chk"
 
 send_bash() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > /dev/null 2>&1; }
@@ -269,6 +292,10 @@ git -C "$RO" switch -qc new-idea
 echo a > "$RO/src/a.js" && git -C "$RO" add src/a.js
 route_note() { jq -nc --arg d "$RO" '{cwd:$d,source:"startup"}' | sh "$HOOKS/dispatch/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext'; }
 route_note | grep -F 'in the language that the person writes' > /dev/null || fail "session start does not name the reply rule"
+route_note | grep -F 'also in a reply that only says to wait' > /dev/null || fail "session start holds another reply rule than the rules file"
+mkdir -p "$RO/.claude/rules/sdlc" && cp "$ROOT/skills/install/references/rules/asking-a-person.md" "$RO/.claude/rules/sdlc/"
+if route_note | grep -F 'in the language that the person writes' > /dev/null; then fail "session start repeats a reply rule that the repository holds"; fi
+rm -rf "$RO/.claude"
 route_note | grep -F 'run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan' > /dev/null || fail "session start does not offer /sdlc:intent first"
 rt_write=$(jq -nc --arg p "$RO/src/b.js" '{tool_name:"Write",tool_input:{file_path:$p,content:"b"}}' | sh "$HOOKS/dispatch/write.sh" 2>&1 || true)
 rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
