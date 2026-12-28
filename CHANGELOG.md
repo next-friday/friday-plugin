@@ -16,7 +16,7 @@ A hook now only supports a skill. This version removes each hook rule that no sk
 
 ### Added
 
-- Claude can open `/sdlc:intent` and `/sdlc:spec` when a task needs one of those files, because both skills drop `disable-model-invocation: true`. Before, the hooks required the files and Claude could not open the skill that asks the questions, so it wrote the files from its own guesses. Claude does not open the skill every time, so a person can still type the command. Every other command still starts only from a person.
+- Claude can open `/sdlc:intent` and `/sdlc:spec` when a task needs one of those files, because both skills drop `disable-model-invocation: true`. Before, the hooks required the files, but Claude could not open the skill that asks the questions. Claude then wrote the files from its own guesses. Claude does not open the skill every time, so a person can still type the command. Every other command still starts only from a person.
 
 ### Removed
 
@@ -26,7 +26,7 @@ A hook now only supports a skill. This version removes each hook rule that no sk
 - The questions before a first `fix` commit with no test, a pull request with no verifier evidence, and a pull request with no screenshot. `/sdlc:build` still asks for the failing test, the verifier, and the screenshot.
 - The block on a commit header that breaks the convention. Add a CI check or a `commit-msg` hook when your repository needs one.
 - The block on a pull request or an issue body that skips the template, and the block on a pull request that names an issue and does not close it. `references/pull-request.md` still holds both rules, and the reviewer checks them.
-- The `Stop` hook. It read the last reply of the agent, and it held a turn with uncommitted planned files.
+- The `Stop` hook. It read the last reply of the agent, and it stopped the agent from ending a turn while a planned file was uncommitted.
 - The hook templates that no file reads.
 
 ### Changed
@@ -35,9 +35,9 @@ A hook now only supports a skill. This version removes each hook rule that no sk
 
 ### Fixed
 
-- The rules that `/sdlc:install` writes no longer send the agent to a browser tool for a fact that a command shows. They also tell the agent to find why a deploy did not start before it asks a person, and to report a defect that it sees, also when its change did not cause it. A reply that only waits now names an open risk or known bug. `/sdlc:build` follows the same two rules. Run `/sdlc:install` again to take the new rules.
+- The rules that `/sdlc:install` writes no longer tell the agent to use a browser tool for a fact that a command shows. They also tell the agent to find why a deploy did not start before it asks a person, and to report a defect that it sees, also when its change did not cause it. When a reply only says to wait, the agent now also names an open risk or a known bug. `/sdlc:build` follows the same two rules. Run `/sdlc:install` again to take the new rules.
 - The spend gate names no provider. Version `1.5.0` held a fixed list of AI keys, hosts, and secret tools, and it asked the person before each command that matched. The list missed every other provider, and the question stopped the build. Each repository names its own paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks before each one. `/sdlc:install setup` finds these commands and prints the lines. A repository with no such line gets no question before a paid command.
-- The spend gate still blocks a check that already passed on the same code. This now also covers a check that `1.5.0` took for a paid run.
+- The spend gate still blocks a check that already passed on the same code. The gate now also blocks a repeat of a check that `1.5.0` treated as a paid run.
 
 ## [1.5.0] - 2026-12-27
 

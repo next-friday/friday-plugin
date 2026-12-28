@@ -44,7 +44,7 @@ The pull request carries the review findings.
 ## Commands
 
 The fifteen commands are the only `/sdlc:` names a person runs.
-Only a person starts a command, except `/sdlc:intent` and `/sdlc:spec`. Claude can open those two when a task needs the file, and it names every other command and does not run it.
+Only a person starts a command, except `/sdlc:intent` and `/sdlc:spec`. Claude can open those two when a task needs the file, Claude names every other command and does not run it.
 [docs/settings.md](docs/settings.md) explains the setting that does this, the other settings in the plugin files, and the environment variables.
 
 ### Feature flow

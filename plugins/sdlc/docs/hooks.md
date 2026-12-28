@@ -65,7 +65,7 @@ The suppression gate checks only what the last fetched `origin` branch does not 
 ## The write hooks on artifacts
 
 A write hook runs when an agent writes one of the paths that [README.md](../README.md#files-the-write-hook-guards) lists.
-It changes no text. The skill holds the headings, and the hook blocks a file that lacks an answer and names what is missing.
+It changes no text. The skill defines the headings, and the hook blocks a file that lacks an answer and names what is missing.
 `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan` follow `references/writing.md`, which holds the writing rules, such as English, the present tense, one fact in each sentence, and a named actor.
 The intent, spec, and plan hooks block a write to `intent/<slug>/` files when the current branch is not named `<slug>`.
 
@@ -152,7 +152,7 @@ The test hook blocks an edit to a committed test while a fix is in progress:
 - On an incident-fix branch with `incidents/<slug>.md`, the hook blocks every edit to a committed test.
 - On a detached `HEAD`, the edit passes, and the commit hook blocks a code file, because it cannot find the plan.
 
-The hook reads a file as a test in these cases, and it reads the patterns from `hooks/config/test-patterns.txt`:
+The hook treats a file as a test in these cases, and it reads the patterns from `hooks/config/test-patterns.txt`:
 
 - The file name matches a test pattern, such as `*.test.*`, `*_test.*`, `test_*.py`, `*Test.java`, or `*IT.java`.
 - The file is under a root `spec/` or `specs/` folder.
@@ -262,7 +262,7 @@ It blocks a commit for its command in these cases:
 - The commit uses `--git-dir` or `--work-tree` with a folder that is not in the work tree of a repository, because the hook cannot read its files.
 - The message holds `$(...)` or a backtick outside single quotes, because the shell runs that text as code. A message in a quoted heredoc, as in `-m "$(cat <<'EOF'`, passes.
 
-The commit hook asks the person before the first commit of a small bug fix plan, and before nothing else.
+The commit hook asks the person before the first commit of a small bug fix plan, and at no other time.
 It does not check the commit header. A CI check or a repository `commit-msg` hook checks the header.
 It does not stop `git commit --amend`, a rebase, a reset, a merge, a cherry-pick, or an alias definition. The commits still reach the pull request, where the code owner reads the diff.
 
@@ -284,7 +284,7 @@ An organization with another default branch must set `origin/HEAD` or `init.defa
 The hooks match commands and file writes by pattern.
 The Check guard reads the `- Check:` line only, so an edit to the script that the line runs passes.
 The suppression gate trusts a `@generated` marker in the first five lines of a new file that a push sends, so a generator run through the shell can write one.
-An offline merge trusts the local `origin` ref, which a `git update-ref` can move.
+An offline merge check uses the local `origin` ref, and `git update-ref` can move that ref.
 A pattern cannot match a command that builds its words when it runs.
 These forms pass the hooks:
 
@@ -413,7 +413,7 @@ The managed settings example lists the same commands and hosts for that case.
 ## The process gate
 
 The process gate (`process/gate.sh`) runs before each shell command and each MCP tool call.
-It holds the Check gate and the push side of the suppression gate. The sections below describe both.
+It runs the Check gate and the push side of the suppression gate. The sections below describe both.
 
 The process gate blocks a command that changes commits and sends them in one call.
 The agent runs the git commands first, then runs the push or the pull request command on its own.
@@ -491,7 +491,7 @@ It blocks a test, a lint, a type check, or a check script that already passed on
 The same code means the same command, the same files in each folder that the command enters, the same scripts, and the same ignored `.env` files.
 A commit of the same files does not open the check again. A failed run, a run in the background, and a build never count.
 The gate records each pass in `.git/sdlc-passed-runs`.
-It reads the scripts that a command names, up to two levels deep. It does not see a command inside a heredoc.
+It reads the scripts that a command names, up to two levels deep. It does not read a command inside a heredoc.
 The gate does not know which command costs money, and it names no provider.
 Each repository names its paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks the person before each one. `/sdlc:install` finds these commands and prints the lines.
 Set a spend limit at the provider too.

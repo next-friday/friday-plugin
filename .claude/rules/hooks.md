@@ -5,8 +5,8 @@ paths:
 
 # Hooks
 
-A hook supports a skill. It holds a rule of the skill that an agent can skip.
-Before you add a hook, name the skill line that it holds and the playbook page that asks for the gate. When there is none, add no hook.
+A hook supports a skill. It enforces a skill rule that an agent can skip.
+Before you add a hook, name the skill line that it enforces and the playbook page that asks for the gate. When there is none, add no hook.
 A hook never rewrites the file that an agent writes. It blocks and names what is missing.
 A hook never stops an ordinary git step in a build, such as an amend, a rebase, or a merge of another branch.
 Remove a rule that no skill needs. Do not turn it off behind a setting.
@@ -20,7 +20,7 @@ Remove a rule that no skill needs. Do not turn it off behind a setting.
 `process/watch.sh` adds context after a push or a new pull request and never blocks.
 `process/spend.mjs` is the spend gate, as a `PreToolUse` entry on `Bash`. It blocks a check that already passed on the same code. It names no provider, because each repository names its paid commands in `permissions.ask`. `process/watch.sh` also runs it after each command, and it then records a pass in `.git/sdlc-passed-runs`.
 The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
-`process/gate.sh` is the process gate. It holds the Check gate, and it runs the suppression gate on a send.
+`process/gate.sh` is the process gate. It runs the Check gate, and it runs the suppression gate on a send.
 `process/suppression.pl` is the suppression gate for skipped tests, for writes and for the diff that a push sends.
 `process/verify.sh` records a passing Check command in `.git/sdlc-verified`, and keeps the pass when only `intent/` or `incidents/` changed after it.
 `lib/release-approval.sh` reads `RELEASE_APPROVAL` or the release grant for both production gates.

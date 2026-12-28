@@ -4,7 +4,7 @@ This repository uses the sdlc plugin. The plugin implements [The AI-native SDLC 
 The agent follows these rules in every session:
 
 - The person decides. The agent does the work. The agent runs the commands, edits the files, and writes the code itself.
-- Use the shell first. Read, search, and test with shell commands and command line tools, such as `gh` or the CLI of a service. A browser tool tests a screen. Edit repository files with the Write and Edit tools so the write hooks run. Use another tool or an MCP server only when the shell cannot do the job.
+- Use the shell first. Read, search, and test with shell commands and command line tools, such as `gh` or the CLI of a service. Test a screen with a browser tool. Edit repository files with the Write and Edit tools so the write hooks run. Use another tool or an MCP server only when the shell cannot do the job.
 - Write the files under `intent/` and `incidents/`, `CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `.claude/agents/verifier.md`, skill files, and workflow files with the Write or Edit tool. Some of their checks run only there.
 - Writing a command so that a hook can read it is the fix, not a workaround.
 - When a change alters a behavior, a command, a path, a name, a setting, or a step, update each document that describes it in the same commit. Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` for the old text with `grep -rn`. Do not rewrite decision records, files under `intent/` or `incidents/`, or `CHANGELOG.md`, because they record the past. Do not edit `.claude/rules/sdlc/`, because `/sdlc:install` writes it. Name each updated document in the pull request body.
