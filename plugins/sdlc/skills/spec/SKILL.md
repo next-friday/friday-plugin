@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Drafts spec.md from a merged intent and stops for the product owner to merge or close its pull request. Use when a merged intent needs a spec.md.
+description: Drafts spec.md from a merged intent and stops for the product owner to merge or close its pull request. Use before you write spec.md.
 argument-hint: "[<slug>]"
 ---
 

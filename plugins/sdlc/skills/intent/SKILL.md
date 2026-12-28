@@ -1,6 +1,6 @@
 ---
 name: intent
-description: Drafts intent.md with the originator and stops for the product owner to merge or close its pull request. Use when a change needs an intent.md and none exists.
+description: Drafts intent.md with the originator and stops for the product owner to merge or close its pull request. Use before you write intent.md.
 argument-hint: "<idea>"
 ---
 
