@@ -374,7 +374,7 @@ EOF
   if ! accepted_plan; then
     plan_file=$accepted
     bands_ok=no
-    case "$cmd" in *'chore(bands): '*) bands_ok=yes ;; esac
+    printf '%s' "$cmd" | perl -0777 -ne 'exit(/\bcommit\b(?:(?!\s(?:-[A-Za-z]*m|--message))[^;&|\n])*\s(?:-[A-Za-z]*m|--message)(?:\s+|=)?(?:"\$\(\s*cat\s*<<-?\s*["\x27]?\w+["\x27]?\s*\n\s*|["\x27])?chore\(bands\): /s ? 0 : 1)' && bands_ok=yes
     while IFS= read -r file; do
       case "$file" in "$change/"*.md|*.md|*.MD) continue ;; esac
       [ "$bands_ok" = yes ] && [ "$file" = bands.yaml ] && continue

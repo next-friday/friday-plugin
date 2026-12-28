@@ -253,6 +253,8 @@ git -C "$NP" reset -q
 printf 'metric: ci_test_failure_rate\n' > "$NP/bands.yaml"
 git -C "$NP" add bands.yaml
 expect 0 "A bands.yaml commit with a chore(bands) header was blocked" run_bash_hook check-plan-sync.sh 'git commit -m "chore(bands): raise threshold"' "$NP"
+expect 2 "A chore(bands) body opened the bands gate under a feat header" run_bash_hook check-plan-sync.sh 'git commit -m "feat(a): b" -m "chore(bands): x"' "$NP"
+expect 0 "A bands.yaml commit with a heredoc header was blocked" run_bash_hook check-plan-sync.sh "$(printf 'git commit -m "$(cat <<\047EOF\047\nchore(bands): raise threshold\nEOF\n)"')" "$NP"
 git -C "$NP" reset -q --hard
 printf 'metric: ci_test_failure_rate\n' > "$NP/bands.yaml"
 git -C "$NP" add bands.yaml
