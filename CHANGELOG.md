@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.1.2] - 2026-12-29
+
+### Fixed
+
+- The agent makes a setting change that the person ordered by name in the chat, also for a security setting. It uses the command line and shows the value before and after. Before, the agent opened the settings page and asked the person to click. An approval, a password, and a payment stay with the person.
+
 ## [2.1.1] - 2026-12-29
 
 ### Fixed
