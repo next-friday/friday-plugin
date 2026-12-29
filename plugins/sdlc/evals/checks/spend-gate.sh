@@ -27,6 +27,9 @@ echo 'pnpm exec vitest run "$1"' > "$SG/repo/wrap.sh"
 
 sg_expect ask 'curl -H "x: $GEMINI_API_KEY" https://example.com' "A call with a paid key passed"
 sg_expect ask 'SOME_VENDOR_API_KEY=x node call.mjs' "A call with the key of an unlisted provider passed"
+for sg_host in generativelanguage.googleapis.com api.openai.com api.anthropic.com; do
+  sg_expect ask "curl https://$sg_host/v1/models" "A call to the paid host $sg_host passed"
+done
 for sg_tool in railway doppler op infisical; do
   sg_expect ask "$sg_tool run -- node call.mjs" "A command that takes keys from $sg_tool passed"
 done

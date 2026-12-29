@@ -10,7 +10,7 @@ const command = input.tool_input?.command ?? "";
 const cwd = input.cwd ?? process.cwd();
 
 const PAID =
-  /\b(railway|doppler|op|infisical)\s+run\b|\b[A-Z][A-Z0-9_]*_API_KEY\b|\bclaude\s+(-p|--print|plugin\s+eval)\b/;
+  /\b(railway|doppler|op|infisical)\s+run\b|\b[A-Z][A-Z0-9_]*_API_KEY\b|generativelanguage\.googleapis|api\.(openai|anthropic)\.com|\bclaude\s+(-p|--print|plugin\s+eval)\b/;
 const CHECK_TOOL = /\b(vitest|jest|pytest|playwright test|go test|cargo test|eslint|tsc)\b/;
 const CHECK_SCRIPT = /\b(test|check|lint|typecheck)\b/;
 const EVAL_SCRIPT = /^[^/]*\b(evaluate|evals?)\b/;
