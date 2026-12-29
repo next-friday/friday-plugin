@@ -10,6 +10,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.2.0] - 2026-12-29
+
+### Added
+
+- `examples/workflows/pr-review-action.yml` has a `LOCKFILES` setting. The review leaves out the root lockfiles that it names, because a large lockfile makes the review fail each time. A repository runs a dependency scanner on those files.
+
+### Changed
+
+- `examples/workflows/pr-review-action.yml` no longer starts on a comment in a review thread. That comment added a skipped job, and GitHub counts a skipped job as a success, so it could replace a failed review. A member writes `@claude` in the conversation of the pull request.
+
+### Fixed
+
+- `examples/workflows/pr-review-action.yml` fails when the review read only the start of a file. Before, the check looked for the name of each changed file and passed a diff that was cut off. The workflow now stores the diff in parts and searches for the full text of each part. A pull request can no longer hide a file from the review with `.gitattributes`. A repository that already has this workflow copies the new version.
+
 ## [2.1.2] - 2026-12-29
 
 ### Fixed
