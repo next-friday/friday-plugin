@@ -130,11 +130,14 @@ The sections below hold the full list from the playbook.
 - A check run on each pull request that publishes the proof output, the findings, and the review severity tally as machine-readable JSON output.
   The platform engineer and the tech lead own that check run, and it is in `.github/workflows/`.
 - Branch protection that requires a code owner's approval and gives the agent no direct push to the default branch.
-- The managed Code Review service or `claude-code-action` in CI, with `@claude` on a review comment, and `@claude review` for a fresh review. [examples/workflows/pr-review-action.yml](../examples/workflows/pr-review-action.yml) shows a starting workflow. Pick that workflow or `review-check-tally.yml`, not both, because each one reviews every push.
+- The managed Code Review service or `claude-code-action` in CI, with `@claude` in the conversation of the pull request, and `@claude review` for a fresh review. [examples/workflows/pr-review-action.yml](../examples/workflows/pr-review-action.yml) shows a starting workflow. Pick that workflow or `review-check-tally.yml`, not both, because each one reviews every push.
   `pr-review-action.yml` and `/sdlc:review` post each finding as a review thread with 🔴 Important or 🟡 Nit.
   They keep one summary comment that links the open threads.
-  The workflow splits the diff into parts and gives the review one command for each part.
-  The workflow fails when the review did not read the diff of a changed file, and it names each file that is missing. A deleted file does not count. It reads the calls of the review from the log of `claude-code-action`, not from what the review says.
+  The workflow stores the diff in parts of at most 100,000 bytes, and the review reads each part with `git show refs/review/<number>`.
+  The workflow fails when the review did not read the full text of every part, and it names each missing part. It searches for that text in the log of `claude-code-action`, not in what the review says.
+  The parts leave out the lockfiles in the root folder that `LOCKFILES` in the workflow names. The review does not see a change in them, so run a dependency scanner on each one, or remove its name from `LOCKFILES`.
+  When a pull request changes only those lockfiles, the workflow starts no review and the job passes.
+  A comment in a review thread does not start the workflow. GitHub counts a skipped job as a success, so a skipped run could replace a failed review.
   They answer the author's replies, and they resolve their own threads once a later push fixes them.
   Turn on "Require conversation resolution before merging" in the default branch rule, so a pull request merges only after every thread is resolved.
 - Model calls through Bedrock, Vertex, or Foundry, where needed.
