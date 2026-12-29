@@ -60,7 +60,7 @@ The hooks block these actions in an agent session.
 - Run the accept or grant command.
 - Commit with a bad header, or commit files that the accepted plan does not list.
 - Run a git command that brings in commits that the plan check did not read. The message names the command that the agent runs in its place.
-- Reset a branch past the frozen test commit of a bug fix.
+- Run a `git reset` that removes the frozen test commit of a bug fix from the branch.
 - Write a credential, a protected path, or `.claude/settings.json` with an edit tool.
 
 ## When a hook blocks you or asks
@@ -101,8 +101,8 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | `is empty, so nothing shows that a verifier ran this code` | Engineer | Decline the prompt when the change has something to run. The agent then runs the verifier and commits its evidence. |
 | `holds no screenshot, so nothing shows that anyone tested the screen` | Engineer | Decline the prompt when the change alters what a person sees. The agent then tests the screen in a browser and commits the screenshots. |
 | `gh pr merge`, `gh pr review --approve`, or `The gh api call approves` | Code owner | The code owner approves the prompt, or merges or approves the pull request on GitHub. |
-| `The command runs git or gh with a subcommand or a folder from a variable`, `defines a git alias`, `skip the plan check`, or `brings commits` | Agent | Run the command that the `Fix:` line names. No person approves it. |
-| `takes the test commit of this fix off the branch` | Agent, then engineer | The agent keeps the test commit and adds a new commit on top. When the test itself is wrong, the engineer decides. |
+| `The command runs git or gh with a subcommand or a folder from a variable`, `defines a git alias`, `the plan check did not read`, or `brings commits` | Agent | Run the command that the `Fix:` line names. No person approves it. |
+| `removes the test commit of this fix from the branch` | Agent, then engineer | The agent keeps the test commit and adds a new commit on top. When the test itself is wrong, the engineer decides. |
 | `The hook could not` or `The hook received input` | Engineer | Run the command again one time. When the message repeats, show it to the code owner, and run `/sdlc:install` in `check` mode. |
 | A credential in the content, such as `holds a credential` | Engineer | Remove the value. Read it from the secret store or an environment variable that the engineer sets in a shell. Never commit a secret. |
 | `Order of work has no numbered step`, or `Skills applied` | Agent, with the engineer | The agent fills in the section from the chat, then writes the file again. |

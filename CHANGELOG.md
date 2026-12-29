@@ -19,13 +19,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- The commit hook no longer asks a person about git commands. A question during the build stopped the agent until a person answered. The playbook puts such a question in the Deploy stage. The agent now amends a local commit on its own. The hook blocks each command that can bring in commits that the plan check did not read, such as `git cherry-pick` without `-n`, `git am`, and a merge of another branch. Each block names the command that the agent runs in its place. The hook still asks before the first commit of a small bug fix plan with no spec, and before a first `fix` commit with no test.
-- The commit hook blocks an amend of a commit that a remote branch holds, and an amend that takes the `test(<scope>)` header off a failing test.
+- The commit hook no longer asks a person about git commands. A question during the build stopped the agent until a person answered. The playbook asks a person in the Deploy stage.
+- The agent amends a local commit without a question.
+- The commit hook blocks each command that can bring in commits that the plan check did not read, such as `git cherry-pick` without `-n`, `git am`, and a merge of another branch. Each block names the command that the agent runs in its place.
+- The commit hook still asks before the first commit of a small bug fix plan with no spec, and before a first `fix` commit with no test.
+- The commit hook blocks an amend of a commit that a remote branch holds, and an amend that removes the `test(<scope>)` header from a failing test.
 - On an sdlc branch, `git merge --squash`, a merge of `origin/<branch>` for the same branch, and a `git reset` to an earlier commit of the same branch pass.
 
 ### Fixed
 
-- The commit hook blocks a `git reset` that takes the frozen test commit off the branch. Before, `git reset --soft HEAD~1` let the next commit change that test.
+- The commit hook blocks a `git reset` that removes the frozen test commit from the branch. Before, `git reset --soft HEAD~1` let the next commit change that test.
 
 ## [2.0.0] - 2026-12-29
 

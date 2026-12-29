@@ -92,7 +92,7 @@ for sub in cherry-pick am commit-tree update-ref revert rebase; do
           block "git commit-tree makes a commit without the plan check on an sdlc branch." "Run \`git add <paths>\`, then \`git commit -m <message>\`." "$SELF"
           ;;
         update-ref)
-          block "git update-ref can move a branch to commits that skip the plan check." "To undo your last commit, run \`git reset --soft HEAD~1\`. To start a branch, run \`git switch -c <name>\`." "$SELF"
+          block "git update-ref can move a branch to commits that the plan check did not read." "To undo your last commit, run \`git reset --soft HEAD~1\`. To start a branch, run \`git switch -c <name>\`." "$SELF"
           ;;
       esac
     fi
@@ -138,14 +138,14 @@ for sub in reset branch checkout switch fetch; do
         for word in ${inv_args[$i]}; do
           case "$word" in -*) continue ;; esac
           word_sha=$(git -C "$d" rev-parse -q --verify "$word^{commit}" 2> /dev/null) || continue
-          known_commit "$d" "$word_sha" || block "git reset $word moves the branch to commits that were never on it, so they skip the plan check." "To take in the base branch, run \`git merge origin/<base>\`. To take in the files of another commit, run \`git cherry-pick -n <commit>\`, then \`git commit -m <message>\`." "$SELF"
+          known_commit "$d" "$word_sha" || block "git reset $word moves the branch to commits that were never on it, and the plan check did not read them." "To merge the base branch, run \`git merge origin/<base>\`. To copy the changes of another commit, run \`git cherry-pick -n <commit>\`, then \`git commit -m <message>\`." "$SELF"
           dropped=$(dropped_tests "$d" "$word_sha")
-          [ -z "$dropped" ] || block "git reset $word takes the test commit of this fix off the branch, and the next commit can then change that test: $dropped" "Keep the test commit. Put the next change in a new commit on top of it. When the test itself is wrong, stop and ask the engineer." "Do not reset past the test commit. Go on with a new commit, and no person has to approve it."
+          [ -z "$dropped" ] || block "git reset $word removes the test commit of this fix from the branch, and the next commit can then change that test: $dropped" "Keep the test commit. Put the next change in a new commit on top of it. When the test itself is wrong, stop and ask the engineer." "Do not remove the test commit. Make the new commit yourself. No person has to approve it."
           break
         done
         set +f
         ;;
-      branch) [[ $args =~ \ (--force|--move|-[A-Za-z]*[fMCm][A-Za-z]*)\  ]] && block "git branch ${BASH_REMATCH[1]} can move a branch to commits that skip the plan check." "Leave this branch as it is and create a new one with \`git switch -c <slug>\`." "$SELF" ;;
+      branch) [[ $args =~ \ (--force|--move|-[A-Za-z]*[fMCm][A-Za-z]*)\  ]] && block "git branch ${BASH_REMATCH[1]} can move a branch to commits that the plan check did not read." "Leave this branch as it is and create a new one with \`git switch -c <slug>\`." "$SELF" ;;
       fetch)
         set -f
         fe_repo=
@@ -156,13 +156,13 @@ for sub in reset branch checkout switch fetch; do
             *://*) ;;
             *:*)
               fe_dst=${word#*:}
-              case "$fe_dst" in refs/remotes/*) ;; *) block "git fetch $word writes a local branch, so the plan check does not see the commits that arrive." "Run \`git fetch $fe_repo ${word%%:*}\`, and read the commits from \`FETCH_HEAD\` or \`origin/<branch>\`. To take in the base branch, run \`git merge origin/<base>\`." "$SELF" ;; esac
+              case "$fe_dst" in refs/remotes/*) ;; *) block "git fetch $word writes a local branch with commits that the plan check did not read." "Run \`git fetch $fe_repo ${word%%:*}\`, and read the commits from \`FETCH_HEAD\` or \`origin/<branch>\`. To merge the base branch, run \`git merge origin/<base>\`." "$SELF" ;; esac
               ;;
           esac
         done
         set +f
         ;;
-      *) [[ $args =~ \ (--force-create|-[A-Za-z]*[BC][A-Za-z]*)\  ]] && block "git $sub ${BASH_REMATCH[1]} can reset a branch to commits that skip the plan check." "Switch with \`git switch <slug>\`, or create a new branch with \`git switch -c <name>\`." "$SELF" ;;
+      *) [[ $args =~ \ (--force-create|-[A-Za-z]*[BC][A-Za-z]*)\  ]] && block "git $sub ${BASH_REMATCH[1]} can reset a branch to commits that the plan check did not read." "Switch with \`git switch <slug>\`, or create a new branch with \`git switch -c <name>\`." "$SELF" ;;
     esac
   done
 done
@@ -199,7 +199,7 @@ for sub in merge pull; do
         case "$word" in
           "$own") continue ;;
           origin/*|upstream/*) mr_name=${word#*/} ;;
-          *) block "git merge $word brings commits that the plan check did not read onto the sdlc branch." "To take in the base branch, run \`git fetch origin\`, then \`git merge origin/<base>\`. To take in another branch, run \`git merge --squash $word\`, then \`git commit -m <message>\`, so the hook checks the files against the plan." "$SELF" ;;
+          *) block "git merge $word brings commits that the plan check did not read onto the sdlc branch." "To merge the base branch, run \`git fetch origin\`, then \`git merge origin/<base>\`. To add the changes of another branch, run \`git merge --squash $word\`, then \`git commit -m <message>\`, so the hook checks the files against the plan." "$SELF" ;;
         esac
       fi
       [ "$mr_name" = "$own" ] && continue
@@ -208,7 +208,7 @@ for sub in merge pull; do
       else
         case "$mr_name" in main|master|trunk) continue ;; esac
       fi
-      block "git $sub $word brings commits that the plan does not list onto the sdlc branch." "To take in the base branch, run \`git fetch origin\`, then \`git merge origin/<base>\`. To take in this branch, run \`git $sub --squash\` with the same arguments, then \`git commit -m <message>\`, so the hook checks the files against the plan." "$SELF"
+      block "git $sub $word brings commits that the plan does not list onto the sdlc branch." "To merge the base branch, run \`git fetch origin\`, then \`git merge origin/<base>\`. To add the changes of this branch, run \`git $sub --squash\` with the same arguments, then \`git commit -m <message>\`, so the hook checks the files against the plan." "$SELF"
     done
     set +f
   done

@@ -272,10 +272,10 @@ It blocks a commit for its command in these cases:
 - The commit uses `--git-dir` or `--work-tree`, because the hook cannot read its files.
 - The commit uses `--no-verify` or `-n`, because the commit hooks of the repository then do not run.
 - On an sdlc branch, `git commit --amend` rewrites a commit that a remote branch holds, because the next push then needs force. The agent makes a new commit.
-- On an sdlc branch, `git commit --amend` takes the `test(<scope>)` header off the last commit, because the test hook finds the failing test by that header.
+- On an sdlc branch, `git commit --amend` removes the `test(<scope>)` header from the last commit, because the test hook finds the failing test by that header.
 - On an sdlc branch, `git cherry-pick` or `git revert` has no `-n`, because git then commits files that the hook did not check.
   The agent runs the command with `-n` and then runs `git commit`, so the hook checks the files against the plan.
-- On an sdlc branch, `git rebase` is not `git rebase origin/<base>` with no option, `--continue`, `--skip`, or `--abort`. That rebase brings in the same commits as `git pull --rebase origin <base>`.
+- On an sdlc branch, `git rebase` has any form other than `git rebase origin/<base>`, `--continue`, `--skip`, or `--abort`, because another form can add or drop commits that the plan check did not read.
 - The message holds `$(...)` or a backtick outside single quotes, because the shell runs that text as code. A message in a quoted heredoc, as in `-m "$(cat <<'EOF'`, passes.
 
 It blocks a commit whose header breaks the commit convention `type(scope): subject`:
@@ -296,14 +296,14 @@ The commit hook asks the person before these actions:
 - The first commit of a small bug fix plan that has no `spec.md`.
 
 The commit hook blocks the commands below, because they can bring in commits that the plan check did not read.
-Each block names the command that the agent runs in its place, so the agent goes on with no person.
+Each block names the command that the agent runs in its place, so the agent continues without a person.
 
 | Blocked command | The agent runs |
 | --- | --- |
 | A git command with `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, or a `GIT_CONFIG` variable | `git -C <folder> <command>` |
 | A git alias, or a subcommand or a folder from a variable | The subcommand and the folder written out |
 | `git reset` to a commit that was never on the branch | `git merge origin/<base>`, or `git cherry-pick -n <commit>` and then `git commit` |
-| `git reset` that takes the frozen test commit off the branch | A new commit on top of the test commit |
+| `git reset` that removes the frozen test commit from the branch | A new commit on top of the test commit |
 | `git branch -f`, `git branch -m`, `git checkout -B`, and `git switch -C` | `git switch -c <slug>` |
 | `git fetch` with a refspec that writes a local branch | `git fetch origin <branch>` |
 | `git am` | `git apply --index <patch>`, then `git commit` |
@@ -311,7 +311,7 @@ Each block names the command that the agent runs in its place, so the agent goes
 | A merge or a pull of a branch other than the base or this branch | `git merge --squash <branch>`, then `git commit` |
 | A merge, a pull, or a commit on a detached `HEAD` | `git switch <slug>` first |
 
-A `git reset` to an earlier commit of the same branch passes, also after an earlier reset moved the branch away from it.
+A `git reset` to a commit that the branch held before passes, unless it removes the frozen test commit.
 
 The hook also reads the paths from `git add -f` and `--pathspec-from-file`.
 It reads a staged binary file as text, so a `-diff` attribute does not hide a credential.

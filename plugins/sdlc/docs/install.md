@@ -153,7 +153,7 @@ The command changes these files together:
 - `.claude/settings.json`: only the `ref` of the `friday-plugins` marketplace, when it names a release such as `v2.0.0`.
 
 The command keeps a file with changes that you did not commit, and it prints the name of that file.
-The `ref` then stays at the old release, so the version never moves ahead of the rules.
+The `ref` then stays at the old release, so the repository does not name a new release while it holds old rules.
 Commit or undo your changes, then run the command again.
 The command replaces a change to a plugin rule that you committed. Write the rules of your repository in another file under `.claude/rules/`.
 
