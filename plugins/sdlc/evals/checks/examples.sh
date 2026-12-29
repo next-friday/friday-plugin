@@ -812,68 +812,64 @@ done
 for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml"; do
   [ -f "$cr" ] || continue
   grep -F 'mcp__github_inline_comment__create_inline_comment' "$cr" > /dev/null || fail "$cr does not allow inline review comments"
+  if grep -F 'pull_request_review_comment' "$cr" > /dev/null; then fail "$cr starts on a comment in a thread, and its skipped job can replace a failed review"; fi
+  grep -F "steps.parts.outputs.count != '0'" "$cr" > /dev/null || fail "$cr starts a review for a diff with no part"
   RC_DIR="$TMP/review-coverage"
   rm -rf "$RC_DIR"
-  mkdir -p "$RC_DIR/bin" "$RC_DIR/repo/docs"
-  awk '/- name: Check that every open finding has a review thread/ { exit } /- name: Check that the review read every changed file/ { s = 1 } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$cr" > "$RC_DIR/check.sh"
-  [ -s "$RC_DIR/check.sh" ] || fail "$cr does not check that the review read every changed file"
+  mkdir -p "$RC_DIR/bin" "$RC_DIR/repo/docs" "$RC_DIR/repo/web"
+  rc_step() { awk -v name="- name: $1" 'index($0, name) { s = 1; next } s && /^      - / { exit } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$cr"; }
+  rc_step 'Split the diff into parts' > "$RC_DIR/split.sh"
+  rc_step 'Check that the review read every part of the diff' > "$RC_DIR/check.sh"
+  [ -s "$RC_DIR/split.sh" ] && [ -s "$RC_DIR/check.sh" ] || fail "$cr does not split the diff and check that the review read every part"
+  rc_bytes=$(sed -n 's/^      PART_BYTES: //p' "$cr")
+  rc_locks=$(sed -n 's/^      LOCKFILES: //p' "$cr")
   printf '#!/bin/sh\ncat "$RC_DIR/summary.md"\n' > "$RC_DIR/bin/gh"
   chmod +x "$RC_DIR/bin/gh"
   git init -q -b main "$RC_DIR/repo"
-  printf 'a\n' | tee "$RC_DIR/repo/one.js" "$RC_DIR/repo/gone.js" > /dev/null
-  seq 1 30 > "$RC_DIR/repo/old.js"
+  printf 'a\n' | tee "$RC_DIR/repo/one.js" "$RC_DIR/repo/gone.js" "$RC_DIR/repo/package-lock.json" > /dev/null
   git -C "$RC_DIR/repo" add -A && git -C "$RC_DIR/repo" commit -q -m "chore(init): seed"
   rc_base=$(git -C "$RC_DIR/repo" rev-parse HEAD)
-  printf 'b\n' > "$RC_DIR/repo/one.js"
-  printf 'b\n' > "$RC_DIR/repo/docs/two words.md"
-  printf 'b\n' > "$RC_DIR/repo/docs/$(printf '\303\251').md"
-  git -C "$RC_DIR/repo" rm -q gone.js && git -C "$RC_DIR/repo" mv old.js new.js
+  printf 'root lock\n' > "$RC_DIR/repo/package-lock.json"
+  git -C "$RC_DIR/repo" add -A && git -C "$RC_DIR/repo" commit -q -m "chore(init): change the lockfile"
+  rc_split() { (cd "$RC_DIR/repo" && BASE="$rc_base" HEAD="$rc_head" PART_BYTES="$rc_bytes" LOCKFILES="$1" GITHUB_OUTPUT="$RC_DIR/split.out" bash "$RC_DIR/split.sh") || fail "$cr cannot split the diff"; rc_count=$(sed -n 's/^count=//p' "$RC_DIR/split.out" | tail -1); }
+  rc_head=$(git -C "$RC_DIR/repo" rev-parse HEAD)
+  rc_split "$rc_locks"
+  [ "$rc_count" -eq 0 ] || fail "$cr gives the review a change of a lockfile alone"
+  printf 'b\n' | tee "$RC_DIR/repo/one.js" "$RC_DIR/repo/docs/two words.md" "$RC_DIR/repo/docs/$(printf '\303\251').md" > /dev/null
+  printf 'nested lock\n' > "$RC_DIR/repo/web/package-lock.json"
+  mkdir "$RC_DIR/repo/yarn.lock" && printf 'code in a folder\n' > "$RC_DIR/repo/yarn.lock/code.js"
+  printf '*.js -diff\n' > "$RC_DIR/repo/.gitattributes"
+  seq 1 30000 > "$RC_DIR/repo/huge.js"
+  seq 1 9000 > "$RC_DIR/repo/big.js"
+  git -C "$RC_DIR/repo" rm -q gone.js
   git -C "$RC_DIR/repo" add -A && git -C "$RC_DIR/repo" commit -q -m "chore(init): change"
   rc_head=$(git -C "$RC_DIR/repo" rev-parse HEAD)
-  rc_diff=$(git -C "$RC_DIR/repo" diff "$rc_base" "$rc_head")
-  rc_part=$(git -C "$RC_DIR/repo" diff "$rc_base" "$rc_head" -- one.js)
-  rc_rest=$(git -C "$RC_DIR/repo" diff "$rc_base" "$rc_head" -- docs gone.js new.js)
-  rc_call() { jq -n --arg c "$1" --arg o "$2" --argjson e "$3" '[{type: "assistant", message: {content: [{type: "tool_use", id: $c, name: "Bash", input: {command: $c}}]}}, {type: "user", message: {content: [{type: "tool_result", tool_use_id: $c, is_error: $e, content: $o}]}}]'; }
+  rc_split ''
+  [ "$(git -C "$RC_DIR/repo" show refs/review/1 | grep -c '^+root lock$')" -le 1 ] || fail "$cr repeats the diff when LOCKFILES is empty"
+  rc_split "$rc_locks"
+  [ "$rc_count" -gt 2 ] || fail "$cr does not split a large diff into parts"
+  : > "$RC_DIR/parts.txt"
+  for rc_n in $(seq 1 "$rc_count"); do
+    [ "$(git -C "$RC_DIR/repo" cat-file -s "refs/review/$rc_n")" -le "$rc_bytes" ] || fail "$cr makes part $rc_n larger than $rc_bytes bytes"
+    git -C "$RC_DIR/repo" show "refs/review/$rc_n" >> "$RC_DIR/parts.txt"
+  done
+  for rc_line in '+b' '-a' '+nested lock' '+code in a folder' '+30000' '+9000'; do grep -Fx -- "$rc_line" "$RC_DIR/parts.txt" > /dev/null || fail "$cr leaves this line out of the parts: $rc_line"; done
+  if grep -Fx -- '+root lock' "$RC_DIR/parts.txt" > /dev/null; then fail "$cr gives the review a root lockfile"; fi
+  rc_read() { git -C "$RC_DIR/repo" show "refs/review/$1" | head -c "$2" | jq -Rs --arg c "git show refs/review/$1" --argjson e "$3" '[{type: "assistant", message: {content: [{type: "tool_use", id: $c, name: "Bash", input: {command: $c}}]}}, {type: "user", message: {content: [{type: "tool_result", tool_use_id: $c, is_error: $e, content: .}]}}]'; }
+  rc_all() { for rc_n in $(seq 1 "$rc_count"); do rc_read "$rc_n" "$rc_bytes" false; done; }
   review_coverage() {
     printf '<!-- sdlc-review:summary -->\nReviewed commit: `%s`\n' "$3" > "$RC_DIR/summary.md"
     jq -s 'add' > "$RC_DIR/log.json"
     rc_rc=0
-    (cd "$RC_DIR/repo" && RC_DIR="$RC_DIR" PATH="$RC_DIR/bin:$PATH" GITHUB_REPOSITORY=o/r NUMBER=1 BASE="$rc_base" HEAD="$rc_head" LOG="$RC_DIR/log.json" bash "$RC_DIR/check.sh") > "$RC_DIR/out" 2>&1 || rc_rc=$?
+    (cd "$RC_DIR/repo" && RC_DIR="$RC_DIR" PATH="$RC_DIR/bin:$PATH" GITHUB_REPOSITORY=o/r NUMBER=1 HEAD="$rc_head" PARTS="$rc_count" LOG="$RC_DIR/log.json" bash "$RC_DIR/check.sh") > "$RC_DIR/out" 2>&1 || rc_rc=$?
     [ "$rc_rc" -eq "$1" ] || fail "$cr coverage check: $2 (exit $rc_rc, expected $1): $(cat "$RC_DIR/out")"
   }
-  rc_call "git diff $rc_base $rc_head" "$rc_diff" false | review_coverage 0 "a review that read the whole diff failed" "$rc_head"
-  { rc_call "git diff $rc_base $rc_head -- one.js" "$rc_part" false; rc_call "git diff $rc_base $rc_head -- docs gone.js new.js" "$rc_rest" false; } | review_coverage 0 "a review that read the diff in parts failed" "$rc_head"
-  rc_call "gh pr diff 1" "$rc_diff" false | review_coverage 0 "a review that read gh pr diff failed" "$rc_head"
-  rc_call "git diff $rc_base $rc_head -- one.js" "$rc_part" false | review_coverage 1 "a review that skipped files passed" "$rc_head"
-  grep -F 'docs/two words.md' "$RC_DIR/out" > /dev/null || fail "$cr coverage check does not name an unread file: $(cat "$RC_DIR/out")"
-  if grep -Fx 'one.js' "$RC_DIR/out" > /dev/null; then fail "$cr coverage check names a file that the review read"; fi
-  rc_call "gh pr diff 1" "HTTP 406: Sorry, the diff exceeded the maximum number of lines (20000)" true | review_coverage 1 "a review with no diff passed" "$rc_head"
-  rc_call "git diff --name-only $rc_base $rc_head" "one.js" false | review_coverage 1 "a review that only listed the files passed" "$rc_head"
-  rc_call "gh api repos/o/r/issues/1/comments" "$rc_diff" false | review_coverage 1 "a comment that holds a diff counted as a read" "$rc_head"
-  rc_call "git diff $rc_base $rc_head" "$rc_diff" false | review_coverage 1 "a summary of another commit passed" "$rc_base"
-  rc_kept=$(git -C "$RC_DIR/repo" diff "$rc_base" "$rc_head" -- one.js docs new.js)
-  rc_call "git diff $rc_base $rc_head -- one.js docs new.js" "$rc_kept" false | review_coverage 0 "a review that skipped only a deleted file failed" "$rc_head"
-  awk '/- name: Review the pull request/ { exit } /- name: Find the commits that the review compares/ { s = 1 } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$cr" > "$RC_DIR/scope.sh"
-  mkdir -p "$RC_DIR/repo/app/[id]"
-  for rc_file in 'app/[id]/page.js' "it's.js" big-1.js big-2.js; do seq 1 3000 > "$RC_DIR/repo/$rc_file"; done
-  seq 1 9000 > "$RC_DIR/repo/huge.js"
-  git -C "$RC_DIR/repo" add -A && git -C "$RC_DIR/repo" commit -q -m "chore(init): add large files"
-  rc_head=$(git -C "$RC_DIR/repo" rev-parse HEAD)
-  git -C "$RC_DIR/repo" update-ref refs/remotes/origin/main "$rc_base"
-  jq -n --arg h "$rc_head" '{baseRefName: "main", headRefOid: $h}' > "$RC_DIR/summary.md"
-  (cd "$RC_DIR/repo" && RC_DIR="$RC_DIR" PATH="$RC_DIR/bin:$PATH" GITHUB_REPOSITORY=o/r NUMBER=1 GITHUB_OUTPUT="$RC_DIR/scope.out" bash "$RC_DIR/scope.sh") || fail "$cr cannot list the parts of the diff"
-  sed -n 's/^- `\(git diff .*\)`$/\1/p' "$RC_DIR/scope.out" > "$RC_DIR/parts.txt"
-  [ "$(wc -l < "$RC_DIR/parts.txt")" -gt 2 ] || fail "$cr does not split a large diff into parts: $(cat "$RC_DIR/scope.out")"
-  grep -F 'gone.js' "$RC_DIR/scope.out" | grep -F 'Deleted' > /dev/null || fail "$cr does not name the deleted file"
-  if grep -F 'gone.js' "$RC_DIR/parts.txt" > /dev/null; then fail "$cr asks the review to read a deleted file"; fi
-  : > "$RC_DIR/calls.json"
-  while IFS= read -r rc_cmd; do
-    rc_out=$(cd "$RC_DIR/repo" && eval "$rc_cmd")
-    [ "${#rc_out}" -le 30000 ] || [ "$(printf '%s\n' "$rc_out" | grep -c '^diff --git ')" -eq 1 ] || fail "$cr makes a part that Claude Code cuts off: $rc_cmd"
-    rc_call "$rc_cmd" "$rc_out" false >> "$RC_DIR/calls.json"
-  done < "$RC_DIR/parts.txt"
-  review_coverage 0 "the parts leave a changed file out" "$rc_head" < "$RC_DIR/calls.json"
-  grep -F '${{ steps.scope.outputs.parts }}' "$cr" > /dev/null || fail "$cr does not give the parts to the review"
+  rc_all | review_coverage 0 "a review that read every part failed" "$rc_head"
+  rc_all | review_coverage 1 "a summary of another commit passed" "$rc_base"
+  { rc_read 1 "$rc_bytes" false; for rc_n in $(seq 3 "$rc_count"); do rc_read "$rc_n" "$rc_bytes" false; done; } | review_coverage 1 "a review that skipped a part passed" "$rc_head"
+  grep -F 'refs/review/2' "$RC_DIR/out" > /dev/null || fail "$cr coverage check does not name the unread part: $(cat "$RC_DIR/out")"
+  { rc_all | jq -c 'select(.[0].message.content[0].id != "git show refs/review/2")'; rc_read 2 3000 false; } | review_coverage 1 "a review that read only the start of a part passed" "$rc_head"
+  { rc_all | jq -c 'select(.[0].message.content[0].id != "git show refs/review/2")'; rc_read 2 "$rc_bytes" true; } | review_coverage 1 "a failed read of a part passed" "$rc_head"
   RT_DIR="$TMP/review-threads"
   mkdir -p "$RT_DIR/bin"
   awk '/- name: Check that every open finding has a review thread/ { s = 1 } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$cr" > "$RT_DIR/check.sh"
