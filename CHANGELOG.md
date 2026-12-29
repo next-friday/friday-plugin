@@ -10,9 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
-## [2.0.0] - 2026-12-28
+## [2.0.0] - 2026-12-29
 
-This version removes the second copy of the hooks. Every hook rule of `1.5.0` stays.
+This version removes the second copy of the hooks. Every hook rule of `1.5.1` stays.
 
 ### Added
 
@@ -34,6 +34,12 @@ This version removes the second copy of the hooks. Every hook rule of `1.5.0` st
 - The spend gate no longer records a pass when a pipe, `;`, or `||` follows the check.
 - The session note holds the rules of `asking-a-person.md`, not an older copy of them. It leaves them out when the repository holds the same file.
 - The rules that `/sdlc:install` writes no longer tell the agent to use a browser tool for a fact that a command shows. The rules also tell the agent to find why a deploy did not start before it asks a person. The agent now reports a defect that it sees, also when its change did not cause it. When a reply only says to wait, the agent now also names an open risk or a known bug. `/sdlc:build` follows the same two rules. Run `/sdlc:install` again to take the new rules.
+
+## [1.5.1] - 2026-12-29
+
+### Fixed
+
+- `examples/workflows/pr-review-action.yml` splits the diff into parts of at most 28,000 characters and gives the review one command for each part. Before, the review chose the parts itself, and on a pull request of 321,000 characters it read 3 of 49 files and the check failed. The workflow names a deleted file and no longer asks the review to read its diff. A repository that already has this workflow copies the new version.
 
 ## [1.5.0] - 2026-12-27
 

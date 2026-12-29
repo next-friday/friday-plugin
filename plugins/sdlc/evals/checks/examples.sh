@@ -851,6 +851,29 @@ for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/w
   rc_call "git diff --name-only $rc_base $rc_head" "one.js" false | review_coverage 1 "a review that only listed the files passed" "$rc_head"
   rc_call "gh api repos/o/r/issues/1/comments" "$rc_diff" false | review_coverage 1 "a comment that holds a diff counted as a read" "$rc_head"
   rc_call "git diff $rc_base $rc_head" "$rc_diff" false | review_coverage 1 "a summary of another commit passed" "$rc_base"
+  rc_kept=$(git -C "$RC_DIR/repo" diff "$rc_base" "$rc_head" -- one.js docs new.js)
+  rc_call "git diff $rc_base $rc_head -- one.js docs new.js" "$rc_kept" false | review_coverage 0 "a review that skipped only a deleted file failed" "$rc_head"
+  awk '/- name: Review the pull request/ { exit } /- name: Find the commits that the review compares/ { s = 1 } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$cr" > "$RC_DIR/scope.sh"
+  mkdir -p "$RC_DIR/repo/app/[id]"
+  for rc_file in 'app/[id]/page.js' "it's.js" big-1.js big-2.js; do seq 1 3000 > "$RC_DIR/repo/$rc_file"; done
+  seq 1 9000 > "$RC_DIR/repo/huge.js"
+  git -C "$RC_DIR/repo" add -A && git -C "$RC_DIR/repo" commit -q -m "chore(init): add large files"
+  rc_head=$(git -C "$RC_DIR/repo" rev-parse HEAD)
+  git -C "$RC_DIR/repo" update-ref refs/remotes/origin/main "$rc_base"
+  jq -n --arg h "$rc_head" '{baseRefName: "main", headRefOid: $h}' > "$RC_DIR/summary.md"
+  (cd "$RC_DIR/repo" && RC_DIR="$RC_DIR" PATH="$RC_DIR/bin:$PATH" GITHUB_REPOSITORY=o/r NUMBER=1 GITHUB_OUTPUT="$RC_DIR/scope.out" bash "$RC_DIR/scope.sh") || fail "$cr cannot list the parts of the diff"
+  sed -n 's/^- `\(git diff .*\)`$/\1/p' "$RC_DIR/scope.out" > "$RC_DIR/parts.txt"
+  [ "$(wc -l < "$RC_DIR/parts.txt")" -gt 2 ] || fail "$cr does not split a large diff into parts: $(cat "$RC_DIR/scope.out")"
+  grep -F 'gone.js' "$RC_DIR/scope.out" | grep -F 'Deleted' > /dev/null || fail "$cr does not name the deleted file"
+  if grep -F 'gone.js' "$RC_DIR/parts.txt" > /dev/null; then fail "$cr asks the review to read a deleted file"; fi
+  : > "$RC_DIR/calls.json"
+  while IFS= read -r rc_cmd; do
+    rc_out=$(cd "$RC_DIR/repo" && eval "$rc_cmd")
+    [ "${#rc_out}" -le 30000 ] || [ "$(printf '%s\n' "$rc_out" | grep -c '^diff --git ')" -eq 1 ] || fail "$cr makes a part that Claude Code cuts off: $rc_cmd"
+    rc_call "$rc_cmd" "$rc_out" false >> "$RC_DIR/calls.json"
+  done < "$RC_DIR/parts.txt"
+  review_coverage 0 "the parts leave a changed file out" "$rc_head" < "$RC_DIR/calls.json"
+  grep -F '${{ steps.scope.outputs.parts }}' "$cr" > /dev/null || fail "$cr does not give the parts to the review"
   RT_DIR="$TMP/review-threads"
   mkdir -p "$RT_DIR/bin"
   awk '/- name: Check that every open finding has a review thread/ { s = 1 } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$cr" > "$RT_DIR/check.sh"

@@ -133,7 +133,8 @@ The sections below hold the full list from the playbook.
 - The managed Code Review service or `claude-code-action` in CI, with `@claude` on a review comment, and `@claude review` for a fresh review. [examples/workflows/pr-review-action.yml](../examples/workflows/pr-review-action.yml) shows a starting workflow. Pick that workflow or `review-check-tally.yml`, not both, because each one reviews every push.
   `pr-review-action.yml` and `/sdlc:review` post each finding as a review thread with 🔴 Important or 🟡 Nit.
   They keep one summary comment that links the open threads.
-  The workflow fails when the review did not read the diff of a changed file, and it names each file that is missing. It reads the calls of the review from the log of `claude-code-action`, not from what the review says.
+  The workflow splits the diff into parts and gives the review one command for each part.
+  The workflow fails when the review did not read the diff of a changed file, and it names each file that is missing. A deleted file does not count. It reads the calls of the review from the log of `claude-code-action`, not from what the review says.
   They answer the author's replies, and they resolve their own threads once a later push fixes them.
   Turn on "Require conversation resolution before merging" in the default branch rule, so a pull request merges only after every thread is resolved.
 - Model calls through Bedrock, Vertex, or Foundry, where needed.
