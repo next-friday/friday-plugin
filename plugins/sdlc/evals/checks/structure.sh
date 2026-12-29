@@ -87,6 +87,9 @@ jq -e '.name == "sdlc"' "$manifest" > /dev/null || fail "$manifest does not name
 jq -e '.name == "friday-plugins" and (.plugins[] | select(.name == "sdlc") | .source == "./plugins/sdlc")' "$ROOT/../../.claude-plugin/marketplace.json" > /dev/null || fail ".claude-plugin/marketplace.json does not list the sdlc plugin."
 
 sh "$(CDPATH= cd "$ROOT/../.." && pwd)/.claude/hooks/require-docs.sh" --check
+for ordered in "$ROOT/references/ask.md" "$ROOT/skills/install/references/rules/sdlc-agent.md"; do
+  grep -Fq 'orders a named setting change in the chat' "$ordered" || fail "$(basename "$ordered") does not say that the agent makes a setting change that the person ordered."
+done
 for rule in "$ROOT"/skills/install/references/rules/*.md "$ROOT"/examples/rules/*.md; do
   rn=$(basename "$rule")
   grep -q "^# " "$rule" || fail "$rn has no level-one heading."
