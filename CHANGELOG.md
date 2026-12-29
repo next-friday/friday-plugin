@@ -12,6 +12,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [2.1.0] - 2026-12-29
 
+### Added
+
+- `npx github:next-friday/friday-plugin update` moves a repository to the latest release with one command. It updates the plugin rules in `.claude/rules/sdlc/`, the plugin block in `CLAUDE.md` or `AGENTS.md`, and the marketplace `ref` in `.claude/settings.json` together. Before, a repository could move the `ref` and keep the old rules. The command keeps and names a file with uncommitted changes, and the `ref` then stays at the old release. An agent that runs the command does not change `.claude/settings.json`.
+- `/sdlc:install setup` and the `update` command write a short block in `CLAUDE.md` or `AGENTS.md`. The block names the plugin version and the rules folder. The text outside its markers stays as it is.
+
 ### Changed
 
 - On an sdlc branch, the commit hook no longer asks a person before `git commit --amend`, `git cherry-pick`, `git revert`, and `git rebase`. A question during the build stopped the agent until a person answered. The playbook puts such a question in the Deploy stage. The agent now amends a local commit on its own, and the hook checks the files as it does for a new commit. The hook blocks `git cherry-pick` and `git revert` without `-n`, and any rebase other than `git rebase origin/<base>`. Each block names the command that the agent runs in its place, so the frozen test and the plan stay checked.

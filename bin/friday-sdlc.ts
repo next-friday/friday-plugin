@@ -244,6 +244,130 @@ function cmdInit(argv: string[]): number {
   return 0;
 }
 
+const RULES_DIR = '.claude/rules/sdlc';
+const SETTINGS_FILE = '.claude/settings.json';
+
+function guideWithBlock(text: string, block: string): string | null {
+  const start = '<!-- sdlc-plugin:start';
+  const end = '<!-- sdlc-plugin:end -->';
+  const from = text.indexOf(start);
+  const to = text.indexOf(end);
+  if (from !== text.lastIndexOf(start) || to !== text.lastIndexOf(end)) return null;
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const body = block.trim().replace(/\r?\n/g, eol);
+  if (from < 0 && to < 0) return `${text.trimEnd()}${eol}${eol}${body}${eol}`;
+  if (from < 0 || to < from) return null;
+  return text.slice(0, from) + body + text.slice(to + end.length);
+}
+
+function cmdUpdate(argv: string[]): number {
+  const { flags } = parseArgs(argv);
+  const top = runCmd('git', ['rev-parse', '--show-toplevel'], path.resolve(typeof flags.dir === 'string' ? flags.dir : process.cwd()));
+  if (!top.ok) {
+    process.stderr.write('Stopped: this folder is not a git repository, so the update cannot tell which files you changed.\n');
+    return 1;
+  }
+  const root = fs.realpathSync(top.stdout);
+  const at = (rel: string): string => path.join(root, rel);
+  const read = (file: string): string => fs.readFileSync(file, 'utf8');
+  if (!fs.existsSync(at('sdlc.yml')) && !fs.existsSync(at(RULES_DIR))) {
+    process.stderr.write('Stopped: this repository has no sdlc.yml and no .claude/rules/sdlc/. Run /sdlc:install setup in Claude Code first.\n');
+    return 1;
+  }
+
+  const tag = `v${PKG_JSON.version}`;
+  const settings = fs.existsSync(at(SETTINGS_FILE)) ? read(at(SETTINGS_FILE)) : '{}';
+  const pinPattern = /("friday-plugins"\s*:\s*\{[\s\S]*?"ref"\s*:\s*")([^"]*)(")/;
+  let source: { repo?: string; url?: string; ref?: string } = {};
+  try {
+    source = JSON.parse(settings)?.extraKnownMarketplaces?.['friday-plugins']?.source ?? {};
+  } catch {
+    process.stderr.write(`Stopped: ${SETTINGS_FILE} is not valid JSON.\n`);
+    return 1;
+  }
+  const pin = source.ref ?? '';
+  const pinned = /^v\d+\.\d+\.\d+$/.test(pin);
+  if (pinned && settings.match(pinPattern)?.[2] !== pin) {
+    process.stderr.write(`Stopped: the update cannot find the line that sets "ref" to ${pin} in ${SETTINGS_FILE}.\n`);
+    return 1;
+  }
+  if (pinned && pin.localeCompare(tag, 'en', { numeric: true }) > 0) {
+    process.stderr.write(`Stopped: this repository uses ${pin}, and this command is the older ${tag}. Run npx github:next-friday/friday-plugin#${pin} update.\n`);
+    return 1;
+  }
+  if (pinned && pin !== tag) {
+    const url = source.repo ? `https://github.com/${source.repo}` : source.url ?? '';
+    if (!runCmd('git', ['ls-remote', '--exit-code', '--tags', '--', url, `refs/tags/${tag}`], root).ok) {
+      process.stderr.write(`Stopped: the update cannot find the release ${tag} at ${url}. Nothing changed. Check the network, or wait until the release is published.\n`);
+      return 1;
+    }
+  }
+
+  const changed: string[] = [];
+  const kept: string[] = [];
+  const keepReason = (rel: string): string => {
+    const file = fs.lstatSync(at(rel), { throwIfNoEntry: false });
+    if (file && !file.isFile()) return 'it is not a regular file';
+    const status = runCmd('git', ['status', '--porcelain', ...(file ? ['--ignored'] : []), '--', rel], root);
+    if (!status.ok) return 'git cannot read its status';
+    if (status.stdout.startsWith('!!')) return 'git ignores it, so git cannot restore your text';
+    return status.stdout === '' ? '' : 'it has changes that you did not commit';
+  };
+  const put = (rel: string, content: string): void => {
+    const current = fs.existsSync(at(rel)) ? read(at(rel)) : null;
+    if (current !== null && current.replaceAll('\r\n', '\n') === content.replaceAll('\r\n', '\n')) return;
+    const reason = keepReason(rel);
+    if (reason) {
+      kept.push(`${rel}: ${reason}`);
+      return;
+    }
+    fs.mkdirSync(path.dirname(at(rel)), { recursive: true });
+    fs.writeFileSync(at(rel), content, 'utf8');
+    changed.push(rel);
+  };
+
+  const references = path.join(PLUGIN_ROOT, 'skills', 'install', 'references');
+  const optional = path.join(PLUGIN_ROOT, 'examples', 'rules');
+  for (const name of fs.readdirSync(path.join(references, 'rules'))) put(`${RULES_DIR}/${name}`, read(path.join(references, 'rules', name)));
+  for (const name of fs.readdirSync(optional)) {
+    if (fs.existsSync(at(`${RULES_DIR}/${name}`))) put(`${RULES_DIR}/${name}`, read(path.join(optional, name)));
+  }
+
+  const guide = ['CLAUDE.md', 'AGENTS.md'].find((name) => fs.existsSync(at(name)));
+  if (guide) {
+    const rel = path.relative(root, fs.realpathSync(at(guide))).split(path.sep).join('/');
+    const next = guideWithBlock(read(at(guide)), read(path.join(references, 'guide-block.md')).replace('<version>', PKG_JSON.version));
+    if (next === null) kept.push(`${guide}: the sdlc-plugin start and end markers do not form one pair`);
+    else if (rel.startsWith('../')) kept.push(`${guide}: it links to a file outside this repository`);
+    else put(rel, next);
+  }
+
+  const inClaude = Boolean(process.env.CLAUDECODE);
+  const pinWaits = pinned && pin !== tag && (kept.length > 0 || inClaude);
+  if (pinned && pin !== tag && !pinWaits) put(SETTINGS_FILE, settings.replace(pinPattern, `$1${tag}$3`));
+
+  for (const rel of changed) process.stdout.write(`Updated ${rel}\n`);
+  for (const line of kept) process.stdout.write(`Kept ${line}\n`);
+  if (!guide) process.stdout.write('No CLAUDE.md or AGENTS.md exists. Run /sdlc:project-guide to write one, then run the update again.\n');
+  if (pin && !pinned) process.stdout.write(`${SETTINGS_FILE} follows ${pin}, which is not a release, so the update leaves it.\n`);
+  if (kept.length > 0) {
+    process.stdout.write(`Not finished. Commit or undo your changes in each kept file, then run the update again.${pinned && pin !== tag ? ` The version stays ${pin} until then.` : ''}\n`);
+    return 1;
+  }
+  if (pinWaits) {
+    process.stdout.write(`Not finished. An agent does not edit ${SETTINGS_FILE}. A person runs the same command in their own terminal, and it changes "ref" from ${pin} to ${tag}.\n`);
+    return 1;
+  }
+  if (changed.length === 0) {
+    process.stdout.write(`This repository already matches ${tag}.\n`);
+    return 0;
+  }
+  const files = [RULES_DIR, guide, SETTINGS_FILE].filter((rel) => rel !== undefined && fs.existsSync(at(rel))).join(' ');
+  process.stdout.write(`This repository now matches ${tag}. Commit the files together from your own terminal, then open a pull request:\n`);
+  process.stdout.write(`  git switch -c sdlc-${PKG_JSON.version.replaceAll('.', '-')} && git add ${files} && git commit -m "chore(sdlc): move plugin to ${PKG_JSON.version}"\n`);
+  return 0;
+}
+
 function isPlaceholderName(name: string): boolean {
   const text = name.trim();
   if (/^<[^>]+>$/.test(text)) return true;
@@ -563,6 +687,7 @@ if (!sub || sub === '--help' || sub === '-h' || flagArgs.includes('--help') || f
     '',
     'Commands:',
     '  init        [--ide claude|cursor|windsurf|codex|copilot|all] [--dir <path>] [--workflows] [--force] [--json]',
+    '  update      [--dir <path>]',
     '  doctor      [--dir <path>] [--json]',
     '  accept      plan [second-approver] [--no-push] [--dir <path>]',
     '  grant       <ticket <id> [min] | release [sha] [min] | revoke [ticket|release] | status> [--dir <path>]',
@@ -573,6 +698,7 @@ if (!sub || sub === '--help' || sub === '-h' || flagArgs.includes('--help') || f
 
 let rc = 1;
 if (sub === 'init') rc = cmdInit(rest);
+else if (sub === 'update') rc = cmdUpdate(rest);
 else if (sub === 'doctor') rc = cmdDoctor(rest);
 else if (sub === 'accept') rc = cmdAccept(rest);
 else if (sub === 'grant') rc = cmdGrant(rest);

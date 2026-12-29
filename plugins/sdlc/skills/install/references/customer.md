@@ -16,7 +16,7 @@ The agent names the owner. The agent does not do the duty.
 | Turn on **Automatically delete head branches**, so each merged intent or spec pull request frees the branch `<slug>` for the next file. | Repo admin | GitHub, Settings, General | `gh api repos/<owner>/<repo> --jq .delete_branch_on_merge` prints `true`. |
 | Name a second reviewer, or set Required approvals to 0 in the default-branch ruleset and keep the pull request rule and the required checks, when one person is the only code owner. | Repo admin | GitHub, Settings, Rules | A pull request by the only code owner merges after the checks pass. |
 | Approve the `.github/CODEOWNERS` file that `/sdlc:install setup` adds to its pull request for `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/`. | Code owner | Target repository | The file names an owner for each path. |
-| Approve `sdlc.yml` and `.claude/rules/sdlc/` in the pull request that `/sdlc:install` opens. The rules files tell every agent session in the repo how to act. | Code owner | Pull request | The pull request merges, and the rules files are on the default branch. |
+| Approve `sdlc.yml`, `.claude/rules/sdlc/`, and the plugin block in `CLAUDE.md` or `AGENTS.md` in the pull request that `/sdlc:install` opens. The rules files tell every agent session in the repo how to act. | Code owner | Pull request | The pull request merges, and the rules files are on the default branch. |
 | Approve the `.github/PULL_REQUEST_TEMPLATE.md` that `/sdlc:install setup` adds to its pull request. Every pull request by an agent or an engineer uses it. | Code owner | Target repository | The file exists, and each pull request body has its headings in that order. |
 | Apply the content that `/sdlc:install` prints for `.claude/settings.json`. | Code owner or repo admin | Target repository | The file holds the repo linter and check hooks, and a `permissions.ask` line for each command that costs money. |
 | Apply the content that `/sdlc:install` prints for `.claude/protected-paths`. | Code owner | Target repository | The file lists each protected path. |
@@ -30,6 +30,7 @@ The agent names the owner. The agent does not do the duty.
 
 | Duty | Owner | Where |
 | --- | --- | --- |
+| Run `npx github:next-friday/friday-plugin update` to move the repository to a new plugin release, and open one pull request with every file that it changes. | Engineer | Own terminal |
 | Merge the pull request of `intent.md` to accept it, or close the pull request to reject it. | Product owner | GitHub pull request |
 | Merge the pull request of `spec.md` to accept it, or close the pull request to reject it. | Product owner | GitHub pull request |
 | Approve the plan in plan mode. The agent commits `plan.md`. | Engineer | Claude Code |
