@@ -51,6 +51,9 @@ Branch protection and the CI checks are the gate for those commands.
 - Force-push, push to the default branch, or push a refspec that deletes a remote branch.
 - Approve a pull request, or merge a pull request.
 - Run a production command that `sdlc.yml` declares, with no release approval for the commit.
+- Commit the first `fix` on a branch that changes no test, or commit a small bug fix plan that has no `spec.md`.
+- Open a code pull request with no verifier evidence, or a screen change with no screenshot.
+- Run a command that can cost money.
 
 ## Actions the agent stops for
 

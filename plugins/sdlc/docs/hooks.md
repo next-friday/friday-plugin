@@ -260,7 +260,7 @@ It blocks a commit for its files in these cases:
 A small bug fix has the plan title `# Plan: <name> (small bug fix)` and no `spec.md`.
 It takes one pull request with `plan.md`, the failing test, and the fix.
 The commit hook asks the person before the first commit of that plan, so the agent cannot approve the shortcut.
-Both engines read the paths that need a `spec.md` from `hooks/config/spec-required-paths.txt`. The list covers migrations, money, permissions, personal data, and data deletion.
+The hooks read the paths that need a `spec.md` from `hooks/config/spec-required-paths.txt`. The list covers migrations, money, permissions, personal data, and data deletion.
 The hooks check those paths again on each later change to that plan, until its own `spec.md` is on the default branch.
 The hooks read path names, not the code, so the person who answers the question checks what the fix touches.
 This exception is a rule of Next Friday. The playbook does not state it.
@@ -273,9 +273,6 @@ It blocks a commit for its command in these cases:
 - The commit uses `--no-verify` or `-n`, because the commit hooks of the repository then do not run.
 - On an sdlc branch, `git commit --amend` rewrites a commit that a remote branch holds, because the next push then needs force. The agent makes a new commit.
 - On an sdlc branch, `git commit --amend` removes the `test(<scope>)` header from the last commit, because the test hook finds the failing test by that header.
-- On an sdlc branch, `git cherry-pick` or `git revert` has no `-n`, because git then commits files that the hook did not check.
-  The agent runs the command with `-n` and then runs `git commit`, so the hook checks the files against the plan.
-- On an sdlc branch, `git rebase` has any form other than `git rebase origin/<base>`, `--continue`, `--skip`, or `--abort`, because another form can add or drop commits that the plan check did not read.
 - The message holds `$(...)` or a backtick outside single quotes, because the shell runs that text as code. A message in a quoted heredoc, as in `-m "$(cat <<'EOF'`, passes.
 
 It blocks a commit whose header breaks the commit convention `type(scope): subject`:
@@ -306,6 +303,8 @@ Each block names the command that the agent runs in its place, so the agent cont
 | `git reset` that removes the frozen test commit from the branch | A new commit on top of the test commit |
 | `git branch -f`, `git branch -m`, `git checkout -B`, and `git switch -C` | `git switch -c <slug>` |
 | `git fetch` with a refspec that writes a local branch | `git fetch origin <branch>` |
+| `git cherry-pick` or `git revert` without `-n` | The same command with `-n`, then `git commit` |
+| `git rebase` in any form other than `git rebase origin/<base>`, `--continue`, `--skip`, or `--abort` | `git rebase origin/<base>`, or `git merge origin/<base>` when the branch is already pushed |
 | `git am` | `git apply --index <patch>`, then `git commit` |
 | `git commit-tree` and `git update-ref` | `git commit`, `git reset --soft HEAD~1`, or `git switch -c <name>` |
 | A merge or a pull of a branch other than the base or this branch | `git merge --squash <branch>`, then `git commit` |

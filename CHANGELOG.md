@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- `npx github:next-friday/friday-plugin update` moves a repository to the latest release with one command. It updates the plugin rules in `.claude/rules/sdlc/`, the plugin block in `CLAUDE.md` or `AGENTS.md`, and the marketplace `ref` in `.claude/settings.json` together. Before, a repository could move the `ref` and keep the old rules. The command keeps and names a file with uncommitted changes, and the `ref` then stays at the old release. An agent that runs the command does not change `.claude/settings.json`.
+- `npx github:next-friday/friday-plugin update` moves a repository to the latest release with one command. It updates the plugin rules in `.claude/rules/sdlc/`, the plugin block in `CLAUDE.md` or `AGENTS.md`, and the marketplace `ref` in `.claude/settings.json` together. Before, a repository could move the `ref` and keep the old rules. The command keeps a file with uncommitted changes and prints its name. The `ref` then stays at the old release. An agent that runs the command does not change `.claude/settings.json`.
 - `/sdlc:install setup` and the `update` command write a short block in `CLAUDE.md` or `AGENTS.md`. The block names the plugin version and the rules folder. The text outside its markers stays as it is.
 
 ### Changed

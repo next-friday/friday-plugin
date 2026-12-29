@@ -139,31 +139,33 @@ The gates are:
 
 ## Update a repository
 
-An update of the plugin on a computer does not change the files that `/sdlc:install` wrote in a repository.
-To move a repository to the latest release, the engineer runs one command at its root, in their own terminal:
+A plugin update on a computer does not change the files that `/sdlc:install` wrote in a repository.
+The `update` command moves those files to the latest release.
+Run it in your own terminal, because an agent cannot change `.claude/settings.json`.
 
-```sh
-npx github:next-friday/friday-plugin update
-```
+1. Commit or undo your changes in the repository.
+2. At the root of the repository, run the command:
 
-The command changes these files together:
+   ```sh
+   npx github:next-friday/friday-plugin update
+   ```
 
-- `.claude/rules/sdlc/`: each rule of the plugin. The command adds a new core rule. It updates an optional rule only when the repository already has it.
-- `CLAUDE.md`, or `AGENTS.md` when `CLAUDE.md` is missing: only the block between the `sdlc-plugin:start` and `sdlc-plugin:end` markers. The command adds the block when the file has none.
-- `.claude/settings.json`: only the `ref` of the `friday-plugins` marketplace, when it names a release such as `v2.0.0`.
+3. Review the changes with `git status` and `git diff`.
+4. Run the `git` line that the command prints. It creates a branch and commits the files. The commit hook blocks an agent that commits `.claude/settings.json` with no accepted plan.
+5. Push the branch and open a pull request for the code owner. An agent can do this step.
+6. After the merge, run `claude plugin update sdlc@friday-plugins` on each computer that has the plugin. Then restart Claude Code.
 
-The command keeps a file with changes that you did not commit, and it prints the name of that file.
-The `ref` then stays at the old release, so the repository does not name a new release while it holds old rules.
-Commit or undo your changes, then run the command again.
-The command replaces a change to a plugin rule that you committed. Write the rules of your repository in another file under `.claude/rules/`.
+The command changes only these files:
 
-An agent can run the command, but the command then leaves `.claude/settings.json` as it is, because an agent does not edit that file.
-The engineer runs the same command once more to change the `ref`.
+- `.claude/rules/sdlc/`: every core rule of the plugin, and each optional rule that the repository already has.
+- `CLAUDE.md`, or `AGENTS.md` when `CLAUDE.md` is missing: the block between the `sdlc-plugin:start` and `sdlc-plugin:end` markers. The command adds the block when the file has none.
+- `.claude/settings.json`: the `ref` of the `friday-plugins` marketplace, when it names a release such as `v2.0.0`.
 
-The command creates no branch and no commit. Review the changes with `git diff`.
-The command prints one `git` line that creates the branch and commits the files. The engineer runs that line in their own terminal, because the commit hook stops an agent that commits `.claude/settings.json` with no accepted plan.
-An agent can then push the branch and open the pull request for the code owner.
-After the merge, run `claude plugin update sdlc@friday-plugins` on each computer that already has the plugin, and restart Claude Code.
+The result differs in these cases:
+
+- When one of these files has uncommitted changes, the command keeps that file and prints its name. The `ref` stays at the old release. Commit or undo the changes, then run the command again.
+- When an agent runs the command, the `ref` stays at the old release. Run the same command in your own terminal to change it.
+- When you committed a change to a plugin rule, the command replaces that change. Write the rules of your repository in another file under `.claude/rules/`.
 
 ## Duties and blocked actions
 
