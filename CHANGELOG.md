@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.1.1] - 2026-12-29
+
+### Fixed
+
+- The `update` command and `/sdlc:install setup` write the plugin block with an empty line above its heading. Before, `prettier --check` failed on `CLAUDE.md` after an update.
+
 ## [2.1.0] - 2026-12-29
 
 ### Added
