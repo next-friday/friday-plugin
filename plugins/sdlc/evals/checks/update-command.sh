@@ -61,6 +61,7 @@ grep -qx '# Team rule' "$UP_REPO/.claude/rules/sdlc/team.md" || fail "friday-sdl
 [ "$(cat "$UP_REPO/.claude/settings.json")" = "$(up_settings "$UP_TAG")" ] || fail "friday-sdlc.ts update changed more than the version in .claude/settings.json"
 [ "$(head -3 "$UP_REPO/CLAUDE.md")" = "$(printf '# App\n\n- Check: npm test')" ] || fail "friday-sdlc.ts update changed the team text in CLAUDE.md"
 grep -F "version ${UP_TAG#v}." "$UP_REPO/CLAUDE.md" > /dev/null || fail "friday-sdlc.ts update did not write its block in CLAUDE.md"
+[ -z "$(sed -n '/sdlc-plugin:start/{n;p;}' "$UP_REPO/CLAUDE.md")" ] || fail "The plugin block has no empty line above its heading, so Prettier rejects CLAUDE.md"
 up_commit
 expect 0 "A second friday-sdlc.ts update failed" up_run
 up_said "already matches $UP_TAG"
