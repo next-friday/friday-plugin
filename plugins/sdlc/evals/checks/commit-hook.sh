@@ -179,6 +179,10 @@ git -C "$CM" reset -q --hard
 printf 'fails\n' > "$CM/tests/app.test.ts"
 cm_commit "test(app): reproduce the bug"
 expect 2 "An amend took the test header off a failing test" run_bash_hook check-plan-sync.sh 'git commit --amend -m "chore(app): tidy"' "$CM"
+for cmd in 'git commit --amend -C HEAD~1' 'git commit --amend --no-edit -CHEAD~1' 'git commit --amend --reuse-message=HEAD~1' 'git commit --amend --reuse-m HEAD~1'; do
+  expect 2 "An amend took the header of another commit: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+done
+expect 0 "An amend of a failing test with --no-edit was blocked" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$CM"
 expect 0 "An amend that keeps the test header needed a person" run_bash_hook check-plan-sync.sh 'git commit --amend -m "test(app): reproduce it"' "$CM"
 printf 'easy\n' > "$CM/tests/app.test.ts"
 git -C "$CM" add tests/app.test.ts

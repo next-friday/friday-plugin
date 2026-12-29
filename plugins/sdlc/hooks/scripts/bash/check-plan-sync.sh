@@ -424,7 +424,12 @@ amend_check() {
   case " $1 " in *" --amend "*) ;; *) return 0 ;; esac
   [ -z "$(git -C "$top" for-each-ref --contains HEAD refs/remotes 2> /dev/null)" ] || block "The last commit is already on the remote, and git commit --amend rewrites it. The next push then needs force." "Make a new commit without --amend." "Make the new commit yourself. No person has to approve it."
   git -C "$top" log -1 --format=%s 2> /dev/null | grep -q '^test(' || return 0
-  [ -z "${cmc_headers_text:-}" ] || printf '%s\n' "$cmc_headers_text" | grep -q '^test(' || block "The last commit adds a test with the header test(<scope>), and this amend changes that header. The test hook finds the failing test of a fix by that header." "Keep the header test(<scope>): <subject>, or make a new commit without --amend."
+  if [ -n "${cmc_headers_text:-}" ]; then
+    printf '%s\n' "$cmc_headers_text" | grep -q '^test(' && return 0
+  else
+    [[ " $1 " =~ \ (-[A-Za-z]*[Cc]|--re[eu]) ]] || return 0
+  fi
+  block "The last commit adds a test with the header test(<scope>), and this amend changes that header. The test hook finds the failing test of a fix by that header." "Keep the header with \`git commit --amend --no-edit\`, or make a new commit without --amend."
 }
 
 commits=("${inv_args[@]}")
