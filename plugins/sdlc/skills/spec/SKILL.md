@@ -1,8 +1,7 @@
 ---
 name: spec
-description: Drafts spec.md from a merged intent and stops for the product owner to merge or close its pull request.
+description: Drafts spec.md from a merged intent and stops for the product owner to merge or close its pull request. Use before you write spec.md.
 argument-hint: "[<slug>]"
-disable-model-invocation: true
 ---
 
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.

@@ -133,6 +133,12 @@ pg_commit "$C" "fix(eval): break"
 if (cd "$C" && bash "$HOOKS/process/verify.sh" > /dev/null 2>&1); then fail "verify.sh recorded a failing Check"; fi
 pg_expect 2 "A push of a commit that fails the Check passed" pg_bash "$C" 'git push origin feature'
 pg_expect 0 "A branch deletion waited for the Check" pg_bash "$C" 'git push origin --delete old'
+for cmd in 'git push origin feature --dry-run' 'git push origin feature -n' 'git push origin old --delete'; do
+  pg_expect 0 "A push that sends nothing waited for the Check: $cmd" pg_bash "$C" "$cmd"
+done
+pg_expect 0 "A push that only deletes branches waited for the Check" pg_bash "$C" 'git push origin :old :older'
+pg_expect 2 "A push that also deletes a branch skipped the Check" pg_bash "$C" 'git push origin feature :old'
+pg_expect 2 "A matching push skipped the Check" pg_bash "$C" 'git push origin :'
 printf -- '- Check: `true`\n' > "$C/CLAUDE.md"
 pg_expect 2 "An uncommitted Check line replaced the committed one" pg_bash "$C" 'git push origin feature'
 git -C "$C" checkout -q CLAUDE.md
@@ -148,6 +154,28 @@ pg_verify_runs || fail "verify.sh did not run the Check on a repository with a s
 git -C "$C" update-index --cacheinfo 160000,2222222222222222222222222222222222222222,lib
 git -C "$C" -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false commit -qm "chore(eval): move lib"
 pg_verify_runs || fail "verify.sh kept a pass after a submodule with ignore = all moved"
+pg_repo sends
+C="$PG/sends"
+printf -- '- Check: `true`\n' > "$C/CLAUDE.md"
+pg_commit "$C"
+git -C "$C" tag v1
+git -C "$C" switch -qc side
+printf "it.skip('x', () => {})\n" > "$C/a.test.ts"
+pg_commit "$C" "fix(eval): hide"
+git -C "$C" switch -qc unrun feature
+echo code > "$C/app.txt"
+pg_commit "$C" "feat(eval): add code"
+git -C "$C" switch -q feature
+pg_verify_runs || fail "verify.sh did not run the Check on a new repository"
+for cmd in 'git push origin unrun' 'git push origin "unrun"' "git push origin 'unrun'" 'git push origin +unrun' 'git push origin unrun:unrun'; do
+  pg_expect 2 "A push of a branch with no Check pass skipped the Check: $cmd" pg_bash "$C" "$cmd"
+done
+pg_expect 2 "A push of a branch with a skipped test passed" pg_bash "$C" 'git push origin side'
+pg_expect 2 "A verified HEAD opened the push of another branch" pg_bash "$C" "bash \"$HOOKS/process/verify.sh\" && git push origin unrun"
+for cmd in 'git push' 'git push origin' 'git push -u origin feature' 'git push origin HEAD:feature' 'git push origin v1' 'git push -o ci.skip origin feature'; do
+  pg_expect 0 "A push of the verified HEAD or a tag was blocked: $cmd" pg_bash "$C" "$cmd"
+done
+
 C="$PG/chk"
 
 send_bash() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > /dev/null 2>&1; }
@@ -182,18 +210,15 @@ pg_commit "$U" "fix(eval): hide"
 pg_expect 2 "A push that sends a skipped test written outside the editor passed" pg_bash "$U" 'git push origin feature'
 pg_expect 2 "An MCP pull request that sends a skipped test passed" pg_mcp "$U" mcp__github__create_pull_request '{"owner":"acme","repo":"sup","body":"x"}'
 
-for engine in sh ts; do
-  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
-  pg_engine() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" > "$PG/out" 2> "$PG/err"; }
-  for good in 'git -C "$HOME/x" status' 'git -C $d log -1' 'cat .claude/settings.json 2>/dev/null' 'cat .claude/settings.json 2>&1' 'ls .git/hooks > /dev/null' 'cat > "$b"' 'echo hi >> "${out}/x.log"'; do
-    pg_expect 0 "$engine blocked a read-only command: $good" pg_engine "$good"
-  done
-  for held in 'git -C "$d" push origin main'; do
-    pg_expect ask "$engine did not ask before an unread git target: $held" pg_engine "$held"
-  done
-  for shell_write in 'echo x > .claude/settings.json' 'echo x >> .git/config 2>/dev/null' 'cat a 2>/dev/null > .claude/settings.json' 'echo x >& .git/config' '$x > a' 'echo > $a; $b' '> "$log" $cmd' 'cat > $($x)'; do
-    pg_expect 0 "$engine stopped a shell write that the sandbox owns: $shell_write" pg_engine "$shell_write"
-  done
+pg_engine() { jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > "$PG/out" 2> "$PG/err"; }
+for good in 'git -C "$HOME/x" status' 'git -C $d log -1' 'cat .claude/settings.json 2>/dev/null' 'cat .claude/settings.json 2>&1' 'ls .git/hooks > /dev/null' 'cat > "$b"' 'echo hi >> "${out}/x.log"'; do
+  pg_expect 0 "The hook blocked a read-only command: $good" pg_engine "$good"
+done
+for held in 'git -C "$d" push origin main'; do
+  pg_expect ask "The hook did not ask before an unread git target: $held" pg_engine "$held"
+done
+for shell_write in 'echo x > .claude/settings.json' 'echo x >> .git/config 2>/dev/null' 'cat a 2>/dev/null > .claude/settings.json' 'echo x >& .git/config' '$x > a' 'echo > $a; $b' '> "$log" $cmd' 'cat > $($x)'; do
+  pg_expect 0 "The hook stopped a shell write that the sandbox owns: $shell_write" pg_engine "$shell_write"
 done
 
 printf 'Production is not deployed.\n' > "$PG/comment.md"
@@ -208,17 +233,14 @@ done
 rm "$C/ship.sh"
 pg_expect 0 "the hook read a script file after a comment" pg_file "gh pr comment 1 --body-file $PG/comment.md && sh $PG/ship.sh"
 
-for engine in sh ts; do
-  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
-  pg_say() {
-    jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" > "$PG/out" 2> "$PG/err"
-  }
-  for held in 'git push origin main' 'gh pr merge 1'; do
-    pg_expect ask "$engine did not ask the person: $held" pg_say "$held"
-  done
-  for unread in 'eval "$x"' 'vercel deploy --prod'; do
-    pg_expect 0 "$engine stopped a command it cannot read or that has no declared target: $unread" pg_say "$unread"
-  done
+pg_say() {
+  jq -nc --arg c "$1" --arg d "$C" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | bash "$HOOKS/dispatch/bash.sh" > "$PG/out" 2> "$PG/err"
+}
+for held in 'git push origin main' 'gh pr merge 1'; do
+  pg_expect ask "The hook did not ask the person: $held" pg_say "$held"
+done
+for unread in 'eval "$x"' 'vercel deploy --prod'; do
+  pg_expect 0 "The hook stopped a command it cannot read or that has no declared target: $unread" pg_say "$unread"
 done
 
 pg_merge() {
@@ -245,17 +267,14 @@ pg_merge() {
   [ "$1" != moved ] || { git clone -q "$M.git" "$M.two" && git -C "$M.two" commit -q --allow-empty -m 'chore(x): more' && git -C "$M.two" push -q origin main; }
   [ "$1" != extra ] || echo 'export const y = 1' > "$M/src/y.js"
   git -C "$M" add -A
-  jq -nc --arg d "$M" '{cwd:$d,tool_name:"Bash",tool_input:{command:"git commit -m \"chore(git): merge main\""}}' | SDLC_HOOK_ENGINE=$2 bash "$HOOKS/dispatch/bash.sh" > "$PG/out" 2> "$PG/err"
+  jq -nc --arg d "$M" '{cwd:$d,tool_name:"Bash",tool_input:{command:"git commit -m \"chore(git): merge main\""}}' | bash "$HOOKS/dispatch/bash.sh" > "$PG/out" 2> "$PG/err"
 }
-for engine in sh ts; do
-  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
-  pg_expect 0 "$engine blocked a resolved merge of the base branch" pg_merge base-$engine "$engine"
-  rm -rf "$PG"/merge-*
-  pg_expect 0 "$engine blocked a merge after the remote base moved" pg_merge moved "$engine"
-  rm -rf "$PG"/merge-*
-  pg_expect 2 "$engine passed an unplanned file inside a merge" pg_merge extra "$engine"
-  rm -rf "$PG"/merge-*
-done
+pg_expect 0 "The hook blocked a resolved merge of the base branch" pg_merge base
+rm -rf "$PG"/merge-*
+pg_expect 0 "The hook blocked a merge after the remote base moved" pg_merge moved
+rm -rf "$PG"/merge-*
+pg_expect 2 "The hook passed an unplanned file inside a merge" pg_merge extra
+rm -rf "$PG"/merge-*
 
 git init -q --bare -b main "$PG/pushed.git" && git init -q -b main "$PG/pushed"
 git -C "$PG/pushed" remote add origin "$PG/pushed.git"
@@ -293,28 +312,25 @@ git -C "$PG/vp" switch -qc topic
 echo x > "$PG/vp/x" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'feat(x): x'
 pg_chain() {
   jq -nc --arg d "$PG/vp" --arg c "$1" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' > "$PG/in"
-  SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" < "$PG/in" > "$PG/out" 2> "$PG/err" || return $?
+  bash "$HOOKS/dispatch/bash.sh" < "$PG/in" > "$PG/out" 2> "$PG/err" || return $?
   bash "$HOOKS/process/gate.sh" < "$PG/in" >> "$PG/out" 2> "$PG/err"
 }
-for engine in sh ts; do
-  [ "$engine" = sh ] || command -v node > /dev/null 2>&1 || continue
-  pg_expect 2 "$engine passed a push with no recorded check" pg_chain 'git push -u origin topic'
-  for tail in ' -u origin topic' ' -u origin topic 2>&1' ''; do
-    pg_expect 0 "$engine blocked verify then push$tail" pg_chain "bash \"$V\" && git push$tail"
-  done
-  pg_expect 0 "$engine blocked verify then push without quotes" pg_chain "bash $V && git push origin topic"
-  for bad in "bash \"$V\"; git push" "bash \"$V\" || git push" "bash -n \"$V\" && git push" "bash \"$V\" | tail -1 && git push" \
-    "bash ./verify.sh && git push" "true || bash \"$V\" && git push" "bash \"$V\" && echo ok && git push" \
-    "bash \"$V\" && git push; git push origin other"; do
-    pg_expect 2 "$engine passed: $bad" pg_chain "$bad"
-  done
-  for bad in "bash \"$V\" && git commit -am x && git push" "bash \"$V\" && git push
-git commit -am x && git push"; do
-    pg_expect 2 "$engine passed a bad header before a push: $bad" pg_chain "$bad"
-  done
-  pg_ss=$(jq -nc --arg d "$PG/vp" '{cwd:$d,source:"startup"}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/session-start.sh")
-  printf '%s' "$pg_ss" | jq -e --arg v "$V" '.hookSpecificOutput.additionalContext | contains("verify.sh\" && git push")' > /dev/null || fail "$engine session start names no push command"
+pg_expect 2 "The hook passed a push with no recorded check" pg_chain 'git push -u origin topic'
+for tail in ' -u origin topic' ' -u origin topic 2>&1' ''; do
+  pg_expect 0 "The hook blocked verify then push$tail" pg_chain "bash \"$V\" && git push$tail"
 done
+pg_expect 0 "The hook blocked verify then push without quotes" pg_chain "bash $V && git push origin topic"
+for bad in "bash \"$V\"; git push" "bash \"$V\" || git push" "bash -n \"$V\" && git push" "bash \"$V\" | tail -1 && git push" \
+  "bash ./verify.sh && git push" "true || bash \"$V\" && git push" "bash \"$V\" && echo ok && git push" \
+  "bash \"$V\" && git push; git push origin other"; do
+  pg_expect 2 "The hook passed: $bad" pg_chain "$bad"
+done
+for bad in "bash \"$V\" && git commit -am x && git push" "bash \"$V\" && git push
+git commit -am x && git push"; do
+  pg_expect 2 "The hook passed a bad header before a push: $bad" pg_chain "$bad"
+done
+pg_ss=$(jq -nc --arg d "$PG/vp" '{cwd:$d,source:"startup"}' | sh "$HOOKS/dispatch/session-start.sh")
+printf '%s' "$pg_ss" | jq -e --arg v "$V" '.hookSpecificOutput.additionalContext | contains("verify.sh\" && git push")' > /dev/null || fail "The session start names no push command"
 touch "$PG/vp/broken" && git -C "$PG/vp" add -A && git -C "$PG/vp" commit -qm 'feat(x): broken'
 (cd "$PG/vp" && bash -c "bash \"$V\" && git push -u origin topic") > /dev/null 2>&1 && fail "a failing check still pushed"
 git -C "$PG/vp.git" rev-parse -q --verify refs/heads/topic > /dev/null && fail "a failing check reached the remote"
@@ -327,20 +343,22 @@ printf '# Intent\n' > "$RO/intent/old/intent.md"
 git -C "$RO" add -A && git -C "$RO" commit -qm 'docs(intent): add old'
 git -C "$RO" switch -qc new-idea
 echo a > "$RO/src/a.js" && git -C "$RO" add src/a.js
-route_note() { jq -nc --arg d "$RO" '{cwd:$d,source:"startup"}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext'; }
-for engine in bash ts; do
-  route_note | grep -F 'in the language that the person writes' > /dev/null || fail "$engine session start does not name the reply rule"
-  route_note | grep -F 'run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan' > /dev/null || fail "$engine session start does not offer /sdlc:intent first"
-  rt_write=$(jq -nc --arg p "$RO/src/b.js" '{tool_name:"Write",tool_input:{file_path:$p,content:"b"}}' | SDLC_HOOK_ENGINE=$engine sh "$HOOKS/dispatch/write.sh" 2>&1 || true)
-  rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | SDLC_HOOK_ENGINE=$engine bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
-  for rt_out in "$rt_write" "$rt_commit"; do
-    printf '%s' "$rt_out" | grep -F 'Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan.' > /dev/null || fail "$engine block on a branch with no plan does not name /sdlc:intent first: $rt_out"
-    ! printf '%s' "$rt_out" | grep -F 'or /sdlc:plan' > /dev/null || fail "$engine block on a branch with no plan offers /sdlc:plan as a shortcut: $rt_out"
-  done
-  mkdir -p "$RO/intent/new-idea" && printf '# Intent\n' > "$RO/intent/new-idea/intent.md"
-  route_note | grep -F 'next after acceptance: /sdlc:spec, then /sdlc:plan' > /dev/null || fail "$engine session start does not offer /sdlc:spec after an intent"
-  rm -r "$RO/intent/new-idea"
+route_note() { jq -nc --arg d "$RO" '{cwd:$d,source:"startup"}' | sh "$HOOKS/dispatch/session-start.sh" | jq -r '.hookSpecificOutput.additionalContext'; }
+route_note | grep -F 'in the language that the person writes' > /dev/null || fail "The session start does not name the reply rule"
+route_note | grep -F 'also in a reply that only says to wait' > /dev/null || fail "The session start holds another reply rule than the rules file"
+mkdir -p "$RO/.claude/rules/sdlc" && cp "$ROOT/skills/install/references/rules/asking-a-person.md" "$RO/.claude/rules/sdlc/"
+if route_note | grep -F 'in the language that the person writes' > /dev/null; then fail "The session start repeats a reply rule that the repository holds"; fi
+rm -rf "$RO/.claude"
+route_note | grep -F 'run /sdlc:intent <idea> to start a change, then /sdlc:spec, then /sdlc:plan' > /dev/null || fail "The session start does not offer /sdlc:intent first"
+rt_write=$(jq -nc --arg p "$RO/src/b.js" '{tool_name:"Write",tool_input:{file_path:$p,content:"b"}}' | sh "$HOOKS/dispatch/write.sh" 2>&1 || true)
+rt_commit=$(jq -nc --arg d "$RO" '{tool_input:{command:"git commit -m \"feat(x): add a\""},cwd:$d}' | bash "$HOOKS/dispatch/bash.sh" 2>&1 || true)
+for rt_out in "$rt_write" "$rt_commit"; do
+  printf '%s' "$rt_out" | grep -F 'Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan.' > /dev/null || fail "The block on a branch with no plan does not name /sdlc:intent first: $rt_out"
+  ! printf '%s' "$rt_out" | grep -F 'or /sdlc:plan' > /dev/null || fail "The block on a branch with no plan offers /sdlc:plan as a shortcut: $rt_out"
 done
+mkdir -p "$RO/intent/new-idea" && printf '# Intent\n' > "$RO/intent/new-idea/intent.md"
+route_note | grep -F 'next after acceptance: /sdlc:spec, then /sdlc:plan' > /dev/null || fail "The session start does not offer /sdlc:spec after an intent"
+rm -r "$RO/intent/new-idea"
 
 ST="$PG/st"
 git init -q -b main "$ST"

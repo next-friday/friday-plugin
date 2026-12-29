@@ -1,4 +1,4 @@
-HD="$TMP/hardening${SDLC_HOOK_ENGINE:-}"
+HD="$TMP/hardening"
 mkdir -p "$HD"
 hd_repo() {
   d="$HD/$1"
@@ -170,8 +170,11 @@ expect 2 "A listed test did not freeze after its test commit" hd_write "$Q/tests
 
 S1=$(hd_repo obf true)
 git -C "$S1" commit -q --allow-empty -m "chore(p): w"
-for obf in 'g``it push --force origin main' 'g``it commit --no-verify -m "feat(a): b"' 'g``h pr merge 1' '/usr/bin/GIT push --force origin main' 'git commit -na -m "feat(a): b"'; do
+for obf in 'g``it push --force origin main' 'g``h pr merge 1' '/usr/bin/GIT push --force origin main'; do
   expect_ask "An obfuscated command passed: $obf" hd_cmd "$obf" "$S1" "$HOOKS/dispatch/bash.sh"
+done
+for obf in 'g``it commit --no-verify -m "feat(a): b"' 'git commit -na -m "feat(a): b"'; do
+  expect 2 "A commit that skips the repository hooks passed: $obf" hd_cmd "$obf" "$S1" "$HOOKS/dispatch/bash.sh"
 done
 for obf in '$(echo git) commit -m "feat(a): b"' "echo x > \"\$(git rev-parse --git-common-dir)/sdlc-grant.json\"" "git rev-parse 'HEAD^{tree}' >> \"\$(git rev-parse --absolute-git-dir)/sdlc-verified\"" 'cd .claude && echo {} > settings.json' 'sed --in-place "s/a/b/" .claude/settings.json' 'git push origin prod1'; do
   expect 0 "The shell hook stopped a command it cannot read or that names no declared target: $obf" hd_cmd "$obf" "$S1" "$HOOKS/dispatch/bash.sh"
@@ -383,9 +386,7 @@ echo bad > "$V/a_bad.md"
 expect 2 "A body file named in an echo replaced the real body file" hd_cmd "echo '--body-file \"a good.md\"' && gh pr edit 1 --body-file a_bad.md" "$V" "$HOOKS/process/gate.sh"
 mkdir -p "$V/.claude/agents"
 hd_verifier() { jq -nc --arg f "$V/.claude/agents/verifier.md" --arg d "$V" '{tool_name:"Write",tool_input:{file_path:$f,content:"---\nname: verifier\ndescription: Runs the app.\ntools: Bash, Read\n---\n\nRun it.\n"},cwd:$d}' | sh "$HOOKS/dispatch/write.sh"; }
-if [ -z "${SDLC_HOOK_ENGINE:-}" ]; then
-  hd_verifier 2> /dev/null | grep -q 'disallowedTools' || fail "The verifier repair dropped disallowedTools"
-fi
+hd_verifier 2> /dev/null | grep -q 'disallowedTools' || fail "The verifier repair dropped disallowedTools"
 mkdir -p "$V/runbooks"
 echo echo > "$V/runbooks/x.sh"
 expect 0 "git -C diff of a runbook was read as a runbook run" hd_cmd "git -C $V diff runbooks/x.sh" "$V" "$HOOKS/dispatch/bash.sh"

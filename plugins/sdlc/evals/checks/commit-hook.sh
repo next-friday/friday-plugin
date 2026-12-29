@@ -57,39 +57,33 @@ expect 0 "A new test listed in the same commit as plan.md was blocked" run_bash_
 git -C "$CM" reset -q --hard
 git -C "$CM" clean -qfd
 
-for engine in sh ts; do
-  printf 'new\n' > "$CM/tests/listed.test.ts"
-  printf 'new\n' > "$CM/uv.lock"
-  git -C "$CM" add tests/listed.test.ts uv.lock
-  expect 0 "$engine blocked a listed path that comes after a committed test" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-  printf 'new\n' > "$CM/vendor.lock"
-  git -C "$CM" add vendor.lock
-  expect 2 "$engine passed an unlisted path that comes after a committed test" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-  grep '^Problem: .*vendor\.lock' "$TMP/err" > /dev/null || fail "$engine does not name the unlisted path"
-  ! grep '^Problem: .*uv\.lock' "$TMP/err" > /dev/null || fail "$engine names a listed path as unlisted"
-  git -C "$CM" reset -q --hard
-  git -C "$CM" clean -qfd
-done
+printf 'new\n' > "$CM/tests/listed.test.ts"
+printf 'new\n' > "$CM/uv.lock"
+git -C "$CM" add tests/listed.test.ts uv.lock
+expect 0 "The hook blocked a listed path that comes after a committed test" sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+printf 'new\n' > "$CM/vendor.lock"
+git -C "$CM" add vendor.lock
+expect 2 "The hook passed an unlisted path that comes after a committed test" sh -c 'jq -n --arg c "git commit -m \"feat(app): change\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+grep '^Problem: .*vendor\.lock' "$TMP/err" > /dev/null || fail "The hook does not name the unlisted path"
+! grep '^Problem: .*uv\.lock' "$TMP/err" > /dev/null || fail "The hook names a listed path as unlisted"
+git -C "$CM" reset -q --hard
+git -C "$CM" clean -qfd
 
 git -C "$CM" switch -qc pay-api
-for engine in sh ts; do
-  printf 'x\n' > "$CM/src/app.ts"
-  git -C "$CM" add src/app.ts
-  expect 0 "$engine blocked a listed file on a stream branch of an accepted plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-  printf 'x\n' > "$CM/src/other.ts"
-  git -C "$CM" add src/other.ts
-  expect 2 "$engine passed an unlisted file on a stream branch" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add other\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-  git -C "$CM" reset -q --hard
-  git -C "$CM" clean -qfd
-done
+printf 'x\n' > "$CM/src/app.ts"
+git -C "$CM" add src/app.ts
+expect 0 "The hook blocked a listed file on a stream branch of an accepted plan" sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+printf 'x\n' > "$CM/src/other.ts"
+git -C "$CM" add src/other.ts
+expect 2 "The hook passed an unlisted file on a stream branch" sh -c 'jq -n --arg c "git commit -m \"feat(app): add other\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
+git -C "$CM" reset -q --hard
+git -C "$CM" clean -qfd
 git -C "$CM" switch -q pay
 git -C "$CM" branch -qD pay-api
 git -C "$CM" switch -qc nope-api
 printf 'x\n' > "$CM/src/app.ts"
 git -C "$CM" add src/app.ts
-for engine in sh ts; do
-  expect 2 "$engine passed code on a branch with no change folder and no parent plan" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
-done
+expect 2 "The hook passed code on a branch with no change folder and no parent plan" sh -c 'jq -n --arg c "git commit -m \"feat(app): add app\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$CM" "$HOOKS"
 git -C "$CM" reset -q --hard
 git -C "$CM" switch -q pay
 git -C "$CM" branch -qD nope-api
@@ -363,11 +357,9 @@ mkdir -p "$A11/docs"
 printf '# Guide\n' > "$A11/docs/guide.md"
 expect 0 "A commit of a document on a branch with no change folder was blocked" run_bash_hook check-plan-sync.sh 'git add docs/guide.md && git commit -m "docs(guide): sync"' "$A11"
 expect 2 "A commit mixing a document with code on a branch with no change folder passed" run_bash_hook check-plan-sync.sh 'git add docs/guide.md src/app.ts && git commit -m "docs(guide): mixed"' "$A11"
-for engine in sh ts; do
-  expect 0 "$engine blocked a document write on a branch with no change folder" env SDLC_HOOK_ENGINE=$engine sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/docs/guide.md" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
-  expect 0 "$engine blocked a document commit on a branch with no change folder" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "git add docs/guide.md && git commit -m \"docs(guide): sync\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$A11" "$HOOKS"
-  expect 2 "$engine passed a code write on a branch with no change folder" env SDLC_HOOK_ENGINE=$engine sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/src/app.ts" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
-done
+expect 0 "The hook blocked a document write on a branch with no change folder" sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/docs/guide.md" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
+expect 0 "The hook blocked a document commit on a branch with no change folder" sh -c 'jq -n --arg c "git add docs/guide.md && git commit -m \"docs(guide): sync\"" --arg d "$1" "{tool_name:\"Bash\",tool_input:{command:\$c},cwd:\$d}" | bash "$2/dispatch/bash.sh"' _ "$A11" "$HOOKS"
+expect 2 "The hook passed a code write on a branch with no change folder" sh -c 'printf "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"%s\",\"content\":\"x\"},\"cwd\":\"%s\"}" "$1/src/app.ts" "$1" | sh "$2/dispatch/write.sh"' _ "$A11" "$HOOKS"
 git -C "$A11" reset -q
 rm -rf "$A11/docs"
 
@@ -413,25 +405,17 @@ printf 'x\n' > "$RW/intent/other/intent.md"
 printf 'name: artifact-status\n' > "$RW/.github/workflows/artifact-status.yml"
 printf 'name: ci\n' > "$RW/.github/workflows/ci.yml"
 git -C "$RW" add -A && git -C "$RW" commit -q -m base
-for engine in sh ts; do
-  rw_write() { printf '{"tool_input":{"file_path":"%s","content":"x"},"cwd":"%s"}' "$RW/.github/workflows/artifact-status.yml" "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) sh "$HOOKS/dispatch/write.sh"; }
-  expect 2 "The $engine engine let an edit to the retired artifact-status.yml through" rw_write
-  grep -F "git rm .github/workflows/artifact-status.yml" "$TMP/err" > /dev/null || fail "The $engine engine does not name git rm for the retired artifact-status.yml"
-done
+rw_write() { printf '{"tool_input":{"file_path":"%s","content":"x"},"cwd":"%s"}' "$RW/.github/workflows/artifact-status.yml" "$RW" | sh "$HOOKS/dispatch/write.sh"; }
+expect 2 "The hook let an edit to the retired artifact-status.yml through" rw_write
+grep -F "git rm .github/workflows/artifact-status.yml" "$TMP/err" > /dev/null || fail "The hook does not name git rm for the retired artifact-status.yml"
 git -C "$RW" rm -q .github/workflows/artifact-status.yml
-for engine in sh ts; do
-  rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) bash "$HOOKS/dispatch/bash.sh"; }
-  expect 0 "The $engine engine blocked the removal of the retired artifact-status.yml on a branch with no intent" rw_run 'git commit -m \"ci(workflows): remove artifact status\"'
-done
+rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | bash "$HOOKS/dispatch/bash.sh"; }
+expect 0 "The hook blocked the removal of the retired artifact-status.yml on a branch with no intent" rw_run 'git commit -m \"ci(workflows): remove artifact status\"'
 git -C "$RW" reset -q --hard
 printf 'name: ci2\n' > "$RW/.github/workflows/ci.yml"
 git -C "$RW" add -A
-for engine in sh ts; do
-  rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) bash "$HOOKS/dispatch/bash.sh"; }
-  expect 2 "The $engine engine let another workflow change through on a branch with no intent" rw_run 'git commit -m \"ci(workflows): change ci\"'
-done
+rw_run() { printf '{"tool_input":{"command":"%s"},"cwd":"%s"}' "$1" "$RW" | bash "$HOOKS/dispatch/bash.sh"; }
+expect 2 "The hook let another workflow change through on a branch with no intent" rw_run 'git commit -m \"ci(workflows): change ci\"'
 git -C "$RW" reset -q --hard
-for engine in sh ts; do
-  printf '{"cwd":"%s"}' "$RW" | SDLC_HOOK_ENGINE=$( [ "$engine" = ts ] && echo ts ) sh "$HOOKS/dispatch/session-start.sh" > "$TMP/out" 2> "$TMP/err" || fail "SessionStart failed in the $engine engine"
-  grep -F ".github/workflows/artifact-status.yml is retired" "$TMP/out" > /dev/null || fail "SessionStart in the $engine engine did not name the retired artifact-status.yml"
-done
+printf '{"cwd":"%s"}' "$RW" | sh "$HOOKS/dispatch/session-start.sh" > "$TMP/out" 2> "$TMP/err" || fail "SessionStart failed in The hook"
+grep -F ".github/workflows/artifact-status.yml is retired" "$TMP/out" > /dev/null || fail "SessionStart in The hook did not name the retired artifact-status.yml"

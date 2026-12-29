@@ -34,6 +34,7 @@ expect 0 "A program run from a variable was asked, and the hook leaves unreadabl
 expect 0 "A tags-only push was blocked" run_bash_hook block-main-push.sh 'git push origin --tags' "$PS/pay"
 expect_ask "git -C into a repo on main got a bare push through" run_bash_hook block-main-push.sh "git -C $PS/other push" "$PS/pay"
 expect_ask "cd into a repo on main got a bare push through" run_bash_hook block-main-push.sh "cd $PS/other && git push" "$PS/pay"
+expect 0 "A push with -u and a push option was asked" run_bash_hook block-main-push.sh 'git push -qu -oci.skip origin pay' "$PS/pay"
 expect_ask "A push of @ to main was not blocked" run_bash_hook block-main-push.sh 'git push origin @' "$PS/other"
 git -C "$PS/other" switch -q -c feat
 git -C "$PS/other" config push.default upstream
@@ -45,7 +46,7 @@ for cmd in 'gh pr review 1 --comment --body "Use -a for all"' 'gh pr review 1 --
   expect 0 "A gh body was read as a merge or an approval: $cmd" run_bash_hook block-main-push.sh "$cmd" "$PS/pay"
 done
 
-for cmd in 'git push -f origin pay' 'git push --force-w origin pay' 'git push --al origin' 'git push --mirr origin' 'git push origin HEAD:heads/main' 'git push origin :pay' 'git --git-dir .git push origin main' 'gh -R o/r pr merge 1' 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh pr review 1 --approve=true'; do
+for cmd in 'git push -uf origin pay' 'git push -qf origin pay' 'git push -qd origin pay' 'git push -f origin pay' 'git push --force-w origin pay' 'git push --al origin' 'git push --mirr origin' 'git push origin HEAD:heads/main' 'git push origin :pay' 'git --git-dir .git push origin main' 'gh -R o/r pr merge 1' 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh pr review 1 --approve=true'; do
   expect_ask "This push or merge was not blocked: $cmd" run_bash_hook block-main-push.sh "$cmd" "$PS/pay"
 done
 
@@ -190,11 +191,9 @@ run_watch 'gh pr create --fill' "$PS/pay" | grep -Fq '"hookEventName":"PostToolU
 [ -z "$(run_watch 'git push origin --tags' "$PS/pay")" ] || fail "The post-push hook added context after a tags-only push"
 [ -z "$(run_watch 'git log --grep push' "$PS/pay")" ] || fail "The post-push hook added context after a git log"
 [ -z "$(run_watch 'git push origin main' "$PS/plain")" ] || fail "The post-push hook added context outside an sdlc repository"
-for engine in bash ts; do
-  expect 0 "$engine asked on a GraphQL read of mergeStateStatus" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' sh 'gh api graphql -f query='"'"'query { repository(owner: "o", name: "r") { pullRequest(number: 1) { state mergeable mergeStateStatus } } }'"'"'' "$PS/pay" "$HOOKS/dispatch/bash.sh"
-  for cmd in 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh api repos/o/r/merges -f base=main -f head=pay'; do
-    expect_ask "$engine let a merge through: $cmd" env SDLC_HOOK_ENGINE=$engine sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' sh "$cmd" "$PS/pay" "$HOOKS/dispatch/bash.sh"
-  done
+expect 0 "The hook asked on a GraphQL read of mergeStateStatus" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' sh 'gh api graphql -f query='"'"'query { repository(owner: "o", name: "r") { pullRequest(number: 1) { state mergeable mergeStateStatus } } }'"'"'' "$PS/pay" "$HOOKS/dispatch/bash.sh"
+for cmd in 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh api repos/o/r/merges -f base=main -f head=pay'; do
+  expect_ask "The hook let a merge through: $cmd" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' sh "$cmd" "$PS/pay" "$HOOKS/dispatch/bash.sh"
 done
 expect 0 "An inline review finding was asked" run_bash_hook block-main-push.sh 'gh api repos/o/r/pulls/1/comments --input /tmp/finding.json' "$PS/pay"
 expect 0 "A summary comment edit was asked" run_bash_hook block-main-push.sh 'gh api -X PATCH repos/o/r/issues/comments/9 -F body=@/tmp/summary.md' "$PS/pay"

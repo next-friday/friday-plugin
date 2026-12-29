@@ -23,7 +23,7 @@ The `modules` key of `hooks/hooks.json` registers `band/register.tsx`, which dra
 Each `PreToolUse` entry has a 15-second timeout and `onFailure: block`.
 The session note names each missing prerequisite.
 The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after a compaction.
-The note also holds the reply rule. The first sentence of a reply that ends a turn of work says who acts now, and the reply reports only what changes the person's decision.
+The note also holds the reply rule from `rules/asking-a-person.md` of the install skill, unless the repository holds the same file in `.claude/rules/sdlc/`. The first sentence of a reply that ends a turn of work says who acts now, and the reply reports only what changes the person's decision.
 The reply rule follows these sources:
 
 - [W3C cognitive accessibility guidance](https://www.w3.org/TR/coga-usable/): use the active voice to state who has the action, use literal words, and use no metaphor without an explanation.
@@ -40,13 +40,9 @@ The workflow hooks run only in repositories with `sdlc.yml`, `intent/`, `inciden
 Secret scanning and the `.git` and `.claude` write guards run in every repository.
 Set `SDLC_HOOK_SCOPE=all` to run the workflow hooks in every repository.
 
-## Engines and required tools
+## Required tools
 
-The shell engine is the default, and it does not need Node.js.
-When `SDLC_HOOK_ENGINE=ts` is set, `dispatch/write.sh`, `dispatch/bash.sh`, and `dispatch/mcp.sh` delegate to `dispatch/run.ts` and `dispatch/hook-engine.ts`.
-The TypeScript engine needs Node.js 22.18 or newer, and it does not need `jq`.
-The TypeScript engine checks fewer file formats than the shell engine. It does not check the `Skills applied:` line, and it checks fewer `bands.yaml` keys, such as `sigma` and `window`. The shell engine is the reference for those format checks.
-The process gate, the suppression gate, and the stop gate have no TypeScript port, so they run under `bash` and `perl` with either engine.
+The hooks run under `bash` and `perl`, and they need `jq`. The spend gate needs Node.js, and it does nothing without it.
 
 When Perl 5.14 or newer is missing, each hook allows the call without a check, and the session note names the missing tool.
 On native Windows without Git Bash, Claude Code runs hooks in PowerShell.
@@ -166,7 +162,7 @@ The test hook blocks an edit to a committed test while a fix is in progress:
 - On an incident-fix branch with `incidents/<slug>.md`, the hook blocks every edit to a committed test.
 - On a detached `HEAD`, the edit passes, and the commit hook asks.
 
-The hook reads a file as a test in these cases, and both engines read the patterns from `hooks/config/test-patterns.txt`:
+The hook reads a file as a test in these cases, and it reads the patterns from `hooks/config/test-patterns.txt`:
 
 - The file name matches a test pattern, such as `*.test.*`, `*_test.*`, `test_*.py`, `*Test.java`, or `*IT.java`.
 - The file is under a root `spec/` or `specs/` folder.
@@ -213,7 +209,7 @@ A `sed` with another script command or a later option, such as `w`, `e`, `-e`, o
 
 The production hook (`block-production.sh`) acts only on the prod `command` or `workflow` that `sdlc.yml` declares.
 It matches the declared `command` as whole words in a step that can run it.
-A step that reads, checks, or stages the script passes, such as `git diff`, `git add`, `sed -n 1,20p`, `chmod`, or `bash -n`. `hooks/config/read-only-verbs.txt` lists those steps for both engines.
+A step that reads, checks, or stages the script passes, such as `git diff`, `git add`, `sed -n 1,20p`, `chmod`, or `bash -n`. `hooks/config/read-only-verbs.txt` lists those steps.
 It matches the declared `workflow` only when the command also runs `gh workflow run` or calls the `/actions/workflows/<file>/dispatches` endpoint.
 A command that reads, edits, stages, or lists the workflow file passes the hook.
 A command that only says `prod` or `production`, such as `docker build -t app:prod .`, passes the hook.
@@ -226,7 +222,7 @@ The hook also asks when the working tree holds uncommitted changes, when the com
 
 The push hook (`block-main-push.sh`) asks the person before these actions:
 
-- A push to the default branch, a force push, a mirror push, a push of every branch, and a delete.
+- A push to the default branch, a force push, a mirror push, a push of every branch, and a delete. A short flag that holds `f` or `d`, such as `-uf`, counts.
 - `gh pr merge`, an approving `gh pr review`, and a merge or an approval through `gh api`. A `gh api` read of the merge state passes.
 
 The hook treats `main`, `master`, `trunk`, the branch that `refs/remotes/<remote>/HEAD` names, and the branch that `init.defaultBranch` names as the default.
@@ -274,6 +270,7 @@ It blocks a commit for its command in these cases:
 - The commit is chained after another command, such as `npm test && git commit -am x`. The agent runs the two commands one after the other.
   A command that commits may hold only `cd`, `git add`, `git rm`, `git mv`, and git reads, because the hook reads the files before the command runs.
 - The commit uses `--git-dir` or `--work-tree`, because the hook cannot read its files.
+- The commit uses `--no-verify` or `-n`, because the commit hooks of the repository then do not run.
 - The message holds `$(...)` or a backtick outside single quotes, because the shell runs that text as code. A message in a quoted heredoc, as in `-m "$(cat <<'EOF'`, passes.
 
 It blocks a commit whose header breaks the commit convention `type(scope): subject`:
@@ -296,7 +293,7 @@ The commit hook asks the person before these actions:
 - In a repository with an `intent/` or `incidents/` folder:
   - A `git reset` to a commit that is not on the branch, `git branch -f`, `git checkout -B`, and `git switch -C`.
   - A git alias.
-  - A merge or a commit on a detached `HEAD`, and a commit with `--no-verify`.
+  - A merge or a commit on a detached `HEAD`.
 - On an sdlc branch:
   - `git commit --amend`, `git cherry-pick`, `git am`, and `git revert`.
   - `git rebase`, except `git rebase origin/<base>` with no option, `--continue`, `--skip`, and `--abort`. That rebase brings in the same commits as `git pull --rebase origin <base>`.
@@ -563,14 +560,19 @@ The spend gate runs on every `Bash` command in each repository that enables the 
 It asks the person before a command that can cost money:
 
 - A command that takes keys from a deployed environment, such as `railway run`, `doppler run`, `op run`, or `infisical run`.
-- A command that names the key or the host of a paid AI API, such as `GEMINI_API_KEY` or `api.openai.com`.
+- A command that names a variable that ends in `_API_KEY`, for any provider.
+- A command that names the host of a paid AI API: `generativelanguage.googleapis`, `api.openai.com`, or `api.anthropic.com`.
 - A package script whose name holds `eval`, `evals`, or `evaluate`, `claude -p`, and `claude plugin eval`.
 
 It blocks a test, a lint, a type check, or a check script that already passed on the same code.
 The same code means the same command, the same files in each folder that the command enters, the same scripts, and the same ignored `.env` files.
 A commit of the same files does not open the check again. A failed run, a run in the background, and a build never count.
+A run never counts when a pipe, `;`, or `||` follows the check, because the exit code of the check is then hidden.
 The gate records each pass in `.git/sdlc-passed-runs`.
-It reads the scripts that a command names, up to two levels deep. It does not see a command inside a heredoc, a paid service that this list leaves out, a paid call inside a program, a CI workflow, or a subagent's tokens.
+It reads the scripts that a command names, up to two levels deep. It does not read a command inside a heredoc.
+The gate matches a key of any provider by its ending, and it knows only those three hosts.
+It does not see a key with another name, another host, a paid call inside a program, a CI workflow, or a subagent's tokens.
+Each repository names its other paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks the person before each one. `/sdlc:install` finds these commands and prints the lines.
 Set a spend limit at the provider too.
 
 ## The suppression gate

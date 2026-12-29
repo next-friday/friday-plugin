@@ -1,8 +1,7 @@
 ---
 name: intent
-description: Drafts intent.md with the originator and stops for the product owner to merge or close its pull request.
+description: Drafts intent.md with the originator and stops for the product owner to merge or close its pull request. Use before you write intent.md.
 argument-hint: "<idea>"
-disable-model-invocation: true
 ---
 
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.

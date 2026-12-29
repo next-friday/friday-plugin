@@ -64,11 +64,13 @@ send_base() {
 gate_suppression() {
   [ "$gb_rc" -ne 2 ] || block "$2" "The hook cannot read the default branch of origin." "Run \`git fetch origin\`, then run the command again."
   [ "$gb_rc" -ne 4 ] || return 0
-  gp_found=$(perl "$root/process/suppression.pl" --diff "$gb_base" "$1" 2> /dev/null)
+  gp_rev=${3:-HEAD}
+  gp_found=$(perl "$root/process/suppression.pl" --diff "$gb_base" "$1" "$gp_rev" 2> /dev/null)
   gp_status=$?
-  gp_branch=$(git -C "$1" symbolic-ref -q --short HEAD 2> /dev/null)
-  if [ $gp_status -eq 1 ] && gp_sent=$(remote_commit "$1" "refs/heads/$gp_branch"); then
-    gp_found=$(perl "$root/process/suppression.pl" --diff "$gp_sent" "$1" 2> /dev/null)
+  gp_branch=$gp_rev
+  [ "$gp_rev" != HEAD ] || gp_branch=$(git -C "$1" symbolic-ref -q --short HEAD 2> /dev/null)
+  if [ $gp_status -eq 1 ] && gp_sent=$(remote_commit "$1" "${gp_branch#refs/heads/}"); then
+    gp_found=$(perl "$root/process/suppression.pl" --diff "$gp_sent" "$1" "$gp_rev" 2> /dev/null)
     gp_status=$?
   fi
   [ $gp_status -eq 0 ] || [ $gp_status -eq 1 ] || block "$2" "The suppression check could not run (exit $gp_status)." "Make sure perl and git work in this repository, run \`git fetch origin\`, then run the command again."
@@ -87,13 +89,57 @@ gate_check() {
   gc_check=$(check_command "$1")
   [ -n "$gc_check" ] || return 0
   gc_git=$(git -C "$1" rev-parse --absolute-git-dir)
-  gc_tree=$(git -C "$1" rev-parse 'HEAD^{tree}' 2> /dev/null) || return 0
+  gc_rev=${3:-HEAD}
+  gc_tree=$(git -C "$1" rev-parse "$gc_rev^{tree}" 2> /dev/null) || return 0
   grep -qx "$gc_tree" "$gc_git/sdlc-verified" 2> /dev/null && return 0
-  gc_files=$(git -C "$1" diff --name-only "$gb_base...HEAD" 2> /dev/null)
+  gc_files=$(git -C "$1" diff --name-only "$gb_base...$gc_rev" 2> /dev/null)
   if [ -n "$gc_files" ] && ! printf '%s\n' "$gc_files" | grep -qvE '^(intent|incidents)/'; then
     return 0
   fi
-  block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Run \`bash \"$root/process/verify.sh\"\` first. It records a passing Check command for this commit. CI runs the Check command on the pull request too."
+  block "$2" "The Check command \`$gc_check\` has not passed on the commit you are sending." "Run \`bash \"$root/process/verify.sh\"\` first, on the branch that you send. It records a passing Check command for this commit. CI runs the Check command on the pull request too."
+}
+
+push_sources() {
+  ps_remote=
+  ps_any=no
+  ps_skip=no
+  ps_out=
+  set -f
+  for ps_word in $1; do
+    if [ "$ps_skip" = yes ]; then
+      ps_skip=no
+      continue
+    fi
+    case "$ps_word" in
+      -o | --push-option | --repo | --receive-pack | --exec) ps_skip=yes; continue ;;
+      --dry-run | --delete) set +f; return 0 ;;
+      --* | -o*) continue ;;
+      -*[nd]*) set +f; return 0 ;;
+      -* | *'>'* | *'<'*) continue ;;
+    esac
+    if [ -z "$ps_remote" ]; then
+      ps_remote=$ps_word
+      continue
+    fi
+    ps_any=yes
+    case "$ps_word" in :?*) continue ;; esac
+    ps_src=${ps_word#+}
+    ps_src=${ps_src%%:*}
+    ps_out="$ps_out ${ps_src:-HEAD}"
+  done
+  set +f
+  [ "$ps_any" = yes ] || ps_out=HEAD
+  printf '%s' "$ps_out"
+}
+
+sent_rev() {
+  if sr_commit=$(git -C "$1" rev-parse -q --verify "$2^{commit}" 2> /dev/null) && [ "$sr_commit" != "$(git -C "$1" rev-parse -q --verify 'HEAD^{commit}' 2> /dev/null)" ]; then
+    case "$(git -C "$1" rev-parse --symbolic-full-name "$2" 2> /dev/null)" in
+      refs/tags/*) ;;
+      *) [ -z "$(git -C "$1" rev-list -n 1 "$sr_commit" --not --remotes 2> /dev/null)" ] || { printf '%s' "$2"; return 0; } ;;
+    esac
+  fi
+  printf 'HEAD'
 }
 
 templates() {
@@ -219,16 +265,16 @@ gate_send() {
     block "command" "The command changes commits and sends them in one call, so the hook cannot tell what gets sent." "Run the git commands first, then run the push or the pull request command on its own."
   fi
   send_base "$gs_top"
-  gate_suppression "$gs_top" "command"
-  verified_push || gate_check "$gs_top" "command"
+  gs_rev=${2:-HEAD}
+  gate_suppression "$gs_top" "command" "$gs_rev"
+  { [ "$gs_rev" = HEAD ] && verified_push; } || gate_check "$gs_top" "command" "$gs_rev"
 }
 
 shell_invocations push "$SDLC_BASH_SCAN"
 for i in "${!inv_dir[@]}"; do
-  case " ${inv_args[$i]} " in
-    *' --dry-run '* | *' -n '* | *' --delete '* | *' -d '* | *' :'*) continue ;;
-  esac
-  gate_send "${inv_dir[$i]}"
+  for gs_src in $(push_sources "${inv_args[$i]}"); do
+    gate_send "${inv_dir[$i]}" "$(sent_rev "${inv_dir[$i]}" "$gs_src")"
+  done
 done
 
 dir=$cwd

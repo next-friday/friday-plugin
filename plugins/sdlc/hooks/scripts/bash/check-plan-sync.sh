@@ -382,7 +382,7 @@ drop_base_merge() {
 
 for i in "${!commits[@]}"; do
   dir=${commit_dirs[$i]}
-  printf ' %s ' "${commits[$i]}" | grep -Eq '(^| )(--no-veri[fy]*|-[aeiopqsvz]*n[a-zA-Z]*)( |$)' && ask "git commit --no-verify skips repository commit hooks." "Commit without --no-verify or -n so repository hooks run."
+  printf ' %s ' "${commits[$i]}" | grep -Eq '(^| )(--no-veri[fy]*|-[aeiopqsvz]*n[a-zA-Z]*)( |$)' && block "git commit --no-verify skips repository commit hooks." "Commit without --no-verify or -n so repository hooks run."
   top=$(git -C "$dir" rev-parse --show-toplevel 2> /dev/null) || block "The commit runs in $dir, and the hook cannot find the repository root." "Run git commit from inside the repository."
   only=no
   commit_only "${commits[$i]}" && only=yes

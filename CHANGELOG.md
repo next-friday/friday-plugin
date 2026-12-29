@@ -10,6 +10,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.0.0] - 2026-12-29
+
+This version removes the second copy of the hooks. Every hook rule of `1.5.1` stays.
+
+### Added
+
+- Claude can open `/sdlc:intent` and `/sdlc:spec` when a task needs one of those files, because both skills drop `disable-model-invocation: true`. Before, the hooks required the files, but Claude could not open the skill that asks the questions. Claude then wrote the files from its own guesses. Claude does not open the skill every time, so a person can still type the command. Every other command still starts only from a person.
+
+### Removed
+
+- The environment variable `SDLC_HOOK_ENGINE` and the second hook engine in TypeScript. It repeated the shell hooks and was off by default. The shell hooks are the only hooks, and they need `jq`. Remove the variable from your shell or settings. The hooks ignore it.
+
+### Changed
+
+- The spend gate asks before a command that names a variable that ends in `_API_KEY`, for any provider. Before, the gate held a fixed list of nine AI keys, and it missed every other provider. The gate still asks before a command that names one of the three AI hosts. Each repository names its other paid commands in `permissions.ask` in `.claude/settings.json`.
+- The commit hook now blocks `git commit --no-verify` and `git commit -n`. Before, the hook asked.
+
+### Fixed
+
+- The push hook now asks before a force or delete push that holds the flag in a group, such as `git push -uf`.
+- A push that deletes one branch and sends another now runs the Check gate and the suppression gate. A push of a branch that is not checked out runs both gates on that branch.
+- The spend gate no longer records a pass when a pipe, `;`, or `||` follows the check.
+- The session note holds the rules of `asking-a-person.md`, not an older copy of them. It leaves them out when the repository holds the same file.
+- The rules that `/sdlc:install` writes no longer tell the agent to use a browser tool for a fact that a command shows. The rules also tell the agent to find why a deploy did not start before it asks a person. The agent now reports a defect that it sees, also when its change did not cause it. When a reply only says to wait, the agent now also names an open risk or a known bug. `/sdlc:build` follows the same two rules. Run `/sdlc:install` again to take the new rules.
+
 ## [1.5.1] - 2026-12-29
 
 ### Fixed

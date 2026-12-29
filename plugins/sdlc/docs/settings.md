@@ -6,7 +6,7 @@ Read [README.md](../README.md) first for the commands.
 
 ## Who can start a command
 
-Every `SKILL.md` in `plugins/sdlc/skills/` has this line:
+Every `SKILL.md` in `plugins/sdlc/skills/` has this line, except `intent` and `spec`:
 
 ```yaml
 disable-model-invocation: true
@@ -27,8 +27,14 @@ disable-model-invocation: true
 `/sdlc:build` opens a pull request, `/sdlc:release` deploys to development, and `/sdlc:evals` spends API budget.
 Claude names the next command, and the person runs it.
 
+**Why `intent` and `spec` do not have it.** The hooks require `intent.md` and `spec.md` before a plan.
+With the line, Claude cannot open the skill that asks the questions, so it writes the file from its own guesses.
+Without the line, Claude can open the skill when a task needs one of those files. Claude does not open it every time, so a person can still type the command.
+The `description` of each of the two skills ends with a `Use before you write` sentence that names that file.
+Each command still stops, and the product owner merges the pull request of the file.
+
 **What happens when you remove it.** Claude can start that command when a task looks like a match.
-`plugins/sdlc/evals/checks/structure.sh` then fails with `is missing disable-model-invocation: true`.
+For a command other than `intent` and `spec`, `plugins/sdlc/evals/checks/structure.sh` then fails with `is missing disable-model-invocation: true`.
 
 **Where the line does not belong.** A policy skill in the `.claude/skills/` folder of a product repository works the other way.
 Claude loads a policy skill when the task matches it, so nobody has to remember the policy.
@@ -61,7 +67,6 @@ The plugin has two subagents in `plugins/sdlc/agents/`: `verifier` and `security
 | Variable | Who sets it | What it does | Default |
 | --- | --- | --- | --- |
 | `SDLC_HOOK_SCOPE` | Engineer | `all` runs the workflow hooks in every repository. See [hooks.md](hooks.md#where-the-hooks-run). | The hooks run only in a repository that uses the workflow |
-| `SDLC_HOOK_ENGINE` | Engineer | `ts` runs the write, command, and MCP hooks in the TypeScript engine. See [hooks.md](hooks.md#engines-and-required-tools). | The shell engine |
 | `CHANGE_TICKET` | Engineer | It holds the ticket id that lets a write to a `ticket` path pass. See [install.md](install.md). | Not set |
 | `RELEASE_APPROVAL` | Release manager | It holds the commit that the release manager authorizes for production. See [install.md](install.md). | Not set |
 | `SDLC_APPROVER` | The person who accepts a plan | It holds the name that the `accept plan` command of the `friday-sdlc` CLI writes in `plan.md`. | `git config user.name` |

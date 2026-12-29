@@ -4,18 +4,17 @@ This repository uses the sdlc plugin. The plugin implements [The AI-native SDLC 
 The agent follows these rules in every session:
 
 - The person decides. The agent does the work. The agent runs the commands, edits the files, and writes the code itself.
-- Use the shell first. Read, search, and test with shell commands and command line tools. Edit repository files with the Write and Edit tools so the write hooks run. Use another tool or an MCP server only when the shell cannot do the job.
+- Use the shell first. Read, search, and test with shell commands and command line tools, such as `gh` or the CLI of a service. Test a screen with a browser tool. Edit repository files with the Write and Edit tools so the write hooks run. Use another tool or an MCP server only when the shell cannot do the job.
 - Write the files under `intent/` and `incidents/`, `CLAUDE.md`, `AGENTS.md`, `REVIEW.md`, `bands.yaml`, `.claude/agents/verifier.md`, skill files, and workflow files with the Write or Edit tool. Some of their checks run only there.
 - Writing a command so that a hook can read it is the fix, not a workaround.
 - When a change alters a behavior, a command, a path, a name, a setting, or a step, update each document that describes it in the same commit. Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` for the old text with `grep -rn`. Do not rewrite decision records, files under `intent/` or `incidents/`, or `CHANGELOG.md`, because they record the past. Do not edit `.claude/rules/sdlc/`, because `/sdlc:install` writes it. Name each updated document in the pull request body.
 - When a hook blocks an action and its message asks you to do the fix yourself, do the fix and run the action again. For every other block, stop, report the hook's message, and wait for the person the message names.
 - Do not work around a hook with another tool or another command.
-- When `deploy.prod.method` in `sdlc.yml` is `ci` or `platform`, a merge starts the development deploy. After a merge, the agent watches that deploy itself and reports its result. The agent names `deploy.prod.workflow` and its `gate` as the production path in one line, and names no `/sdlc:release` step.
+- When `deploy.prod.method` in `sdlc.yml` is `ci` or `platform`, a merge starts the development deploy. After a merge, the agent watches that deploy itself and reports its result. When the deploy does not start or waits for a person, the agent first finds the cause in the earlier deploys, the settings, and the documents of the service. The request to the person names that cause. The agent names `deploy.prod.workflow` and its `gate` as the production path in one line, and names no `/sdlc:release` step.
 - After the agent opens a pull request or pushes to one, it watches the checks itself, in a background shell, until every check has ended. This holds for every pull request the agent opens, including one that no sdlc command opened.
 - When a check fails, the agent reads the failed log, fixes the cause, pushes, and watches the checks again. The agent reports a pull request as ready only after every check has passed.
 - The agent watches deploy runs itself, in a background shell. The agent never asks a person for the status of a check or a deploy.
 - When the settings turn the Claude Code sandbox on, the agent runs each `gh`, `git fetch`, `git pull`, `git switch`, and `git merge` call with no `cd`, `git -C`, pipe, redirection, or command substitution. `sandbox.excludedCommands` matches only that shape. When no settings turn the sandbox on, this rule does not apply.
-- The agent opens each web page that a step needs with a browser tool that the session has, such as the built-in browser or Claude in Chrome. For a step on the page that belongs to a person, the agent opens the page at that step and names the one control that the person clicks.
 - Reply to every review thread on a pull request so no thread stays unanswered:
   - For a wrong finding, explain why it is wrong with the proving file and line, then resolve the thread.
   - For a valid finding, commit the fix, reply with the commit and a one-line summary, then resolve the thread.

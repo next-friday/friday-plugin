@@ -1,18 +1,6 @@
 #!/bin/bash
 unset SDLC_BASH_DISPATCH SDLC_BASH_SCAN_SET SDLC_BASH_SEGMENTS_SET SDLC_BASH_CMD SDLC_BASH_CWD SDLC_BASH_SCAN SDLC_BASH_SEGMENTS
 db_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
-if [ "${SDLC_HOOK_ENGINE:-}" = ts ]; then
-  if command -v node > /dev/null 2>&1; then
-    node "$db_dir/dispatch/run.ts" bash
-    db_rc=$?
-    [ "$db_rc" -eq 0 ] && exit 0
-    [ "$db_rc" -eq 2 ] && exit 2
-    echo "SDLC_HOOK_ENGINE=ts failed (exit $db_rc). Ensure node >= 22.18 is on PATH." >&2
-    exit 2
-  fi
-  echo "SDLC_HOOK_ENGINE=ts requires node (>= 22.18) on PATH." >&2
-  exit 2
-fi
 command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || exit 0
 . "$db_dir/lib/shell-command.sh"
 

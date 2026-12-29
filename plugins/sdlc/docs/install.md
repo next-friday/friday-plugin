@@ -7,14 +7,14 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 1.5.1.
+This release is version 2.0.0.
 The license is MIT.
 
 ## Requirements
 
 1. Install `jq`, `perl` (5.14 or newer), `bash`, `git`, and `gh`.
 2. On native Windows, install Git for Windows. Without it, Claude Code runs hooks in PowerShell, and the hooks then block every shell command, MCP call, and file write.
-3. If you use the `friday-sdlc` CLI (`npx github:next-friday/friday-plugin`), `visual-diff.ts`, or `SDLC_HOOK_ENGINE=ts`, install Node.js 22.18 or newer. The default hooks do not need Node.js.
+3. If you use the `friday-sdlc` CLI (`npx github:next-friday/friday-plugin`) or `visual-diff.ts`, install Node.js 22.18 or newer. Of the hooks, only the spend gate needs Node.js.
 4. Run `gh auth login`.
 5. Start the editor from a shell where these tools are on `PATH`.
 
@@ -22,7 +22,6 @@ The `SessionStart` hook names each missing tool. A missing tool changes the hook
 
 - Without `jq`, the write hook runs only the secrets check. The command hooks still apply every check, because they read the command with `perl`.
 - Without Perl 5.14 or newer, every hook allows the call without a check.
-- The process gate and the suppression gate need `bash` and `perl` with either hook engine.
 
 ## Install in Claude Code
 

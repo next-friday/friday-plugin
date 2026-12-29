@@ -8,7 +8,7 @@ allowed-tools: Read, Grep, Glob, AskUserQuestion, Bash(git branch --show-current
 
 Act as the read-only router for all fifteen sdlc commands.
 Read the repository state before replying, then name the single next command or human action.
-The person runs every other sdlc command, so name the exact `/sdlc:*` command and do not invoke it yourself.
+Name the exact `/sdlc:*` command for the person to start, and do not invoke it yourself.
 Before asking a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every read-only check first, and route directly from the table and rules in this file.
 

@@ -64,7 +64,9 @@ for i in "${!inv_args[@]}"; do
     case "$word" in
       --tags) tags=yes; continue ;;
       --follow-tags) continue ;;
-      -f|--fo*|--mi*|--al*|-d|--de*) block "The push flag $word force-pushes, mirrors, pushes every branch, or deletes." "Push new commits with \`git push origin <slug>\`." ;;
+      --fo*|--mi*|--al*|--de*) block "The push flag $word force-pushes, mirrors, pushes every branch, or deletes." "Push new commits with \`git push origin <slug>\`." ;;
+      --*|-o*) continue ;;
+      -*[fd]*) block "The push flag $word force-pushes, mirrors, pushes every branch, or deletes." "Push new commits with \`git push origin <slug>\`." ;;
       -*) continue ;;
     esac
     if [ -z "$remote" ]; then

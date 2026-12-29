@@ -3,7 +3,7 @@
 The sdlc plugin is an agent plugin for Claude Code.
 It follows [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 Next Friday publishes the plugin.
-This release is version 1.5.1.
+This release is version 2.0.0.
 The license is MIT.
 
 Install in one step on Claude Code 2.1.328 or later:
@@ -44,7 +44,7 @@ The pull request carries the review findings.
 ## Commands
 
 The fifteen commands are the only `/sdlc:` names a person runs.
-Only a person starts a command. Claude names the next one and does not run it.
+Only a person starts a command, except `/sdlc:intent` and `/sdlc:spec`. Claude can open those two when a task needs the file. Claude names every other command and does not run it.
 [docs/settings.md](docs/settings.md) explains the setting that does this, the other settings in the plugin files, and the environment variables.
 
 ### Feature flow
@@ -138,7 +138,7 @@ The command hooks are not a security boundary.
 [docs/hooks.md](docs/hooks.md) lists what each hook blocks, what it cannot stop, and the controls that hold.
 
 Every hook needs `bash` and `perl`. Native Windows needs Git Bash or WSL for them.
-The default shell engine also needs `jq`. When `SDLC_HOOK_ENGINE=ts` is set, the TypeScript engine runs the write, command, and MCP hooks without `jq`.
+The hooks also need `jq`.
 [docs/install.md](docs/install.md#requirements) lists what each missing tool changes.
 
 A block message gives Problem, Fix, and Retry.

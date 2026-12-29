@@ -10,7 +10,7 @@ const command = input.tool_input?.command ?? "";
 const cwd = input.cwd ?? process.cwd();
 
 const PAID =
-  /\b(railway|doppler|op|infisical)\s+run\b|\b(GEMINI|GOOGLE|OPENAI|ANTHROPIC|MISTRAL|GROQ|OPENROUTER|DEEPSEEK|XAI)_API_KEY\b|generativelanguage\.googleapis|api\.(openai|anthropic)\.com|\bclaude\s+(-p|--print|plugin\s+eval)\b/;
+  /\b(railway|doppler|op|infisical)\s+run\b|\b[A-Z][A-Z0-9_]*_API_KEY\b|generativelanguage\.googleapis|api\.(openai|anthropic)\.com|\bclaude\s+(-p|--print|plugin\s+eval)\b/;
 const CHECK_TOOL = /\b(vitest|jest|pytest|playwright test|go test|cargo test|eslint|tsc)\b/;
 const CHECK_SCRIPT = /\b(test|check|lint|typecheck)\b/;
 const EVAL_SCRIPT = /^[^/]*\b(evaluate|evals?)\b/;
@@ -131,6 +131,15 @@ const lines = linesWithScripts(command);
 const isPaid = lines.some(isPaidLine);
 const isCheck = lines.some(isCheckLine);
 
+const keepsExitCode = (text) => {
+  const parts = withoutDocuments(text)
+    .replace(/\d*>&\d*-?|&>/g, ">")
+    .replace(/[;\s]+$/, "")
+    .split(/(&&|\|\||[;\n|&])/);
+  const first = parts.findIndex((part, index) => index % 2 === 0 && linesWithScripts(part).some(isCheckLine));
+  return first < 0 || parts.slice(first + 1).every((part, index) => index % 2 === 1 || part === "&&");
+};
+
 if (input.hook_event_name === "PreToolUse") {
   if (isPaid) {
     answer(
@@ -152,7 +161,8 @@ if (input.hook_event_name === "PreToolUse") {
     input.tool_input.run_in_background ||
     response.backgroundTaskId ||
     response.interrupted ||
-    UNCLEAR.test(`${response.stdout ?? ""}${response.stderr ?? ""}`);
+    UNCLEAR.test(`${response.stdout ?? ""}${response.stderr ?? ""}`) ||
+    !keepsExitCode(command);
   const key = !isUnclear && contentKey();
   if (key) {
     const file = recordFile();

@@ -27,7 +27,10 @@ for skill in "$ROOT"/skills/*/SKILL.md; do
   fi
   sk_name=$(basename "$dir")
   grep -Eq "^name:[[:space:]]*$sk_name[[:space:]]*$" "$skill" || fail "$skill frontmatter name does not match folder $sk_name"
-  grep -Eq '^disable-model-invocation:[[:space:]]*true[[:space:]]*$' "$skill" || fail "$skill is missing disable-model-invocation: true"
+  case "$sk_name" in
+    intent|spec) ! grep -q '^disable-model-invocation:' "$skill" || fail "$skill sets disable-model-invocation, so Claude writes the file without the questions of the skill" ;;
+    *) grep -Eq '^disable-model-invocation:[[:space:]]*true[[:space:]]*$' "$skill" || fail "$skill is missing disable-model-invocation: true" ;;
+  esac
 done
 monitor=$(grep -rn 'mcp__ccd_pr__set_monitor' "$ROOT/references" "$ROOT/skills" "$ROOT/agents" "$ROOT/hooks" | grep -v 'Only when the person asked for Auto-fix in the chat' || true)
 [ -z "$monitor" ] || fail "A line turns on Auto-fix without the person's request: $monitor"
@@ -54,9 +57,6 @@ done
 grep -F 'process/template-gaps.pl' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer runs process/template-gaps.pl."
 grep -F 'process/verify.sh' "$HOOKS/process/gate.sh" > /dev/null || fail "process/gate.sh no longer names process/verify.sh."
 jq -e '.modules == ["./band/register.tsx"]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register band/register.tsx as the one module."
-runner="$HOOKS/dispatch/run.ts"
-[ -x "$runner" ] || fail "$runner is missing or not executable."
-[ -f "$HOOKS/dispatch/hook-engine.ts" ] || fail "$HOOKS/dispatch/hook-engine.ts is missing."
 [ -x "$HOOKS/dispatch/session-start.sh" ] || fail "$HOOKS/dispatch/session-start.sh is missing or not executable."
 ssn=$(jq -r '.. | .command? // empty' "$ROOT/hooks/hooks.json" | grep -c 'hooks/scripts/dispatch/session-start.sh"' || true)
 [ "$ssn" -eq 1 ] || fail "hooks.json registers dispatch/session-start.sh $ssn times. SessionStart needs one Claude Code entry."
