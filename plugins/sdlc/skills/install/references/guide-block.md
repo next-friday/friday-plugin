@@ -1,4 +1,5 @@
 <!-- sdlc-plugin:start. The update command replaces this block. Write your own text outside it. -->
+
 ## The sdlc plugin
 
 This repository follows the `sdlc` plugin, version <version>.
