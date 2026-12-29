@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [1.5.1] - 2026-12-29
+
+### Fixed
+
+- `examples/workflows/pr-review-action.yml` splits the diff into parts of at most 28,000 characters and gives the review one command for each part. Before, the review chose the parts itself, and on a pull request of 321,000 characters it read 3 of 49 files and the check failed. The workflow names a deleted file and no longer asks the review to read its diff. A repository that already has this workflow copies the new version.
+
 ## [1.5.0] - 2026-12-27
 
 ### Added
