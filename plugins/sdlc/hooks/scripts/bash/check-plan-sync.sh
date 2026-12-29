@@ -74,6 +74,15 @@ for sub in cherry-pick am commit-tree update-ref revert rebase; do
     case "${inv_prefix[$i]}" in rg\ *|grep\ *|echo\ *|printf\ *) continue ;; esac
     [ "$sub" = rebase ] && rebase_on_base "$d" "$(printf '%s' "${inv_args[$i]}" | sed -E 's/^ +//; s/ +$//')" && continue
     if change_context "$d" || incident_context "$d" || { d_top=$(git -C "$d" rev-parse --show-toplevel 2> /dev/null) && { [ -d "$d_top/intent" ] || [ -d "$d_top/incidents" ]; } && ! git -C "$d" symbolic-ref -q HEAD > /dev/null; }; then
+      case "$sub" in
+        cherry-pick|revert)
+          [[ " ${inv_args[$i]} " =~ \ (-n|--no-commit|--abort|--quit)\  ]] && continue
+          block "git $sub makes a commit without the plan check on an sdlc branch." "Run \`git $sub -n <commit>\`, which changes the files and makes no commit. Then run \`git commit -m <message>\`, so the hook checks the files against the plan." "Run the two commands yourself. No person has to approve them."
+          ;;
+        rebase)
+          block "This rebase can bring in or drop commits without the plan check on an sdlc branch." "Run \`git fetch origin\`, then \`git rebase origin/<base>\` with no option. When the branch is already pushed, run \`git merge origin/<base>\` instead." "Run the commands yourself. No person has to approve them."
+          ;;
+      esac
       ask "git $sub makes a commit without the plan check on an sdlc branch." "To take in the base branch, run \`git fetch\` and then \`git merge origin/<base>\`. Otherwise make the change in the working tree and commit it with git commit."
     fi
   done
@@ -366,6 +375,13 @@ EOF
   return 0
 }
 
+amend_check() {
+  case " $1 " in *" --amend "*) ;; *) return 0 ;; esac
+  [ -z "$(git -C "$top" for-each-ref --contains HEAD refs/remotes 2> /dev/null)" ] || block "The last commit is already on the remote, and git commit --amend rewrites it. The next push then needs force." "Make a new commit without --amend." "Make the new commit yourself. No person has to approve it."
+  git -C "$top" log -1 --format=%s 2> /dev/null | grep -q '^test(' || return 0
+  [ -z "${cmc_headers_text:-}" ] || printf '%s\n' "$cmc_headers_text" | grep -q '^test(' || block "The last commit adds a test with the header test(<scope>), and this amend changes that header. The test hook finds the failing test of a fix by that header." "Keep the header test(<scope>): <subject>, or make a new commit without --amend."
+}
+
 commits=("${inv_args[@]}")
 commit_dirs=("${inv_dir[@]}")
 drop_base_merge() {
@@ -489,9 +505,7 @@ EOF
     esac
   done < "$paths"
   if incident_context "$dir"; then
-    case " ${commits[$i]} " in
-      *" --amend "*) ask "git commit --amend rewrites the last commit on an sdlc branch. That can alter an incident record or a committed test." "Make a new commit instead of --amend. Ask the engineer when a commit must be rewritten." ;;
-    esac
+    amend_check "${commits[$i]}"
     tests=
     while IFS= read -r file; do
       is_test_path "$file" && git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null && tests="${tests}${tests:+, }$file"
@@ -510,9 +524,7 @@ EOF
     fi
     continue
   fi
-  case " ${commits[$i]} " in
-    *" --amend "*) ask "git commit --amend rewrites the last commit on an sdlc branch. That can alter an acceptance commit or a committed test." "Make a new commit instead of --amend. Ask the engineer when a commit must be rewritten." ;;
-  esac
+  amend_check "${commits[$i]}"
   while IFS= read -r file; do
     case "$file" in
       "$change/evidence/"*.png|"$change/evidence/"*.jpg|"$change/evidence/"*.webm|"$change/evidence/"*.mp4|"$change/evidence/"*.txt) ;;

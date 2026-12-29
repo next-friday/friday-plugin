@@ -271,6 +271,11 @@ It blocks a commit for its command in these cases:
   A command that commits may hold only `cd`, `git add`, `git rm`, `git mv`, and git reads, because the hook reads the files before the command runs.
 - The commit uses `--git-dir` or `--work-tree`, because the hook cannot read its files.
 - The commit uses `--no-verify` or `-n`, because the commit hooks of the repository then do not run.
+- On an sdlc branch, `git commit --amend` rewrites a commit that a remote branch holds, because the next push then needs force. The agent makes a new commit.
+- On an sdlc branch, `git commit --amend` takes the `test(<scope>)` header off the last commit, because the test hook finds the failing test by that header.
+- On an sdlc branch, `git cherry-pick` or `git revert` has no `-n`, because git then commits files that the hook did not check.
+  The agent runs the command with `-n` and then runs `git commit`, so the hook checks the files against the plan.
+- On an sdlc branch, `git rebase` is not `git rebase origin/<base>` with no option, `--continue`, `--skip`, or `--abort`. That rebase brings in the same commits as `git pull --rebase origin <base>`.
 - The message holds `$(...)` or a backtick outside single quotes, because the shell runs that text as code. A message in a quoted heredoc, as in `-m "$(cat <<'EOF'`, passes.
 
 It blocks a commit whose header breaks the commit convention `type(scope): subject`:
@@ -295,8 +300,7 @@ The commit hook asks the person before these actions:
   - A git alias.
   - A merge or a commit on a detached `HEAD`.
 - On an sdlc branch:
-  - `git commit --amend`, `git cherry-pick`, `git am`, and `git revert`.
-  - `git rebase`, except `git rebase origin/<base>` with no option, `--continue`, `--skip`, and `--abort`. That rebase brings in the same commits as `git pull --rebase origin <base>`.
+  - `git am`, `git commit-tree`, and `git update-ref`.
   - A merge of any branch other than `origin/<base>` or this branch.
   - A pull of a branch other than the base or this branch.
 

@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.1.0] - 2026-12-29
+
+### Changed
+
+- On an sdlc branch, the commit hook no longer asks a person before `git commit --amend`, `git cherry-pick`, `git revert`, and `git rebase`. A question during the build stopped the agent until a person answered. The playbook puts such a question in the Deploy stage. The agent now amends a local commit on its own, and the hook checks the files as it does for a new commit. The hook blocks `git cherry-pick` and `git revert` without `-n`, and any rebase other than `git rebase origin/<base>`. Each block names the command that the agent runs in its place, so the frozen test and the plan stay checked.
+- The commit hook blocks an amend of a commit that a remote branch holds, and an amend that takes the `test(<scope>)` header off a failing test.
+
 ## [2.0.0] - 2026-12-29
 
 This version removes the second copy of the hooks. Every hook rule of `1.5.1` stays.

@@ -47,7 +47,7 @@ The person approves the prompt or declines it.
 The hooks do not check a command that you run in your own terminal.
 Branch protection and the CI checks are the gate for those commands.
 
-- Rebase, cherry-pick, revert, or `git am` on an sdlc branch.
+- `git am` on an sdlc branch.
 - Force-push, push to the default branch, or push a refspec that deletes a remote branch.
 - Merge a branch other than the base branch on an sdlc branch.
 - Approve a pull request, or merge a pull request.
