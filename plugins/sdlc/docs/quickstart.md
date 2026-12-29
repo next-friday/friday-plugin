@@ -152,4 +152,5 @@ Then run `/sdlc:help` and paste the message, or open [cheatsheet.md](cheatsheet.
 - Read [cheatsheet.md](cheatsheet.md) to pick a command or clear a hook block.
 - Read [README.md](../README.md) when you need the remaining commands (`/sdlc:review`, `/sdlc:release`, `/sdlc:triage`, and others).
 - Share [install.md](install.md) and [organization.md](organization.md) with your tech lead or platform administrator to finish repository branch protection and CI rules.
+- Run `npx github:next-friday/friday-plugin update` to move a repository to the latest release, as [install.md](install.md#update-a-repository) says.
 - Run `npx github:next-friday/friday-plugin doctor` to check the setup of a repository, and `grant` in place of `doctor` to write a short-lived ticket or release approval.

@@ -10,6 +10,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.1.0] - 2026-12-29
+
+### Added
+
+- `npx github:next-friday/friday-plugin update` moves a repository to the latest release with one command. It updates the plugin rules in `.claude/rules/sdlc/`, the plugin block in `CLAUDE.md` or `AGENTS.md`, and the marketplace `ref` in `.claude/settings.json` together. Before, a repository could move the `ref` and keep the old rules. The command keeps a file with uncommitted changes and prints its name. The `ref` then stays at the old release. An agent that runs the command does not change `.claude/settings.json`.
+- `/sdlc:install setup` and the `update` command write a short block in `CLAUDE.md` or `AGENTS.md`. The block names the plugin version and the rules folder. The text outside its markers stays as it is.
+
+### Changed
+
+- The commit hook no longer asks a person about git commands. A question during the build stopped the agent until a person answered. The playbook asks a person in the Deploy stage.
+- The agent amends a local commit without a question.
+- The commit hook blocks each command that can bring in commits that the plan check did not read, such as `git cherry-pick` without `-n`, `git am`, and a merge of another branch. Each block names the command that the agent runs in its place.
+- The commit hook still asks before the first commit of a small bug fix plan with no spec, and before a first `fix` commit with no test.
+- The commit hook blocks an amend of a commit that a remote branch holds, and an amend that removes the `test(<scope>)` header from a failing test.
+- On an sdlc branch, `git merge --squash`, a merge of `origin/<branch>` for the same branch, and a `git reset` to an earlier commit of the same branch pass.
+
+### Fixed
+
+- The commit hook blocks a `git reset` that removes the frozen test commit from the branch. Before, `git reset --soft HEAD~1` let the next commit change that test.
+
 ## [2.0.0] - 2026-12-29
 
 This version removes the second copy of the hooks. Every hook rule of `1.5.1` stays.

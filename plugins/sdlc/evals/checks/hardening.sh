@@ -253,8 +253,9 @@ GH="$HOOKS/process/gate.sh"
 T1=$(hd_repo third true)
 git -C "$T1" commit -q --allow-empty -m "chore(p): w"
 printf 'git push origin main\n' > "$T1/run.txt"
-for c in 'git switch --force-create foo' 'git branch -qf main HEAD' 'git fetch origin +main:main' "bash -c 'git push origin main'"; do
-  expect_ask "The command did not ask: $c" hd_cmd "$c" "$T1" "$BH"
+expect_ask "A push to main inside bash -c did not ask" hd_cmd "bash -c 'git push origin main'" "$T1" "$BH"
+for c in 'git switch --force-create foo' 'git branch -qf main HEAD' 'git fetch origin +main:main'; do
+  expect 2 "The command was not blocked: $c" hd_cmd "$c" "$T1" "$BH"
 done
 for c in 'git commit --no-edit -m "BAD HEADER"' 'unset CLAUDECODE; friday-sdlc accept plan' 'env -i friday-sdlc grant release'; do
   expect 2 "The command was not blocked: $c" hd_cmd "$c" "$T1" "$BH"
@@ -274,8 +275,8 @@ git -C "$T2" switch -q -c x feat
 mkdir -p "$T2/intent/x" "$T2/src"
 printf '# Plan: x\n\nAccepted by: Ada on 2026-01-01\n\n## Files that change\n\n- src/a.ts\n' > "$T2/intent/x/plan.md"
 git -C "$T2" add -A && git -C "$T2" commit -q -m "docs(plan): accept plan"
-expect_ask "A merge of a local branch was not blocked" hd_cmd 'git merge side' "$T2" "$BH"
-expect_ask "A reset to another branch was not blocked" hd_cmd 'git reset --hard side' "$T2" "$BH"
+expect 2 "A merge of a local branch was not blocked" hd_cmd 'git merge side' "$T2" "$BH"
+expect 2 "A reset to another branch was not blocked" hd_cmd 'git reset --hard side' "$T2" "$BH"
 echo a > "$T2/src/a.ts" && echo b > "$T2/src/b.ts"
 expect 0 "Adding one planned file was blocked by an unplanned file" hd_cmd 'git add src/a.ts && git commit -m "feat(x): a"' "$T2" "$BH"
 git -C "$T2" add src/a.ts

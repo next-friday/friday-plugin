@@ -215,7 +215,7 @@ for good in 'git -C "$HOME/x" status' 'git -C $d log -1' 'cat .claude/settings.j
   pg_expect 0 "The hook blocked a read-only command: $good" pg_engine "$good"
 done
 for held in 'git -C "$d" push origin main'; do
-  pg_expect ask "The hook did not ask before an unread git target: $held" pg_engine "$held"
+  pg_expect 2 "The hook let an unread git target through: $held" pg_engine "$held"
 done
 for shell_write in 'echo x > .claude/settings.json' 'echo x >> .git/config 2>/dev/null' 'cat a 2>/dev/null > .claude/settings.json' 'echo x >& .git/config' '$x > a' 'echo > $a; $b' '> "$log" $cmd' 'cat > $($x)'; do
   pg_expect 0 "The hook stopped a shell write that the sandbox owns: $shell_write" pg_engine "$shell_write"

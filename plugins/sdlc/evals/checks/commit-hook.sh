@@ -154,9 +154,53 @@ expect 0 "An untracked file blocked a git add of a planned file" run_bash_hook c
 git -C "$CM" checkout -q -- src/tracked.ts src/app.ts
 rm -f "$CM/notes.txt"
 git -C "$CM" branch -q scratch
-expect_ask "A merge of another branch got off-plan commits through" run_bash_hook check-plan-sync.sh 'git merge --no-edit scratch' "$CM"
+expect 2 "A merge of another branch got off-plan commits through" run_bash_hook check-plan-sync.sh 'git merge --no-edit scratch' "$CM"
 expect 0 "A merge of the base branch was blocked" run_bash_hook check-plan-sync.sh 'git merge origin/main' "$CM"
-expect_ask "A cherry-pick on an sdlc branch was not blocked" run_bash_hook check-plan-sync.sh 'git cherry-pick scratch' "$CM"
+for cmd in 'git cherry-pick scratch' 'git revert --no-edit HEAD' 'git rebase main' 'git rebase -i HEAD~2'; do
+  expect 2 "This commit skipped the plan check: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+  grep -F "No person has to approve" "$TMP/err" > /dev/null || fail "The block sent the agent to a person: $cmd"
+done
+for cmd in 'git cherry-pick -n scratch' 'git revert --no-commit HEAD' 'git revert --abort' 'git rebase origin/main' 'git am --abort' 'git merge --abort' 'git merge --squash scratch' 'git merge origin/pay' 'git pull origin pay' 'git fetch git@example.com:acme/app.git main' 'git fetch origin main'; do
+  expect 0 "The agent could not run this command on its own: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+done
+git -C "$CM" revert -n "$(git -C "$CM" log -1 --format=%H --grep='^test(app): add failing test')"
+expect 2 "A revert of the failing test was committed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tidy"' "$CM"
+git -C "$CM" reset -q --hard
+
+git -C "$CM" switch -q -c amend-work && mkdir -p "$CM/intent/amend-work" && cp "$CM/intent/pay/"*.md "$CM/intent/amend-work/"
+cm_commit "docs(plan): add amend plan"
+printf 'more\n' > "$CM/src/app.ts"
+cm_commit "feat(app): add more"
+expect 0 "An amend of a local commit needed a person" run_bash_hook check-plan-sync.sh 'git commit --amend -m "feat(app): add one more"' "$CM"
+printf 'x\n' > "$CM/src/off-plan.ts"
+git -C "$CM" add src/off-plan.ts
+expect 2 "An amend took a path outside the plan" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$CM"
+git -C "$CM" reset -q --hard
+printf 'fails\n' > "$CM/tests/app.test.ts"
+cm_commit "test(app): reproduce the bug"
+expect 2 "An amend took the test header off a failing test" run_bash_hook check-plan-sync.sh 'git commit --amend -m "chore(app): tidy"' "$CM"
+for cmd in 'git commit --amend -C HEAD~1' 'git commit --amend --no-edit -CHEAD~1' 'git commit --amend --reuse-message=HEAD~1' 'git commit --amend --reuse-m HEAD~1'; do
+  expect 2 "An amend took the header of another commit: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+done
+expect 0 "An amend of a failing test with --no-edit was blocked" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$CM"
+expect 0 "An amend that keeps the test header needed a person" run_bash_hook check-plan-sync.sh 'git commit --amend -m "test(app): reproduce it"' "$CM"
+printf 'easy\n' > "$CM/tests/app.test.ts"
+git -C "$CM" add tests/app.test.ts
+expect 2 "An amend changed the failing test" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$CM"
+git -C "$CM" reset -q --hard
+for cmd in 'git reset --soft HEAD~1' 'git reset --hard HEAD~1' 'git reset HEAD~2' 'git reset --hard HEAD~1 --'; do
+  expect 2 "A reset took the failing test off the branch: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+  grep -F "tests/app.test.ts" "$TMP/err" > /dev/null || fail "The reset block does not name the test: $cmd"
+done
+printf 'fixed\n' > "$CM/src/app.ts"
+cm_commit "fix(app): fix the bug"
+expect 0 "A reset that keeps the failing test was blocked" run_bash_hook check-plan-sync.sh 'git reset --soft HEAD~1' "$CM"
+expect 0 "Unstaging one path was read as a branch move" run_bash_hook check-plan-sync.sh 'git reset HEAD~2 -- src/app.ts' "$CM"
+git -C "$CM" update-ref refs/remotes/origin/amend-work HEAD
+expect 2 "An amend rewrote a pushed commit" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$CM"
+git -C "$CM" update-ref -d refs/remotes/origin/amend-work
+git -C "$CM" switch -q pay
+git -C "$CM" branch -q -D amend-work
 
 git -C "$CM" switch -q -c inc-1
 mkdir -p "$CM/incidents"
@@ -168,8 +212,8 @@ expect 2 "An incident fix committed a test change" run_bash_hook check-plan-sync
 git -C "$CM" reset -q --hard
 git -C "$CM" switch -q pay
 
-for cmd in 'git am fix.patch' 'git commit-tree HEAD^{tree} -m x' 'git update-ref refs/heads/pay HEAD~1' 'git revert --no-edit HEAD'; do
-  expect_ask "This commit without the plan check was not blocked: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+for cmd in 'git am fix.patch' 'git commit-tree HEAD^{tree} -m x' 'git update-ref refs/heads/pay HEAD~1'; do
+  expect 2 "This commit without the plan check was not blocked: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
 done
 printf 'z\n' > "$CM/src/tracked.ts"
 perl -i -pe 's|^- src/app.ts$|- src/app.ts\n- src/tracked.ts|' "$CM/intent/pay/plan.md"
@@ -196,13 +240,13 @@ printf 'x\n' > "$CM/src/other.ts"
 expect 2 "git stage got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git stage src/other.ts && git commit -m "feat(app): x"' "$CM"
 rm -f "$CM/src/other.ts"
 expect 2 "git mv got an off-plan commit through" run_bash_hook check-plan-sync.sh 'git mv src/app.ts src/other.ts && git commit -m "feat(app): x"' "$CM"
-for cmd in 'git config alias.ci commit' 'git rebase main' 'git pull origin scratch' 'git merge -s ours scratch'; do
-  expect_ask "This command was not blocked on an sdlc branch: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
+for cmd in 'git config alias.ci commit' 'git pull origin scratch' 'git merge -s ours scratch'; do
+  expect 2 "This command was not blocked on an sdlc branch: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
 done
 for cmd in 'git pull origin main' 'git pull' 'git merge -X theirs origin/main' 'git merge -m "merge scratch later" origin/main'; do
   expect 0 "This base-branch command was blocked: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
 done
-expect_ask "A merge of a non-default branch was not blocked" run_bash_hook check-plan-sync.sh 'git merge origin/develop' "$CM"
+expect 2 "A merge of a non-default branch was not blocked" run_bash_hook check-plan-sync.sh 'git merge origin/develop' "$CM"
 git -C "$CM" config init.defaultBranch develop
 expect 0 "A merge of the init.defaultBranch base was blocked" run_bash_hook check-plan-sync.sh 'git merge origin/develop' "$CM"
 git -C "$CM" config --unset init.defaultBranch
@@ -227,12 +271,12 @@ printf 'hacked\n' > "$SD/src/other.ts"
 git -C "$SD" add src/other.ts
 expect 2 "The commit hook let a -c commit through" run_bash_hook check-plan-sync.sh 'git -c user.name="Ada Lovelace" commit -m "feat(app): x"' "$SD"
 for cmd in 'git -c Alias.ci=commit ci -m "feat(app): x"' 'git config --file .git/config alias.ci commit'; do
-  expect_ask "The commit hook did not ask: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$SD"
+  expect 2 "The commit hook let this through: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$SD"
 done
 for cmd in "git --git-dir=$SD/.git --work-tree=$SD commit -m \"feat(app): x\"" "export GIT_DIR=$SD/.git GIT_WORK_TREE=$SD; git commit -m \"feat(app): x\""; do
   expect 2 "The commit hook let this through from /: $cmd" run_bash_hook check-plan-sync.sh "$cmd" /
 done
-expect_ask "The commit hook did not ask from / before an alias" run_bash_hook check-plan-sync.sh "git -C $SD config alias.ci commit" /
+expect 2 "The commit hook let an alias through from /" run_bash_hook check-plan-sync.sh "git -C $SD config alias.ci commit" /
 git -C "$SD" reset -q && git -C "$SD" checkout -q -- src/other.ts
 printf 'v2\n' > "$SD/src/app.ts"
 git -C "$SD" add src/app.ts
@@ -246,9 +290,9 @@ printf 'src/other.ts\n' > "$TMP/cm-sd-paths.txt"
 printf 'h2\n' > "$SD/src/other.ts"
 expect 2 "git add --pathspec-from-file of an off-plan path passed" run_bash_hook check-plan-sync.sh "git add --pathspec-from-file=$TMP/cm-sd-paths.txt && git commit -m \"feat(app): x\"" "$SD"
 git -C "$SD" checkout -q -- src/other.ts
-expect_ask "A merge of feature/main passed as the base branch" run_bash_hook check-plan-sync.sh 'git merge --no-edit feature/main' "$SD"
+expect 2 "A merge of feature/main passed as the base branch" run_bash_hook check-plan-sync.sh 'git merge --no-edit feature/main' "$SD"
 git -C "$SD" checkout -q --detach
-expect_ask "A merge on a detached HEAD passed" run_bash_hook check-plan-sync.sh 'git merge --no-edit scratch' "$SD"
+expect 2 "A merge on a detached HEAD passed" run_bash_hook check-plan-sync.sh 'git merge --no-edit scratch' "$SD"
 git -C "$SD" checkout -q pay
 
 PR="$TMP/cm-prot"
@@ -305,8 +349,26 @@ for cmd in 'git --git-dir=.git/ commit -am "feat(app): x"' 'git --work-tree=/tmp
   expect 2 "The commit hook let this through: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$R6"
 done
 for cmd in 'git reset --hard side' 'git branch -f pay side' 'git checkout -B pay side' 'git switch -C pay side' 'git fetch . +side:pay' 'git fetch . side:feat' 'git branch -m pay pay-old' 'git merge main' 'git merge evil/main'; do
-  expect_ask "The commit hook did not ask before a branch move: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$R6"
+  expect 2 "The commit hook let a branch move through: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$R6"
 done
+for cmd in 'git reset --hard side' 'git branch -f pay side' 'git fetch . +side:pay' 'git merge main' 'git am fix.patch' 'git config alias.ci commit' 'git --git-dir=.git status'; do
+  run_bash_hook check-plan-sync.sh "$cmd" "$R6" 2> "$TMP/err" || true
+  grep -F "No person has to approve it" "$TMP/err" > /dev/null || fail "The block sent the agent to a person: $cmd"
+done
+r6_old=$(git -C "$R6" rev-parse HEAD)
+git -C "$R6" stash -q
+git -C "$R6" commit -q --allow-empty -m "chore(app): one"
+r6_new=$(git -C "$R6" rev-parse HEAD)
+git -C "$R6" reset -q --hard "$r6_old"
+git -C "$R6" stash pop -q
+expect 0 "A reset back to an earlier commit of this branch was blocked" run_bash_hook check-plan-sync.sh "git reset --hard $r6_new" "$R6"
+git -C "$R6" switch -q -c feat/pay
+mkdir -p "$R6/intent/feat-pay" && cp "$R6/intent/pay/plan.md" "$R6/intent/feat-pay/"
+expect 0 "A pull of this branch with a slash in its name was blocked" run_bash_hook check-plan-sync.sh 'git pull origin feat/pay' "$R6"
+expect 2 "A pull of another branch passed" run_bash_hook check-plan-sync.sh 'git pull origin side' "$R6"
+rm -r "$R6/intent/feat-pay"
+git -C "$R6" switch -q pay
+git -C "$R6" branch -q -D feat/pay
 expect 0 "A merge of origin/main was blocked" run_bash_hook check-plan-sync.sh 'git merge origin/main' "$R6"
 expect 0 "A pull of origin main was blocked" run_bash_hook check-plan-sync.sh 'git pull origin main' "$R6"
 expect 0 "A planned commit followed by a push was blocked" run_bash_hook check-plan-sync.sh 'git add src/a.js && git commit -m "feat(app): x" && git push -u origin pay' "$R6"
@@ -328,7 +390,7 @@ printf 'k = "%s"\n' "$AWS_KEY" >> "$R8/src/a.js"
 git -C "$R8" add src/a.js
 expect 2 "A staged key hidden by a -diff attribute passed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): x"' "$R8"
 
-expect_ask "A commit from a variable passed the commit hook" run_bash_hook check-plan-sync.sh 'c=commit; git $c -m "feat(app): x"' "$R6"
+expect 2 "A commit from a variable passed the commit hook" run_bash_hook check-plan-sync.sh 'c=commit; git $c -m "feat(app): x"' "$R6"
 expect 2 "A printf-built commit piped to sh passed the commit hook" run_bash_hook check-plan-sync.sh 'printf "git commit -m x" | sh' "$R6"
 expect 0 "The shell hook stopped a case that the sandbox and rulesets own: A variable commit run through sh -c passed the commit hook" run_bash_hook check-plan-sync.sh 'C="git commit -m x"; sh -c "$C"' "$R6"
 expect 0 "The shell hook stopped a case that the sandbox and rulesets own: A whole commit command from a variable passed the commit hook" run_bash_hook check-plan-sync.sh 'C="git commit -m x"; $C' "$R6"
@@ -395,7 +457,7 @@ mkdir -p "$TOCTOU/intent/pay" "$TOCTOU/src"
 git init -q -b pay "$TOCTOU"
 printf '%s' "$GOOD_PLAN" > "$TOCTOU/intent/pay/plan.md"
 git -C "$TOCTOU" add -A && git -C "$TOCTOU" commit -q -m "docs(plan): add pay plan"
-expect_ask "git commit --amend on an sdlc branch bypassed check-plan-sync" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$TOCTOU"
+expect 0 "An amend of a local plan commit needed a person" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$TOCTOU"
 
 RW="$TMP/retired-wf"
 mkdir -p "$RW/intent/other" "$RW/.github/workflows"

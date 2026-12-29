@@ -16,7 +16,7 @@ The agent names the owner. The agent does not do the duty.
 | Turn on **Automatically delete head branches**, so each merged intent or spec pull request frees the branch `<slug>` for the next file. | Repo admin | GitHub, Settings, General | `gh api repos/<owner>/<repo> --jq .delete_branch_on_merge` prints `true`. |
 | Name a second reviewer, or set Required approvals to 0 in the default-branch ruleset and keep the pull request rule and the required checks, when one person is the only code owner. | Repo admin | GitHub, Settings, Rules | A pull request by the only code owner merges after the checks pass. |
 | Approve the `.github/CODEOWNERS` file that `/sdlc:install setup` adds to its pull request for `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/`. | Code owner | Target repository | The file names an owner for each path. |
-| Approve `sdlc.yml` and `.claude/rules/sdlc/` in the pull request that `/sdlc:install` opens. The rules files tell every agent session in the repo how to act. | Code owner | Pull request | The pull request merges, and the rules files are on the default branch. |
+| Approve `sdlc.yml`, `.claude/rules/sdlc/`, and the plugin block in `CLAUDE.md` or `AGENTS.md` in the pull request that `/sdlc:install` opens. The rules files tell every agent session in the repo how to act. | Code owner | Pull request | The pull request merges, and the rules files are on the default branch. |
 | Approve the `.github/PULL_REQUEST_TEMPLATE.md` that `/sdlc:install setup` adds to its pull request. Every pull request by an agent or an engineer uses it. | Code owner | Target repository | The file exists, and each pull request body has its headings in that order. |
 | Apply the content that `/sdlc:install` prints for `.claude/settings.json`. | Code owner or repo admin | Target repository | The file holds the repo linter and check hooks, and a `permissions.ask` line for each command that costs money. |
 | Apply the content that `/sdlc:install` prints for `.claude/protected-paths`. | Code owner | Target repository | The file lists each protected path. |
@@ -30,6 +30,7 @@ The agent names the owner. The agent does not do the duty.
 
 | Duty | Owner | Where |
 | --- | --- | --- |
+| Run `npx github:next-friday/friday-plugin update` to move the repository to a new plugin release, and open one pull request with every file that it changes. | Engineer | Own terminal |
 | Merge the pull request of `intent.md` to accept it, or close the pull request to reject it. | Product owner | GitHub pull request |
 | Merge the pull request of `spec.md` to accept it, or close the pull request to reject it. | Product owner | GitHub pull request |
 | Approve the plan in plan mode. The agent commits `plan.md`. | Engineer | Claude Code |
@@ -47,11 +48,12 @@ The person approves the prompt or declines it.
 The hooks do not check a command that you run in your own terminal.
 Branch protection and the CI checks are the gate for those commands.
 
-- Rebase, cherry-pick, revert, or `git am` on an sdlc branch.
 - Force-push, push to the default branch, or push a refspec that deletes a remote branch.
-- Merge a branch other than the base branch on an sdlc branch.
 - Approve a pull request, or merge a pull request.
 - Run a production command that `sdlc.yml` declares, with no release approval for the commit.
+- Commit the first `fix` on a branch that changes no test, or commit a small bug fix plan that has no `spec.md`.
+- Open a code pull request with no verifier evidence, or a screen change with no screenshot.
+- Run a command that can cost money.
 
 ## Actions the agent stops for
 
@@ -60,6 +62,8 @@ The hooks block these actions in an agent session.
 - Push or open a pull request before the Check command passes, with a body that skips the template, or with a skipped test.
 - Run the accept or grant command.
 - Commit with a bad header, or commit files that the accepted plan does not list.
+- Run a git command that brings in commits that the plan check did not read. The message names the command that the agent runs in its place.
+- Run a `git reset` that removes the frozen test commit of a bug fix from the branch.
 - Write a credential, a protected path, or `.claude/settings.json` with an edit tool.
 
 ## When a hook blocks you or asks
@@ -100,7 +104,8 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | `is empty, so nothing shows that a verifier ran this code` | Engineer | Decline the prompt when the change has something to run. The agent then runs the verifier and commits its evidence. |
 | `holds no screenshot, so nothing shows that anyone tested the screen` | Engineer | Decline the prompt when the change alters what a person sees. The agent then tests the screen in a browser and commits the screenshots. |
 | `gh pr merge`, `gh pr review --approve`, or `The gh api call approves` | Code owner | The code owner approves the prompt, or merges or approves the pull request on GitHub. |
-| `The command runs git or gh with a subcommand from a variable`, or `defines a git alias` | Engineer | Approve the prompt when the command is right, or ask the agent to write the git subcommand out. |
+| `The command runs git or gh with a subcommand or a folder from a variable`, `defines a git alias`, `the plan check did not read`, or `brings commits` | Agent | Run the command that the `Fix:` line names. No person approves it. |
+| `removes the test commit of this fix from the branch` | Agent, then engineer | The agent keeps the test commit and adds a new commit on top. When the test itself is wrong, the engineer decides. |
 | `The hook could not` or `The hook received input` | Engineer | Run the command again one time. When the message repeats, show it to the code owner, and run `/sdlc:install` in `check` mode. |
 | A credential in the content, such as `holds a credential` | Engineer | Remove the value. Read it from the secret store or an environment variable that the engineer sets in a shell. Never commit a secret. |
 | `Order of work has no numbered step`, or `Skills applied` | Agent, with the engineer | The agent fills in the section from the chat, then writes the file again. |

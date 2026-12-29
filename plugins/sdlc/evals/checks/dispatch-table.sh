@@ -39,8 +39,11 @@ expect 2 "The hook let a Stripe live key through" dt_write "$DT/r/src/pay.ts" "c
 for dt_cmd in 'grep -rnE "git push origin main$|gh pr merge 1" README.md' 'grep -e "a b|git push origin main" -e "c d|gh pr merge 1" README.md' "python3 - <<'EOF'${NL}open('README.md', 'a').write('git push origin main; gh pr merge 1')${NL}EOF" "D=\$(pwd)${NL}python3 - \"\$D\" <<'EOF' > /dev/null 2>&1${NL}open('README.md', 'a').write('git push origin main')${NL}EOF" "cat > notes.md <<'EOF'${NL}git push origin main${NL}gh pr merge 1${NL}EOF" 'gh api repos/o/r/pulls/1/merge' 'gh api --method GET repos/o/r/pulls/1/merge -i' 'git rebase origin/main' 'git rebase --continue' 'git rebase --abort'; do
   expect 0 "The hook asked before a command that sends, merges, and rewrites nothing: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
 done
-for dt_cmd in 'grep x $(git push origin main)' 'grep x README.md; git push origin main' 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh api -iXPUT repos/o/r/pulls/1/merge' 'gh api -X GET -X PUT repos/o/r/pulls/1/merge' 'gh api repos/o/r/pulls/1/merge -f merge_method=squash' 'gh api repos/o/r/pulls/1/merge $ARGS' 'git rebase main' 'git rebase origin/develop' 'git rebase -i origin/main' 'git rebase --onto origin/main HEAD~1' 'git rebase --exec ./x.sh origin/main'; do
-  expect_ask "The hook passed a push, a merge, or a rebase: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
+for dt_cmd in 'grep x $(git push origin main)' 'grep x README.md; git push origin main' 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh api -iXPUT repos/o/r/pulls/1/merge' 'gh api -X GET -X PUT repos/o/r/pulls/1/merge' 'gh api repos/o/r/pulls/1/merge -f merge_method=squash' 'gh api repos/o/r/pulls/1/merge $ARGS'; do
+  expect_ask "The hook passed a push or a merge: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
+done
+for dt_cmd in 'git rebase main' 'git rebase origin/develop' 'git rebase -i origin/main' 'git rebase --onto origin/main HEAD~1' 'git rebase --exec ./x.sh origin/main'; do
+  expect 2 "The hook passed a rebase that skips the plan check: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
 done
 for dt_cmd in "python3 - <<'EOF'${NL}import os${NL}os.system('git push origin main')${NL}EOF" "python3 - <<'EOF'${NL}from os import system as s${NL}s('git push origin main')${NL}EOF" "python3 - <<'EOF'${NL}from os import popen as p${NL}p('gh pr merge 1')${NL}EOF" "python3 - <<'EOF'${NL}from pexpect import run as r${NL}r('git push origin main')${NL}EOF" "node - <<'EOF'${NL}const { execSync: r } = require('node:child_process')${NL}r('git push origin main')${NL}EOF"; do
   expect_ask "The hook passed a push or a merge that a program runs: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"

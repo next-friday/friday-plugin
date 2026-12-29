@@ -7,7 +7,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 2.0.0.
+This release is version 2.1.0.
 The license is MIT.
 
 ## Requirements
@@ -109,6 +109,7 @@ Each file has one owner, and that owner writes or approves it.
 In `setup` mode it opens a pull request for the code owner.
 That pull request holds `sdlc.yml` with the deploy path of each environment, and the rules in `.claude/rules/sdlc/` that every agent session follows. It also holds the optional rules from `examples/rules/` that the engineer picks.
 The command replaces a rule file in `.claude/rules/sdlc/` whose text differs from the plugin's copy of the same name.
+The command writes a short block in `CLAUDE.md` or `AGENTS.md` that names the plugin version and the rules folder.
 The command writes each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` into that pull request, and the owners approve them.
 The command prints the content of `.claude/settings.json` and `.claude/protected-paths` in the chat.
 That content has a `permissions.ask` line for each command that costs money, such as a live AI test suite. Claude Code then asks the person before each run.
@@ -135,6 +136,36 @@ The gates are:
 - Branch protection on the default branch, with code owner approval and no direct push by the agent.
 - Managed settings, if the organization must stop engineers from turning off the plugin hooks.
 - The team's own hooks in `.claude/settings.json`, when the team needs them.
+
+## Update a repository
+
+A plugin update on a computer does not change the files that `/sdlc:install` wrote in a repository.
+The `update` command moves those files to the latest release.
+Run it in your own terminal, because an agent cannot change `.claude/settings.json`.
+
+1. Commit or undo your changes in the repository.
+2. At the root of the repository, run the command:
+
+   ```sh
+   npx github:next-friday/friday-plugin update
+   ```
+
+3. Review the changes with `git status` and `git diff`.
+4. Run the `git` line that the command prints. It creates a branch and commits the files. The commit hook blocks an agent that commits `.claude/settings.json` with no accepted plan.
+5. Push the branch and open a pull request for the code owner. An agent can do this step.
+6. After the merge, run `claude plugin update sdlc@friday-plugins` on each computer that has the plugin. Then restart Claude Code.
+
+The command changes only these files:
+
+- `.claude/rules/sdlc/`: every core rule of the plugin, and each optional rule that the repository already has.
+- `CLAUDE.md`, or `AGENTS.md` when `CLAUDE.md` is missing: the block between the `sdlc-plugin:start` and `sdlc-plugin:end` markers. The command adds the block when the file has none.
+- `.claude/settings.json`: the `ref` of the `friday-plugins` marketplace, when it names a release such as `v2.0.0`.
+
+The result differs in these cases:
+
+- When one of these files has uncommitted changes, the command keeps that file and prints its name. The `ref` stays at the old release. Commit or undo the changes, then run the command again.
+- When an agent runs the command, the `ref` stays at the old release. Run the same command in your own terminal to change it.
+- When you committed a change to a plugin rule, the command replaces that change. Write the rules of your repository in another file under `.claude/rules/`.
 
 ## Duties and blocked actions
 
