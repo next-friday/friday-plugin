@@ -12,7 +12,7 @@ The agent states the mode in its first reply.
 ## Steps
 
 1. **Preflight, read only.** Run `git status --short`, `git rev-parse --abbrev-ref HEAD`, and `gh auth status`. Run `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` for the default branch.
-   Stop in `setup` mode when the working tree holds uncommitted changes, because the setup commits hold `sdlc.yml`, `.claude/rules/sdlc/`, the guide file, `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml`. Stop when `gh auth status` fails.
+   Stop in `setup` mode when the working tree holds uncommitted changes, because the setup commits hold `sdlc.yml`, `.claude/rules/sdlc/`, `CLAUDE.md` or `AGENTS.md`, `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml`. Stop when `gh auth status` fails.
    Done when the preflight passes, or the agent has stopped and named the reason.
 
 2. **Inventory, read only.** Check each row of the table below. Use `gh api` GET calls for GitHub settings, and send no other method.
@@ -23,7 +23,7 @@ The agent states the mode in its first reply.
    | Item | Present when | Owner | Command | Agent does |
    | --- | --- | --- | --- | --- |
    | `CLAUDE.md` or `AGENTS.md` | either file exists at the root | code owner | `/sdlc:project-guide` | routes |
-   | the plugin block in `CLAUDE.md` or `AGENTS.md` | the block between the `sdlc-plugin:start` and `sdlc-plugin:end` markers matches `references/guide-block.md` of this skill folder, with the version of the plugin | code owner approves | `/sdlc:install` | names a missing or outdated block, and writes it in `setup` |
+   | the plugin block in `CLAUDE.md` or `AGENTS.md` | the block between the `sdlc-plugin:start` and `sdlc-plugin:end` markers matches `references/guide-block.md` in this skill folder, with the `version` from `.claude-plugin/plugin.json` of the plugin | code owner approves | `/sdlc:install` | names a missing or outdated block, and writes it in `setup` |
    | `REVIEW.md` | the file exists at the root | tech lead | none | writes it into the setup pull request |
    | `bands.yaml` | the file exists at the root | service owner | none | writes it into the setup pull request |
    | `.github/CODEOWNERS` | the file exists and covers `intent/`, `incidents/`, `.claude/`, `sdlc.yml`, `bands.yaml`, `REVIEW.md`, `CLAUDE.md`, `AGENTS.md`, and `.github/workflows/` | code owner | none | writes it into the setup pull request |
@@ -54,8 +54,8 @@ The agent states the mode in its first reply.
    - Write each file in `references/rules/` in this skill folder to `.claude/rules/sdlc/` under the same name, when that file is missing.
    - Write each rule the engineer picked from `examples/rules/` to `.claude/rules/sdlc/` under the same name, when that file is missing.
    - Replace each file in `.claude/rules/sdlc/` whose name matches a plugin rule in `references/rules/` or `examples/rules/` and whose text differs from it. Name each replaced file in the plan, because a newer plugin version changed its text.
-   - Write the block from `references/guide-block.md` in this skill folder at the end of `CLAUDE.md`, or of `AGENTS.md` when `CLAUDE.md` is missing. Put the version of the plugin in place of `<version>`. When the file already has the block, replace only the text from the start marker to the end marker. When neither file exists, write no block.
-   - Commit `sdlc.yml`, `.claude/rules/sdlc/`, and the guide file with the header `chore(sdlc): declare deploy path`.
+   - Write the block from `references/guide-block.md` in this skill folder at the end of `CLAUDE.md`, or of `AGENTS.md` when `CLAUDE.md` is missing. Put the `version` from `.claude-plugin/plugin.json` of the plugin in place of `<version>`. When the file already has the block, replace only the text from the start marker to the end marker. When neither file exists, skip the block and name `/sdlc:project-guide` in the report.
+   - Commit `sdlc.yml`, `.claude/rules/sdlc/`, and the file that holds the block with the header `chore(sdlc): declare deploy path`.
    - Commit each missing `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, `REVIEW.md`, and `bands.yaml` to the same branch, as step 6 says.
    - Push the branch and open a pull request, as step 7 says.
    Stop unless the engineer says go.
@@ -85,8 +85,8 @@ The agent states the mode in its first reply.
 
 5. **Write `sdlc.yml`.** Only in `setup` mode.
    Write the file in the shape above. A manual method names its command. A ci method names its workflow file. A platform method names the platform in its gate.
-   Commit `sdlc.yml`, each rules file, and the guide block that step 4 writes, with the header `chore(sdlc): declare deploy path`. Push nothing yet.
-   Done when `sdlc.yml`, the rules files, and the guide block are committed on the branch `sdlc-install`.
+   Commit `sdlc.yml` and each file that step 4 writes for the rules and the plugin block, with the header `chore(sdlc): declare deploy path`. Push nothing yet.
+   Done when the branch `sdlc-install` holds `sdlc.yml`, every rules file, and the plugin block. When the repository has no `CLAUDE.md` and no `AGENTS.md`, the step is done without the block.
 
 6. **Route, print, and report the rest.** Each missing row of the inventory gets one action. Fill every printed block with the repo's real paths and handles, so the owner never edits an example file by hand.
    - For a routed row, the agent names the owner and the command from the table, and it writes nothing for that row.

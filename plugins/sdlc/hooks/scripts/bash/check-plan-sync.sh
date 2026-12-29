@@ -140,7 +140,7 @@ for sub in reset branch checkout switch fetch; do
           word_sha=$(git -C "$d" rev-parse -q --verify "$word^{commit}" 2> /dev/null) || continue
           known_commit "$d" "$word_sha" || block "git reset $word moves the branch to commits that were never on it, and the plan check did not read them." "To merge the base branch, run \`git merge origin/<base>\`. To copy the changes of another commit, run \`git cherry-pick -n <commit>\`, then \`git commit -m <message>\`." "$SELF"
           dropped=$(dropped_tests "$d" "$word_sha")
-          [ -z "$dropped" ] || block "git reset $word removes the test commit of this fix from the branch, and the next commit can then change that test: $dropped" "Keep the test commit. Put the next change in a new commit on top of it. When the test itself is wrong, stop and ask the engineer." "Do not remove the test commit. Make the new commit yourself. No person has to approve it."
+          [ -z "$dropped" ] || block "git reset $word removes the test commit of this fix from the branch, and the next commit can then change that test: $dropped" "Keep the test commit. Put the next change in a new commit on top of it. When the test itself is wrong, stop and ask the engineer." "Make the new commit yourself. No person has to approve it."
           break
         done
         set +f

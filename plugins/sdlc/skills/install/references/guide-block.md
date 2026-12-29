@@ -2,7 +2,7 @@
 ## The sdlc plugin
 
 This repository follows the `sdlc` plugin, version <version>.
-The rules of the plugin are in `.claude/rules/sdlc/`. Claude Code loads them, and another agent reads them before it changes a file.
-Write a rule of this repository in another file under `.claude/rules/`, because an update replaces the files in `.claude/rules/sdlc/`.
-To update the plugin version, those rules, and this block together, a person runs `npx github:next-friday/friday-plugin update`.
+Before you change a file, read every rule in `.claude/rules/sdlc/`. Claude Code loads them for you.
+Write a rule of this repository in another file under `.claude/rules/`, because an update replaces the plugin rules.
+A person updates the version, the plugin rules, and this block with `npx github:next-friday/friday-plugin update`.
 <!-- sdlc-plugin:end -->
