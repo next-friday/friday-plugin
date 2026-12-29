@@ -160,7 +160,7 @@ The test hook blocks an edit to a committed test while a fix is in progress:
 - On a branch with an `intent/<slug>/` folder, the hook blocks an edit to a committed test that a `test(...)` commit changes after the last commit of `plan.md`.
   A bug fix commits the failing test with that header, so the test freezes during the fix.
 - On an incident-fix branch with `incidents/<slug>.md`, the hook blocks every edit to a committed test.
-- On a detached `HEAD`, the edit passes, and the commit hook asks.
+- On a detached `HEAD`, the edit passes, and the commit hook blocks the commit.
 
 The hook reads a file as a test in these cases, and it reads the patterns from `hooks/config/test-patterns.txt`:
 
@@ -293,16 +293,25 @@ The hook reads a commit message as text, not as paths.
 The commit hook asks the person before these actions:
 
 - The first `fix(...)` commit with code on a branch that changes no test. The person allows it only when no test can reproduce the problem.
-- `git fetch` with a refspec that writes a local branch, and `git branch -m`.
-- A git command that sets `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, or a `GIT_CONFIG` variable.
-- In a repository with an `intent/` or `incidents/` folder:
-  - A `git reset` to a commit that is not on the branch, `git branch -f`, `git checkout -B`, and `git switch -C`.
-  - A git alias.
-  - A merge or a commit on a detached `HEAD`.
-- On an sdlc branch:
-  - `git am`, `git commit-tree`, and `git update-ref`.
-  - A merge of any branch other than `origin/<base>` or this branch.
-  - A pull of a branch other than the base or this branch.
+- The first commit of a small bug fix plan that has no `spec.md`.
+
+The commit hook blocks the commands below, because they can bring in commits that the plan check did not read.
+Each block names the command that the agent runs in its place, so the agent goes on with no person.
+
+| Blocked command | The agent runs |
+| --- | --- |
+| A git command with `--git-dir`, `--work-tree`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, or a `GIT_CONFIG` variable | `git -C <folder> <command>` |
+| A git alias, or a subcommand or a folder from a variable | The subcommand and the folder written out |
+| `git reset` to a commit that was never on the branch | `git merge origin/<base>`, or `git cherry-pick -n <commit>` and then `git commit` |
+| `git reset` that takes the frozen test commit off the branch | A new commit on top of the test commit |
+| `git branch -f`, `git branch -m`, `git checkout -B`, and `git switch -C` | `git switch -c <slug>` |
+| `git fetch` with a refspec that writes a local branch | `git fetch origin <branch>` |
+| `git am` | `git apply --index <patch>`, then `git commit` |
+| `git commit-tree` and `git update-ref` | `git commit`, `git reset --soft HEAD~1`, or `git switch -c <name>` |
+| A merge or a pull of a branch other than the base or this branch | `git merge --squash <branch>`, then `git commit` |
+| A merge, a pull, or a commit on a detached `HEAD` | `git switch <slug>` first |
+
+A `git reset` to an earlier commit of the same branch passes, also after an earlier reset moved the branch away from it.
 
 The hook also reads the paths from `git add -f` and `--pathspec-from-file`.
 It reads a staged binary file as text, so a `-diff` attribute does not hide a credential.
@@ -373,8 +382,8 @@ The managed settings example lists the same commands and hosts for that case.
   The hooks expand the command once for each definition, up to four times. Because of that, a read-only alias can block a command that git would run without writing to the remote.
   The hooks block a command when an alias name is still a git subcommand after those passes.
   The hooks do not expand an alias name that reaches git through `xargs` or another program's input.
-- The commit hook asks before a git subcommand that a shell variable supplies, as in `SUB=push; git $SUB`.
-- A directory variable after `git -C` passes before a read command, as in `git -C "$dir" status`. The hooks ask before a command that writes, as in `git -C "$dir" push`.
+- The commit hook blocks a git subcommand that a shell variable supplies, as in `SUB=push; git $SUB`.
+- A directory variable after `git -C` passes before a read command, as in `git -C "$dir" status`. The commit hook blocks a command that writes, as in `git -C "$dir" push`, and the agent writes the folder out.
 - A command that the hooks cannot read passes, such as `C='git push origin main'; $C`, `eval "$x"`, or a pipe into a shell.
   The branch ruleset and the CI checks stop such a command from changing the default branch.
 - The production hook reads the prod `command` and `workflow` in the `sdlc.yml` of the repo that holds each folder the command works in.
