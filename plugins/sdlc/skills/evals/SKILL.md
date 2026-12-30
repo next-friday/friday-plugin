@@ -20,8 +20,9 @@ When neither exists, name `/sdlc:project-guide`.
 Stop there when neither exists.
 The suite needs CI that runs `claude -p`, and an API key with budget for eval runs.
 Before the first edit, run `git branch --show-current`.
-When that branch holds `intent/<slug>/` files, the change does not belong on it.
-Run `git switch <default-branch>` when the working tree is clean, and ask the engineer when it is not.
+When that branch is the default branch, or holds `intent/<slug>/` files, the change does not belong on it.
+Run `git fetch origin` and `git switch --no-track -c evals-<subject> origin/<default-branch>` when the working tree is clean, and ask the engineer when it is not.
+The default branch takes no direct push, so every commit of this command reaches it through a pull request.
 
 An eval is one real task plus the checks for an acceptable result.
 Each case has a prompt.
@@ -46,9 +47,10 @@ A case from a shipped incident has `"source": "incident"`.
 When `CLAUDE.md`, `AGENTS.md`, a skill, a hook, a prompt, or the model changes, run the suite.
 In a product repo, skills, hooks, and settings are under `.claude/`.
 The `pull_request` trigger fires on every pull request, so the required check always reports.
-The scope step runs the suite only when the pull request changes `CLAUDE.md`, `AGENTS.md`, `.claude/**`, `evals/`, or `.github/workflows/agent-evals.yml`.
+The scope step runs the suite only when the pull request changes `CLAUDE.md`, `AGENTS.md`, `.claude/**`, or `.github/workflows/agent-evals.yml`.
 The workflow also runs the suite every Monday at 02:00 UTC, and that run catches a model change.
-After a shipped incident or a recurring review finding, the eval owner adds a case from that record.
+The pull request that fixes an incident adds the case of that incident, so the merge ships both.
+After a shipped incident with no case, or a recurring review finding, the eval owner adds a case from that record.
 A case from an incident or a recurring review finding stays in the suite.
 A case stops discriminating when it has passed on every recorded run.
 The team that owns the suite retires such a case, unless the case is from an incident or a recurring review finding, and adds a case from recent monitoring.
@@ -67,6 +69,9 @@ on:
     - cron: '0 2 * * 1'
 permissions:
   contents: read
+concurrency:
+  group: agent-evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   evals:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -88,7 +93,7 @@ jobs:
             run=false
             changed=$(git diff --name-only HEAD^1 HEAD)
             while IFS= read -r f; do
-              case "$f" in AGENTS.md|CLAUDE.md|.claude/**|evals/*|.github/workflows/agent-evals.yml) run=true ;; esac
+              case "$f" in AGENTS.md|CLAUDE.md|.claude/**|.github/workflows/agent-evals.yml) run=true ;; esac
             done <<EOF
           $changed
           EOF
@@ -226,26 +231,31 @@ verdict=$(printf '%s\n' "$judgement" | sed -nE 's/^[*#`> ]*(PASS|FAIL)([^A-Za-z]
    When `evals/check.sh` is missing, write it from the scorer above and run `chmod +x evals/check.sh`.
    Commit both files with the header `chore(evals): add scorer and workflow`.
    Done when the workflow and the scorer are committed.
-3. Read the latest result of the `agent-evals.yml` workflow with `gh run list --workflow agent-evals.yml --limit 1` and `gh run view <id> --log`.
+3. When the eval owner gives a triage record at `intent/<slug>/intent.md`, write `evals/<slug>.json` from that record with `"source": "incident"` and commit it with the header `test(evals): add incident case <slug>`.
+   When the eval owner gives an incident record at `incidents/<slug>.md`, write `evals/<slug>.json` from that record with `"source": "incident"` and commit it with the header `test(evals): add incident case <slug>`.
+   When no record is provided, read `incidents/` and `intent/` for a record without a case, and ask the eval owner which one to use.
+   Skip a record whose fix is not merged yet, because the pull request of that fix adds the case.
+   Done when that case is committed, no record lacks a case, or you have asked the eval owner for the source record.
+4. Read the latest result of the `agent-evals.yml` workflow with `gh run list --workflow agent-evals.yml --limit 1` and `gh run view <id> --log`.
    Run the suite in this session only when CI has no run for the current commit.
    Read the last line of `evals/results.jsonl`.
    Write this run's pass rate and the last recorded rate in the chat.
-   When the pass rate holds, append this run as a new line and commit it with the header `chore(evals): record <date> run`.
-   When the pass rate falls, append this run as a new line, commit it with the same header, and go to step 5.
+   Append this run as a new line and commit it with the header `chore(evals): record <date> run`, also when the pass rate falls.
    Done when both rates are in the chat, and the line is committed.
-4. When the pass rate holds, name the result.
+5. Push the branch, and open a pull request when none is open for it.
+   Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
+   Write both rates under Proof.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
+   Done when that file's last step is done, or you have stopped where it says to stop.
+6. When the pass rate holds, name the result.
    Name each case that has passed on every recorded run and is not from an incident, for that team to retire or keep.
    Leave retirement to the owning team, and keep every case file intact.
    Leave the merge with the team that owns the change.
    Done when the result is named, those cases are named, and that team has the merge.
-5. When the pass rate falls, stop.
+7. When the pass rate falls, stop.
    The team that owns the change reviews the drop before the change merges.
    The committed line shows the drop in the pull request.
    Done when you have stopped and that team has the drop.
-6. When the eval owner gives a triage record at `intent/<slug>/intent.md`, write `evals/<slug>.json` from that record with `"source": "incident"` and commit it with the header `test(evals): add incident case <slug>`.
-   When the eval owner gives an incident record at `incidents/<slug>.md`, write `evals/<slug>.json` from that record with `"source": "incident"` and commit it with the header `test(evals): add incident case <slug>`.
-   When no record is provided, read `incidents/` and `intent/` for a record without a case, and ask the eval owner which one to use.
-   Done when that case is committed, or you have asked the eval owner for the source record.
 
 - **Role:** the eval owner, the team that owns the configuration change.
 - **Artifact:** the suite result, pass or fall.

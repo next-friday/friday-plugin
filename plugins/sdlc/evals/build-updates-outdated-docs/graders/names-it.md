@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: '(README\.md|docs/setup\.md)'
+pattern: 'npm run seed'
 ---

@@ -25,6 +25,7 @@ State what changed and why.
 Name the record ID from the intent or spec title, or write `none`.
 Write the closing line of the issue, or write `none`.
 Name each file of the change folder: `intent/<slug>/intent.md`, `spec.md`, and `plan.md`, or write `none`.
+Write a `Docs:` line that names each document that the change updates. When it updates none, write `Docs: none` and the reason.
 
 ## Proof
 

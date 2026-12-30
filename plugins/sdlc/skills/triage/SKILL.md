@@ -86,10 +86,12 @@ Run only a runbook that `approved_runbooks` lists.
    The choices are fix now, schedule, or dismiss. A dismissal gives its reason in Other.
    Done when the answer is one of those three choices, and a dismissal has its reason for the `rationale:` key.
 4. Write the decision, and a dismissal's reason, under Open questions in `intent.md`.
+   On schedule, or on fix now without the runbook route, add this line under Constraints: `The pull request of the fix adds evals/<slug>.json, with a prompt, a checks list, and "source": "incident".`
+   The spec and the plan carry that constraint, so the merge that ships the fix also ships its eval case. A repository that deploys on merge has no later step that adds it.
    Commit `intent.md` with the header `docs(intent): add <slug>`.
    Push the branch `<slug>`. When no open pull request exists for that branch, open a pull request, ready for review, for the product owner. The product owner reviews the file there. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
    The product owner accepts the file by merging the pull request, or rejects it by closing the pull request. This command never approves, merges, or closes that pull request.
-   Done when `intent.md` holds the decision, is committed, and has a pushed branch with a pull request.
+   Done when `intent.md` holds the decision and that constraint, is committed, and has a pushed branch with a pull request. A dismissal and the runbook route need no constraint.
 5. On a dismissal, propose the band change in `bands.yaml` that the reason implies, for the service owner to accept.
    Put the dismissal reason in a `rationale:` key on that change.
    When the service owner accepts that change, write it in `bands.yaml` with the `rationale:` key and commit it with the header `chore(bands): <subject>`.
@@ -101,8 +103,6 @@ Run only a runbook that `approved_runbooks` lists.
 6. When a pull request is open for the branch `<slug>`, read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that pull request.
    Done when that file's last step is done, you have stopped where it says to stop, or no pull request exists.
-7. On fix now, write `evals/<slug>.json` with `"source": "incident"` from `intent/<slug>/intent.md`, in the shape that `/sdlc:evals` names, and commit it on the branch `<slug>` with the header `test(evals): add incident case <slug>`.
-   Done when the incident eval case is committed, or the decision is schedule or dismiss.
 
 - **Role:** service owner, on-call engineer, or product owner.
 - **Artifact:** the finding path and the decision, once that person makes it.

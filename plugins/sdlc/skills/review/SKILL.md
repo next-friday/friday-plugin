@@ -19,7 +19,7 @@ The verifier subagent that `/sdlc:build` runs does not replace this review.
 Every pull request gets the same three passes, with Important findings first.
 The tech lead sets what counts as Important in `REVIEW.md`.
 Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it. Each role this command names is the person that `roles:` in `sdlc.yml` names.
-Findings do not approve a pull request. An open finding thread holds the merge until someone resolves it.
+Findings do not approve a pull request. An open finding thread holds the merge until someone resolves it, when the branch rule requires conversation resolution.
 Branch protection requires a code owner's approval.
 
 Write every artifact in English.
@@ -114,7 +114,9 @@ Check the diff against these sources during the compliance pass:
 - Each installed plugin skill named on `Skills applied:` in `spec.md`, and each skill named under `## Review` in the pull request body.
 
 Read only those repository skills, spec-listed plugin skills, and pull-request-listed skills. Ignore other installed plugin skills.
-When the diff makes a line in `CLAUDE.md`, `AGENTS.md`, a `README.md`, a file under `docs/`, or a file under `.claude/rules/` outdated, and the diff leaves that line unchanged, write a compliance finding that names that file and line. Skip decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
+When the diff makes a line in `CLAUDE.md`, `AGENTS.md`, a `README.md`, a file under `docs/`, or a file under `.claude/rules/` outdated, and the diff leaves that line unchanged, write a compliance finding that names that file and line.
+When the diff adds a command, a route, a module, a setting, or an environment variable, and a document that lists the same kind of thing leaves it out, write a compliance finding that names that document.
+Skip decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
 
 A nit is a style comment.
 Keep at most five nits.

@@ -26,6 +26,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    Take <base> from refs/remotes/origin/HEAD, then init.defaultBranch, then main, master, or trunk.
    1. Read plan.md, and spec.md or intent.md when one exists. Read the diff with git diff origin/<base>...HEAD.
    2. List each place where the diff breaks the plan or the spec, each changed behavior that no test covers, and each changed path that Files that change does not list.
+      Also list each line in CLAUDE.md, AGENTS.md, a README.md, docs/, or .claude/rules/ that the changed code no longer matches, and each command, route, module, setting, or environment variable that the diff adds and that a document listing the same kind of thing leaves out. Skip decision records, intent/, incidents/, CHANGELOG.md, and .claude/rules/sdlc/.
    3. Start the app with the run command under Commands in CLAUDE.md or AGENTS.md.
    4. Exercise the changed behavior from start to finish as a tester does. Click each changed control, enter a wrong input, and read each message on the screen. Then exercise the two nearest neighboring flows. Report a bug that the base branch also has, and name the screen or the flow where you see it.
    5. Save evidence in intent/<slug>/evidence/.
@@ -59,6 +60,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
    Add each path that the fix or its regression test needs under Files that change in `plan.md`, and stage `plan.md` in the same commit. This rule is the agreement for those paths, so do not ask the engineer.
    When the fix changes a requirement or the design, update `spec.md` in this pull request too.
    When the hook says that a path needs an accepted `spec.md`, leave that bug open and follow the draft rule below.
+   A finding about a document gets its update on this branch, with the header `docs(<scope>): <subject>`. A markdown document needs no line under Files that change.
    Commit the failing test with the header `test(<scope>): <subject>`. Fix the code, and commit the fix with the header `fix(<scope>): <subject>`.
    Push one time, after the last fix of the round.
    A bug that the base branch already has on another screen and in another flow goes into an issue. Search the open issues first with `gh issue list --search "<words>"`, and put bugs of one topic in one issue, so one intent covers them. Name the issue under Known bugs in the pull request body.

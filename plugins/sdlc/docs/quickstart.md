@@ -81,11 +81,12 @@ What happens next:
 
 Accept the intent before moving on. The product owner accepts it by merging the pull request in GitHub, or rejects it by closing the pull request. The agent never approves, merges, or closes that pull request.
 
-After the merge, the agent starts the next file on a branch from the default branch. The agent runs these commands for you:
+After the merge, the agent brings the merged file into the branch `pay-status`. The agent runs these commands for you:
 
 ```sh
 git fetch origin
-git switch --no-track -C pay-status origin/main
+git switch pay-status
+git merge origin/main
 ```
 
 ### Step 2: write the spec
@@ -103,7 +104,7 @@ What happens next:
 - If the repository has no policy skills yet, the agent writes `Skills applied: none.` and names `/sdlc:policy` in the pull request.
 - The agent commits `intent/pay-status/spec.md` and opens a pull request for review.
 
-Accept the spec the same way. The product owner merges its pull request, and the agent starts `plan.md` on a branch from the default branch.
+Accept the spec the same way. The product owner merges its pull request, and the agent merges the default branch into `pay-status` before it writes `plan.md`.
 
 ### Step 3: plan the files and proof
 
@@ -133,9 +134,9 @@ What happens next:
 
 1. The agent checks that `plan.md` is accepted and no open document pull request blocks `pay-status`.
 2. The agent edits only the files listed under `## Files that change` in `plan.md`.
-   The agent also updates each markdown document that the diff makes outdated, such as `CLAUDE.md`, a `README.md`, or a file under `docs/`.
+   The agent also updates each markdown document that the diff makes outdated, such as `CLAUDE.md`, a `README.md`, or a file under `docs/`, and adds each new command, route, or setting to the document that lists the others.
 3. The agent runs the proof under `## Proof` and verifies its output.
-4. A verifier subagent in a fresh context checks the diff and saves evidence under `intent/pay-status/evidence/`. The evidence is screenshots for a screen change, or `run.txt` for a backend or CLI change.
+4. A verifier subagent in a fresh context checks the diff and the documents, and saves evidence under `intent/pay-status/evidence/`. The evidence is screenshots for a screen change, or `run.txt` for a backend or CLI change.
 5. The agent pushes the branch, opens a new code pull request with proof output and verifier evidence, watches CI checks, and replies to review comments.
 6. The agent prints the pull request URL and stops so the code owner approves and merges it on GitHub.
 
