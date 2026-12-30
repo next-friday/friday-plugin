@@ -15,16 +15,20 @@ secrets_scan() {
         ["a Stripe key", qr/(sk|rk)_live_[A-Za-z0-9]{16,}/],
         ["an npm token", qr/npm_[A-Za-z0-9]{36}/],
         ["a Google API key", qr/AIza[0-9A-Za-z_-]{35}/],
-        ["a JSON web token", qr/eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
+        ["a JSON web token", qr/eyJ[A-Za-z0-9_-]{10,}+(*SKIP)\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
       );
       my @val = (
         ["an API secret key", qr/(?:^|[^A-Za-z0-9_.-])(sk-[A-Za-z0-9_-]{32,})/i, 0],
         ["a bearer token", qr/bearer[[:space:]]+([A-Za-z0-9._~+\/=-]{16,})/i, 0],
-        ["a password in a URL", qr/[a-z][a-z0-9+.-]*:\/\/[^\/:\@ ]+:([^\/\@ \$<{]+)\@/i, 0],
-        ["a password value", qr/[a-z0-9_-]*(?:password|passwd|pass(?![a-z])|pwd(?![a-z])|secret|api[_-]?key|token)[a-z0-9_-]*["\x27]?[[:space:]]*(?::[[:space:]]*[a-z_][a-z0-9_.\[\]]*[[:space:]]*)?[:=][[:space:]]*["\x27]([^"\x27\$<{ #,;)]{8,})["\x27]/i, 1],
-        ["an unquoted secret", qr/^[[:space:]]*(?:export[[:space:]]+)?[A-Za-z0-9_-]*(?:password|passwd|secret|api[_-]?key|token)[A-Za-z0-9_-]*(?:=|:[[:space:]]+)(?!process\.env)([^[:space:]"\x27\$<{#,;()]{8,})[[:space:]]*$/i, 1],
-        ["a hardcoded fallback", qr/(?:password|passwd|secret|api[_-]?key|token)[^|\n]*\|\|[[:space:]]*["\x27]([^"\x27]{8,})/i, 1],
+        ["a password in a URL", qr/(?<=[a-z0-9+.-]):\/\/[^\/:\@ ]+:([^\/\@ \$<{]+)\@/i, 0],
+        ["a password value", qr/(?<![a-z0-9_-])(?=[a-z0-9_-]*?(?:password|passwd|pass(?![a-z])|pwd(?![a-z])|secret|api[_-]?key|token))[a-z0-9_-]++["\x27]?[[:space:]]*(?::[[:space:]]*[a-z_][a-z0-9_.\[\]]*[[:space:]]*)?[:=][[:space:]]*["\x27]([^"\x27\$<{ #,;)]{8,})["\x27]/i, 1],
+        ["an unquoted secret", qr/^[[:space:]]*(?:-[[:space:]]+(["\x27])?)?(?:export[[:space:]]+)?(?=[A-Za-z0-9_-]*?(?:password|passwd|secret|api[_-]?key|token))[A-Za-z0-9_-]++(?:=|:[[:space:]]+)(?!process\.env)([^[:space:]"\x27\$<{#,;()]{8,})(?(1)\1)[[:space:]]*$/i, 1],
+        ["a hardcoded fallback", qr/(?:password|passwd|secret|api[_-]?key|token)[^|\n]*+(*SKIP)\|\|[[:space:]]*["\x27]([^"\x27]{8,})/i, 1],
       );
+      my $part = qr/(?:[a-z_-]{1,24}|[a-z-]{0,14}[0-9]{1,3}[a-z]{0,4})/;
+      my $plain_url = qr{^[a-z]+://$part(?:\.$part)*(?::[0-9]+)?(?:/(?:\.?$part(?:\.$part)*)?)*\z};
+      my $code_path = qr/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*\.[A-Za-z_]*(?:password|passwd|secret|key|token)[0-9]?\z/i;
+      my $list_label = qr/^(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|[a-z]+(?:-(?:[a-z]+|[a-z]?[0-9]{1,2}[a-z]{0,2}))+)\z/;
       my $count = 0;
       my (@lit_lines, @val_lines);
       open my $fh, "<", $ARGV[0] or exit 1;
@@ -44,12 +48,17 @@ secrets_scan() {
           my ($re, $names) = ($val[$i][1], $val[$i][2]);
           my $seen = 0;
           while (/$re/g) {
-            my $v = $+;
+            my ($m, $v) = ($&, $+);
             if ($names) {
-              my ($name) = $& =~ /^[^A-Za-z]*([A-Za-z0-9_-]*)/;
-              next if defined $name && $name =~ /(hash|regex|pattern|name|arn|type|field|label|path|file|env|var|id|url|header|prefix)$/i;
+              my ($name) = $m =~ /^[^A-Za-z]*([A-Za-z0-9_-]*)/;
+              next if defined $name && $name =~ /(hash|regex|pattern|name|arn|type|field|label|path|file|env|var|id|url|header|prefix|region|tokenizer)$/i;
               next if $v =~ /^(test|fake|dummy|example|sample|mock|changeme|placeholder)/i;
               next if $v =~ /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/;
+              next if $v =~ $plain_url;
+              if ($val[$i][0] eq "an unquoted secret" && $m !~ /^[^A-Za-z]*(?:export[[:space:]]+)?[A-Z0-9_-]+[=:]/) {
+                next if $v =~ $code_path;
+                next if $m =~ /^[[:space:]]*-/ && $v =~ $list_label;
+              }
             }
             if ($v =~ /[A-Za-z]/ && $v =~ /[0-9]/) {
               $count++;

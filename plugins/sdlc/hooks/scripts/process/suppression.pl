@@ -5,24 +5,31 @@ use JSON::PP;
 my $test_file = qr{(?:^|/)(?:tests?|__tests__|e2e|cypress|spec|specs)/|\.(?:test|spec|cy|e2e)\.[^/]+$|_(?:test|spec)\.[^/]+$|(?:^|/)test_[^/]*\.py$};
 my $generated = qr{(?:^|/)(?:node_modules|vendor|dist|build|gen|generated|__generated__)/|\.(?:gen|generated)\.[^/]+$};
 
+my $framework = qr{\b(?:org\.junit|junit\.framework|kotlin\.test|org\.testng|io\.kotest)\b};
+
 my @rules = (
   [ qr{\.(?:[cm]?[jt]sx?)$}, 'test', 'a skipped or focused test', qr{(?<![.\w'"\x60])(?:it|test|describe)(?:\.\w+)*\.(?:skip|only|fixme|skipIf)\b|(?<![.\w'"\x60])x(?:it|describe|test)\s*\(} ],
   [ qr{\.py$}, 'any', 'a skipped test', qr{\@(?:pytest\.mark\.(?:skip|xfail)|unittest\.skip\w*)\b} ],
   [ qr{\.go$}, 'test', 'a skipped test', qr{\bt\.Skip(?:f|Now)?\(} ],
   [ qr{\.rs$}, 'any', 'an ignored test', qr{#!?\[\s*ignore\b} ],
-  [ qr{\.(?:java|kt)$}, 'any', 'a disabled test', qr{\@(?:Disabled|Ignore)\b} ],
+  [ qr{\.(?:java|kt)$}, 'any', 'a disabled test', qr{\@(?:Disabled|Ignore)\b}, qr{\@Disabled\b} ],
 );
 
-sub added {
-  my ($path, $old, $new, $tool_write, $disk) = @_;
-  $path = lc $path;
-  my $header = join "\n", grep { defined } (split /\n/, defined $disk ? $disk : length $old ? $old : ($tool_write ? '' : $new))[0 .. 4];
-  return () if $path =~ $generated || $header =~ /\@generated\b/;
+sub rules_for {
+  my $path = lc shift;
+  return () if $path =~ $generated;
   my $kind = $path =~ $test_file ? 'test' : 'source';
+  return grep { $path =~ $_->[0] && ($_->[1] eq 'any' || $_->[1] eq $kind) } @rules;
+}
+
+sub added {
+  my ($path, $old, $new, $tool_write, $disk, $current) = @_;
+  my $header = join "\n", grep { defined } (split /\n/, defined $disk ? $disk : length $old ? $old : ($tool_write ? '' : $new))[0 .. 4];
+  return () if $header =~ /\@generated\b/;
   my @names;
-  for my $rule (@rules) {
-    my ($files, $where, $name, $pattern) = @$rule;
-    next unless $path =~ $files && ($where eq 'any' || $where eq $kind);
+  for my $rule (rules_for($path)) {
+    my (undef, undef, $name, $pattern, $outside_framework) = @$rule;
+    $pattern = $outside_framework if $outside_framework && join("\n", grep { defined } $old, $new, $current, $disk) !~ $framework;
     my $before = () = $old =~ /$pattern/g;
     my $after = () = $new =~ /$pattern/g;
     push @names, $name if $after > $before;
@@ -39,6 +46,16 @@ sub git_show {
   return defined $text ? $text : '';
 }
 
+sub next_blob {
+  my ($handle) = @_;
+  my $header = <$handle> // exit 3;
+  return '' unless $header =~ /^[0-9a-f]+ \w+ (\d+)$/;
+  my $size = $1;
+  (read($handle, my $text, $size + 1) // -1) == $size + 1 or exit 3;
+  chop $text;
+  return $text;
+}
+
 if (@ARGV && $ARGV[0] eq '--diff') {
   my (undef, $base, $top, $rev) = @ARGV;
   $rev //= 'HEAD';
@@ -50,15 +67,30 @@ if (@ARGV && $ARGV[0] eq '--diff') {
   chomp(my $from = <$ancestor> // '');
   close $ancestor;
   exit 0 unless $from;
-  my @found;
+  my @wanted;
   for my $line (@changes) {
     chomp $line;
     my ($status, @paths) = split /\t/, $line;
-    my ($old_path, $path) = ($paths[0], $paths[-1]);
-    my $old = $status =~ /^A/ ? '' : git_show($top, "$from:$old_path");
-    my @names = added($path, $old, git_show($top, "$rev:$path"), $status =~ /^A/ ? 0 : 1, undef);
+    push @wanted, [ $status =~ /^A/ ? 1 : 0, $paths[0], $paths[-1] ] if rules_for($paths[-1]);
+  }
+  exit 0 unless @wanted;
+  open my $specs, '+>', undef or exit 3;
+  for (@wanted) {
+    my ($new_file, $old_path, $path) = @$_;
+    print {$specs} "$from:$old_path\n" unless $new_file;
+    print {$specs} "$rev:$path\n";
+  }
+  seek $specs, 0, 0 or exit 3;
+  open STDIN, '<&', $specs or exit 3;
+  open my $blobs, '-|', 'git', '-C', $top, 'cat-file', '--batch' or exit 3;
+  my @found;
+  for (@wanted) {
+    my ($new_file, $old_path, $path) = @$_;
+    my $old = $new_file ? '' : next_blob($blobs);
+    my @names = added($path, $old, next_blob($blobs), $new_file ? 0 : 1, undef);
     push @found, "$path (" . join(', ', @names) . ")" if @names;
   }
+  close $blobs or exit 3;
   print join(', ', @found), "\n" if @found;
   exit(@found ? 1 : 0);
 }
@@ -92,13 +124,14 @@ if (($ENV{SDLC_HOOK_SCOPE} // 'repo') eq 'repo') {
   exit 0 unless $onboarded;
 }
 
-my ($old, $new) = ('', '');
+my ($old, $new, $current) = ('', '', '');
 my @edits = ref($tool->{edits}) eq 'ARRAY' ? @{ $tool->{edits} } : defined $tool->{new_string} ? ($tool) : ();
 if (@edits) {
   $old = join "\n", map { $_->{old_string} // '' } @edits;
   $new = join "\n", map { $_->{new_string} // '' } @edits;
   if (open my $existing, '<:encoding(UTF-8)', $path) {
     my $orig = <$existing> // '';
+    $current = $orig;
     my $cur = $orig;
     my $applied = 1;
     for my $edit (@edits) {
@@ -131,7 +164,7 @@ open my $stderr, '>&', \*STDERR;
 open STDERR, '>', '/dev/null';
 my $disk = -d $dir ? git_show($dir, "HEAD:./$base") : '';
 open STDERR, '>&', $stderr;
-my @names = added($rel, $old, $new, 1, $disk);
+my @names = added($rel, $old, $new, 1, $disk, $current);
 exit 0 unless @names;
 binmode STDERR, ':encoding(UTF-8)';
 print STDERR "The sdlc plugin hook blocked this write.\n",

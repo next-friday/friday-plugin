@@ -165,12 +165,13 @@ review_useful=0
 review_noise=0
 if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
   since_day=$(jq -rn --argjson c "$cutoff_epoch" '$c | strftime("%Y-%m-%d")')
-  pr_json=$(gh pr list --state merged --search "merged:>=$since_day" --limit 1000 --json number,createdAt,mergedAt,comments,reviews 2> /dev/null || echo '[]')
-  pr_numbers=$(printf '%s' "$pr_json" | jq -r --argjson cut "$cutoff_epoch" '.[] | select(((.mergedAt // "" | fromdateiso8601?) // 0) >= $cut) | .number' 2> /dev/null || true)
+  pr_json=$(gh pr list --state merged --search "merged:>=$since_day" --limit 1000 --json number,createdAt,mergedAt,comments,reviews)
+  pr_numbers=$(printf '%s' "$pr_json" | jq -r --argjson cut "$cutoff_epoch" '.[] | select(((.mergedAt // "" | fromdateiso8601?) // 0) >= $cut) | .number')
   inline_json='[]'
   for pr_number in $pr_numbers; do
-    inline_page=$(gh api "repos/{owner}/{repo}/pulls/$pr_number/comments" --paginate 2> /dev/null | jq -s 'add // [] | map({body: (.body // "")})' 2> /dev/null || echo '[]')
-    inline_json=$(printf '%s\n%s\n' "$inline_json" "$inline_page" | jq -s 'add' 2> /dev/null || echo "$inline_json")
+    inline_raw=$(gh api "repos/{owner}/{repo}/pulls/$pr_number/comments" --paginate)
+    inline_page=$(printf '%s' "$inline_raw" | jq -s 'add // [] | map({body: (.body // "")})')
+    inline_json=$(printf '%s\n%s\n' "$inline_json" "$inline_page" | jq -s 'add')
   done
   pr_stats=$(printf '%s\n%s\n' "$pr_json" "$inline_json" | jq -s --argjson cut "$cutoff_epoch" '
     .[1] as $inline | .[0] |
@@ -191,7 +192,7 @@ if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
       useful: $u,
       noise: $n
     }
-  ' 2> /dev/null || echo '{"merged":0,"median_hours":null,"useful":0,"noise":0}')
+  ')
   prs_merged=$(printf '%s' "$pr_stats" | jq -r '.merged')
   pr_cycle_median_hours=$(printf '%s' "$pr_stats" | jq -r 'if .median_hours == null then "null" else .median_hours end')
   review_useful=$(printf '%s' "$pr_stats" | jq -r '.useful')

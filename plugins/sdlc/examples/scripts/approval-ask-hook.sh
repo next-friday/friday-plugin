@@ -43,9 +43,10 @@ printf '%s' "$cmd" | perl -0777 -ne '
   while (defined(my $seg = shift @segs)) {
     next if $seen{$seg}++;
     my $later = $seg =~ s/^\x01//;
+    push @segs, $seg =~ /\s-(?:exec|execdir|ok|okdir)(?=\s+(.*))/g;
     my @w = split " ", $seg;
     while (@w) {
-      if ($w[0] =~ /^[A-Za-z_]\w*=/ || $w[0] eq "_") { shift @w; next }
+      if ($w[0] =~ /^[A-Za-z_]\w*=/ || $w[0] =~ /^(?:_|then|do|else|elif|if|while|until|!|\{)$/) { shift @w; next }
       if ($w[0] =~ m{^(?:\S*/)?(?:pnpm|npm|yarn|bun|npx|bunx|pnpx)$}) {
         for my $k (1 .. $#w) {
           my $mark = $k > 1 ? "\x01" : "";
@@ -55,6 +56,11 @@ printf '%s' "$cmd" | perl -0777 -ne '
         }
         @w = ();
         last;
+      }
+      if ($w[0] =~ m{^(?:\S*/)?xargs$}) {
+        shift @w;
+        while (@w && $w[0] =~ /^-/) { my $f = shift @w; shift @w if @w && $f =~ /^(?:-\w*[IJnPLaEsdRS]|--(?:arg-file|delimiter|max-args|max-procs|max-chars))$/ }
+        next;
       }
       if ($w[0] =~ m{^(?:\S*/)?timeout$}) {
         shift @w;
@@ -67,6 +73,7 @@ printf '%s' "$cmd" | perl -0777 -ne '
         shift @w;
         while (@w && $w[0] =~ /^(?:-|_$)/) {
           my $f = shift @w;
+          @w = () if $wrap eq "command" && $f =~ /^-[vV]$/;
           shift @w if @w && ($f =~ /^(?:-[ughpCDRTUS]|--(?:user|group|host|prompt|chdir|role|type|unset|package|adjustment))$/ || ($wrap eq "nice" && $f eq "-n"));
         }
         next;

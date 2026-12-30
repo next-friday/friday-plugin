@@ -251,6 +251,7 @@ The gate owner records each decision in the `Decision` column.
 | --- | --- | --- | --- | --- |
 | Commit header convention | A history without a type and a scope | Commit hook | `commit-message.sh` | Pending |
 | Branch name equals the change slug | A hook cannot find the plan of a change | Write and commit hooks | `artifacts.sh` | Pending |
+| Accepted `intent.md` and `spec.md` before `plan.md`, except for a small bug fix that a person approves | Code starts before the product owner accepts what it does. The playbook marks both files as a help for plan mode, not as a requirement | Write and commit hooks | `artifacts.sh`, `plan-and-tests.sh` | Pending |
 | Scope drift notice | An edit outside Files that change shows up late | Write hook, notice only | `examples.sh` | Pending |
 | Pull request and issue template gate | An agent skips template sections | `process/gate.sh` | `process-gates.sh` | Pending |
 | Check gate with a recorded pass | A push sends a commit that fails Check | `process/gate.sh`, `process/verify.sh` | `process-gates.sh` | Pending |
@@ -258,6 +259,8 @@ The gate owner records each decision in the `Decision` column.
 | Suppression gate | An agent skips, focuses, or disables a test | `process/suppression.pl` | `process-gates.sh` | Pending |
 | Check line guard | An agent weakens the Check command that gates a push | Commit hook | `hardening.sh` | Pending |
 | Stop gate | A turn ends with planned files uncommitted, or names the next command before a merge | `process/stop.sh` | `process-gates.sh` | Pending |
-| Cost of runs: a yes before a paid API key, and no repeated run without a change | An agent spends money without telling the person | Installed rule and command text, and a `permissions.ask` line that the code owner applies | `build-stops-before-paid-run`, `plan-names-cost-of-paid-proof` | Pending |
+| Cost of runs: a yes before a paid API key, and no repeated run without a change | An agent spends money without telling the person | `process/spend.mjs` asks before a paid command and blocks a check that already passed on the same code. The installed rule, the command text, and a `permissions.ask` line that the code owner applies add to it | `spend-gate.sh`, `build-stops-before-paid-run`, `plan-names-cost-of-paid-proof` | Pending |
+| Cleanup: no forgotten background command, and no local branch or worktree of a merged pull request | A server or a worktree stays for days, and no engineer knows it | `process/stop.sh` sends the agent back one time, and `process/leftovers.sh` removes what is merged | `process-gates.sh`, `leftovers.sh` | Pending |
+| An open finding thread holds the merge, `Nit` included | A repository that deploys on merge has no later gate, so a finding that nobody answers reaches production | `/sdlc:review`, `pr-review-action.yml`, and the branch rule "Require conversation resolution before merging" that the repo admin turns on | None | Pending |
 | Shell before other tools | Tool manuals cost tokens | Installed rule, text only | None | Pending |
 | Asking a person, evidence before claims, current state, automation-owned checks, constitution changes | Agent behavior that a script cannot judge | Installed rules, text only | None | Pending |

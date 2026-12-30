@@ -36,3 +36,26 @@ printf '{"passed":2,"total":2}\n{"passed":3,"total":2}\n' > "$ET/repo/evals/resu
 git -C "$ET/repo" add -A && git -C "$ET/repo" -c user.name=e -c user.email=e@example.com commit -q -m "chore(evals): record run"
 expect 1 "The eval workflow passed a fallen rate" et_run key PASS 0
 expect 0 "The eval workflow ignored EVAL_TOLERANCE" et_run key PASS 2
+for ae_src in hooks/templates/agent-evals.md; do
+  ae_yml=$(sed -n '/^```yaml$/,/^```$/p' "$ROOT/$ae_src" | sed '1d;$d')
+  printf '%s\n' "$ae_yml" | grep -A2 '^concurrency:' | tr -d '\n' | grep -F '  group: agent-evals-${{ github.event.pull_request.number || github.ref }}  cancel-in-progress: true' > /dev/null || fail "$ae_src does not cancel the earlier suite of a pull request"
+done
+awk '/id: scope/ { s = 1 } s && r && /^      - / { exit } s && r { sub(/^          /, ""); print } s && /^        run: \|/ { r = 1 }' "$ROOT/hooks/templates/agent-evals.md" > "$ET/scope.sh"
+git init -q -b main "$ET/scope"
+git -C "$ET/scope" -c user.name=e -c user.email=e@example.com commit -q --allow-empty -m "chore(eval): seed"
+et_scope() {
+  mkdir -p "$(dirname "$ET/scope/$2")"
+  printf '%s\n' "$2" >> "$ET/scope/$2"
+  git -C "$ET/scope" add -A && git -C "$ET/scope" -c user.name=e -c user.email=e@example.com commit -q -m "chore(eval): change"
+  : > "$ET/scope.out"
+  (cd "$ET/scope" && EVENT="$1" GITHUB_OUTPUT="$ET/scope.out" bash -e "$ET/scope.sh" > /dev/null)
+  cat "$ET/scope.out"
+}
+for et_case in evals/a.json evals/check.sh evals/results.jsonl src/app.js; do
+  [ "$(et_scope pull_request "$et_case")" = run=false ] || fail "The eval workflow starts a paid suite for a pull request that changes only $et_case"
+done
+for et_case in CLAUDE.md AGENTS.md .claude/settings.json .github/workflows/agent-evals.yml; do
+  [ "$(et_scope pull_request "$et_case")" = run=true ] || fail "The eval workflow skipped the suite for a change of $et_case"
+done
+[ "$(et_scope schedule src/app.js)" = run=true ] || fail "The eval workflow skipped the scheduled suite"
+[ "$(sed -n '/^```yaml$/,/^```$/p' "$ROOT/hooks/templates/agent-evals.md")" = "$(sed -n '/^```yaml$/,/^```$/p' "$ROOT/skills/evals/SKILL.md")" ] || fail "The agent-evals workflow in /sdlc:evals differs from hooks/templates/agent-evals.md"

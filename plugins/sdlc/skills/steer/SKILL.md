@@ -48,6 +48,7 @@ Read plan.md, spec.md or intent.md when one exists, and the diff with git diff o
 List each place where the diff breaks the plan or spec, each untested behavior, and each path not under Files that change.
 Start the app with the run command under Commands in CLAUDE.md or AGENTS.md.
 Exercise the changed behavior and the two nearest neighboring flows.
+Stop the app, the browser, and each other process that you started, before you report.
 Report a bug that the base branch also has, and name its screen or flow.
 Save evidence under intent/<slug>/evidence/ (screenshots for UI, or run.txt for non-UI), and never capture credentials, tokens, or PII.
 Report what you ran, what you saw, each evidence file, and any behavior that does not match plan.md.
@@ -63,7 +64,7 @@ Do not fix anything. Report only.
    Give each task with its own files a separate worktree.
    Create each worktree yourself with `git worktree add ../<slug>-<stream> -b <slug>-<stream>`.
    Give the engineer one line per stream that starts its session: `cd ../<slug>-<stream> && claude`.
-   After a stream's pull request merges, remove its worktree yourself with `git worktree remove ../<slug>-<stream>`.
+   After a stream's pull request merges, the next session start removes its worktree and its branch, when the worktree holds no uncommitted file and no process runs there.
    Done when shared-file tasks share a stream, and each other task has its worktree and its start line in the chat.
 3. Keep the list at three streams or fewer without a question.
    When the work splits into more than three, ask the engineer how many streams that engineer can review, and name the streams that wait.

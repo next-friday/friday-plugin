@@ -88,7 +88,9 @@ The pull request carries the pass output.
      Run `git diff --name-only origin/<default-branch>...HEAD` to list the paths that the diff changes.
      Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` with `grep -rn` for each behavior, command, path, name, and setting that the diff alters.
      Update each line that the diff makes outdated. Do not ask the engineer first.
-     When a document lists the siblings of a thing that the diff adds, such as a command list, a route table, or a settings table, add the new thing to that list.
+     A new thing has no old text to find. For each command, route, module, setting, and environment variable that the diff adds, search for the things of the same kind that a document already lists, and add the new one there.
+     In each document that you open, also correct each line about the changed area that the code no longer matches, even when an earlier change caused it.
+     Keep `CLAUDE.md` and `AGENTS.md` under a page. Add a line there only when a new joiner needs it.
      Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
      Commit the documents with the header `docs(<scope>): <subject>`.
    Then push the branch one time. Each push runs the Check command, and on an open pull request it starts every workflow again.
@@ -96,7 +98,7 @@ The pull request carries the pass output.
    - Each changed path is listed.
    - A bug's test is committed before its fix.
    - The diff is committed and pushed.
-   - Each document that the diff makes outdated is updated and pushed, or none is outdated.
+   - Each document that the diff makes outdated or incomplete is updated and pushed, or you have a reason why no document needs a change.
    - The interface test finds no open bug, or three rounds are spent.
 3. Run the command under Proof in `plan.md`.
    Keep the pass output for the pull request body.
@@ -116,7 +118,7 @@ The pull request carries the pass output.
    Write the pull request body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`. Keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
    When an issue asks for this change, write `Closes #<number>` in the pull request body, so the merge closes the issue.
    Include the proof command and its pass output in the pull request body.
-   Name each document that step 2 updates in the pull request body.
+   Write the `Docs:` line in the pull request body. It names each document that step 2 updates, or it says `Docs: none` with the reason.
    Add the verifier's evidence under the `## Review` heading, as `references/verify.md` says.
    Post the pull request URL in the chat.
    Done when the pull request URL is in the chat and its body has the pass output and the evidence lines.

@@ -42,6 +42,43 @@ expect 2 "An edit that joins a split key was not blocked" run_edit_hook check-se
 expect 2 "A typed password literal passed" send "$HOOKS/write/check-secrets.sh" "$SP/app/a.ts" 'const password: string = "hunter2hunter2"'
 expect 0 "A typed password read from the environment was blocked" send "$HOOKS/write/check-secrets.sh" "$SP/app/a.ts" 'const password: string = process.env.DB_PASSWORD'
 
+PW="hunter2""abc9"
+RAND="q7Lm2Zx9""Kp4Rt8Vw3Ny6Bd1"
+DOT="form.""password2"
+URL="https://login.example.com/oauth2/token"
+REG="us-east-""1"
+for line in "      - DB_PASSWORD=$PW" "  - password: $PW" "  - \"DB_PASSWORD=$PW\"" "      - 'API_TOKEN=$PW'"; do
+  expect 2 "A secret in a YAML list item was not blocked: $line" send "$HOOKS/write/check-secrets.sh" "$SP/app/compose.yaml" "$line"
+done
+
+for line in '  token: oauth2Client.credentials.access_token' 'password=form.password2' 'tokenEndpoint: https://example.com/oauth2/token' 'tokenizer: Qwen2.5-7B-Instruct' "const TOKEN_ENDPOINT = \"$URL\";" "secretsRegion = \"$REG\"" \
+  'token_endpoint: https://auth.example.com:8443/realms/main/protocol/openid-connect/token' 'apiKey: env2.OPENAI_API_KEY' \
+  '  - secretKey: AUTH0_CLIENT_SECRET' '  - secretRef: app-secrets-v2' '  - secretKey: db-password-v2' '- token: npm-automation-2fa' '- password: at-least-8-characters'; do
+  expect 0 "This line that holds no secret was blocked: $line" send "$HOOKS/write/check-secrets.sh" "$SP/app/config.ts" "$line"
+done
+for line in "  token: $PW" "password=$PW" "tokenizerToken: $PW" "secretsRegionKey = \"$PW\"" "const TOKEN = \"$PW\"" "tokenEndpoint: $PW" "const TOKEN_ENDPOINT = \"$PW\";" "password: ${PW%abc9}.abc9" \
+  "password = \"$DOT\"" "DB_PASSWORD=$DOT" "export DB_PASSWORD=$DOT" "  - API_TOKEN=$DOT" "DB_PASSWORD: $DOT" \
+  "token: MTA4NzY1.GaBcDe.$RAND" "password=$RAND.$RAND" "token: aB3x9.Kq7mZ2p" \
+  "tokenEndpoint: https://bot:$PW@example.com/oauth2/token" "tokenEndpoint: https://$PW@example.com/oauth2/token" \
+  "tokenEndpoint: https://example.com/cb?access_token=$PW" "const TOKEN_ENDPOINT = \"https://example.com/cb?key=$PW\";" \
+  "db_password=Welcome1"".prod" "password=Passw0rd"".corp" "  password: kJq8s"".Qpmzx" "password: ${PW%abc9}.abc" \
+  "SLACK_TOKEN=https://example.com/hooks/AbCdEfGh7""jKlMnOp" "token: https://example.com/hooks/abcdefgh7""jklmnop" \
+  "  - password: 550e8400-e29b-41d4-a716-""446655440000" "  - DB_PASSWORD=app-secrets-""v2" \
+  "token: https://example.com/hooks/$RAND" "token: https://example.com/oauth2/$PW" "secret = process.env.HOOK || \"https://example.com/hooks/$RAND\""; do
+  expect 2 "This credential was not blocked: $line" send "$HOOKS/write/check-secrets.sh" "$SP/app/creds.yaml" "$line"
+done
+
+long_line() {
+  perl -e 'print $ARGV[0] x (102400 / length $ARGV[0]), "\n"' "$1" | jq -Rs --arg p "$SP/app/blob.ts" '{tool_input:{file_path:$p, content:.}}' > "$SP/long.json"
+}
+within_15s() {
+  perl -e '$p = fork; if (!$p) { setpgrp; exec @ARGV; exit 127 } $SIG{ALRM} = sub { kill "KILL", -$p; exit 124 }; alarm 15; waitpid $p, 0; exit($? ? ($? >> 8 || 1) : 0)' "$@"
+}
+for unit in 0123456789abcdef token eyJ; do
+  long_line "$unit"
+  expect 0 "A 100 KB line of $unit did not pass in time" within_15s sh "$HOOKS/write/check-secrets.sh" < "$SP/long.json"
+done
+
 PROT="$SP/repo"
 mkdir -p "$PROT/.claude" "$PROT/src/gen" "$PROT/migrations"
 git -C "$PROT" init -q

@@ -10,7 +10,7 @@ for sf in "$ROOT"/examples/scripts/*.sh; do
 done
 
 ASK_HOOK="$ROOT/examples/scripts/approval-ask-hook.sh"
-for cmd in 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b' 'npx prisma migrate deploy' 'sudo -u root terraform apply' 'sh -c "terraform destroy"' 'aws --no-verify-ssl ec2 terminate-instances' 'prisma db push --force-reset' 'prisma db execute --stdin' 'timeout 30 terraform apply' 'pnpm exec prisma migrate deploy' 'bash -o errexit -c "terraform destroy"' 'helm --debug upgrade list' 'npm exec -- prisma migrate deploy' 'pnpm exec -- terraform apply' 'npm exec -y -- prisma migrate deploy' 'npm exec --package x -- terraform destroy' 'npx -y terraform apply' 'yarn dlx -q -- kubectl delete pod x' 'npm exec --loglevel silent terraform apply' 'pnpm exec --reporter silent terraform apply' 'pnpm --filter x exec terraform apply' 'npm exec -c "terraform apply"' 'pnpm exec -c "kubectl delete pod x"' 'npm exec --call=terraform apply' 'pnpm -w exec terraform apply' 'yarn workspace web exec terraform apply' 'pnpm terraform apply' 'prisma migrate dev' 'prisma db seed' 'npx prisma@latest migrate deploy' 'pnpm --prefix web exec terraform apply' 'bun -c x run terraform apply' 'yarn workspaces foreach -A exec terraform apply' 'pnpm --store-dir /x exec terraform apply' 'npm exec --tag latest terraform apply' 'bun --env-file .env x prisma migrate deploy' 'pnpm recursive exec terraform apply' 'npx --prefix apps/api prisma migrate deploy' 'bunx --env-file .env prisma db push' 'npm exec --yes ./node_modules/.bin/prisma db push' 'pnpm exec -r timeout 10 terraform apply' 'npx ./tools/terraform apply' 'npx -y terraform test' 'pnpm -C update exec terraform apply' 'npm exec --loglevel info terraform apply' 'npx -y kubectl exec pod -- sh' 'npm exec --call=helm install x' 'npx -y helm test x' 'npm run aws -- s3 rb s3://b' 'pnpm --filter docs exec terraform apply' 'npx -y aws lambda invoke --function-name f o.json' 'npx -y aws s3 --profile prod rm s3://b' 'npx -y helm del x' 'npx -y kubectl config use-context prod' 'pnpm dlx helm --debug dep update' 'pnpm -r exec aws deploy create-deployment --application-name x' 'npx -y ./tools/aws s3 rm s3://b' 'npm run aws -- s3 --profile my_profile rm s3://b/x' 'npm run tools/aws -- s3 rm s3://b/x' 'aws s3 --profile tail rm s3://b/x' 'aws logs --log-group-name tail delete-log-group' 'kubectl --context "" apply -f x.yaml' 'eval "" terraform apply' 'exec -a "" terraform apply'; do
+for cmd in 'ls | xargs -0 -I {} -P 4 terraform apply {}' 'ls | xargs --max-args 1 sudo kubectl delete pod' 'command terraform apply' 'terraform -chdir=prod apply' '/usr/local/bin/terraform destroy' 'kubectl -n prod delete deployment/pay' 'helm uninstall pay' 'prisma migrate reset' '`terraform apply`' 'terraform${IFS}apply' 't=terraform; $t apply' 'aws s3 cp a s3://b/c' 'aws lambda invoke --function-name f out.json' 'kubectl exec -it pay -- sh' 'terraform state mv a b' 'npx prisma migrate deploy' 'sudo -u root terraform apply' 'sh -c "terraform destroy"' 'aws --no-verify-ssl ec2 terminate-instances' 'prisma db push --force-reset' 'prisma db execute --stdin' 'timeout 30 terraform apply' 'pnpm exec prisma migrate deploy' 'bash -o errexit -c "terraform destroy"' 'helm --debug upgrade list' 'npm exec -- prisma migrate deploy' 'pnpm exec -- terraform apply' 'npm exec -y -- prisma migrate deploy' 'npm exec --package x -- terraform destroy' 'npx -y terraform apply' 'yarn dlx -q -- kubectl delete pod x' 'npm exec --loglevel silent terraform apply' 'pnpm exec --reporter silent terraform apply' 'pnpm --filter x exec terraform apply' 'npm exec -c "terraform apply"' 'pnpm exec -c "kubectl delete pod x"' 'npm exec --call=terraform apply' 'pnpm -w exec terraform apply' 'yarn workspace web exec terraform apply' 'pnpm terraform apply' 'prisma migrate dev' 'prisma db seed' 'npx prisma@latest migrate deploy' 'pnpm --prefix web exec terraform apply' 'bun -c x run terraform apply' 'yarn workspaces foreach -A exec terraform apply' 'pnpm --store-dir /x exec terraform apply' 'npm exec --tag latest terraform apply' 'bun --env-file .env x prisma migrate deploy' 'pnpm recursive exec terraform apply' 'npx --prefix apps/api prisma migrate deploy' 'bunx --env-file .env prisma db push' 'npm exec --yes ./node_modules/.bin/prisma db push' 'pnpm exec -r timeout 10 terraform apply' 'npx ./tools/terraform apply' 'npx -y terraform test' 'pnpm -C update exec terraform apply' 'npm exec --loglevel info terraform apply' 'npx -y kubectl exec pod -- sh' 'npm exec --call=helm install x' 'npx -y helm test x' 'npm run aws -- s3 rb s3://b' 'pnpm --filter docs exec terraform apply' 'npx -y aws lambda invoke --function-name f o.json' 'npx -y aws s3 --profile prod rm s3://b' 'npx -y helm del x' 'npx -y kubectl config use-context prod' 'pnpm dlx helm --debug dep update' 'pnpm -r exec aws deploy create-deployment --application-name x' 'npx -y ./tools/aws s3 rm s3://b' 'npm run aws -- s3 --profile my_profile rm s3://b/x' 'npm run tools/aws -- s3 rm s3://b/x' 'aws s3 --profile tail rm s3://b/x' 'aws logs --log-group-name tail delete-log-group' 'kubectl --context "" apply -f x.yaml' 'eval "" terraform apply' 'exec -a "" terraform apply' 'if [ -f main.tf ]; then terraform destroy -auto-approve; fi' 'for p in a b; do kubectl delete pod api; done' '{ terraform apply; }' '! terraform apply' 'if terraform apply; then echo ok; fi' 'while ! helm uninstall pay; do sleep 1; done' 'until kubectl apply -f k8s; do sleep 1; done' 'if false; then :; elif terraform apply; then :; fi' 'if false; then :; else terraform destroy; fi' 'cat pods.txt | xargs kubectl delete pod' 'xargs -n 1 -P 4 kubectl delete pod' 'xargs -I {} kubectl delete pod {}' 'xargs -0 -J % terraform destroy' 'find . -name x -exec kubectl delete -f {} \;' 'find . -name x -execdir terraform apply {} +' 'find . -ok kubectl delete -f {} \;' 'find . -okdir helm uninstall pay \;' 'find . -exec echo {} \; -exec kubectl delete -f {} \;'; do
   out=$(bash_input "$cmd" "$TMP" | sh "$ASK_HOOK")
   printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' > /dev/null || fail "approval-ask-hook did not return ask for: $cmd"
 done
@@ -18,7 +18,7 @@ for bad in '' '{not json'; do
   out=$(printf '%s' "$bad" | sh "$ASK_HOOK")
   printf '%s' "$out" | jq -e '.hookSpecificOutput.permissionDecision == "ask"' > /dev/null || fail "approval-ask-hook failed open on malformed input"
 done
-for safe in 'git status' 'npm test' 'aws logs tail /aws/lambda/x --follow' 'kubectl -n auth get pods' 'helm -n secrets list' 'pnpm --filter @acme/aws run type-check' 'npm install @pulumi/aws @pulumi/pulumi ts-node' 'yarn workspace helm run build' 'npm run lint -- ./prisma ./src' 'bun --cwd aws run build' 'npm test -- src/helm utils' 'npm view prisma versions' 'npm test -- -t terraform' 'yarn workspace helm build' 'npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx echo' 'pnpm -w add -D prisma @prisma/client' 'npm exec -p prisma prisma generate' 'pnpm --filter @acme/prisma build' 'npm --prefix prisma install' 'npm install terraform' 'pnpm dev' 'npm exec -y eslint .' 'pnpm install' 'yarn workspace web build' 'npm exec -c "prisma generate"' 'prisma migrate status' 'terraform plan' 'kubectl -n prod get pods' 'aws s3 ls s3://b' 'sudo -u root terraform plan' 'aws --no-verify-ssl ec2 describe-instances' 'npx prisma generate' 'helm --namespace x list' 'timeout 30 terraform plan' 'bash -o errexit -c "terraform plan"' 'npm exec -- prisma generate' 'pnpm exec -y -- terraform plan'; do
+for safe in 'rg -l x | xargs grep -n "kubectl delete"' 'git ls-files | xargs -0 -n 1 grep -n "terraform apply"' 'ls | xargs echo terraform destroy' 'if command -v terraform >/dev/null 2>&1; then terraform fmt -check; fi' 'if ! command -v helm > /dev/null; then echo no; fi' 'git status' 'npm test' 'aws logs tail /aws/lambda/x --follow' 'kubectl -n auth get pods' 'helm -n secrets list' 'pnpm --filter @acme/aws run type-check' 'npm install @pulumi/aws @pulumi/pulumi ts-node' 'yarn workspace helm run build' 'npm run lint -- ./prisma ./src' 'bun --cwd aws run build' 'npm test -- src/helm utils' 'npm view prisma versions' 'npm test -- -t terraform' 'yarn workspace helm build' 'npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx npx echo' 'pnpm -w add -D prisma @prisma/client' 'npm exec -p prisma prisma generate' 'pnpm --filter @acme/prisma build' 'npm --prefix prisma install' 'npm install terraform' 'pnpm dev' 'npm exec -y eslint .' 'pnpm install' 'yarn workspace web build' 'npm exec -c "prisma generate"' 'prisma migrate status' 'terraform plan' 'kubectl -n prod get pods' 'aws s3 ls s3://b' 'sudo -u root terraform plan' 'aws --no-verify-ssl ec2 describe-instances' 'npx prisma generate' 'helm --namespace x list' 'timeout 30 terraform plan' 'bash -o errexit -c "terraform plan"' 'npm exec -- prisma generate' 'pnpm exec -y -- terraform plan' 'if kubectl get pod api; then echo ok; fi' 'for p in a b; do kubectl get pod api; done' '{ terraform plan; }' '! terraform plan' 'cat pods.txt | xargs kubectl get pod' 'xargs -n 1 grep terraform' 'find . -name x -exec kubectl get -f {} \;' 'find . -name x -exec grep -l helm {} +'; do
   out=$(bash_input "$safe" "$TMP" | sh "$ASK_HOOK")
   [ -z "$out" ] || fail "approval-ask-hook interrupted safe command: $safe"
 done
@@ -56,9 +56,14 @@ printf '{"date":"2026-12-01","commit":"a","passed":10,"total":10}\n{"date":"2026
 printf '{"id":"t1","timestamp":"%s","tier":"3sigma"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$MR_DIR/triage-log.jsonl"
 printf '# Lessons: INC-1\n' > "$MR_DIR/incidents/inc-1.md"
 git -C "$MR_DIR" add -A && git -C "$MR_DIR" commit -q -m "chore(repo): seed"
-(cd "$MR_DIR" && METRICS_OUT="$MR_DIR/out.json" METRICS_MD="$MR_DIR/out.md" sh "$ROOT/examples/scripts/metrics-report.sh" 30)
+MR_NOGH="$TMP/metrics-no-gh"
+mkdir -p "$MR_NOGH"
+printf '#!/bin/sh\nexit 1\n' > "$MR_NOGH/gh"
+chmod +x "$MR_NOGH/gh"
+(cd "$MR_DIR" && PATH="$MR_NOGH:$PATH" METRICS_OUT="$MR_DIR/out.json" METRICS_MD="$MR_DIR/out.md" sh "$ROOT/examples/scripts/metrics-report.sh" 30)
 jq -e '.plan.intents_total == 1 and .plan.survival_rate_into_design == 1 and .build.policy_skills_count == 1 and .test.eval_cases_incident == 1 and .test.latest_pass_rate == 0.8 and .maintain.triage_3sigma == 1 and (.drift_alerts | length) == 1' "$MR_DIR/out.json" > /dev/null || fail "scripts/metrics-report.sh produced unexpected JSON"
-(cd "$MR_DIR" && MAX_TRIAGE_3SIGMA=0.5 METRICS_OUT="$MR_DIR/dec.json" METRICS_MD="$MR_DIR/dec.md" sh "$ROOT/examples/scripts/metrics-report.sh" 30) 2> "$MR_DIR/dec.err"
+jq -e '.deploy.prs_merged_in_window == 0' "$MR_DIR/out.json" > /dev/null || fail "scripts/metrics-report.sh queried gh with gh not signed in"
+(cd "$MR_DIR" && PATH="$MR_NOGH:$PATH" MAX_TRIAGE_3SIGMA=0.5 METRICS_OUT="$MR_DIR/dec.json" METRICS_MD="$MR_DIR/dec.md" sh "$ROOT/examples/scripts/metrics-report.sh" 30) 2> "$MR_DIR/dec.err"
 jq -e '[.drift_alerts[] | select(.rule == "triage_3sigma_spike")] | length == 1' "$MR_DIR/dec.json" > /dev/null || fail "scripts/metrics-report.sh dropped the 3sigma alert for a decimal threshold"
 [ ! -s "$MR_DIR/dec.err" ] || fail "scripts/metrics-report.sh printed an error for a decimal threshold"
 MR_GH="$TMP/metrics-gh"
@@ -79,15 +84,44 @@ chmod +x "$MR_GH/gh"
 (cd "$MR_DIR" && PATH="$MR_GH:$PATH" METRICS_OUT="$MR_DIR/gh-out.json" METRICS_MD="$MR_DIR/gh-out.md" sh "$ROOT/examples/scripts/metrics-report.sh" 30) > /dev/null
 jq -e '.deploy.review_ratings_useful == 2 and .deploy.review_ratings_noise == 2' "$MR_DIR/gh-out.json" > /dev/null || fail "scripts/metrics-report.sh miscounted review ratings: $(jq -c '.deploy' "$MR_DIR/gh-out.json")"
 set +e
-(cd "$MR_DIR" && MAX_REWORK_RATE='0.3;x' sh "$ROOT/examples/scripts/metrics-report.sh" 30) > /dev/null 2>&1
+(cd "$MR_DIR" && PATH="$MR_NOGH:$PATH" MAX_REWORK_RATE='0.3;x' sh "$ROOT/examples/scripts/metrics-report.sh" 30) > /dev/null 2>&1
 rc=$?
 set -e
 [ "$rc" -ne 0 ] || fail "scripts/metrics-report.sh accepted a non-numeric threshold"
 grep -F "eval_pass_rate_below_threshold" "$MR_DIR/out.md" > /dev/null || fail "scripts/metrics-report.sh Markdown missing drift alert"
+MR_FAIL="$TMP/metrics-gh-fail"
+mkdir -p "$MR_FAIL"
+cat > "$MR_FAIL/gh" <<'GHEOF'
+#!/bin/sh
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "pr list")
+    [ "$GH_BREAK" != list ] || { echo "gh: HTTP 502 on pr list" >&2; exit 1; }
+    [ "$GH_BREAK" != list-body ] || { echo '<html>'; exit 0; }
+    printf '[{"number":7,"createdAt":"%s","mergedAt":"%s","comments":[],"reviews":[]}]\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    ;;
+  *)
+    [ "$GH_BREAK" != comments ] || { echo '[]'; echo "gh: HTTP 403 rate limit on comments" >&2; exit 1; }
+    echo '[]'
+    ;;
+esac
+GHEOF
+chmod +x "$MR_FAIL/gh"
+mr_gh() { (cd "$MR_DIR" && PATH="$MR_FAIL:$PATH" GH_BREAK="$1" METRICS_OUT="$MR_DIR/fail.json" sh "$ROOT/examples/scripts/metrics-report.sh" 30) > /dev/null 2> "$MR_DIR/fail.err"; }
+for mr_break in 'list:HTTP 502 on pr list' 'comments:HTTP 403 rate limit on comments' 'list-body:parse error'; do
+  rm -f "$MR_DIR/fail.json"
+  ! mr_gh "${mr_break%%:*}" || fail "scripts/metrics-report.sh exited 0 after a failed query: ${mr_break%%:*}"
+  grep -F "${mr_break#*:}" "$MR_DIR/fail.err" > /dev/null || fail "scripts/metrics-report.sh hid the error of a failed query: ${mr_break%%:*}"
+  [ ! -f "$MR_DIR/fail.json" ] || fail "scripts/metrics-report.sh wrote a report after a failed query: ${mr_break%%:*}"
+done
 
 for cr in "$ROOT/examples/workflows/pr-review-action.yml" "$ROOT/../../.github/workflows/claude-review.yml"; do
   [ -f "$cr" ] || continue
   grep -Eq '^      id-token: write$' "$cr" || fail "$cr does not grant id-token: write, so claude-code-action cannot fetch its GitHub App token"
+done
+
+for dp in pr-review-action.yml review-check-tally.yml; do
+  sed -n '/^    if:/,/^    runs-on:/p' "$ROOT/examples/workflows/$dp" | grep -F "github.event.pull_request.user.login != 'dependabot[bot]'" > /dev/null || fail "$dp runs on a Dependabot pull request, which gets no API key"
 done
 
 for wf in "$ROOT"/examples/workflows/*.yml "$ROOT"/../../.github/workflows/*.yml; do
@@ -720,6 +754,46 @@ if command -v node > /dev/null 2>&1; then
   vb_pin=$?
   set -e
   [ "$vb_pin" -ne 0 ] || fail "verify-bump allowed a stale agent-ci-workflow.yml plugin pin"
+  AT_TMP="$TMP/bump-atelier"
+  mkdir -p "$AT_TMP/.claude-plugin" "$AT_TMP/plugins/sdlc/.claude-plugin" "$AT_TMP/plugins/sdlc/skills/demo"
+  git init -q -b main "$AT_TMP"
+  printf '{"name":"sdlc","version":"1.0.0"}\n' > "$AT_TMP/plugins/sdlc/.claude-plugin/plugin.json"
+  printf '# Demo\n' > "$AT_TMP/plugins/sdlc/skills/demo/SKILL.md"
+  at_market() { printf '{"plugins":[{"name":"sdlc","version":"1.0.0"},{"name":"atelier","version":"%s"}]}\n' "$1" > "$AT_TMP/.claude-plugin/marketplace.json"; }
+  at_plugin() { printf '{"name":"atelier","version":"%s"}\n' "$1" > "$AT_TMP/plugins/atelier/.claude-plugin/plugin.json"; }
+  at_commit() { git -C "$AT_TMP" add -A && git -C "$AT_TMP" commit -q -m "$1"; }
+  at_verify() { node "$VERSION_TS" verify-bump --base "${1:-main}" --dir "$AT_TMP" > "$TMP/at.out" 2>&1; }
+  at_market 1.0.0
+  at_commit "chore(init): seed without atelier"
+  git -C "$AT_TMP" branch bare
+  mkdir -p "$AT_TMP/plugins/atelier/.claude-plugin" "$AT_TMP/plugins/atelier/skills/monet" "$AT_TMP/plugins/atelier/evals"
+  at_plugin 1.0.0
+  printf '# Monet\n' > "$AT_TMP/plugins/atelier/skills/monet/SKILL.md"
+  at_commit "feat(atelier): add the plugin"
+  at_verify bare || fail "verify-bump required a bump for a new atelier plugin"
+  git -C "$AT_TMP" switch -q -c at-docs main
+  printf 'Read me.\n' > "$AT_TMP/plugins/atelier/README.md"
+  printf 'Case.\n' > "$AT_TMP/plugins/atelier/evals/case.md"
+  at_commit "test(atelier): add a case"
+  at_verify || fail "verify-bump required a bump for atelier evals and README"
+  git -C "$AT_TMP" switch -q -c at-skill main
+  printf 'Changed.\n' >> "$AT_TMP/plugins/atelier/skills/monet/SKILL.md"
+  at_commit "fix(atelier): change the skill"
+  ! at_verify || fail "verify-bump allowed an atelier skill change without a version bump"
+  at_plugin 1.0.1
+  at_commit "chore(atelier): bump the manifest only"
+  ! at_verify || fail "verify-bump allowed a stale atelier marketplace entry"
+  at_market 1.0.1
+  at_commit "chore(atelier): bump the marketplace entry"
+  at_verify || fail "verify-bump rejected a bumped atelier change, or required an sdlc bump for it: $(cat "$TMP/at.out")"
+  printf 'Changed.\n' >> "$AT_TMP/plugins/sdlc/skills/demo/SKILL.md"
+  at_commit "fix(demo): change the skill"
+  ! at_verify || fail "verify-bump let an atelier bump cover an sdlc change"
+  git -C "$AT_TMP" switch -q -c without-atelier main
+  git -C "$AT_TMP" rm -q -r plugins/atelier
+  printf '{"plugins":[{"name":"sdlc","version":"1.0.0"}]}\n' > "$AT_TMP/.claude-plugin/marketplace.json"
+  at_commit "chore(atelier): remove the plugin"
+  at_verify || fail "verify-bump rejected the removal of atelier: $(cat "$TMP/at.out")"
 fi
 
 REPO_ROOT_HOOKS="$ROOT/../../.claude/hooks"

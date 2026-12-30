@@ -481,3 +481,108 @@ expect 2 "The hook let another workflow change through on a branch with no inten
 git -C "$RW" reset -q --hard
 printf '{"cwd":"%s"}' "$RW" | sh "$HOOKS/dispatch/session-start.sh" > "$TMP/out" 2> "$TMP/err" || fail "SessionStart failed in The hook"
 grep -F ".github/workflows/artifact-status.yml is retired" "$TMP/out" > /dev/null || fail "SessionStart in The hook did not name the retired artifact-status.yml"
+
+MF="$TMP/cm-many"
+mkdir -p "$MF/intent/pay" "$MF/src" "$MF/.claude" "$TMP/count-bin"
+git init -q -b pay "$MF"
+printf 'migrations/* ticket\nsrc/gen/\n**/*.lock\n' > "$MF/.claude/protected-paths"
+printf '# Plan: pay\n\n## Files that change\n\n' > "$MF/intent/pay/plan.md"
+for n in $(seq 1 40); do
+  for name in "src/f$n.ts" "src/f$n.test.ts"; do
+    printf 'old\n' > "$MF/$name"
+    printf -- '- %s\n' "$name" "src/new$n.ts" >> "$MF/intent/pay/plan.md"
+  done
+done
+git -C "$MF" add -A && git -C "$MF" commit -q -m "docs(plan): add pay plan"
+for tool in git tr sed awk grep dirname cat perl cut paste xargs; do
+  printf '#!/bin/sh\necho %s >> "$COUNT_FILE"\nexec %s "$@"\n' "$tool" "$(command -v "$tool")" > "$TMP/count-bin/$tool"
+  chmod +x "$TMP/count-bin/$tool"
+done
+mf_count() {
+  for n in $(seq 1 "$1"); do
+    printf 'new\n' | tee "$MF/src/f$n.ts" "$MF/src/f$n.test.ts" "$MF/src/new$n.ts" > /dev/null
+  done
+  git -C "$MF" add -A
+  : > "$TMP/count"
+  bash_input 'git commit -m "refactor(app): rename"' "$MF" > "$TMP/many.json"
+  expect 0 "A commit of listed files was blocked" env PATH="$TMP/count-bin:$PATH" COUNT_FILE="$TMP/count" bash "$HOOKS/bash/check-plan-sync.sh" < "$TMP/many.json"
+  mf_calls=$(grep -c '' "$TMP/count")
+}
+mf_count 4
+mf_few=$mf_calls
+mf_count 40
+[ "$mf_calls" -le "$mf_few" ] || fail "The commit hook starts more processes for more files ($mf_few for 12 files, $mf_calls for 120 files)"
+printf 'new\n' | tee "$MF/src/b-off.ts" "$MF/src/z-off.ts" > /dev/null
+git -C "$MF" add -A
+expect 2 "An unlisted file among many listed files passed" run_bash_hook check-plan-sync.sh 'git commit -m "refactor(app): rename"' "$MF"
+grep -F "intent/pay/plan.md: src/b-off.ts, src/z-off.ts." "$TMP/err" > /dev/null || fail "The block does not name each unlisted file among many"
+rm "$MF/src/b-off.ts" "$MF/src/z-off.ts"
+printf 'key = "%s"\n' "$AWS_KEY" > "$MF/src/new40.ts"
+expect 2 "A key in the last of many new files passed" run_bash_hook check-plan-sync.sh 'git add -A && git commit -m "refactor(app): rename"' "$MF"
+printf 'key = "%s"\n' "$AWS_KEY" | tee "$MF/src/f40.ts" > "$MF/src/new40.ts.bak" && rm "$MF/src/new40.ts.bak" && printf 'new\n' > "$MF/src/new40.ts"
+expect 2 "A key in the last of many changed files passed" run_bash_hook check-plan-sync.sh 'git add -A && git commit -m "refactor(app): rename"' "$MF"
+printf 'new\n' > "$MF/src/f40.ts" && printf 'x\n' > "$MF/src/new.lock"
+expect 2 "A protected path among many files passed" run_bash_hook check-plan-sync.sh 'git add -A && git commit -m "refactor(app): rename"' "$MF"
+grep -F 'src/new.lock matches the line `**/*.lock`' "$TMP/err" > /dev/null || fail "The block does not name the protected path among many"
+rm "$MF/src/new.lock"
+git -C "$MF" reset -q --hard && git -C "$MF" clean -qfd
+printf 'fails\n' > "$MF/src/f7.test.ts" && git -C "$MF" commit -qam "test(app): reproduce the bug"
+for n in $(seq 1 40); do printf 'new\n' > "$MF/src/f$n.test.ts"; done
+expect 2 "A frozen test among many tests passed" run_bash_hook check-plan-sync.sh 'git commit -am "refactor(app): rename"' "$MF"
+grep -F "commit added for this fix: src/f7.test.ts." "$TMP/err" > /dev/null || fail "The block does not name only the frozen test among many"
+
+BM="$TMP/cm-base-merge"
+mkdir -p "$BM/intent/pay" "$BM/src"
+git init -q -b main "$BM"
+printf 'a\nb\nc\nd\ne\nf\ng\nh\n' > "$BM/src/both.ts"
+printf 'old\n' > "$BM/src/app.ts"
+git -C "$BM" add -A && git -C "$BM" commit -q -m init
+git -C "$BM" switch -q -c pay
+printf '# Plan: pay\n\n## Files that change\n\n- src/app.ts\n- src/both.ts\n' > "$BM/intent/pay/plan.md"
+printf 'mine\nb\nc\nd\ne\nf\ng\nh\n' > "$BM/src/both.ts"
+printf 'mine\n' > "$BM/src/app.ts"
+git -C "$BM" add -A && git -C "$BM" commit -q -m "docs(plan): add pay plan"
+git -C "$BM" switch -q main
+printf 'key = "%s"\n' "$AWS_KEY" > "$BM/src/fixture.ts"
+printf 'a\nb\nc\nd\ne\nf\ng\ntheirs\n' > "$BM/src/both.ts"
+printf 'theirs\n' > "$BM/src/app.ts"
+git -C "$BM" add -A && git -C "$BM" commit -q -m "feat(app): fixture"
+git -C "$BM" update-ref refs/remotes/origin/main HEAD
+git -C "$BM" switch -q pay
+git -C "$BM" merge -q origin/main > /dev/null 2>&1 || true
+printf 'both\n' > "$BM/src/app.ts"
+git -C "$BM" add src/app.ts
+expect 0 "A merge of the base was blocked for a key that only the base holds" run_bash_hook check-plan-sync.sh 'git commit -m "chore(app): merge main"' "$BM"
+for file in src/app.ts src/both.ts src/fixture.ts "$(printf 'src/a\tb.md')"; do
+  cp "$BM/$file" "$TMP/bm-file" 2> /dev/null || : > "$TMP/bm-file"
+  printf 'mine = "%s"\n' "$AWS_KEY" >> "$BM/$file"
+  git -C "$BM" add "$file"
+  expect 2 "A key that the branch adds during a merge passed: $file" run_bash_hook check-plan-sync.sh 'git commit -m "chore(app): merge main"' "$BM"
+  grep -F "hold a credential: an AWS access key" "$TMP/err" > /dev/null || fail "The merge was not blocked for its key: $file"
+  cp "$TMP/bm-file" "$BM/$file"
+  git -C "$BM" add "$file"
+done
+
+SW="$TMP/cm-switch"
+mkdir -p "$SW/intent"
+git init -q -b main "$SW"
+printf 'x\n' > "$SW/intent/.keep"
+git -C "$SW" add -A && git -C "$SW" commit -q -m init
+git init -q --bare "$SW.git"
+git -C "$SW" remote add origin "$SW.git"
+git -C "$SW" switch -q -c pay
+mkdir -p "$SW/intent/pay" && printf '%s' "$FULL_INTENT" > "$SW/intent/pay/intent.md"
+git -C "$SW" add -A && git -C "$SW" commit -q -m "docs(intent): add pay"
+git -C "$SW" push -q origin pay pay:main
+git -C "$SW" remote set-head origin main
+git -C "$SW" switch -q main
+for cmd in 'git switch --no-track -C pay origin/main' 'git checkout -B pay origin/main'; do
+  expect 2 "A branch reset passed: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$SW"
+  for step in '`git switch <slug>`, then `git merge origin/<base>`' '`git switch --no-track -c <name> origin/<base>`'; do
+    grep '^Fix: ' "$TMP/err" | grep -F "$step" > /dev/null || fail "The block of $cmd does not name $step"
+  done
+done
+for cmd in 'git fetch origin' 'git switch pay' 'git merge origin/main' 'git switch --no-track -c pay-next origin/main'; do
+  expect 0 "The replacement of git switch -C was blocked: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$SW"
+  (cd "$SW" && eval "$cmd" > /dev/null 2>&1) || fail "The replacement of git switch -C fails in git: $cmd"
+done

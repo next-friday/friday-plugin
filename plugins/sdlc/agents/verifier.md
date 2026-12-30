@@ -9,6 +9,7 @@ Read plan.md, spec.md or intent.md when one exists, and the diff with git diff o
 List each place where the diff breaks the plan or spec, each untested behavior, and each path not under Files that change.
 Start the app with the run command under Commands in CLAUDE.md or AGENTS.md.
 Exercise the changed behavior and the two nearest neighboring flows.
+Stop the app, the browser, and each other process that you started, before you report.
 Report a bug that the base branch also has, and name its screen or flow.
 Save evidence under intent/<slug>/evidence/ (screenshots for UI, or run.txt for non-UI), and never capture credentials, tokens, or PII.
 Report what you ran, what you saw, each evidence file, and any behavior that does not match plan.md.

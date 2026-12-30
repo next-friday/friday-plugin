@@ -3,6 +3,10 @@
 
 hook_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 shell_alias_marker=$'\002'
+shell_held_quoted=$'\016\017\020\021\022'
+shell_held_escaped=$'\023\024'
+si_scan=
+si_segments=
 
 shell_command_read() {
   if [ "${SDLC_BASH_DISPATCH:-}" = 1 ]; then
@@ -271,7 +275,15 @@ shell_segments() {
     printf '%s\n' "$SDLC_BASH_SEGMENTS"
     return 0
   fi
-  printf '%s\n' "$1" | { perl -pe 's/((?:^|[\s;&|(])(?:--?[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_.-]*)=|(?:^|[\s;&|(])(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env|attr-source|exec-path|super-prefix))\s+)(["\x27])((?:\\.|(?!\2).)*)\2|("(?:\\.|[^"\\])*"|\x27[^\x27]*\x27)/my ($a,$b,$c,$d)=($1,$2,$3,$4); defined $a ? (($c =~ m{\$\(|\x60} || ($a =~ m{(?:^|[\s;&|(])-c\s+$} && $c !~ m{^[A-Za-z0-9_.-]+=})) ? "$a$b$c$b" : $a . ($c =~ s{[\s<>;&|()]}{_}gr)) : ($d !~ m{\s} && ($d =~ m{^\x27} || $d !~ m{\$\(|\x60}) ? ($d =~ s{[;&|()<>]}{_}gr) : $d)/ge' 2> /dev/null || cat; } | sed -E 's/(^|[[:space:]])[0-9]+([<>])/\1\2/g' | tr -d "'\"\\\\\r" | tr '\t' ' ' | tr ';&|()`<>' '\n\n\n\n\n\n\n\n'
+  shell_segments_held "$1" | tr '\016\017\020\021\022\023\024' '_____\n\n'
+}
+
+shell_segments_held() {
+  printf '%s\n' "$1" | { perl -pe 's/((?:^|[\s;&|(])(?:--?[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_.-]*)=|(?:^|[\s;&|(])(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env|attr-source|exec-path|super-prefix))\s+)(["\x27])((?:\\.|(?!\2).)*)\2|("(?:\\.|[^"\\])*"|\x27[^\x27]*\x27)|(?<!\\)(\\\([^\s\\;&|()<>"\x27\x60\$]*\\\))/my ($a,$b,$c,$d,$e)=($1,$2,$3,$4,$5); defined $e ? "\x13" . substr($e, 2, -2) . "\x14" : defined $a ? (($c =~ m{\$\(|\x60} || ($a =~ m{(?:^|[\s;&|(])-c\s+$} && $c !~ m{^[A-Za-z0-9_.-]+=})) ? "$a$b$c$b" : $a . ($c =~ s{[\s<>;&|()]}{_}gr)) : ($d !~ m{\s} && ($d =~ m{^\x27} || $d !~ m{\$\(|\x60}) ? ($d =~ s{[<>]}{_}gr =~ tr{;&|()}{\x0e-\x12}r) : $d)/ge' 2> /dev/null || cat; } | sed -E 's/(^|[[:space:]])[0-9]+([<>])/\1\2/g' | tr -d "'\"\\\\\r" | tr '\t' ' ' | tr ';&|()`<>' '\n\n\n\n\n\n\n\n'
+}
+
+shell_held_decode() {
+  printf '%s' "$1" | tr '\016\017\020\021\022\023\024' ';&|()()'
 }
 
 SHELL_GIT_GLOBALS='( +-[Cc] +[^ ]+)|( +-C[^ ]+)|( +--(git-dir|work-tree|namespace|config-env|attr-source|exec-path|super-prefix) +[^ -][^ ]*)|( +--?[A-Za-z][^ ]*)'
@@ -327,11 +339,15 @@ shell_invocations() {
   inv_prefix=()
   inv_args=()
   si_dir=$cwd
-  si_re="^((.*[^A-Za-z0-9_.-])?)git((${SHELL_GIT_GLOBALS})*) +$1(( +(.*))?)$"
+  si_re="^((.*[^A-Za-z0-9_.${shell_held_quoted}-])?)git((${SHELL_GIT_GLOBALS})*) +$1(( +(.*))?)$"
   si_cd='^ *(cd|pushd)( +-[A-Za-z]+)* +([^ ]+) *$'
   si_c='-C *([^ ]+)'
   si_wt='--work-tree[= ]+([^ ]+)'
   si_gd='--git-dir[= ]+([^ ]+)'
+  if [ "$2" != "$si_scan" ]; then
+    si_segments=$(shell_segments_held "$2")
+    si_scan=$2
+  fi
   while IFS= read -r si_seg; do
     if [[ $si_seg =~ $si_cd ]]; then
       si_dir=$(shell_resolve_dir "${BASH_REMATCH[3]}" "$si_dir")
@@ -353,11 +369,17 @@ shell_invocations() {
       si_target=$(shell_resolve_dir "${BASH_REMATCH[1]}" "$si_target")
       case "$si_target" in */.git) si_target=${si_target%/.git} ;; esac
     fi
+    case "$si_target$si_rest" in
+      *["$shell_held_quoted$shell_held_escaped"]*)
+        si_target=$(shell_held_decode "$si_target")
+        si_rest=$(shell_held_decode "$si_rest")
+        ;;
+    esac
     inv_dir+=("$si_target")
     inv_prefix+=("$si_prefix")
     inv_args+=("$si_rest")
   done <<EOF
-$(shell_segments "$2")
+$si_segments
 EOF
 }
 

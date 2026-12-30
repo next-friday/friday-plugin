@@ -84,17 +84,17 @@ Author: <originator>. Status: draft.
    Done when the four items are in the channel, or in the chat when no channel tool exists.
 5. Decide whether the follow-up is a fix that restores agreed behavior with no design or policy decision open, and say why in the channel.
    For such a fix, make that change on the branch `<slug>`. Commit the failing test first with the header `test(<scope>): <subject>`, then the fix with the header `fix(<scope>): <subject>`.
-   Open a pull request from the branch `<slug>` with that change and the lessons file.
+   Write `evals/<slug>.json` with `"source": "incident"` from `incidents/<slug>.md`, in the shape that `/sdlc:evals` names, and commit it on that branch with the header `test(evals): add incident case <slug>`. The merge then ships the fix and its eval case together.
+   Open a pull request from the branch `<slug>` with that change, its eval case, and the lessons file.
    Put the record ID in that pull request's title.
    Write that pull request's body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, keeping its headings in order. Use the incident variant: point at `incidents/<slug>.md` and write `none` for Intent, Spec, and Plan. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
    Read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch checks until green, reply to every review thread, and never merge or approve the pull request.
    Name `/sdlc:review` as the next command for that change.
-   For any other follow-up, write `intent/<slug>/intent.md` on the branch `<slug>`, commit it with the header `docs(intent): <subject>`, and open its pull request. The product owner reviews it there.
+   For any other follow-up, write `intent/<slug>/intent.md` on the branch `<slug>`. Add this line under Constraints: `The pull request of the fix adds evals/<slug>.json, with a prompt, a checks list, and "source": "incident".` Commit the file with the header `docs(intent): <subject>`, and open its pull request. The product owner reviews it there.
    Name `/sdlc:intent` as the next command for that follow-up.
    Done when you have named one next command, and on the fix path the pull request is also green.
-6. Write `evals/<slug>.json` with `"source": "incident"` from `incidents/<slug>.md`, in the shape that `/sdlc:evals` names, and commit it on the branch `<slug>` with the header `test(evals): add incident case <slug>`.
-   Name the eval owner and the record path, then stop.
-   Done when the incident eval case is in the pull request, and you have named that owner and that path.
+6. Name the eval owner and the record path, then stop.
+   Done when you have named that owner and that path.
 
 - **Role:** the incident commander or the release manager.
 - **Artifact:** the proposed action, or the lessons path after that person authorizes it.

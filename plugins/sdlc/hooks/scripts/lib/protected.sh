@@ -1,22 +1,14 @@
 
-protected_match() {
-  protected_kind=
-  protected_glob=
-  protected_ticket_state=
-  protected_ticket_re=
-  pm_top=$1
-  pm_rel=$2
-  pm_list="$pm_top/.claude/protected-paths"
+pm_loaded=
+pm_ticket_passed=
+
+protected_load() {
+  pm_loaded=$1
+  pm_ticket_passed=
   pm_fold=no
-  [ "$(git -C "$pm_top" config --bool core.ignorecase 2> /dev/null)" = true ] && pm_fold=yes
-  [ "$pm_fold" = yes ] && pm_rel=$(printf '%s' "$pm_rel" | tr 'A-Z' 'a-z')
-  if [ "$(printf '%s' "$pm_rel" | tr 'A-Z' 'a-z')" = .claude/protected-paths ]; then
-    protected_kind=list
-    return 0
-  fi
-  [ -f "$pm_list" ] || return 1
-  pm_ticket=
-  pm_res=
+  [ "$(git -C "$1" config --bool core.ignorecase 2> /dev/null)" = true ] && pm_fold=yes
+  pm_rules=
+  [ -f "$1/.claude/protected-paths" ] || return 0
   while IFS= read -r pm_raw; do
     pm_line=$(printf '%s' "$pm_raw" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+#.*$//')
     case "$pm_line" in ''|'#'*) continue ;; esac
@@ -27,10 +19,37 @@ protected_match() {
     pm_rule=$(printf '%s' "${2:-}" | tr 'A-Z' 'a-z')
     pm_one=${3:-}
     [ -n "$pm_glob" ] || continue
-    [ "$pm_fold" = yes ] && pm_glob=$(printf '%s' "$pm_glob" | tr 'A-Z' 'a-z')
+    [ "$pm_fold" = yes ] && pm_glob=$(printf '%s' "$pm_glob" | LC_ALL=C tr 'A-Z' 'a-z')
     pm_glob=${pm_glob#./}
     pm_glob=${pm_glob#/}
+    [ -n "$pm_glob" ] || continue
     case "$pm_glob" in */) pm_glob="${pm_glob}*" ;; esac
+    pm_rules="$pm_rules$pm_glob ${pm_rule:--} $pm_one
+"
+  done << EOF
+$(tr -d '\r' < "$1/.claude/protected-paths")
+EOF
+}
+
+protected_match() {
+  protected_kind=
+  protected_glob=
+  protected_ticket_state=
+  protected_ticket_re=
+  pm_top=$1
+  pm_rel=$2
+  pm_lower=${3:-$(printf '%s' "$pm_rel" | LC_ALL=C tr 'A-Z' 'a-z')}
+  if [ "$pm_lower" = .claude/protected-paths ]; then
+    protected_kind=list
+    return 0
+  fi
+  [ "$pm_loaded" = "$pm_top" ] || protected_load "$pm_top"
+  [ -n "$pm_rules" ] || return 1
+  [ "$pm_fold" = yes ] && pm_rel=$pm_lower
+  pm_ticket=
+  pm_res=
+  while read -r pm_glob pm_rule pm_one; do
+    [ -n "$pm_glob" ] || continue
     case "$pm_glob" in
       \*\*/?*)
         pm_sub=${pm_glob#\*\*/}
@@ -56,9 +75,10 @@ protected_match() {
     protected_glob=$pm_glob
     return 0
   done << EOF
-$(tr -d '\r' < "$pm_list")
+$pm_rules
 EOF
   [ -n "$pm_ticket" ] || return 1
+  [ "$pm_res" != "$pm_ticket_passed" ] || return 1
   pm_id=$(printf '%s' "${CHANGE_TICKET:-}" | tr '\n\r\t' '   ' | sed -E 's/^ +//; s/ +$//')
   if [ -z "$pm_id" ] && command -v jq > /dev/null 2>&1; then
     pm_gitdir=$(git -C "$pm_top" rev-parse --git-common-dir 2> /dev/null || git -C "$pm_top" rev-parse --git-dir 2> /dev/null || true)
@@ -90,6 +110,7 @@ EOF
   done << EOF
 $pm_res
 EOF
+  pm_ticket_passed=$pm_res
   protected_kind=
   protected_glob=
   protected_ticket_state=

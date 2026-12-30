@@ -53,7 +53,7 @@ fi
 
 st_dirty=
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/plan-context.sh"
-if change_context "$st_top" && accepted_plan; then
+if [ -n "$st_branch" ] && change_context "$st_top" && accepted_plan; then
   st_dirty=$(git -C "$top" -c core.quotePath=false status --porcelain --untracked-files=all -- . ':(exclude)intent' ':(exclude)incidents' 2> /dev/null |
     while IFS= read -r st_line; do
       case "$st_line" in ('?? '*) plan_lists "${st_line#?? }" "$accepted" || continue ;; esac
@@ -62,6 +62,25 @@ if change_context "$st_top" && accepted_plan; then
   rm -f "$accepted"
 fi
 [ -z "$st_dirty" ] || st_why="$st_why The accepted plan has uncommitted files: $(printf '%s' "$st_dirty" | tr '\n' ' ')"
+
+st_running=$(printf '%s' "$st_in" | perl -MJSON::PP -0777 -ne '
+  my $d = eval { decode_json($_) };
+  exit 0 unless ref($d) eq "HASH" && ref($d->{background_tasks}) eq "ARRAY";
+  my $reply = $d->{last_assistant_message} // "";
+  my @named = $reply =~ /`([^`\n]{5,})`/g;
+  my @left;
+  for my $task (@{ $d->{background_tasks} }) {
+    next unless ref($task) eq "HASH" && ($task->{type} // "") =~ /^(?:shell|monitor)$/;
+    my $run = $task->{command} // $task->{description} // "";
+    next if $run =~ m{\bgh (?:pr checks|run watch)\b|process/verify\.sh};
+    next if length($task->{id} // "") && index($reply, $task->{id}) >= 0;
+    next if grep { index($run, $_) >= 0 } @named;
+    push @left, "`" . substr($run, 0, 200) . "`";
+  }
+  binmode STDOUT, ":utf8";
+  print join ", ", @left;
+')
+[ -z "$st_running" ] || st_why="$st_why These commands still run in the background, and the reply does not name them: $st_running. Stop each one that nobody needs now. When one has to keep running, name its command between backticks and say why it still runs."
 
 [ -n "$st_why" ] || exit 0
 {

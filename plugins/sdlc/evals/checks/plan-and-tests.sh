@@ -162,3 +162,45 @@ printf '# Plan: pc\n\n## Files that change\n\n- src/a.ts\n' > "$PC/intent/pc/pla
 expect 2 "The hook let code through with an uncommitted plan" sh -c 'printf x | jq -Rs --arg p "$1" "{tool_name:\"Write\",tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$PC/src/a.ts" "$HOOKS/dispatch/write.sh"
 git -C "$PC" add -A && git -C "$PC" commit -q -m "docs(plan): add pc plan"
 expect 0 "The hook blocked code after the plan was committed with no Accepted by line" sh -c 'printf x | jq -Rs --arg p "$1" "{tool_name:\"Write\",tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$PC/src/a.ts" "$HOOKS/dispatch/write.sh"
+
+RB="$TMP/plan-rebase"
+mkdir -p "$RB/intent" "$RB/src"
+git init -q -b main "$RB"
+printf 'x\n' > "$RB/intent/.keep"
+printf 'old\n' > "$RB/src/app.ts"
+printf 'old\n' > "$RB/src/other.ts"
+git -C "$RB" add -A && git -C "$RB" commit -q -m init
+git -C "$RB" switch -q -c feat/pay
+mkdir -p "$RB/intent/feat-pay"
+printf '# Plan: pay\n\n## Files that change\n\n- src/app.ts\n' > "$RB/intent/feat-pay/plan.md"
+git -C "$RB" add -A && git -C "$RB" commit -q -m "docs(plan): add pay plan"
+printf 'mine\n' > "$RB/src/app.ts" && git -C "$RB" commit -qam "feat(app): mine"
+git -C "$RB" switch -q -c noplan main
+printf 'mine\n' > "$RB/src/app.ts" && git -C "$RB" commit -qam "feat(app): mine"
+git -C "$RB" switch -q main
+printf 'theirs\n' > "$RB/src/app.ts" && git -C "$RB" commit -qam "feat(app): theirs"
+rb_edit() { edit_input "$RB/$1" "$(head -n 1 "$RB/$1")" both | sh "$HOOKS/dispatch/write.sh"; }
+for backend in --merge --apply; do
+  git -C "$RB" switch -q feat/pay
+  ! git -C "$RB" rebase "$backend" main > /dev/null 2>&1 || fail "The rebase case has no conflict"
+  expect 0 "A conflicted rebase blocked an edit of a listed file ($backend)" rb_edit src/app.ts
+  [ ! -s "$TMP/out" ] || fail "A listed file got a notice during a rebase ($backend)"
+  expect 0 "A conflicted rebase blocked an edit of an unlisted file ($backend)" rb_edit src/other.ts
+  jq -e '.hookSpecificOutput.additionalContext | contains("src/other.ts is not listed")' "$TMP/out" > /dev/null || fail "An unlisted file got no notice during a rebase ($backend)"
+  expect 2 "A commit during a rebase passed ($backend)" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): both"' "$RB"
+  grep '^Fix: .*git rebase --continue' "$TMP/err" > /dev/null || fail "The commit block during a rebase does not name git rebase --continue ($backend)"
+  git -C "$RB" rebase --abort
+done
+git -C "$RB" switch -q noplan
+git -C "$RB" rebase main > /dev/null 2>&1 || true
+expect 2 "A rebase of a branch with no plan let code through" rb_edit src/app.ts
+grep -F "The branch noplan has no intent/noplan/plan.md" "$TMP/err" > /dev/null || fail "The rebase block does not name the missing plan"
+git -C "$RB" rebase --abort
+git -C "$RB" switch -q feat/pay && git -C "$RB" checkout -q --detach
+expect 2 "A detached HEAD with a plan let code through" rb_edit src/app.ts
+git -C "$RB" rebase main > /dev/null 2>&1 || true
+expect 2 "A rebase of a detached HEAD let code through" rb_edit src/app.ts
+git -C "$RB" rebase --abort
+git -C "$RB" switch -q feat/pay
+expect 0 "An edit outside the plan was blocked" rb_edit src/other.ts
+jq -e '.hookSpecificOutput | .hookEventName == "PreToolUse" and (.additionalContext | contains("Scope drift notice")) and (has("permissionDecision") | not)' "$TMP/out" > /dev/null || fail "The scope drift notice skips the permission prompt"

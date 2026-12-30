@@ -59,7 +59,8 @@ When the intent title has a record ID, copy it into the plan title.
    When only `spec.md` does not exist, stop and write no plan. Name `/sdlc:spec`.
    When both files exist, run `git fetch origin`, and check each one with `git cat-file -e origin/HEAD:intent/<slug>/<file>`.
    When a file is not on the default branch, stop and write no plan. Name the open pull request that the product owner merges, and name `/sdlc:intent` or `/sdlc:spec` when that file has no open pull request.
-   When both files are on the default branch and the branch `<slug>` does not hold them, run `git switch --no-track -C <slug> origin/<default-branch>`.
+   When both files are on the default branch and the branch `<slug>` does not hold them, run `git switch <slug>` and `git merge origin/<default-branch>`.
+   When the branch `<slug>` does not exist, run `git switch --no-track -c <slug> origin/<default-branch>` instead.
    Done when the branch `<slug>` holds both accepted files, or the person calls the change a small bug fix, or you have stopped and named the pull request or the command.
 2. Read each of `intent.md`, `spec.md`, `CLAUDE.md`, and `AGENTS.md` that exists.
    Done when you have read each file that exists.
@@ -79,7 +80,7 @@ When the intent title has a record ID, copy it into the plan title.
    The engineer's approval of the plan is the yes to that amount.
    List each test file that the change edits or adds under Files that change.
    For a small bug fix, the first step under Order of work writes the test that fails, and the next step fixes the code.
-   Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` with `grep -rn` for each behavior, command, path, name, and setting that the change alters. List each document that the change makes outdated under Files that change. Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
+   Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` with `grep -rn` for each behavior, command, path, name, and setting that the change alters. A new one has no old text to find, so search for the things of the same kind that a document already lists. List each document that the change makes outdated or incomplete under Files that change. Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
    Read the plan back, and fix each sentence that breaks a rule in `writing.md`.
    Done when Files that change, Order of work, Risks, and Proof each have an answer, and every sentence follows `writing.md`.
 5. Read `${CLAUDE_PLUGIN_ROOT}/references/roles.md` and follow it.

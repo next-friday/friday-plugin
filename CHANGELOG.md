@@ -10,6 +10,39 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.3.0] - 2026-12-30
+
+### Added
+
+- The `verifier` subagent checks `CLAUDE.md` and the other documents against the change. It lists each outdated line, and each new command, setting, or path that a document leaves out. The pull request body has a `Docs:` line with the documents that changed, or `none` and the reason. Before, only the author of the change looked, and nothing showed that the step was skipped.
+- A turn no longer ends with a forgotten background command. The `Stop` hook sends the agent back one time to stop the command or to name it in the reply. Before, a server ran until the session closed, and a session can stay open for days.
+- A session start removes each local branch and worktree whose pull request is merged with the same last commit, and it lists what it keeps. Before, nothing removed them.
+- `/sdlc:evals` opens a pull request for a new case. The pull request of an incident fix also adds the eval case of that incident, because in many repositories the merge deploys the fix and no later step runs.
+- `node scripts/version.ts verify-bump` requires a version bump for a change in `plugins/atelier/`.
+
+### Changed
+
+- The `agent-evals.yml` template cancels the earlier suite of the same pull request. It no longer starts the suite for a change that touches only `evals/`, because the suite runs the cases of the base branch.
+- The example review workflows skip a pull request from Dependabot, which gets no API key.
+- `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan` continue an existing branch with `git switch <slug>` and `git merge origin/<base>`. Before, they named a command that the commit hook blocks.
+- A scope-drift notice no longer approves the edit. The normal permission rules decide it.
+- The additions table in `docs/organization.md` lists the accepted `intent.md` and `spec.md` before `plan.md`, and the open review thread, as differences from the playbook.
+
+### Fixed
+
+- The commit hook checks a commit of 500 files in about 2 seconds. Before, it took about a minute, and Claude Code stops a hook after 15 seconds.
+- The push check reads all changed files with one `git` process, so a large branch passes the time limit.
+- The secrets hook reads a line of 100 KB in under a second. It blocks a secret in a YAML list item. It no longer blocks a plain URL, a code path such as `form.password2`, or a region.
+- The commit hook reads a path with parentheses, `&`, or `;`, such as `app/(auth)/page.tsx`.
+- The commit hook checks the whole repository when `git add` or `git commit` gets only an exclusion, such as `':!notes.md'`.
+- A merge of the default branch is no longer blocked for a key that only the default branch holds.
+- The write hook and the test hook find the plan during a rebase.
+- The spend gate no longer blocks a check in one package after the same command passed in another package. It no longer takes `pkill -f vitest` or `pip install pytest` for a check. It no longer records a script that hides a failed check. It no longer asks before a command that only lints, formats, moves, or deletes a file.
+- The suppression gate no longer blocks `@Ignore` from Room and other libraries that are not test frameworks.
+- The Check gate no longer checks the session repository for a push from another repository.
+- `approval-ask-hook.sh` asks for a command after `if`, `then`, `!`, or `xargs`, and inside `find -exec`.
+- `metrics-report.sh` fails when a GitHub query fails. Before, it wrote a report with zeros.
+
 ## [2.2.0] - 2026-12-29
 
 ### Added

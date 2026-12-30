@@ -62,6 +62,7 @@ When the same mistake happens a second time, add one line under Things Claude ge
    Leave the other filename absent, and write no `@AGENTS.md` or `@CLAUDE.md` pointer file.
    In Claude Code, when you create `CLAUDE.md`, you may run `/init` and cut the result to the headings above.
    When you create `AGENTS.md`, write the file from the headings above.
+   When the file already has text, compare each line with the code. Correct each line that the code no longer matches, and delete each line about a thing that no longer exists.
    Cut the file to what a new joiner needs on day one.
    Run only Build, Test, Lint, and Check when it exists.
    Copy one line of the healthy output of Build, Test, and Lint.

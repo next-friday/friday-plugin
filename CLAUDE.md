@@ -42,7 +42,8 @@ They ask the person before a push to the default branch and before a force, mirr
 They ask before a command that can cost money, and block a check that already passed on the same code.
 They also ask before a merge, an approval, a declared production deploy with no approval, a first fix with no test, a small bug fix plan with no spec, and a code pull request with no verifier evidence.
 Read `plugins/sdlc/docs/hooks.md` before you state what a hook blocks or asks.
-A `Stop` hook blocks one time when a turn ends with planned files uncommitted.
+A `Stop` hook blocks one time when a turn ends with planned files uncommitted, or with a background command that the reply does not name.
+A `SessionStart` hook removes the local branch and the worktree of a merged pull request.
 A `PostToolUse` hook starts the pull request checks after each push, so the agent fixes a failed check without a prompt.
 A band above the prompt shows the stage of the branch and a button for the next step.
 The command hooks are not a security boundary. Rulesets, environments, and CI checks are.

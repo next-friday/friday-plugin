@@ -41,6 +41,8 @@ for ag in "$ROOT"/agents/*.md; do
 done
 [ -x "$HOOKS/process/stop.sh" ] || fail "$HOOKS/process/stop.sh is missing or not executable."
 jq -e '[.hooks.Stop[].hooks[].command | contains("hooks/scripts/process/stop.sh")] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/stop.sh as the one Stop hook."
+[ -x "$HOOKS/process/leftovers.sh" ] || fail "$HOOKS/process/leftovers.sh is missing or not executable."
+jq -e '[.hooks.SessionStart[].hooks[] | select(.command | contains("hooks/scripts/process/leftovers.sh")) | .async] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not run process/leftovers.sh one time in the background at the session start."
 [ -x "$HOOKS/process/watch.sh" ] || fail "$HOOKS/process/watch.sh is missing or not executable."
 jq -e '[.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[].command | contains("hooks/scripts/process/watch.sh")] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/watch.sh as the one PostToolUse Bash hook."
 jq -e '[.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command | select(contains("hooks/scripts/process/spend.mjs"))] | length == 1' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/spend.mjs as a PreToolUse Bash hook."
