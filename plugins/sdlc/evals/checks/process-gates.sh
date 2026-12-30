@@ -383,6 +383,18 @@ pg_expect 0 "the stop gate blocked an acceptance command" pg_stop 'Please run np
 pg_expect 0 "the stop gate blocked the agent opening a pull request" pg_stop 'I opened the pull request and the checks pass.'
 pg_expect 0 "the stop gate blocked a decision" pg_stop 'Do you want the retry limit to be 3 or 5?'
 pg_expect 0 "the stop gate blocked twice in one turn" pg_stop "I'll run the tests now." true
+pg_running() {
+  jq -nc --arg d "$ST" --arg m "$1" --arg c "$2" --arg t "${3:-shell}" --argjson a "${4:-false}" '{cwd:$d,last_assistant_message:$m,stop_hook_active:$a,background_tasks:[{id:"task-9",type:$t,status:"running",description:"run it",command:$c}]}' | sh "$HOOKS/process/stop.sh" > "$PG/out" 2> "$PG/err"
+}
+pg_expect 2 "the stop gate passed a server that the reply does not name" pg_running 'Done.' 'cd web && PORT=3001 npm run dev > /tmp/log'
+grep -F 'npm run dev' "$PG/err" > /dev/null || fail "the stop block does not name the command that still runs: $(cat "$PG/err")"
+pg_expect 0 "the stop gate blocked twice for a running command" pg_running 'Done.' 'npm run dev' shell true
+pg_expect 0 "the stop gate blocked a server that the reply names" pg_running 'The app still runs for you with `npm run dev`.' 'cd web && PORT=3001 npm run dev > /tmp/log'
+pg_expect 0 "the stop gate blocked a command that the reply names by its id" pg_running 'task-9 still runs.' 'npm run dev'
+for pg_wait in 'gh pr checks 7 --watch --interval 30' 'gh run watch 12' 'bash "/x/hooks/scripts/process/verify.sh"'; do
+  pg_expect 0 "the stop gate blocked a watch that ends by itself: $pg_wait" pg_running 'You do not need to do anything now.' "$pg_wait"
+done
+pg_expect 0 "the stop gate blocked a subagent" pg_running 'Done.' '' subagent
 echo draft > "$ST/intent/topic/notes.md"
 pg_expect 0 "the stop gate blocked an artifact that waits for a person" pg_stop 'Done.'
 echo b > "$ST/src/a"
