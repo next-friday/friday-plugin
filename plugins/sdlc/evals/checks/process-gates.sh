@@ -469,3 +469,91 @@ printf '# Spec\n' > "$PG/order/intent/table/spec.md"
 pg_commit "$PG/order" 'docs(spec): add table'
 git -C "$PG/order" update-ref refs/remotes/origin/main HEAD
 pg_expect 0 "A reply that names the plan after an accepted spec was blocked" pg_stop 'Run `/sdlc:plan table` next.'
+
+pg_repo room
+U="$PG/room"
+mkdir -p "$U/src/androidTest" "$U/src/main"
+printf 'import org.junit.Test;\nclass CartTest {\n  @Test\n  public void pays() {}\n}\n' > "$U/src/androidTest/CartTest.java"
+printf 'import org.junit.Test;\r\nclass PayTest {\r\n  @Test\r\n  public void pays() {}\r\n}\r\n' > "$U/src/androidTest/PayTest.java"
+printf 'import androidx.room.Ignore\n\ndata class Item(val id: Int)\n' > "$U/src/main/Item.kt"
+pg_commit "$U"
+pg_edit() { pg_write Edit "$(jq -nc --arg p "$U/$1" --arg o "$2" --arg n "$3" '{file_path:$p,old_string:$o,new_string:$n}')"; }
+pg_room="$(printf 'import androidx.room.Ignore;\nclass User {\n  @Ignore\n  int cached;\n}')"
+pg_expect 0 "A Room @Ignore was blocked on a write" pg_new src/main/User.java "$pg_room"
+pg_expect 0 "A Room @Ignore was blocked on an edit" pg_edit src/main/Item.kt 'data class Item(val id: Int)' 'data class Item(val id: Int) { @Ignore var cached = 0 }'
+printf '%s\n' "$pg_room" > "$U/src/main/User.java"
+pg_commit "$U" "feat(eval): add entity"
+pg_expect 0 "A Room @Ignore was blocked on a push" pg_bash "$U" 'git push origin feature'
+for pg_fw in org.junit junit.framework kotlin.test org.testng io.kotest; do
+  pg_expect 2 "A disabled test passed: $pg_fw" pg_new src/androidTest/NewTest.kt "$(printf 'import %s.Ignore\n@Ignore\nclass NewTest' "$pg_fw")"
+done
+pg_expect 2 "A @Disabled with no import passed" pg_new FooTest.java '@Disabled class FooTest {}'
+pg_expect 2 "An edit that adds only @Ignore to a JUnit test passed" pg_edit src/androidTest/CartTest.java '  @Test' "$(printf '  @Ignore\n  @Test')"
+pg_expect 2 "An edit of a CRLF JUnit test that adds @Ignore passed" pg_edit src/androidTest/PayTest.java "$(printf '{\n  @Test')" "$(printf '{\n  @Ignore\n  @Test')"
+pg_expect 2 "A Room file that imports org.junit passed" pg_new src/main/Mixed.java "$(printf 'import org.junit.Test;\n%s' "$pg_room")"
+printf 'import org.junit.Test;\nclass CartTest {\n  @Ignore\n  @Test\n  public void pays() {}\n}\n' > "$U/src/androidTest/CartTest.java"
+pg_commit "$U" "fix(eval): hide"
+pg_expect 2 "A push of a JUnit @Ignore in src/androidTest passed" pg_bash "$U" 'git push origin feature'
+grep -Fq 'src/androidTest/CartTest.java (a disabled test)' "$PG/err" || fail "The push block does not name the JUnit test: $(cat "$PG/err")"
+
+pg_repo batch
+B="$PG/batch"
+printf "it.skip('old', () => {})\nconst a = 1\nconst b = 2\nconst c = 3\n" > "$B/old.test.ts"
+pg_commit "$B"
+mkdir -p "$PG/bin" "$PG/broken"
+pg_git=$(command -v git)
+printf '#!/bin/sh\necho x >> "%s"\nexec "%s" "$@"\n' "$PG/calls" "$pg_git" > "$PG/bin/git"
+printf '#!/bin/sh\ncase " $* " in *" cat-file --batch "*) exit 1 ;; esac\nexec "%s" "$@"\n' "$pg_git" > "$PG/broken/git"
+chmod +x "$PG/bin/git" "$PG/broken/git"
+pg_scan() { : > "$PG/calls"; PATH="$PG/bin:$PATH" perl "$HOOKS/process/suppression.pl" --diff refs/remotes/origin/main "$B" > "$PG/out" 2> "$PG/err"; }
+pg_files() { for pg_n in $(seq "$1" "$2"); do echo "const n = $pg_n" > "$B/f$pg_n.test.ts"; echo '{}' > "$B/f$pg_n.json"; done; pg_commit "$B" "test(eval): add files"; }
+pg_files 1 3
+pg_expect 0 "A clean diff was flagged" pg_scan
+pg_few=$(grep -c x "$PG/calls")
+pg_files 4 40
+pg_expect 0 "A clean diff of many files was flagged" pg_scan
+pg_many=$(grep -c x "$PG/calls")
+[ "$pg_few" -eq "$pg_many" ] || fail "The push check starts git for each changed file: $pg_few calls for 6 files, $pg_many calls for 80 files"
+pg_name=$(printf 'caf\303\251 x.test.ts')
+printf "it.skip('n', () => {})\n" > "$B/$pg_name"
+git -C "$B" mv old.test.ts moved.test.ts
+printf "it.skip('old', () => {})\nconst a = 1\nconst b = 2\nconst c = 4\n" > "$B/moved.test.ts"
+pg_commit "$B" "fix(eval): hide"
+pg_expect 1 "A skip in a path with a space and a non-ASCII letter passed" pg_scan
+[ "$(cat "$PG/out")" = "$pg_name (a skipped or focused test)" ] || fail "The push check names the wrong files: $(cat "$PG/out")"
+printf "it.skip('old', () => {})\nit.skip('more', () => {})\n" > "$B/moved.test.ts"
+pg_commit "$B" "fix(eval): hide more"
+pg_expect 1 "A second skip in a renamed file passed" pg_scan
+grep -Fq 'moved.test.ts (' "$PG/out" || fail "The push check does not name the renamed file: $(cat "$PG/out")"
+pg_broken() { PATH="$PG/broken:$PATH" pg_bash "$B" 'git push origin feature'; }
+git -C "$B" reset -q --hard HEAD~2
+(pg_expect 2 "A push passed when the blobs cannot be read" pg_broken)
+grep -Fq 'could not run' "$PG/err" || fail "The block does not say that the check could not run: $(cat "$PG/err")"
+
+pg_repo own
+S="$PG/own"
+printf -- '- Check: `true`\n' > "$S/CLAUDE.md"
+mkdir -p "$S/intent"
+touch "$S/intent/.keep"
+pg_commit "$S"
+echo code > "$S/app.txt"
+pg_commit "$S" "feat(eval): add code"
+pg_repo vendor
+O="$PG/vendor"
+pg_commit "$O"
+git -C "$S" worktree add -q --detach "$PG/worktree"
+git -C "$PG/worktree" rm -q -r intent
+pg_scoped() { jq -nc --arg c "$1" --arg d "$S" '{cwd:$d,tool_name:"Bash",tool_input:{command:$c}}' | SDLC_HOOK_SCOPE=repo bash "$HOOKS/process/gate.sh" > "$PG/out" 2> "$PG/err"; }
+pg_expect 2 "A push of the session repository with no Check pass passed" pg_scoped 'git push origin feature'
+for cmd in "git -C $O push origin feature" 'git -C ../vendor push origin feature' "cd $O && git push origin feature" "cd \"$O\"; git push" "git -C $O push origin feature 2>&1 | tail -3"; do
+  pg_expect 0 "A push from a plain repository was gated on the session repository: $cmd" pg_scoped "$cmd"
+done
+for cmd in 'git -C "$d" push origin feature' "git -C $PG/absent push origin feature" "git -C $S/.git push origin feature" \
+  "(cd $O && ls); git push origin feature" "pushd $O && popd && git push origin feature" "false && cd $O; git push origin feature" \
+  "cd $O && ls; cd \"\$back\"; git push origin feature" "git --git-dir=$S/.git --work-tree=$O push origin feature" \
+  "GIT_DIR=$S/.git git -C $O push origin feature" "cd $O && { cd $S; git push origin feature; }" \
+  "cd $O && if true; then cd $S; fi; git push origin feature" "cd $O && true & git push origin feature" \
+  "cd $O && env -C $S git push origin feature" "cd $O; chdir $S; git push origin feature" "cd -x $O; git push origin feature" \
+  "git -C $PG/worktree push origin feature"; do
+  pg_expect 2 "A push that can send the session repository passed: $cmd" pg_scoped "$cmd"
+done

@@ -156,6 +156,9 @@ echo n > "$O/note.txt"
 expect 0 "An unrelated untracked file blocked the stop" hd_stop 'The answer is 42.'
 mkdir -p "$O/src" && echo m > "$O/src/mine.ts"
 expect 2 "An uncommitted planned file did not block the stop" hd_stop 'The answer is 42.'
+! git -C "$O" rebase --exec false HEAD~1 > /dev/null 2>&1 || fail "The stop case has no rebase in progress"
+expect 0 "A stop during a rebase asked for a commit that the commit hook blocks" hd_stop 'Which side do you want?'
+git -C "$O" rebase --abort
 
 Q=$(hd_repo frozen true)
 mkdir -p "$Q/tests" && echo old > "$Q/tests/a.test.ts"
@@ -430,3 +433,45 @@ git -C "$W" reset -q src/new.ts
 printf '# p\n\n## Commands\n\n- Check: (none yet)\n' > "$W/CLAUDE.md"
 git -C "$W" add CLAUDE.md && git -C "$W" commit -q -m "docs(guide): no check"
 if jq -nc --arg d "$W" '{cwd:$d}' | sh "$HOOKS/dispatch/session-start.sh" | grep -q "SDLC push"; then fail "The session note named verify.sh for a Check line with no command"; fi
+
+for hd_pair in 'app/(auth)/login/page.tsx' 'docs/R&D;x|y/page.tsx'; do
+  S5=$(hd_repo "paren-${#hd_pair}" true)
+  mkdir -p "$S5/${hd_pair%/*}"
+  echo x > "$S5/$hd_pair"
+  hd_plan "$S5" "- $hd_pair"
+  echo n > "$S5/notes.txt"
+  expect 0 "git rm of a listed path with shell characters was blocked: $hd_pair" hd_cmd "git rm \"$hd_pair\" && git commit -m \"feat(p): drop\"" "$S5" "$BH"
+  expect 2 "git mv out of a path with shell characters passed: $hd_pair" hd_cmd "git mv '$hd_pair' '${hd_pair%/*}/new.tsx' && git commit -m \"feat(p): move\"" "$S5" "$BH"
+  grep -F "are not under Files that change in intent/feat/plan.md: ${hd_pair%/*}/new.tsx." "$TMP/err" > /dev/null || fail "The block does not name the real path of git mv: $hd_pair"
+  echo y > "$S5/$hd_pair"
+  expect 0 "git add of a listed path took an unrelated file: $hd_pair" hd_cmd "git add \"$hd_pair\" && git commit -m \"feat(p): page\"" "$S5" "$BH"
+  expect 0 "git commit of a listed path took an unrelated file: $hd_pair" hd_cmd "git commit -m \"feat(p): page\" \"$hd_pair\"" "$S5" "$BH"
+  echo o > "$S5/${hd_pair%/*}/other.tsx"
+  expect 2 "git add of an unlisted path with shell characters passed: $hd_pair" hd_cmd "git add '${hd_pair%/*}/other.tsx' && git commit -m \"feat(p): other\"" "$S5" "$BH"
+  grep -F "are not under Files that change in intent/feat/plan.md: ${hd_pair%/*}/other.tsx." "$TMP/err" > /dev/null || fail "The block does not name the real path of git add: $hd_pair"
+done
+S6=$(hd_repo escaped true)
+mkdir -p "$S6/app/(auth)" && echo x > "$S6/app/(auth)/page.tsx"
+hd_plan "$S6" '- app/(auth)/page.tsx'
+echo y > "$S6/app/(auth)/page.tsx" && echo o > "$S6/app/(auth)/other.tsx"
+for c in 'git add app/\(auth\)/page.tsx' 'cd "app/(auth)" && git add page.tsx' 'cd app/\(auth\) && git add page.tsx'; do
+  expect 0 "A listed path was blocked: $c" hd_cmd "$c && git commit -m \"feat(p): page\"" "$S6" "$BH"
+done
+expect 2 "An escaped unlisted path passed" hd_cmd 'git add app/\(auth\)/other.tsx && git commit -m "feat(p): other"' "$S6" "$BH"
+expect 2 "A quoted operator hid a real command" hd_cmd 'git add "app/(auth)/page.tsx";touch z && git commit -m "feat(p): page"' "$S6" "$BH"
+grep -F 'also runs `touch z ' "$TMP/err" > /dev/null || fail "The block does not name the real command after a quoted path"
+S7=$(hd_repo exclusion true)
+mkdir -p "$S7/src" && echo x > "$S7/src/listed.ts" && echo x > "$S7/root.ts"
+hd_plan "$S7" '- src/listed.ts'
+echo y > "$S7/src/listed.ts" && echo y > "$S7/root.ts"
+for c in 'git add ":(exclude)other.ts" && git commit -m "feat(p): x"' 'git add :\(exclude\)other.ts && git commit -m "feat(p): x"' "git add ':!other.ts' && git commit -m 'feat(p): x'" 'git commit -m "feat(p): x" ":(exclude)other.ts"' 'git rm -r ":(exclude)other.ts" && git commit -m "feat(p): x"'; do
+  expect 2 "An exclusion hid an unlisted file outside the current folder: $c" hd_cmd "cd src && $c" "$S7" "$BH"
+  grep -F 'intent/feat/plan.md: ' "$TMP/err" | grep -F 'root.ts' > /dev/null || fail "The block does not name the unlisted file: $c"
+done
+expect 0 "An exclusion next to a listed folder was blocked" hd_cmd 'git add src ":(exclude)src/other.ts" && git commit -m "feat(p): x"' "$S7" "$BH"
+for c in 'echo "a;git" push origin main' 'echo "x|git" push --force' 'echo a\(git\) push origin main'; do
+  expect 0 "A quoted operator became a real operator: $c" hd_cmd "$c" "$S6" "$BH"
+done
+for c in 'eval \(git push origin main\)' 'eval case a in \(a\)git push origin main\;\;esac' 'echo "app/(auth)";git push origin main' "bash -c 'cd \"app/(auth)\";git push origin main'"; do
+  expect_ask "A push to main was not asked: $c" hd_cmd "$c" "$S6" "$BH"
+done
