@@ -11,6 +11,17 @@
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/dispatch/session-start.sh\""
           }
         ]
+      },
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "async": true,
+            "timeout": 60,
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/leftovers.sh\""
+          }
+        ]
       }
     ],
     "Stop": [

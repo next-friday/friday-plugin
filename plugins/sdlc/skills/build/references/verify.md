@@ -39,6 +39,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
       - P1: spacing, alignment, color, or typography drift from the mock.
       - P2: minor visual polish.
       For a change with no screen, save run.txt with each command you run and its output.
+      Then stop the app, the browser, and each other process that you started.
    6. Never capture a screen or an output that shows a credential, a token, or personal data. Stop and report instead.
    7. Make no call with an API key that costs money, unless this task names the key and the limit. Report what you did not run.
       Do not install a tool. Do not change a file outside intent/<slug>/evidence/. Before you say that no capture tool exists, search the session's tools for a browser tool, load a deferred one, and look for the Playwright package in the repository. When none exists, say so and save run.txt.

@@ -15,6 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - The `verifier` subagent checks `CLAUDE.md` and the other documents against the change. It lists each outdated line, and each new command, setting, or path that a document leaves out. The pull request body has a `Docs:` line with the documents that changed, or `none` and the reason. Before, only the author of the change looked, and nothing showed that the step was skipped.
+- A turn no longer ends with a forgotten background command. The `Stop` hook sends the agent back one time to stop the command or to name it in the reply. Before, a server ran until the session closed, and a session can stay open for days.
+- A session start removes each local branch and worktree whose pull request is merged with the same last commit, and it lists what it keeps. Before, nothing removed them.
 - `/sdlc:evals` opens a pull request for a new case. The pull request of an incident fix also adds the eval case of that incident, because in many repositories the merge deploys the fix and no later step runs.
 - `node scripts/version.ts verify-bump` requires a version bump for a change in `plugins/atelier/`.
 

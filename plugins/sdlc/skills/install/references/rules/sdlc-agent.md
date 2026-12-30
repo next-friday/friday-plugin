@@ -16,6 +16,8 @@ The agent follows these rules in every session:
 - After the agent opens a pull request or pushes to one, it watches the checks itself, in a background shell, until every check has ended. This holds for every pull request the agent opens, including one that no sdlc command opened.
 - When a check fails, the agent reads the failed log, fixes the cause, pushes, and watches the checks again. The agent reports a pull request as ready only after every check has passed.
 - The agent watches deploy runs itself, in a background shell. The agent never asks a person for the status of a check or a deploy.
+- The agent leaves nothing behind when its work ends. It stops each server, watcher, browser, container, and simulator that it started, and it removes each temporary branch and worktree that it made. When one has to stay, the reply names it and says why.
+- The agent starts a long process with `run_in_background: true`, never with `nohup`, `setsid`, `disown`, or a trailing `&`, because Claude Code lists and stops only the processes that it started that way.
 - When the settings turn the Claude Code sandbox on, the agent runs each `gh`, `git fetch`, `git pull`, `git switch`, and `git merge` call with no `cd`, `git -C`, pipe, redirection, or command substitution. `sandbox.excludedCommands` matches only that shape. When no settings turn the sandbox on, this rule does not apply.
 - Reply to every review thread on a pull request so no thread stays unanswered:
   - For a wrong finding, explain why it is wrong with the proving file and line, then resolve the thread.

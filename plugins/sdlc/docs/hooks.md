@@ -9,6 +9,7 @@ Read [README.md](../README.md) first for the commands.
 | Event | It matches | Script | What it runs |
 | --- | --- | --- | --- |
 | `SessionStart` | `startup`, `resume`, and `compact` | `dispatch/session-start.sh` | The session note |
+| `SessionStart` | `startup`, `resume`, and `clear` | `process/leftovers.sh` | The cleanup, in the background |
 | `PreToolUse` | `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` | `dispatch/write.sh` | The write hooks |
 | `PreToolUse` | `Bash` | `dispatch/bash.sh` | The command hooks |
 | `PreToolUse` | `mcp__.*` | `dispatch/mcp.sh` | The MCP production hook |
@@ -506,10 +507,25 @@ It blocks a stop in these cases:
 - The reply names `/sdlc:spec` for a slug whose `intent.md` is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
 - The reply names `/sdlc:plan` for a slug whose `intent.md` or `spec.md` is not on that ref. A line that names a merge passes.
 - The reply names `/sdlc:plan` for a slug with no `spec.md`, and it names neither `/sdlc:intent` nor `/sdlc:spec`. A reply that says `Small bug fix approved by <name>` passes.
+- A background command still runs, and the reply does not name it between backticks. The agent stops the command, or tells the person that it still runs. A check watch, such as `gh pr checks --watch`, passes, because it ends by itself.
 
-It reads the reply only for the command names `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan`.
+It reads the reply only for those command names, `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan`, and for the background commands.
 It reads the accepted plan the same way as the other hooks.
 It blocks one time in each turn, so it cannot hold a session.
+
+## The cleanup
+
+Claude Code stops a background command only when the session closes, and it never removes a branch or a worktree that the agent made with `git`.
+One `SessionStart` hook (`process/leftovers.sh`) removes what a merged pull request leaves on the machine.
+It runs in the background, so the session does not wait for it. It runs only in a repository that uses the workflow.
+
+- It deletes a local branch when a merged pull request has the same name and the same last commit. `git fetch origin pull/<number>/head` brings the branch back.
+- It removes the worktree of that branch first. `git` keeps a worktree that holds an uncommitted file or a lock. The ignored files of a removed worktree go with it.
+- It keeps the branch in use, the default branch, the main worktree, and a worktree where a process runs.
+- It lists what it keeps: such a worktree with its processes, a branch with commits that no merged pull request holds and no new commit for a week, and a process older than a day that no session owns.
+
+The agent tells the person what was removed and what is left over. The agent stops or deletes a left over item only after the person says yes.
+The hook needs `gh` and `jq`. With no answer from GitHub, it removes nothing.
 
 ## The post-push hook
 
