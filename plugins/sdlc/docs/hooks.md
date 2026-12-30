@@ -148,7 +148,8 @@ What the hook blocks depends on the branch:
   - `.claude/rules/sdlc/*`, `.claude/skills/*`, and `.claude/agents/*`.
   - `.github/CODEOWNERS` and `.github/PULL_REQUEST_TEMPLATE.md`, on the branch `sdlc-install` only.
 - On an incident-fix branch, `incidents/<slug>.md` is on disk or in `HEAD`, and the write passes.
-- On a detached `HEAD`, the hook cannot find the plan. In a repository with an `intent/` or `incidents/` folder, it blocks a code write. A write to a path in the list above passes.
+- During a rebase, the hook reads the branch that git rebases, so the rules of that branch apply.
+- On any other detached `HEAD`, the hook cannot find the plan. In a repository with an `intent/` or `incidents/` folder, it blocks a code write. A write to a path in the list above passes.
 
 On every branch, the hook blocks an edit to the retired `.github/workflows/artifact-status.yml` or `.github/workflows/auto-accept-status.yml`.
 The block message names `git rm` for that file, to run after a repository admin removes its required check from the branch ruleset.
@@ -160,7 +161,8 @@ The test hook blocks an edit to a committed test while a fix is in progress:
 - On a branch with an `intent/<slug>/` folder, the hook blocks an edit to a committed test that a `test(...)` commit changes after the last commit of `plan.md`.
   A bug fix commits the failing test with that header, so the test freezes during the fix.
 - On an incident-fix branch with `incidents/<slug>.md`, the hook blocks every edit to a committed test.
-- On a detached `HEAD`, the edit passes, and the commit hook blocks the commit.
+- During a rebase, the hook reads the branch that git rebases, so the test stays frozen.
+- On any other detached `HEAD`, the edit passes, and the commit hook blocks the commit.
 
 The hook reads a file as a test in these cases, and it reads the patterns from `hooks/config/test-patterns.txt`:
 
@@ -301,7 +303,8 @@ Each block names the command that the agent runs in its place, so the agent cont
 | A git alias, or a subcommand or a folder from a variable | The subcommand and the folder written out |
 | `git reset` to a commit that was never on the branch | `git merge origin/<base>`, or `git cherry-pick -n <commit>` and then `git commit` |
 | `git reset` that removes the frozen test commit from the branch | A new commit on top of the test commit |
-| `git branch -f`, `git branch -m`, `git checkout -B`, and `git switch -C` | `git switch -c <slug>` |
+| `git branch -f` and `git branch -m` | `git switch -c <slug>` |
+| `git checkout -B` and `git switch -C` | `git switch <slug>`, then `git merge origin/<base>`, or `git switch --no-track -c <name> origin/<base>` when the branch does not exist |
 | `git fetch` with a refspec that writes a local branch | `git fetch origin <branch>` |
 | `git cherry-pick` or `git revert` without `-n` | The same command with `-n`, then `git commit` |
 | `git rebase` in any form other than `git rebase origin/<base>`, `--continue`, `--skip`, or `--abort` | `git rebase origin/<base>`, or `git merge origin/<base>` when the branch is already pushed |
@@ -412,7 +415,10 @@ The managed settings example lists the same commands and hosts for that case.
 
 - A secret value that holds a space, `#`, or `$` passes the secrets hook.
 - A password value that holds only letters passes the secrets hook.
-- A password, secret, API key, or token value passes the secrets hook unless it is a quoted literal, such as `password = "hunter2abc9"`, or a whole unquoted `.env` or YAML value, such as `DB_PASSWORD=hunter2abc9`.
+- A password, secret, API key, or token value passes the secrets hook unless it is a quoted literal, such as `password = "hunter2abc9"`, or a whole unquoted `.env` or YAML value, such as `DB_PASSWORD=hunter2abc9` or the list item `- DB_PASSWORD=hunter2abc9`.
+- The secrets hook passes a lower-case URL that holds only short words, such as `https://example.com/oauth2/token`.
+- Under a name that is not upper-case, the secrets hook passes a dotted code path that ends in a secret word, such as `form.password2`. In a list item, it also passes the name of a variable or of a secret, such as `- secretKey: AUTH0_CLIENT_SECRET`.
+- The secrets hook passes each value of a name that ends in `region` or `tokenizer`.
 - A Stripe test key, `sk_test_...`, passes the secrets hook.
 - Claude Code before 2.1.295 lets the action through when a hook times out or crashes, because it ignores `onFailure: block`.
   The plugin sets a 15-second timeout on each of the five `PreToolUse` entries, so a normal check finishes first.
@@ -447,7 +453,7 @@ The managed settings example lists the same commands and hosts for that case.
 
 ### Gates outside the hooks
 
-- The shipped hooks return `allow`, `ask`, or `block`. An `allow` can carry a template repair in `updatedInput` or a scope-drift notice in `additionalContext`. For an approval gate that asks a named approver, add an `ask` hook from [examples/scripts/approval-ask-hook.sh](../examples/scripts/approval-ask-hook.sh).
+- The shipped hooks return `allow`, `ask`, or `block`. An `allow` can carry a template repair in `updatedInput`. A scope-drift notice in `additionalContext` carries no decision, so the normal permission rules decide the edit. For an approval gate that asks a named approver, add an `ask` hook from [examples/scripts/approval-ask-hook.sh](../examples/scripts/approval-ask-hook.sh).
 - Engineers can turn off the plugin hooks in their own settings, unless managed settings ship them.
 - The process gate reads only the local `refs/remotes/origin` refs and makes no network call, so a stale or forged local ref can hide a suppression from the push block. CI reads the real remote.
 - The visual diff reads only 8-bit RGB and RGBA PNG files.
@@ -564,6 +570,7 @@ It also keeps the pass when only files under `intent/` or `incidents/` changed a
 A change to another markdown file needs a new pass, because a Check command can test it.
 A branch that changes only `intent/` or `incidents/` passes without a run.
 A repository with no `- Check:` line has no Check gate.
+A push from another repository that does not use the plugin has no Check gate, when the command is only `git -C <folder> push` or `cd <folder> && git push`. In any other form, the gate checks the repository of the session.
 The gate cannot see an agent that sends commits through its own script, so keep a required CI check on the default branch.
 
 ## The spend gate
@@ -577,11 +584,14 @@ It asks the person before a command that can cost money:
 - A package script whose name holds `eval`, `evals`, or `evaluate`, `claude -p`, and `claude plugin eval`.
 
 It blocks a test, a lint, a type check, or a check script that already passed on the same code.
-The same code means the same command, the same files in each folder that the command enters, the same scripts, and the same ignored `.env` files.
+The same code means the same command, the same folders, the same files in them, the same scripts, and the same ignored `.env` files.
 A commit of the same files does not open the check again. A failed run, a run in the background, and a build never count.
-A run never counts when a pipe, `;`, or `||` follows the check, because the exit code of the check is then hidden.
+A run never counts when the command hides the exit code of the check. A pipe, `;`, `&`, or `||` after the check hides it, and so does `!`, `if`, `while`, or `$(...)` around it.
+In a script, a check before another line counts only after `set -e`, and a check before a pipe needs `pipefail` too.
+The gate counts a test tool only when the command runs it, and it counts `tsc` only with `--noEmit`.
 The gate records each pass in `.git/sdlc-passed-runs`.
 It reads the scripts that a command names, up to two levels deep. It does not read a command inside a heredoc.
+It does not ask about a file that the command only lints, formats, moves, or deletes.
 The gate matches a key of any provider by its ending, and it knows only those three hosts.
 It does not see a key with another name, another host, a paid call inside a program, a CI workflow, or a subagent's tokens.
 Each repository names its other paid commands in `permissions.ask` in `.claude/settings.json`, and Claude Code asks the person before each one. `/sdlc:install` finds these commands and prints the lines.
@@ -599,4 +609,5 @@ A `@generated` marker exempts a file only when the first five lines of the exist
 At a push, the first five lines of a new file can hold it too.
 The gate matches file extensions in any case.
 The gate does not flag `it.todo(...)`.
+`@Ignore` counts only in a file that names JUnit, `kotlin.test`, TestNG, or Kotest, because other libraries use the same name.
 The gate does not check code comments, lint suppressions, or type suppressions.

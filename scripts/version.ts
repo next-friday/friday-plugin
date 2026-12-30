@@ -283,34 +283,60 @@ function cmdVerifyBump(argv: string[]): number {
     const before = withoutDev(mergeBase.stdout, f);
     return before !== null && before === withoutDev('HEAD', f);
   };
+  const compareBump = (plugin: string, files: string[], fix: string) => {
+    const manifest = `plugins/${plugin}/.claude-plugin/plugin.json`;
+    const basePlugin = runCmd('git', ['show', `${baseRef}:${manifest}`], top);
+    if (!basePlugin.ok) {
+      process.stdout.write('Initial plugin introduction on base branch; skipping bump comparison.\n');
+      return 0;
+    }
+    const headPlugin = runCmd('git', ['show', `HEAD:${manifest}`], top);
+    if (!headPlugin.ok) {
+      process.stderr.write(`HEAD is missing ${manifest}.\n`);
+      return 1;
+    }
+    const baseVerStr = String((JSON.parse(basePlugin.stdout) as { version?: string }).version || '');
+    const headVerStr = String((JSON.parse(headPlugin.stdout) as { version?: string }).version || '');
+    const baseVer = parseSemVer(baseVerStr);
+    const headVer = parseSemVer(headVerStr);
+    if (!baseVer || !headVer) {
+      process.stderr.write(`Invalid SemVer: base="${baseVerStr}", head="${headVerStr}".\n`);
+      return 1;
+    }
+    if (compareSemVer(headVer, baseVer) <= 0) {
+      process.stderr.write(`Version bump required: ${files.length} runtime file(s) changed (${files.slice(0, 5).join(', ')}), but committed HEAD plugin version is still ${headVerStr} (base: ${baseVerStr}).\n`);
+      process.stderr.write(`Fix: ${fix}\n`);
+      return 1;
+    }
+    return { baseVerStr, headVerStr, baseVer, headVer };
+  };
+  const marketplaceMatches = (plugin: string, version: string): boolean => {
+    const headMkt = runCmd('git', ['show', 'HEAD:.claude-plugin/marketplace.json'], top);
+    if (!headMkt.ok) return true;
+    const mkt = JSON.parse(headMkt.stdout) as { plugins?: Array<{ name?: string; version?: string }> };
+    const entry = (mkt.plugins || []).find((p) => p.name === plugin);
+    if (entry && entry.version === version) return true;
+    process.stderr.write(`Committed HEAD marketplace.json version (${entry ? entry.version : 'missing'}) does not match plugin.json (${version}).\n`);
+    return false;
+  };
+  const atelierChanged = changed.filter((f) => /^plugins\/atelier\/(skills|agents|hooks|references|\.claude-plugin)\//.test(f));
+  const hasAtelier = runCmd('git', ['cat-file', '-e', 'HEAD:plugins/atelier/.claude-plugin/plugin.json'], top).ok;
+  if (atelierChanged.length > 0 && hasAtelier) {
+    const atelier = compareBump('atelier', atelierChanged, 'raise the version in plugins/atelier/.claude-plugin/plugin.json and in the atelier entry of .claude-plugin/marketplace.json, and commit.');
+    if (atelier === 1) return 1;
+    if (atelier !== 0) {
+      if (!marketplaceMatches('atelier', atelier.headVerStr)) return 1;
+      process.stdout.write(`Atelier version bump verified: ${atelier.baseVerStr} -> ${atelier.headVerStr} (${atelierChanged.length} runtime file(s) changed).\n`);
+    }
+  }
   const runtimeChanged = changed.filter((f) => runtimeRe.test(f) && !devOnly(f));
   if (runtimeChanged.length === 0) {
     process.stdout.write('No runtime plugin files changed; version bump not required.\n');
     return 0;
   }
-  const basePlugin = runCmd('git', ['show', `${baseRef}:plugins/sdlc/.claude-plugin/plugin.json`], top);
-  if (!basePlugin.ok) {
-    process.stdout.write('Initial plugin introduction on base branch; skipping bump comparison.\n');
-    return 0;
-  }
-  const headPlugin = runCmd('git', ['show', 'HEAD:plugins/sdlc/.claude-plugin/plugin.json'], top);
-  if (!headPlugin.ok) {
-    process.stderr.write('HEAD is missing plugins/sdlc/.claude-plugin/plugin.json.\n');
-    return 1;
-  }
-  const baseVerStr = String((JSON.parse(basePlugin.stdout) as { version?: string }).version || '');
-  const headVerStr = String((JSON.parse(headPlugin.stdout) as { version?: string }).version || '');
-  const baseVer = parseSemVer(baseVerStr);
-  const headVer = parseSemVer(headVerStr);
-  if (!baseVer || !headVer) {
-    process.stderr.write(`Invalid SemVer: base="${baseVerStr}", head="${headVerStr}".\n`);
-    return 1;
-  }
-  if (compareSemVer(headVer, baseVer) <= 0) {
-    process.stderr.write(`Version bump required: ${runtimeChanged.length} runtime file(s) changed (${runtimeChanged.slice(0, 5).join(', ')}), but committed HEAD plugin version is still ${headVerStr} (base: ${baseVerStr}).\n`);
-    process.stderr.write('Fix: run `node scripts/version.ts bump patch` (or `minor` / `major`), update CHANGELOG.md, and commit.\n');
-    return 1;
-  }
+  const sdlc = compareBump('sdlc', runtimeChanged, 'run `node scripts/version.ts bump patch` (or `minor` / `major`), update CHANGELOG.md, and commit.');
+  if (typeof sdlc === 'number') return sdlc;
+  const { baseVerStr, headVerStr, baseVer, headVer } = sdlc;
   if (headVer.major === baseVer.major && headVer.minor === baseVer.minor) {
     const log = runCmd('git', ['log', '--format=%s', `${baseRef}..HEAD`, '--', ...runtimeChanged], top);
     if (!log.ok) {
@@ -329,7 +355,6 @@ function cmdVerifyBump(argv: string[]): number {
   }
   const headPkg = runCmd('git', ['show', 'HEAD:package.json'], top);
   const headLock = runCmd('git', ['show', 'HEAD:package-lock.json'], top);
-  const headMkt = runCmd('git', ['show', 'HEAD:.claude-plugin/marketplace.json'], top);
   if (headPkg.ok) {
     const pkgVer = String((JSON.parse(headPkg.stdout) as { version?: string }).version || '');
     if (pkgVer !== headVerStr) {
@@ -346,14 +371,7 @@ function cmdVerifyBump(argv: string[]): number {
       return 1;
     }
   }
-  if (headMkt.ok) {
-    const mkt = JSON.parse(headMkt.stdout) as { plugins?: Array<{ name?: string; version?: string }> };
-    const entry = (mkt.plugins || []).find((p) => p.name === 'sdlc');
-    if (!entry || entry.version !== headVerStr) {
-      process.stderr.write(`Committed HEAD marketplace.json version (${entry ? entry.version : 'missing'}) does not match plugin.json (${headVerStr}).\n`);
-      return 1;
-    }
-  }
+  if (!marketplaceMatches('sdlc', headVerStr)) return 1;
   const headWf = runCmd('git', ['show', 'HEAD:plugins/sdlc/examples/workflows/agent-ci-workflow.yml'], top);
   if (headWf.ok) {
     const pin = headWf.stdout.match(/next-friday\/friday-plugin#v([0-9A-Za-z.+-]+)/);

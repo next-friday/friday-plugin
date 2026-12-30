@@ -2,10 +2,22 @@
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/config.sh"
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/path.sh"
 
+head_branch() {
+  git -C "$1" symbolic-ref --short HEAD 2> /dev/null && return 0
+  for hb_state in rebase-merge rebase-apply; do
+    hb_file=$(git -C "$1" rev-parse --git-path "$hb_state/head-name" 2> /dev/null) || return 1
+    case "$hb_file" in /*|[A-Za-z]:/*) ;; *) hb_file="$1/$hb_file" ;; esac
+    [ -f "$hb_file" ] || continue
+    IFS= read -r hb_name < "$hb_file"
+    case "$hb_name" in refs/heads/?*) printf '%s' "${hb_name#refs/heads/}"; return 0 ;; esac
+  done
+  return 1
+}
+
 change_context() {
   top=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 1
   top=$(cd "$top" && pwd -P) || return 1
-  branch=$(git -C "$top" symbolic-ref --short HEAD 2> /dev/null) || return 1
+  branch=$(head_branch "$top") || return 1
   branch=$(printf "%s" "$branch" | tr "/" "-")
   change="intent/$branch"
   [ -d "$top/$change" ] || git -C "$top" cat-file -e "HEAD:$change" 2> /dev/null && return 0
@@ -23,7 +35,7 @@ change_context() {
 incident_context() {
   top=$(git -C "$1" rev-parse --show-toplevel 2> /dev/null) || return 1
   top=$(cd "$top" && pwd -P) || return 1
-  branch=$(git -C "$top" symbolic-ref --short HEAD 2> /dev/null) || return 1
+  branch=$(head_branch "$top") || return 1
   branch=$(printf "%s" "$branch" | tr "/" "-")
   [ -d "$top/intent/$branch" ] && return 1
   [ -f "$top/incidents/$branch.md" ] || git -C "$top" cat-file -e "HEAD:incidents/$branch.md" 2> /dev/null
@@ -42,10 +54,17 @@ accepted_plan() {
 }
 
 plan_lists() {
-  awk -v want="$1" '
-    /^##[[:space:]]+/ { on = (tolower($0) ~ /^##[[:space:]]+files that change[[:space:]]*$/); next }
-    on {
-      line = $0
+  printf '%s\n' "$1" | plan_unlisted "$2" > /dev/null
+}
+
+plan_unlisted() {
+  awk '
+    !paths && /^##[[:space:]]+/ { on = (tolower($0) ~ /^##[[:space:]]+files that change[[:space:]]*$/); next }
+    !paths { if (on) listed = listed $0 "\n"; next }
+    {
+      want = $0
+      line = listed
+      found = 0
       while ((i = index(line, want)) > 0) {
         before = (i == 1) ? "" : substr(line, i - 1, 1)
         after = substr(line, i + length(want), 1)
@@ -53,9 +72,10 @@ plan_lists() {
         if (before !~ /[A-Za-z0-9_.\/-]/ && after !~ /[A-Za-z0-9_\/-]/) found = 1
         line = substr(line, i + 1)
       }
+      if (!found) { print want; missing = 1 }
     }
-    END { exit found ? 0 : 1 }
-  ' "$2"
+    END { exit missing }
+  ' "$1" paths=1 -
 }
 
 small_fix_plan() {
@@ -80,12 +100,31 @@ test_change_allowed() {
 }
 
 is_test_path() {
+  (set -f; test_name_match "$1" "$(printf '%s' "$1" | tr 'A-Z' 'a-z')" "$(cat "$(hook_config_path test-patterns.txt)")")
+}
+
+lower_pairs() {
+  LC_ALL=C tr 'A-Z' 'a-z' < "$1" | LC_ALL=C paste - "$1"
+}
+
+test_paths() {
+  tp_rules=$(cat "$(hook_config_path test-patterns.txt)")
+  lower_pairs "$1" | {
+    set -f
+    while IFS='	' read -r tp_lower tp_file; do
+      test_name_match "$tp_file" "$tp_lower" "$tp_rules" && printf '%s\n' "$tp_file"
+    done
+    :
+  }
+}
+
+test_name_match() {
   itp_name=${1##*/}
-  itp_path="/$(printf '%s' "$1" | tr 'A-Z' 'a-z')"
+  itp_path="/$2"
   itp_skip=no
-  while IFS='=' read -r itp_kind itp_pattern; do
-    [ -n "$itp_pattern" ] || continue
-    case "$itp_kind" in
+  for itp_rule in $3; do
+    itp_pattern=${itp_rule#*=}
+    case "${itp_rule%%=*}" in
       exclude)
         case "$itp_name" in $itp_pattern) itp_skip=yes ;; esac
         ;;
@@ -96,7 +135,7 @@ is_test_path() {
         case "$itp_path" in $itp_pattern) return 0 ;; esac
         ;;
     esac
-  done < "$(hook_config_path test-patterns.txt)"
+  done
   return 1
 }
 

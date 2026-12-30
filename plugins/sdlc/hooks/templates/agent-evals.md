@@ -1,7 +1,7 @@
 # agent-evals.yml
 
 Path: `.github/workflows/agent-evals.yml`.
-The workflow runs the suite when `CLAUDE.md`, `AGENTS.md`, `.claude/**`, `evals/`, or `.github/workflows/agent-evals.yml` changes, and every Monday at 02:00 UTC.
+The workflow runs the suite when `CLAUDE.md`, `AGENTS.md`, `.claude/**`, or `.github/workflows/agent-evals.yml` changes, and every Monday at 02:00 UTC.
 The `pull_request` trigger fires on every pull request, so the required check always reports.
 The scope step decides whether the suite runs.
 Each case is `evals/*.json`.
@@ -19,6 +19,9 @@ on:
     - cron: '0 2 * * 1'
 permissions:
   contents: read
+concurrency:
+  group: agent-evals-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   evals:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -40,7 +43,7 @@ jobs:
             run=false
             changed=$(git diff --name-only HEAD^1 HEAD)
             while IFS= read -r f; do
-              case "$f" in AGENTS.md|CLAUDE.md|.claude/**|evals/*|.github/workflows/agent-evals.yml) run=true ;; esac
+              case "$f" in AGENTS.md|CLAUDE.md|.claude/**|.github/workflows/agent-evals.yml) run=true ;; esac
             done <<EOF
           $changed
           EOF

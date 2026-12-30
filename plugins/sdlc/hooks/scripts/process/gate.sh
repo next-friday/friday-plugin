@@ -259,8 +259,22 @@ moves='(^|[^A-Za-z0-9_.-])git( +[^ ]+)* +(commit|merge|rebase|cherry-pick|pull|a
 chained=no
 printf '%s\n' "$segments" | grep -Eq "$moves" && chained=yes
 
+common_dir() {
+  git -C "$1" rev-parse --path-format=absolute --git-common-dir 2> /dev/null
+}
+
+plain_push_re=$'^[ \t]*(cd[ \t]+[^- \t\n;&|()<>$`\\][^ \t\n;&|()<>$`\\]*[ \t]*(&&|;|\n)[ \t]*)?git([ \t]+-C[ \t]+[^ \t\n;&|()<>$`\\]+)?[ \t]+push([ \t][^\n;&|()<>$`\\]*)?(2>&1[ \t]*)?([|][ \t]*(tail|head)[ \t]+[-n0-9 ]+)?[ \t\n]*$'
+other_repo_push() {
+  [[ $(printf '%s' "$cmd" | tr -d "\"'") =~ $plain_push_re ]] || return 1
+  op_dir=$(common_dir "$1") || return 1
+  [ "$op_dir" != "$(common_dir "$cwd")" ]
+}
+
 gate_send() {
-  gs_top=$(repo_top "$1") || gs_top=$(repo_top "$cwd") || return 0
+  if ! gs_top=$(repo_top "$1"); then
+    other_repo_push "$1" && return 0
+    gs_top=$(repo_top "$cwd") || return 0
+  fi
   if [ "$chained" = yes ] && [ -n "$(check_command "$gs_top")" ]; then
     block "command" "The command changes commits and sends them in one call, so the hook cannot tell what gets sent." "Run the git commands first, then run the push or the pull request command on its own."
   fi

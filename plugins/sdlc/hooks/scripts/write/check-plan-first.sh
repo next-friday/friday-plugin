@@ -21,7 +21,7 @@ if ! change_context "$dir"; then
   if { [ -d "$top/intent" ] || [ -d "$top/incidents" ]; } && ! incident_context "$dir"; then
     case "${branch:-}:$rel" in sdlc-install:.github/CODEOWNERS|sdlc-install:.github/PULL_REQUEST_TEMPLATE.md) exit 0 ;; esac
     case "$rel" in intent/*|incidents/*|sdlc.yml|CLAUDE.md|AGENTS.md|REVIEW.md|bands.yaml|.claude/rules/sdlc/*|.claude/skills/*|.claude/agents/*|evals/*|.github/workflows/agent-evals.yml) exit 0 ;; esac
-    git -C "$top" symbolic-ref -q HEAD > /dev/null || read_write_block "HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted." "Run \`git switch -c <slug>\` with a flat name, or switch to the branch of the change, then write the file."
+    [ -n "${branch:-}" ] || read_write_block "HEAD is detached in a repository with intent/ folders, so the hook cannot tell whether the plan is accepted." "Run \`git switch -c <slug>\` with a flat name, or switch to the branch of the change, then write the file."
     read_write_block "The branch $branch has no intent/$branch/plan.md, so code waits for an accepted plan." "Run /sdlc:intent on the branch, then /sdlc:spec, then /sdlc:plan. An incident fix has incidents/$branch.md instead." "Stop. Give the person the command /sdlc:intent."
   fi
   exit 0
@@ -39,7 +39,7 @@ if accepted_plan; then
   pf_plan="$top/$change/plan.md"
   [ -f "$pf_plan" ] || pf_plan=$accepted
   if ! plan_lists "$rel" "$pf_plan" && ! plan_lists "$rel" "$accepted"; then
-    jq -n --arg msg "Scope drift notice: $rel is not listed under ## Files that change in $change/plan.md. When it fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add $rel to $change/plan.md before committing. Otherwise confirm with the engineer first, or keep edits within the listed files." '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"allow", additionalContext:$msg}}'
+    jq -n --arg msg "Scope drift notice: $rel is not listed under ## Files that change in $change/plan.md. When it fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add $rel to $change/plan.md before committing. Otherwise confirm with the engineer first, or keep edits within the listed files." '{hookSpecificOutput:{hookEventName:"PreToolUse", additionalContext:$msg}}'
   fi
   exit 0
 fi

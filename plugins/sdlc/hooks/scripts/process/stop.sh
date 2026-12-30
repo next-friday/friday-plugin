@@ -53,7 +53,7 @@ fi
 
 st_dirty=
 . "$(CDPATH= cd "$(dirname "$0")/.." && pwd)/lib/plan-context.sh"
-if change_context "$st_top" && accepted_plan; then
+if [ -n "$st_branch" ] && change_context "$st_top" && accepted_plan; then
   st_dirty=$(git -C "$top" -c core.quotePath=false status --porcelain --untracked-files=all -- . ':(exclude)intent' ':(exclude)incidents' 2> /dev/null |
     while IFS= read -r st_line; do
       case "$st_line" in ('?? '*) plan_lists "${st_line#?? }" "$accepted" || continue ;; esac

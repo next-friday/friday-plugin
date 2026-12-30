@@ -162,7 +162,7 @@ for sub in reset branch checkout switch fetch; do
         done
         set +f
         ;;
-      *) [[ $args =~ \ (--force-create|-[A-Za-z]*[BC][A-Za-z]*)\  ]] && block "git $sub ${BASH_REMATCH[1]} can reset a branch to commits that the plan check did not read." "Switch with \`git switch <slug>\`, or create a new branch with \`git switch -c <name>\`." "$SELF" ;;
+      *) [[ $args =~ \ (--force-create|-[A-Za-z]*[BC][A-Za-z]*)\  ]] && block "git $sub ${BASH_REMATCH[1]} can reset a branch to commits that the plan check did not read." "Run \`git switch <slug>\`, then \`git merge origin/<base>\`. When the branch does not exist, run \`git switch --no-track -c <name> origin/<base>\`." "$SELF" ;;
     esac
   done
 done
@@ -229,16 +229,25 @@ if [ "$real_commit" = yes ]; then
   alone_re="^ *(((cd|pushd)( +[^ ]+)*)|(git(${SHELL_GIT_GLOBALS})* +(${alone_git})${alone_args})|(${alone_read})( +[^ ]+)*|/dev/null|[0-9]+)? *$"
   while IFS= read -r seg; do
     [[ $seg =~ $alone_re ]] && continue
-    block "The command commits and also runs \`$seg\`. That extra step can change files after the hook reads them." "Run the other steps as their own command first. Then run \`git add <paths> && git commit -m <message>\` as a separate command, with each path written out."
+    block "The command commits and also runs \`$(shell_held_decode "$seg")\`. That extra step can change files after the hook reads them." "Run the other steps as their own command first. Then run \`git add <paths> && git commit -m <message>\` as a separate command, with each path written out."
   done <<EOF
-$(shell_segments "$scan")
+$(shell_segments_held "$scan")
 EOF
 fi
 added=$(mktemp)
+in_head=$(mktemp)
+head_tests=$(mktemp)
+work=$(mktemp)
 paths=$(mktemp)
 named=$(mktemp)
 accepted=
-trap 'shell_ask_flush; rm -f "$added" "$paths" "$named" "${plan_file:-}" "${accepted:-}"' EXIT
+trap 'shell_ask_flush; rm -f "$added" "$in_head" "$head_tests" "$work" "$paths" "$named" "${plan_file:-}" "${accepted:-}"' EXIT
+
+only_exclusions() {
+  for oe_spec in "$@"; do
+    case "$oe_spec" in ':!'*|':^'*|':/!'*|':/^'*|':('*exclude*')'*) ;; *) return 1 ;; esac
+  done
+}
 
 add_paths() {
   set -f
@@ -265,6 +274,7 @@ add_paths() {
     esac
   done
   set +f
+  [ "${#ap_specs[@]}" -gt 0 ] && only_exclusions "${ap_specs[@]}" && ap_specs+=(:/)
   if [ "$ap_mode" = all ] && [ "${#ap_specs[@]}" -eq 0 ]; then
     git -C "$1" -c core.quotePath=false ls-files --full-name -m -o -d $ap_exclude :/
   elif [ "$ap_mode" = update ] && [ "${#ap_specs[@]}" -eq 0 ]; then
@@ -312,6 +322,7 @@ commit_paths() {
     esac
   done
   set +f
+  [ "${#cp_specs[@]}" -gt 0 ] && only_exclusions "${cp_specs[@]}" && cp_specs+=(:/)
   if [ "$cp_all" = yes ]; then
     git -C "$1" -c core.quotePath=false ls-files --full-name -m -d :/
   fi
@@ -412,12 +423,8 @@ untested_fix() {
   uf_ref=$(default_ref "$top") || return 1
   git -C "$top" log --format=%s "$uf_ref..HEAD" 2> /dev/null | grep -Eq '^(fix|test)\(' && return 1
   grep -qivE '\.md$' "$paths" || return 1
-  while IFS= read -r uf_file; do
-    is_test_path "$uf_file" && return 1
-  done << EOF
-$(cat "$paths"; git -C "$top" -c core.quotePath=false diff --no-renames --name-only "$uf_ref...HEAD" 2> /dev/null)
-EOF
-  return 0
+  git -C "$top" -c core.quotePath=false diff --no-renames --name-only "$uf_ref...HEAD" 2> /dev/null | cat "$paths" - > "$work"
+  [ -z "$(test_paths "$work")" ]
 }
 
 amend_check() {
@@ -435,6 +442,7 @@ amend_check() {
 commits=("${inv_args[@]}")
 commit_dirs=("${inv_dir[@]}")
 drop_base_merge() {
+  dbm_theirs=
   dbm_head=$(git -C "$1" rev-parse -q --verify MERGE_HEAD 2> /dev/null) || return 0
   dbm_base=$(git -C "$1" rev-parse -q --verify refs/remotes/origin/HEAD 2> /dev/null || git -C "$1" rev-parse -q --verify refs/remotes/origin/main 2> /dev/null || git -C "$1" rev-parse -q --verify refs/remotes/origin/master 2> /dev/null)
   [ -n "$dbm_base" ] || return 0
@@ -444,6 +452,35 @@ drop_base_merge() {
   [ -n "$dbm_theirs" ] || return 0
   dbm_kept=$(grep -vxF -e "$dbm_theirs" "$paths")
   printf '%s\n' "$dbm_kept" | sed '/^$/d' > "$paths"
+}
+
+git_paths() {
+  perl -ne 'BEGIN { %e = (a => "\a", b => "\b", t => "\t", n => "\n", v => "\013", f => "\f", r => "\r") } chomp; s{\\([0-7]{3}|.)}{length $1 == 3 ? chr oct $1 : $e{$1} // $1}ge if s/^"(.*)"$/$1/; print "$_\0"' "$1"
+}
+
+paths_diff() {
+  [ -s "$2" ] || return 0
+  git_paths "$2" | xargs -0 git --literal-pathspecs -C "$top" diff "$1" -U0 --no-renames --text --no-textconv -- 2> /dev/null
+}
+
+new_file_lines() {
+  path_filter 0 "$in_head" < "$1" | while IFS= read -r nfl_file; do
+    [ -f "$top/$nfl_file" ] && printf '%s\0' "$top/$nfl_file"
+  done | LC_ALL=C xargs -0 sed 's/^/+/'
+}
+
+path_filter() {
+  awk -v want="$1" 'list { seen[$0]; next } ($0 in seen) == want' list=1 "$2" list=0 -
+}
+
+code_paths() {
+  while IFS= read -r file; do
+    case "$file" in *.md|*.MD|"$change/evidence/"*.png|"$change/evidence/"*.jpg|"$change/evidence/"*.webm|"$change/evidence/"*.mp4|"$change/evidence/"*.txt) ;; *) printf '%s\n' "$file" ;; esac
+  done < "$1"
+}
+
+join_paths() {
+  awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $0 }'
 }
 
 for i in "${!commits[@]}"; do
@@ -467,7 +504,7 @@ for i in "${!commits[@]}"; do
         case "$word" in
           -*) ;;
           *)
-            tracked=$(git -C "${inv_dir[$j]}" -c core.quotePath=false ls-files --full-name -- "$word" 2> /dev/null)
+            tracked=$(git -C "${inv_dir[$j]}" -c core.quotePath=false ls-files --full-name -- "$word" $(only_exclusions "$word" && echo :/) 2> /dev/null)
             if [ -n "$tracked" ]; then printf '%s\n' "$tracked"; else printf '%s\n' "$word"; fi
             ;;
         esac
@@ -479,23 +516,25 @@ for i in "${!commits[@]}"; do
 
   git -C "$dir" diff --cached --quiet > /dev/null 2>&1
   sdlc_diff_status=$?
+  objects=$(sed -E 's#^\.\.?/.*#/#; s#^#HEAD:#' "$paths" | git -C "$top" cat-file --batch-check 2> /dev/null) || sdlc_diff_status=2
   [ "$sdlc_diff_status" -le 1 ] || block "The hook could not read the staged diff, so it cannot check this commit for credentials." "Run the commit again from inside the repository. The code owner reviews the pull request."
+  printf '%s\n' "$objects" | paste - "$paths" | sed -nE 's/^[0-9a-f]+ [a-z]+ [0-9]+	//p' > "$in_head"
   {
-    git -C "$dir" diff --cached -U0 --no-renames --text --no-textconv 2> /dev/null
-    while IFS= read -r file; do
-      if git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null; then
-        git -C "$top" diff --text --no-textconv -U0 HEAD -- "$file" 2> /dev/null
-      elif [ -f "$top/$file" ]; then
-        sed 's/^/+/' "$top/$file"
-      fi
-    done < "$paths"
+    if [ -n "$dbm_theirs" ]; then
+      paths_diff --cached "$paths"
+    else
+      git -C "$dir" diff --cached -U0 --no-renames --text --no-textconv 2> /dev/null
+    fi
+    paths_diff HEAD "$in_head"
+    new_file_lines "$paths"
   } | grep -aE '^\+' | grep -avE '^\+\+\+ ' > "$added" || true
   if [ -s "$added" ] && secrets_scan "$added"; then
     block "The changes this commit takes hold a credential: ${found//line/added line}." "Remove the value from the file and stage it again. Read it from an environment variable or a secret store instead." "Make the fix, then commit again one time. Never paste the value in the chat."
   fi
 
-  while IFS= read -r file; do
-    protected_match "$top" "$file" || continue
+  while IFS='	' read -r lower file; do
+    [ -n "$file" ] || continue
+    protected_match "$top" "$file" "$lower" || continue
     case "$protected_kind" in
       list) block ".claude/protected-paths is the list of protected paths, and this commit changes it." "Unstage it with \`git restore --staged .claude/protected-paths\`. Ask the code owner to change it." "Stop now. Show this message to the engineer." ;;
       ticket)
@@ -506,7 +545,9 @@ for i in "${!commits[@]}"; do
         ;;
       *) block "$file matches the line \`$protected_glob\` in .claude/protected-paths." "Unstage $file and restore it with \`git restore --staged $file\` and \`git restore $file\`. Change the source it is generated from, or ask the code owner." "Stop now. Show this message to the engineer." ;;
     esac
-  done < "$paths"
+  done << EOF
+$(lower_pairs "$paths")
+EOF
 
   if ! git -C "$dir" symbolic-ref -q HEAD > /dev/null && { [ -d "$top/intent" ] || [ -d "$top/incidents" ]; }; then
     block "The commit runs on a detached HEAD in a repository with intent/ or incidents/ folders, so the hook cannot find the plan." "Run \`git switch <slug>\`, then commit. When a rebase is in progress, run \`git add <paths>\`, then \`git rebase --continue\`." "$SELF"
@@ -556,10 +597,7 @@ EOF
   done < "$paths"
   if incident_context "$dir"; then
     amend_check "${commits[$i]}"
-    tests=
-    while IFS= read -r file; do
-      is_test_path "$file" && git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null && tests="${tests}${tests:+, }$file"
-    done < "$paths"
+    tests=$(test_paths "$in_head" | join_paths)
     [ -z "$tests" ] || block "These paths are committed tests, and the branch $branch fixes the incident in incidents/$branch.md: $tests." "Restore them with \`git restore --staged <path>\` and \`git restore <path>\`. Fix the code, not the test." "Stop now. Show this message to the incident commander."
     continue
   fi
@@ -614,15 +652,15 @@ EOF
   elif accepted_plan; then
     plan_file=$accepted
   fi
+  code_paths "$in_head" > "$work"
+  test_paths "$work" > "$head_tests"
+  git -C "$top" -c core.quotePath=false log --format= -m --no-renames --name-only -E --grep='^test(\(|:)' "$accepted_commit..HEAD" > "$work" 2> /dev/null || cp "$head_tests" "$work"
   while IFS= read -r file; do
-    case "$file" in *.md|*.MD|"$change/evidence/"*.png|"$change/evidence/"*.jpg|"$change/evidence/"*.webm|"$change/evidence/"*.mp4|"$change/evidence/"*.txt) continue ;; esac
-    if is_test_path "$file" && git -C "$top" cat-file -e "HEAD:$file" 2> /dev/null; then
-      test_change_allowed "$file" || tests="${tests}${tests:+, }$file"
-      continue
-    fi
-    [ -n "$plan_file" ] || continue
-    plan_lists "$file" "$plan_file" || outside="${outside}${outside:+, }$file"
-  done < "$paths"
+    [ -n "$file" ] && ! test_change_allowed "$file" && tests="${tests}${tests:+, }$file"
+  done << EOF
+$(path_filter 1 "$work" < "$head_tests")
+EOF
+  [ -z "$plan_file" ] || outside=$(code_paths "$paths" | path_filter 0 "$head_tests" | plan_unlisted "$plan_file" | join_paths)
   [ -z "$tests" ] || block "These paths are failing tests that a test(...) commit added for this fix: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Stop now. Show this message to the engineer."
   [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit. For any other path, ask the engineer first, and add it only after the engineer agrees in the chat."
   ! untested_fix || ask "This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug." "Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>."
