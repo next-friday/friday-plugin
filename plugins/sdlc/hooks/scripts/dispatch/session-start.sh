@@ -72,6 +72,8 @@ if [ "$ss_is_sdlc" = yes ]; then
 
   [ -z "$(check_command "$ss_top")" ] || ss_add "SDLC push: commit first, then run bash \"$ss_dir/process/verify.sh\" && git push origin HEAD"
 
+  [ "${CLAUDE_CODE_REMOTE:-}" != true ] || ss_add "SDLC cloud session: gh pr, gh issue, gh label, gh repo view, and gh api graphql fail here with 403. Before a step that names one of them, read $(CDPATH= cd "$ss_dir/../.." && pwd)/references/cloud.md and use its command"
+
   ss_rule="$ss_dir/../../skills/install/references/rules/asking-a-person.md"
   cmp -s "$ss_rule" "$ss_top/.claude/rules/sdlc/asking-a-person.md" || ss_add "SDLC reply rule: $(cat "$ss_rule")"
 

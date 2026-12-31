@@ -16,7 +16,7 @@ Read [README.md](../README.md) first for the commands.
 | `PreToolUse` | `Bash` and `mcp__.*` | `process/gate.sh` | The process gate |
 | `PreToolUse` | `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` | `process/suppression.pl` | The suppression gate |
 | `PreToolUse` | `Bash` | `process/spend.mjs` | The spend gate |
-| `PostToolUse` | `Bash` | `process/watch.sh` | The post-push hook, and the record of the spend gate |
+| `PostToolUse` | `Bash`, and an MCP tool named `create_pull_request` | `process/watch.sh` | The post-push hook, and the record of the spend gate |
 | `Stop` | Every stop | `process/stop.sh` | The stop gate |
 
 The `modules` key of `hooks/hooks.json` registers `band/register.tsx`, which draws [the band](#the-band). The band blocks nothing.
@@ -507,7 +507,7 @@ It blocks a stop in these cases:
 - The reply names `/sdlc:spec` for a slug whose `intent.md` is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
 - The reply names `/sdlc:plan` for a slug whose `intent.md` or `spec.md` is not on that ref. A line that names a merge passes.
 - The reply names `/sdlc:plan` for a slug with no `spec.md`, and it names neither `/sdlc:intent` nor `/sdlc:spec`. A reply that says `Small bug fix approved by <name>` passes.
-- A background command still runs, and the reply does not name it between backticks. The agent stops the command, or tells the person that it still runs. A check watch, such as `gh pr checks --watch`, passes, because it ends by itself.
+- A background command still runs, and the reply does not name it between backticks. The agent stops the command, or tells the person that it still runs. A check watch, such as `gh pr checks --watch` or `process/watch-checks.sh`, passes, because it ends by itself.
 
 It reads the reply only for those command names, `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan`, and for the background commands.
 It reads the accepted plan the same way as the other hooks.
@@ -525,17 +525,18 @@ It runs in the background, so the session does not wait for it. It runs only in 
 - It lists what it keeps: such a worktree with its processes, a branch with commits that no merged pull request holds and no new commit for a week, and a process older than a day that no session owns.
 
 The agent tells the person what was removed and what is left over. The agent stops or deletes a left over item only after the person says yes.
-The hook needs `gh` and `jq`. With no answer from GitHub, it removes nothing.
+The hook needs `gh` and `jq`. With no answer from GitHub, it removes nothing. A cloud session blocks `gh pr list`, so the hook removes nothing there. That session starts from a fresh clone.
 
 ## The post-push hook
 
 One `PostToolUse` hook (`process/watch.sh`) keeps the pull request checks running after every push.
 It runs only in a repository with `sdlc.yml`, `intent/`, `incidents/`, or `.claude/protected-paths`.
-It runs after a `git push` or a `gh pr create` that succeeds.
+It runs after a `git push`, a `gh pr create`, or the MCP tool `create_pull_request` that succeeds.
 A dry run, a tags-only push, and a delete push pass with no context.
 It adds context that tells the agent to follow `references/pull-request-checks.md` for the open pull request.
 The agent then watches the checks, fixes a failed check, and answers every review thread without a prompt from the person.
 The same context tells the agent to end the turn with one line while the checks run, which says that the person does not need to act, and to name no merge or other later step.
+In a [cloud session](install.md#use-the-plugin-in-a-cloud-session), the context names `process/watch-checks.sh` in its place, and the agent waits for the checks in the same turn. That script reads the checks through the REST API, because the cloud blocks `gh pr checks`.
 It never blocks a command.
 
 ## The band
@@ -553,7 +554,7 @@ The button does one of these actions:
 
 The band refreshes when a session starts, when a turn ends, and every 30 seconds.
 A refresh runs `git`. When the branch changes a file, it also runs `gh pr list`, which is a network call.
-When `gh` is missing or not signed in, the band shows `Pushed, not merged` for a pushed document.
+When `gh` is missing or not signed in, and in a cloud session, the band shows `Pushed, not merged` for a pushed document.
 The band reads only a remote named `origin`, and it does not read a pull request from a fork.
 
 The place where you run Claude Code decides if the band shows:

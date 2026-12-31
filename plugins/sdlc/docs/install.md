@@ -7,7 +7,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 2.3.0.
+This release is version 2.4.0.
 The license is MIT.
 
 ## Requirements
@@ -54,6 +54,36 @@ claude --plugin-dir ./plugins/sdlc
 ```
 
 The first command checks the plugin manifest. The second one starts a session with the plugin.
+
+## Use the plugin in a cloud session
+
+A [Claude Code cloud session](https://code.claude.com/docs/en/claude-code-on-the-web) runs on a machine of Anthropic, and it does not read the plugins of your computer.
+It also [does not add the marketplaces that `.claude/settings.json` lists](https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup), so a repository cannot turn the plugin on there.
+Each person adds the plugin to their claude.ai account one time:
+
+1. Open [claude.ai/customize/plugins](https://claude.ai/customize/plugins).
+2. Select **Add**, then **Add marketplace**, and enter `next-friday/friday-plugin`.
+3. Select `sdlc`, then **Add**.
+4. Start a new cloud session, and run `/sdlc:help`.
+
+On a Team or Enterprise plan, an Owner decides whether members can add a marketplace. The Owner can also add the plugin for every member.
+
+The account copy differs from the copy that a repository turns on:
+
+- It follows the latest release. The `ref` in `.claude/settings.json` does not pin it.
+- It also loads in your terminal sessions as `sdlc@synced`, in every repository. A copy that the repository turns on wins over it. To keep it out of your terminal, add `"enabledPlugins": { "sdlc@synced": false }` to `~/.claude/settings.json`.
+
+The cloud changes these parts of the plugin:
+
+| Part | In a cloud session |
+| --- | --- |
+| The commands and the hooks | They run. The machine has `jq`, `bash`, `git`, `gh`, and Node.js. The session note names a missing tool. |
+| `gh pr`, `gh issue`, and GraphQL | [The cloud blocks them](https://code.claude.com/docs/en/cloud-environments#github-proxy), also with your own token. The agent uses the REST API and the built-in GitHub tools, as [references/cloud.md](../references/cloud.md) says. |
+| The watch of the pull request checks | The agent waits for the checks in the same turn, because the machine pauses when it is idle. |
+| Review threads | The agent resolves a thread with a built-in GitHub tool. When the session has no such tool, it gives you the link of the thread. |
+| `grant ticket` and `grant release` | You have no terminal there. Add `CHANGE_TICKET` or `RELEASE_APPROVAL` to the environment variables of the cloud environment, and start a new session. |
+| [The band](hooks.md#the-band) | It does not show in every session. Run `/sdlc:help`. |
+| A session with more than one repository, and a thread in a Claude project | The hooks and the permission rules in `.claude/settings.json` of the repository do not apply. The hooks of the plugin still run. |
 
 ## First session
 
@@ -236,7 +266,7 @@ The release manager still authorizes production.
 ## Draft in claude.ai or Cowork
 
 An originator or a product owner drafts and commits markdown in claude.ai or Cowork through a version-control connector.
-Those tools do not load the sdlc plugin.
+Those tools load the sdlc plugin only when that person added it to the claude.ai account, and a chat skips its hooks.
 The fifteen commands require Claude Code.
 When a person who decides has no editor, that person states the decision in chat.
 An engineer then runs the command for that decision in Claude Code.

@@ -1,0 +1,50 @@
+# Cloud sessions
+
+This file applies when `CLAUDE_CODE_REMOTE` is `true`.
+A Claude Code cloud session sends every GitHub request through a proxy.
+The proxy answers a GraphQL request with 403, also when `GH_TOKEN` holds a real token.
+`gh pr`, `gh issue`, `gh label`, `gh repo view`, and `gh api graphql` use GraphQL, so they fail.
+When a command file or a reference names one of them, the agent uses the row below in its place.
+The session has built-in GitHub tools. When they are not in the tool list, the agent finds them with `ToolSearch` and the word `github`.
+The agent never asks the person to sign in, to add a token, or to run the `gh` command for it.
+
+`<owner>/<repo>` comes from the last two parts of `git remote get-url origin`. The agent writes both names in each call, because `gh` cannot read the proxy URL.
+
+| The step names | The agent uses |
+| --- | --- |
+| `gh auth status` | Nothing. The proxy signs in, so the agent takes `gh` as signed in. |
+| `gh repo view` | `gh api repos/<owner>/<repo>`. The default branch is `.default_branch`. |
+| `gh pr list --head <slug>` | `gh api 'repos/<owner>/<repo>/pulls?head=<owner>:<slug>&state=all'` |
+| `gh pr list --state merged` | `gh api 'repos/<owner>/<repo>/pulls?state=closed&per_page=100'`. A merged pull request has a `merged_at` value. |
+| `gh pr view <pr>` | `gh api repos/<owner>/<repo>/pulls/<pr>`. `.merged` and `.merged_at` replace the state `MERGED`, `.merge_commit_sha` replaces `mergeCommit`, `.base.ref` replaces `baseRefName`, and `.head.sha` replaces `headRefOid`. `.mergeable` is `false` for a conflict, and `null` while GitHub still computes it. |
+| `gh pr view <pr> --comments` | `gh api --paginate repos/<owner>/<repo>/issues/<pr>/comments` and `gh api --paginate repos/<owner>/<repo>/pulls/<pr>/reviews` |
+| `gh pr diff <pr>` | `gh api -H 'Accept: application/vnd.github.diff' repos/<owner>/<repo>/pulls/<pr>` |
+| `gh pr checks <pr>`, with or without `--watch` | `bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/watch-checks.sh"`, as the next section says. |
+| `gh pr comment <pr>` | `gh api repos/<owner>/<repo>/issues/<pr>/comments -F body=@<path>` |
+| `gh pr create` | The built-in tool that creates a pull request, with the text of the body file as `body`. A draft sets `draft` to `true`. The hook checks this tool like `gh pr create`, so the agent never creates a pull request with `gh api`. |
+| `gh pr edit` and `gh pr ready` | The built-in tool that updates a pull request. A ready pull request sets `draft` to `false`. |
+| `gh label list` and `--label` | `gh api --paginate repos/<owner>/<repo>/labels --jq '.[].name'`, then `gh api repos/<owner>/<repo>/issues/<pr>/labels -f 'labels[]=<label>'` after the pull request exists. |
+| `gh issue list --search` | The built-in tool that searches issues |
+| `gh issue create` | The built-in tool that creates an issue |
+| The `reviewThreads` query | The built-in tool that reads the review comments of a pull request. It gives the thread ID, the resolved state, and each comment. |
+| The `resolveReviewThread` mutation | The built-in tool that resolves a review thread. When the session has no such tool, the agent replies on the thread and names the open thread in the chat, with its link. |
+
+`gh run list`, `gh run view <run-id> --log-failed`, `gh run rerun`, and every REST call of `gh api` work. The agent adds `-R <owner>/<repo>` to each `gh run` command.
+
+## Watch the checks
+
+The machine of a cloud session pauses after a few minutes with no activity, and a background command pauses with it.
+The agent runs `bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/watch-checks.sh"` in the foreground, with a Bash timeout of 600000. It never uses `run_in_background` for it.
+The script reads the checks of `HEAD` and prints one line for each check.
+
+- Exit code 0: every check passed.
+- Exit code 1: a check failed, or GitHub gave no answer. The lines that start with `fail` name the failed checks.
+- Exit code 8: a check still runs after 9 minutes, or no check started. The agent runs the script again. When no check starts in two runs, the agent says so and goes on.
+
+The turn stays open while the checks run, so the agent does not write the waiting line of `pull-request-checks.md`.
+
+## Grants
+
+A cloud session has no terminal for the person, so nobody can run `friday-sdlc grant` there.
+The person adds `CHANGE_TICKET=<id>` or `RELEASE_APPROVAL=<commit>` to the environment variables of the cloud environment and starts a new session.
+The agent never sets these variables itself.

@@ -191,6 +191,50 @@ run_watch 'gh pr create --fill' "$PS/pay" | grep -Fq '"hookEventName":"PostToolU
 [ -z "$(run_watch 'git push origin --tags' "$PS/pay")" ] || fail "The post-push hook added context after a tags-only push"
 [ -z "$(run_watch 'git log --grep push' "$PS/pay")" ] || fail "The post-push hook added context after a git log"
 [ -z "$(run_watch 'git push origin main' "$PS/plain")" ] || fail "The post-push hook added context outside an sdlc repository"
+run_watch_tool() { jq -nc --arg t "$1" --arg d "$2" '{tool_name:$t,cwd:$d,tool_input:{title:"feat(x): y"}}' | bash "$HOOKS/process/watch.sh"; }
+run_watch_tool mcp__github__create_pull_request "$PS/pay" | grep -Fq 'references/pull-request-checks.md' || fail "The post-push hook added no context after the create_pull_request tool"
+[ -z "$(run_watch_tool mcp__github__list_pull_requests "$PS/pay")" ] || fail "The post-push hook added context after a tool that only reads"
+[ -z "$(run_watch_tool mcp__github__create_pull_request "$PS/plain")" ] || fail "The post-push hook added context for the create_pull_request tool outside an sdlc repository"
+! run_watch 'git push origin pay' "$PS/pay" | grep -Fq 'cloud.md' || fail "The post-push hook named cloud.md on a local machine"
+(export CLAUDE_CODE_REMOTE=true; run_watch_tool mcp__github__create_pull_request "$PS/pay") | grep -F 'references/cloud.md' | grep -Fq 'in the foreground' || fail "The post-push hook names no foreground watch in a cloud session"
+cloud_note() { jq -nc --arg d "$PS/pay" '{cwd:$d,source:"startup"}' | sh "$HOOKS/dispatch/session-start.sh"; }
+(export CLAUDE_CODE_REMOTE=true; cloud_note) | jq -r '.hookSpecificOutput.additionalContext' > "$PS/cloud-note"
+cloud_file=$(sed -n 's/.*read \(\/.*\/references\/cloud\.md\) and use its command.*/\1/p' "$PS/cloud-note")
+[ -f "$cloud_file" ] || fail "The session note names no cloud.md that exists: $(cat "$PS/cloud-note")"
+! cloud_note | grep -Fq 'cloud.md' || fail "The session note named cloud.md on a local machine"
+
+WC="$PS/watch-checks"
+mkdir -p "$WC/bin" && git init -q "$WC/repo" && git -C "$WC/repo" remote add origin http://local_proxy@127.0.0.1:41000/git/acme/pay
+git -C "$WC/repo" -c user.name=eval -c user.email=eval@example.com commit -q --allow-empty -m 'chore(eval): seed'
+cat > "$WC/bin/gh" <<'GH'
+#!/bin/sh
+printf '%s\n' "$*" >> "$WC/calls"
+for last; do :; done
+case "$*" in
+  *repos/acme/pay/commits/*/check-runs*) jq -r "$last" "$WC/runs.json" ;;
+  *repos/acme/pay/commits/*/status*) jq -r "$last" "$WC/status.json" ;;
+  *) exit 1 ;;
+esac
+GH
+chmod +x "$WC/bin/gh"
+export WC
+wc_expect() {
+  jq -nc --arg s "$3" --arg c "$4" '{check_runs:(if $s == "" then [] else [{status:$s,conclusion:(if $c == "" then null else $c end),name:"check",html_url:"https://example.com/1"}] end)}' > "$WC/runs.json"
+  jq -nc --arg s "$5" '{statuses:(if $s == "" then [] else [{state:$s,context:"deploy",target_url:null}] end)}' > "$WC/status.json"
+  wc_rc=0
+  (cd "$WC/repo" && PATH="$WC/bin:$PATH" SDLC_WATCH_SECONDS=0 bash "$HOOKS/process/watch-checks.sh") > "$WC/out" 2>&1 || wc_rc=$?
+  [ "$wc_rc" -eq "$1" ] || fail "The check watch exited $wc_rc and not $1 for $2: $(cat "$WC/out")"
+}
+wc_expect 0 "a passed check and a passed status" completed success success
+wc_expect 0 "a skipped check" completed skipped ''
+wc_expect 1 "a failed check" completed failure success
+grep -q '^fail.check' "$WC/out" || fail "The check watch does not name the failed check"
+wc_expect 1 "a cancelled check" completed cancelled ''
+wc_expect 1 "a failed status" completed success failure
+wc_expect 8 "a check that still runs" in_progress '' success
+wc_expect 8 "a status that still waits" completed success pending
+wc_expect 8 "no check" '' '' ''
+! grep -q graphql "$WC/calls" || fail "The check watch calls GraphQL, which a cloud session blocks"
 expect 0 "The hook asked on a GraphQL read of mergeStateStatus" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' sh 'gh api graphql -f query='"'"'query { repository(owner: "o", name: "r") { pullRequest(number: 1) { state mergeable mergeStateStatus } } }'"'"'' "$PS/pay" "$HOOKS/dispatch/bash.sh"
 for cmd in 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh api repos/o/r/merges -f base=main -f head=pay'; do
   expect_ask "The hook let a merge through: $cmd" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' sh "$cmd" "$PS/pay" "$HOOKS/dispatch/bash.sh"

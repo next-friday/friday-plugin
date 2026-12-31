@@ -72,7 +72,7 @@ st_running=$(printf '%s' "$st_in" | perl -MJSON::PP -0777 -ne '
   for my $task (@{ $d->{background_tasks} }) {
     next unless ref($task) eq "HASH" && ($task->{type} // "") =~ /^(?:shell|monitor)$/;
     my $run = $task->{command} // $task->{description} // "";
-    next if $run =~ m{\bgh (?:pr checks|run watch)\b|process/verify\.sh};
+    next if $run =~ m{\bgh (?:pr checks|run watch)\b|process/(?:verify|watch-checks)\.sh};
     next if length($task->{id} // "") && index($reply, $task->{id}) >= 0;
     next if grep { index($run, $_) >= 0 } @named;
     push @left, "`" . substr($run, 0, 200) . "`";

@@ -10,6 +10,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.4.0] - 2026-12-31
+
+### Added
+
+- The plugin works in a Claude Code cloud session. `references/cloud.md` names a REST call or a built-in GitHub tool for each `gh pr`, `gh issue`, and GraphQL command that the cloud blocks. The session note points the agent to that file. Before, the watch of the checks, the review replies, `/sdlc:review`, and `/sdlc:release` stopped with a 403.
+- `process/watch-checks.sh` waits for the checks of a commit through the REST API.
+- `docs/install.md` says how to add the plugin to a claude.ai account for cloud sessions, and what differs there.
+
+### Fixed
+
+- The post-push hook also runs after the MCP tool `create_pull_request`. Before, a pull request from that tool started no watch of its checks.
+
 ## [2.3.0] - 2026-12-30
 
 ### Added
