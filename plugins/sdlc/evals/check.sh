@@ -1,6 +1,6 @@
 #!/bin/sh
 set -e
-unset CLAUDECODE
+unset CLAUDECODE CLAUDE_CODE_REMOTE
 cd "$(CDPATH= cd "$(dirname "$0")/.." && pwd)"
 ROOT=$(pwd)
 EVALS="$ROOT/evals"

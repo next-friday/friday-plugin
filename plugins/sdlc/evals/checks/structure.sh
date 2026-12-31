@@ -44,7 +44,7 @@ jq -e '[.hooks.Stop[].hooks[].command | contains("hooks/scripts/process/stop.sh"
 [ -x "$HOOKS/process/leftovers.sh" ] || fail "$HOOKS/process/leftovers.sh is missing or not executable."
 jq -e '[.hooks.SessionStart[].hooks[] | select(.command | contains("hooks/scripts/process/leftovers.sh")) | .async] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not run process/leftovers.sh one time in the background at the session start."
 [ -x "$HOOKS/process/watch.sh" ] || fail "$HOOKS/process/watch.sh is missing or not executable."
-jq -e '[.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[].command | contains("hooks/scripts/process/watch.sh")] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/watch.sh as the one PostToolUse Bash hook."
+jq -e '[.hooks.PostToolUse[] | select(.matcher == "Bash|mcp__.*__create_pull_request") | .hooks[].command | contains("hooks/scripts/process/watch.sh")] == [true]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/watch.sh as the one PostToolUse hook on Bash and create_pull_request."
 jq -e '[.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command | select(contains("hooks/scripts/process/spend.mjs"))] | length == 1' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not register process/spend.mjs as a PreToolUse Bash hook."
 for pr in gate.sh:bash suppression.pl:perl; do
   pr_cmd=$(jq -r '.hooks.PreToolUse[].hooks[].command' "$ROOT/hooks/hooks.json" | grep -c "\(^\|; \)${pr#*:} \"\${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/${pr%%:*}\"$" || true)

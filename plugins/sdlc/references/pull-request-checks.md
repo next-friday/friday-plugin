@@ -2,6 +2,7 @@
 
 Keep the pull request that this command opens green.
 Stop where a person's decision begins.
+When `CLAUDE_CODE_REMOTE` is `true`, read `${CLAUDE_PLUGIN_ROOT}/references/cloud.md` first. Its commands and its watch replace the `gh` commands and the watch below.
 The scope is `plan.md` when the change has one.
 Otherwise the scope is the change that the pull request describes.
 A bug that the pull request causes or exposes, or that is on the same screen or in the same flow, is in the scope, even when the base branch already has it.

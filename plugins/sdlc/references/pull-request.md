@@ -1,6 +1,7 @@
 # Pull request body
 
 The command that opens the pull request writes the body.
+When `CLAUDE_CODE_REMOTE` is `true`, the author reads `${CLAUDE_PLUGIN_ROOT}/references/cloud.md` first. Its commands replace the `gh` commands below.
 A repository template wins: when the repository has a pull request template, keep that template's headings and order, and put the facts below under the closest heading. When that template has no `## Known bugs` heading, add the heading after the last one.
 Use the shape below only when the repository has no pull request template.
 Use these six headings in this order, and keep every heading even when its text is `none`.
