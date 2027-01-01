@@ -10,6 +10,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.5.1] - 2027-01-01
+
+### Fixed
+
+- The agent runs the full Check command one time for the same code, through `verify.sh` before the push. Before, the guide and the rules asked for the full tests again before each report, so the agent ran the unit and end-to-end suites by hand and then again at the push.
+- While the agent works, it runs only the tests for the part that it changes.
+- `/sdlc:build` uses the output of the Check command as the proof when that output shows the tests of the Proof command. Before, it ran the same tests again after the push.
+- A suite that only CI runs stays in CI. A suite that neither Check nor CI runs still runs one time, at the end, when the change affects what it tests.
+- The verifier does not run the full test suite.
+
 ## [2.5.0] - 2027-01-01
 
 ### Added

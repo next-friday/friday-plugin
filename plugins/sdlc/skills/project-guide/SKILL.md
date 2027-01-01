@@ -47,7 +47,8 @@ The hook leaves a file that already has text alone, so add each missing heading 
 
 ## Verifying your work
 
-Run the tests before reporting any task complete, and paste the output.
+While you work, run only the tests for the part you change.
+Before reporting any task complete, run the Check command one time, and paste the output. When the session note names `verify.sh`, run it through that script. With no Check command, run the Test command.
 If a test fails, fix the code, not the test.
 Never skip or delete a failing test.
 ```

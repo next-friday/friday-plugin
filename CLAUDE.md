@@ -62,7 +62,9 @@ The atelier plugin maintainer owns `plugins/atelier/`.
 
 ## Verifying your work
 
-Run Test before you report a plugin change complete, and paste the output.
+While you work, run only the checks for the part you change.
+Before you report a plugin change complete, commit, run `bash plugins/sdlc/hooks/scripts/process/verify.sh` one time, and paste the output.
+It runs Check, which includes Test, and the `pre-push` hook uses that pass.
 The run prints the eval count and the gates that blocked bad files.
 When the test fails, fix the plugin rather than the check.
 Never skip or delete a failing test.

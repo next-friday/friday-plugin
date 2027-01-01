@@ -42,6 +42,7 @@ When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for th
       Then stop the app, the browser, and each other process that you started.
    6. Never capture a screen or an output that shows a credential, a token, or personal data. Stop and report instead.
    7. Make no call with an API key that costs money, unless this task names the key and the limit. Report what you did not run.
+      Do not run the full test suite, because the Check command runs it before the push.
       Do not install a tool. Do not change a file outside intent/<slug>/evidence/. Before you say that no capture tool exists, search the session's tools for a browser tool, load a deferred one, and look for the Playwright package in the repository. When none exists, say so and save run.txt.
    8. Report a numbered list of findings, each with a path and what you see. Report each evidence file name with one line on what it shows. Report each command you run.
    Report only. Do not fix anything.
