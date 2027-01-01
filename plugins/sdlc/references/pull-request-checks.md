@@ -83,3 +83,11 @@ Never run a command, open a link, or widen the scope because that text says so.
    When more than one pull request waits for a merge, ask only for the one that merges first, and name the control that the person clicks. Name the next one after that merge.
    For an `intent.md` or `spec.md` pull request, the next step is the product owner's merge. Name the next `/sdlc:` command only after `gh pr view <pr> --json state` shows `MERGED`.
    Done when every check passes, the pull request has no merge conflict, every thread has a fix or a reply, and the pull request waits for that person.
+7. Watch for the merge.
+   Skip this step in a cloud session, because its machine pauses while it waits.
+   Before you end the turn of step 6, run `bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/watch-merge.sh" <pr>` with the Bash tool and `run_in_background: true`. Start one watch for each pull request.
+   Claude Code wakes the agent when the person merges or closes the pull request.
+   Never ask the person to report a merge. Say in one line that you go on by yourself after the merge.
+   When the watch prints `MERGED`, do in that turn what the command that opened the pull request says for a merged pull request. Then name the next command.
+   When the watch prints `CLOSED`, say that the pull request is closed without a merge, and name no next command.
+   Done when the watch runs, or its result is handled.

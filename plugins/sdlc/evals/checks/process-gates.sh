@@ -391,7 +391,7 @@ grep -F 'npm run dev' "$PG/err" > /dev/null || fail "the stop block does not nam
 pg_expect 0 "the stop gate blocked twice for a running command" pg_running 'Done.' 'npm run dev' shell true
 pg_expect 0 "the stop gate blocked a server that the reply names" pg_running 'The app still runs for you with `npm run dev`.' 'cd web && PORT=3001 npm run dev > /tmp/log'
 pg_expect 0 "the stop gate blocked a command that the reply names by its id" pg_running 'task-9 still runs.' 'npm run dev'
-for pg_wait in 'gh pr checks 7 --watch --interval 30' 'gh run watch 12' 'bash "/x/hooks/scripts/process/verify.sh"' 'bash "/x/hooks/scripts/process/watch-checks.sh"'; do
+for pg_wait in 'gh pr checks 7 --watch --interval 30' 'gh run watch 12' 'bash "/x/hooks/scripts/process/verify.sh"' 'bash "/x/hooks/scripts/process/watch-checks.sh"' 'bash "/x/hooks/scripts/process/watch-merge.sh" 7'; do
   pg_expect 0 "the stop gate blocked a watch that ends by itself: $pg_wait" pg_running 'You do not need to do anything now.' "$pg_wait"
 done
 pg_expect 0 "the stop gate blocked a subagent" pg_running 'Done.' '' subagent

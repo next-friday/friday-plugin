@@ -10,14 +10,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
-## [2.5.1] - 2027-01-01
+## [2.6.0] - 2027-01-01
+
+### Added
+
+- The agent watches a pull request that waits for a merge, and goes on by itself when the person merges or closes it. Before, the watch ended with the checks, so the person had to come back and report the merge. `process/watch-merge.sh` reads the state every 60 seconds in the background. A cloud session does not use it, because its machine pauses.
 
 ### Fixed
 
 - The agent runs the full Check command one time for the same code, through `verify.sh` before the push. Before, the guide and the rules asked for the full tests again before each report, so the agent ran the unit and end-to-end suites by hand and then again at the push.
 - While the agent works, it runs only the tests for the part that it changes.
 - `/sdlc:build` uses the output of the Check command as the proof when that output shows the tests of the Proof command. Before, it ran the same tests again after the push.
-- A suite that only CI runs stays in CI. A suite that neither Check nor CI runs still runs one time, at the end, when the change affects what it tests.
+- A suite that only CI runs stays in CI. The agent names a suite that neither Check nor CI runs as a gap, and proposes to add it to CI. Until then it runs that suite one time, at the end, when the change affects what it tests.
 - The verifier does not run the full test suite.
 
 ## [2.5.0] - 2027-01-01

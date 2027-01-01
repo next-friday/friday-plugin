@@ -234,6 +234,29 @@ wc_expect 1 "a failed status" completed success failure
 wc_expect 8 "a check that still runs" in_progress '' success
 wc_expect 8 "a status that still waits" completed success pending
 wc_expect 8 "no check" '' '' ''
+cat > "$WC/bin/gh" <<'GH'
+#!/bin/sh
+for last; do :; done
+case "$*" in *repos/acme/pay/pulls/7*) ;; *) exit 1 ;; esac
+turn=$(($(cat "$WC/turn") + 1))
+echo "$turn" > "$WC/turn"
+answer=$(sed -n "${turn}p" "$WC/pulls")
+[ "$answer" != down ] || exit 1
+printf '%s' "$answer" | jq -r "$last"
+GH
+wm_expect() {
+  echo 0 > "$WC/turn"
+  printf '%s\n' "$4" "$5" "$6" > "$WC/pulls"
+  wm_rc=0
+  (cd "$WC/repo" && PATH="$WC/bin:$PATH" SDLC_WATCH_PAUSE=0 bash "$HOOKS/process/watch-merge.sh" "$3") > "$WC/out" 2>&1 || wm_rc=$?
+  [ "$wm_rc" -eq "$1" ] && grep -q "$2" "$WC/out" || fail "The merge watch exited $wm_rc and not $1 with $2: $(cat "$WC/out")"
+}
+wm_open='{"state":"open","merged":false}'
+wm_expect 0 '^MERGED https://github.com/acme/pay/pull/7$' 7 "$wm_open" "$wm_open" '{"state":"closed","merged":true}'
+wm_expect 0 '^CLOSED ' 7 "$wm_open" "$wm_open" '{"state":"closed","merged":false}'
+wm_expect 0 '^MERGED ' 7 "$wm_open" down '{"state":"closed","merged":true}'
+wm_expect 1 'did not return' 7 down "$wm_open" "$wm_open"
+wm_expect 1 'Usage' main "$wm_open" "$wm_open" "$wm_open"
 ! grep -q graphql "$WC/calls" || fail "The check watch calls GraphQL, which a cloud session blocks"
 expect 0 "The hook asked on a GraphQL read of mergeStateStatus" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c}, cwd:\$d}" | bash "$3"' sh 'gh api graphql -f query='"'"'query { repository(owner: "o", name: "r") { pullRequest(number: 1) { state mergeable mergeStateStatus } } }'"'"'' "$PS/pay" "$HOOKS/dispatch/bash.sh"
 for cmd in 'gh api -X PUT repos/o/r/pulls/1/merge' 'gh api repos/o/r/merges -f base=main -f head=pay'; do
