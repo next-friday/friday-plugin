@@ -78,9 +78,10 @@ When no file exists, use these steps. When the originator corrects a draft, use 
    Push the branch and open a pull request, ready for review, for the product owner. Write its body from `${CLAUDE_PLUGIN_ROOT}/references/pull-request.md`, and keep its headings in order. When `${CLAUDE_PLUGIN_ROOT}` is not set, use the headings Summary, Proof, Risks, Known bugs, Review, and Next in order.
    Put the pull request URL in the chat, and say that the product owner reviews it there.
    Done when the originator confirms that meaning, every sentence follows `writing.md`, the file is committed, and the pull request is open.
-3. Stop while the pull request is open.
+3. Wait for the decision while the pull request is open, and start no next command.
    Tell the originator that the product owner accepts the intent by merging the pull request, or rejects it by closing the pull request.
-   Done when the pull request is open and the originator has that message.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. Its last step watches the pull request, so never ask anyone to report the merge. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch the checks until they pass, and read the state of the pull request when the person writes again.
+   Done when the pull request is open, the originator has that message, and the watch runs.
 
 When a draft exists and the product owner decides, use these steps.
 

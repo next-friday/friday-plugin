@@ -519,7 +519,7 @@ It blocks a stop in these cases:
 - The reply names `/sdlc:spec` for a slug whose `intent.md` is not on the local `origin/HEAD` or `origin/main` ref. A line that names a merge passes.
 - The reply names `/sdlc:plan` for a slug whose `intent.md` or `spec.md` is not on that ref. A line that names a merge passes.
 - The reply names `/sdlc:plan` for a slug with no `spec.md`, and it names neither `/sdlc:intent` nor `/sdlc:spec`. A reply that says `Small bug fix approved by <name>` passes.
-- A background command still runs, and the reply does not name it between backticks. The agent stops the command, or tells the person that it still runs. A check watch, such as `gh pr checks --watch` or `process/watch-checks.sh`, passes, because it ends by itself.
+- A background command still runs, and the reply does not name it between backticks. The agent stops the command, or tells the person that it still runs. A check watch, such as `gh pr checks --watch` or `process/watch-checks.sh`, passes, because it ends by itself. The merge watch, `process/watch-merge.sh`, passes too.
 
 It reads the reply only for those command names, `/sdlc:intent`, `/sdlc:spec`, and `/sdlc:plan`, and for the background commands.
 It reads the accepted plan the same way as the other hooks.
@@ -550,6 +550,11 @@ The agent then watches the checks, fixes a failed check, and answers every revie
 The same context tells the agent to end the turn with one line while the checks run, which says that the person does not need to act, and to name no merge or other later step.
 In a [cloud session](install.md#use-the-plugin-in-a-cloud-session), the context names `process/watch-checks.sh` in its place, and the agent waits for the checks in the same turn. That script reads the checks through the REST API, because the cloud blocks `gh pr checks`.
 It never blocks a command.
+
+When the checks pass and the pull request waits for a merge, the agent runs `process/watch-merge.sh <number>` in the background.
+The script reads the state of the pull request every 60 seconds and ends when a person merges or closes it. The agent then goes on, so the person does not report the merge.
+Auto-fix in Claude Code starts the agent for a failed check or a review comment. [Its documentation](https://code.claude.com/docs/en/claude-code-on-the-web) names no merge event.
+The watch ends when the session closes. A cloud session does not use it, because its machine pauses.
 
 ## The band
 

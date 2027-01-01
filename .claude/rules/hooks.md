@@ -14,6 +14,7 @@ paths:
 `process/leftovers.sh` is a second `SessionStart` entry with `async`. It removes the branch and the worktree of a merged pull request, and it lists what it keeps.
 `process/watch.sh` adds context after a push or a new pull request and never blocks.
 `process/watch-checks.sh` waits for the checks of a commit through the REST API. A cloud session uses it, because the cloud blocks GraphQL.
+`process/watch-merge.sh` waits until a person merges or closes a pull request. It runs in the background of a local session.
 `process/spend.mjs` is the spend gate, as a `PreToolUse` entry on `Bash`. It asks before a paid command and blocks a check that already passed on the same code. `process/watch.sh` also runs it after each command, and it then records a pass in `.git/sdlc-passed-runs`.
 The shell hooks are the production gate, the push and merge gate, the plan sync check, and the runbook check.
 `process/gate.sh` is the process gate. It holds the template gate and the Check gate, and it runs the suppression gate on a send.

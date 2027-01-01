@@ -66,6 +66,7 @@ The pull request carries the pass output.
    Done when the plan is accepted, or you have stopped and named `/sdlc:plan`.
 2. Change the paths under Files that change in `plan.md`.
    Do every step under Order of work in one run. After each step, commit, and start the next step in the same turn.
+   While you work, run only the tests for the part you change. Leave the full suite to the Check command, which runs one time before the push.
    Do not end the turn to report a step or to ask whether to go on. End the turn only at a stop that this file names.
    When the change fixes a bug:
      Write a test that reproduces the bug first.
@@ -100,10 +101,12 @@ The pull request carries the pass output.
    - The diff is committed and pushed.
    - Each document that the diff makes outdated or incomplete is updated and pushed, or you have a reason why no document needs a change.
    - The interface test finds no open bug, or three rounds are spent.
-3. Run the command under Proof in `plan.md`.
+3. Prove the change with the command under Proof in `plan.md`.
+   When the Check command passed on this code and its output shows the tests of that command, use that output, and do not run them again.
+   Otherwise run the command.
    Keep the pass output for the pull request body.
-   Confirm the command exits 0, and that the output shows the result on the `Pass shows:` line when Proof has one.
-   When the command has not run, say that and stop.
+   Confirm that the command you used exits 0, and that the output shows the result on the `Pass shows:` line when Proof has one.
+   When neither command has run, say that and stop.
    When the command exits 0 but the output lacks that result, stop and ask the engineer.
    Done when the exit code is 0, and the output shows that result, or you have stopped and asked.
 4. When the diff changes only markdown files, go to step 5.
