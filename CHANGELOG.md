@@ -10,6 +10,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.4.3] - 2027-01-01
+
+### Fixed
+
+- The agent writes everything that the person types or pastes alone in a code block, so the app shows a copy button. This covers a command such as `/sdlc:build <slug>`, a reply, a message, a value, and a line of a file. Before, the rule covered only a question, so the person typed a command by hand and made typing errors.
+- A reply in another language holds no English form words, such as `You need to`.
+
 ## [2.4.2] - 2027-01-01
 
 ### Fixed

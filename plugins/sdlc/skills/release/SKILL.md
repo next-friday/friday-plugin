@@ -51,7 +51,7 @@ Show the diff, the check, and the rollback command in the chat.
    Write the comment to a new file outside the repository with the Write tool, then run `gh pr comment <number> --body-file <path>`.
    The hooks read a heredoc body as commands.
    Show the verified commit SHA in the chat.
-   Ask the release manager for go, with the one command they run in their own terminal: `npx github:next-friday/friday-plugin grant release <sha>`.
+   Ask the release manager for go, with the one command they run in their own terminal, alone in a code block: `npx github:next-friday/friday-plugin grant release <sha>`.
    When `CLAUDE_CODE_REMOTE` is `true`, give the steps under Grants in `${CLAUDE_PLUGIN_ROOT}/references/cloud.md` in place of that command.
    After the go, run the production deploy yourself. Before you run it, run `npx github:next-friday/friday-plugin grant status` yourself. In a cloud session, read `RELEASE_APPROVAL` in place of that command. Run the action only when the release grant names that exact SHA, or `RELEASE_APPROVAL` in your environment equals it. Otherwise say that the grant is missing, and wait.
    Leave `RELEASE_APPROVAL` for the release manager to set, and never set it yourself.
