@@ -30,14 +30,14 @@ The agent names the owner. The agent does not do the duty.
 
 | Duty | Owner | Where |
 | --- | --- | --- |
-| Run `npx github:next-friday/friday-plugin update` to move the repository to a new plugin release, and open one pull request with every file that it changes. | Engineer | Own terminal |
+| Move the repository to a new plugin release, as [Update a repository](../../../docs/install.md#update-a-repository) says. One pull request holds every file that changes. | Engineer | Own terminal, or a cloud session and the GitHub website |
 | Merge the pull request of `intent.md` to accept it, or close the pull request to reject it. | Product owner | GitHub pull request |
 | Merge the pull request of `spec.md` to accept it, or close the pull request to reject it. | Product owner | GitHub pull request |
 | Approve the plan in plan mode. The agent commits `plan.md`. | Engineer | Claude Code |
 | Issue a ticket id for each protected path that has the `ticket` word. A repository without a change system has no such line. | Change manager | The change system |
-| Run `npx github:next-friday/friday-plugin grant ticket <id>` for a short-lived branch-scoped grant, or export `CHANGE_TICKET=<ticket id>` in a shell and restart the editor. | Engineer | Own terminal |
+| Run `npx github:next-friday/friday-plugin grant ticket <id>` for a short-lived branch-scoped grant, or export `CHANGE_TICKET=<ticket id>` in a shell and restart the editor. In a cloud session, set `CHANGE_TICKET` in the cloud environment. | Engineer | Own terminal, or the cloud environment |
 | Approve and merge each pull request. | Code owner | GitHub |
-| Run `npx github:next-friday/friday-plugin grant release <sha>` with the exact SHA in the release summary from `/sdlc:release` for a short-lived SHA-scoped grant, or export `RELEASE_APPROVAL=<sha>` in a shell and restart the editor. | Release manager or incident commander | Own terminal |
+| Run `npx github:next-friday/friday-plugin grant release <sha>` with the exact SHA in the release summary from `/sdlc:release` for a short-lived SHA-scoped grant, or export `RELEASE_APPROVAL=<sha>` in a shell and restart the editor. In a cloud session, set `RELEASE_APPROVAL` in the cloud environment. | Release manager or incident commander | Own terminal, or the cloud environment |
 | Deploy to production through the environment and its reviewers. | Release manager | GitHub Actions or the platform |
 
 ## Actions the agent asks about
@@ -84,12 +84,12 @@ Do the step in the table, or approve the prompt when the action is right. Then r
 | `cannot change a path that needs an accepted spec.md` | Engineer | Run `/sdlc:intent`, then `/sdlc:spec`. The fix takes the full order. |
 | `is not on the default branch` | Product owner | Merge the pull request of the named file. The agent then runs `git fetch origin` and starts the next file on a branch from the default branch. |
 | `These paths are not under Files that change` | Engineer | Agree in the chat. Ask the agent to add the path under Files that change in `plan.md`, and to stage `plan.md` in the same commit. The agent does that edit only after the engineer agrees. A path that fixes a bug in the same screen or flow needs no agreement. |
-| `changes or removes the Check command` | Repository owner | Unstage the file. Change the `- Check:` line and commit it in your own terminal. |
+| `changes or removes the Check command` | Repository owner | Unstage the file. Change the `- Check:` line and commit it in your own terminal, or edit the file on the GitHub website. |
 | `bands.yaml is not committed` | Service owner | Commit `bands.yaml` with `chore(bands): add bands`, then run the runbook again. |
-| `matches the line ... ticket ... CHANGE_TICKET is not set` | Change manager, then engineer | The change manager issues a ticket id. The engineer runs `npx github:next-friday/friday-plugin grant ticket <id>`, or exports `CHANGE_TICKET=<ticket id>` and restarts the editor. |
+| `matches the line ... ticket ... CHANGE_TICKET is not set` | Change manager, then engineer | The change manager issues a ticket id. The engineer runs `npx github:next-friday/friday-plugin grant ticket <id>`, or exports `CHANGE_TICKET=<ticket id>` and restarts the editor. In a cloud session, the engineer sets `CHANGE_TICKET` in the cloud environment and starts a new session. |
 | `CHANGE_TICKET does not match the pattern` | Change manager | Use the ticket id that the change system issued. The pattern is on the line in `.claude/protected-paths`. |
 | `matches the line ... in .claude/protected-paths` without the ticket word | Code owner | The path stays protected. The agent changes the source it is generated from, or the code owner changes the protected path list. |
-| `RELEASE_APPROVAL is not set`, or `RELEASE_APPROVAL is ... which does not name the commit` | Release manager or incident commander | Take the exact SHA from `/sdlc:release` and run `npx github:next-friday/friday-plugin grant release <sha>`, or export `RELEASE_APPROVAL=<sha>` and restart the editor. One approval covers one commit. |
+| `RELEASE_APPROVAL is not set`, or `RELEASE_APPROVAL is ... which does not name the commit` | Release manager or incident commander | Take the exact SHA from `/sdlc:release` and run `npx github:next-friday/friday-plugin grant release <sha>`, or export `RELEASE_APPROVAL=<sha>` and restart the editor. In a cloud session, set `RELEASE_APPROVAL` in the cloud environment and start a new session. One approval covers one commit. |
 | `is a committed test`, or `These paths are committed tests` | Engineer | Fix the code, not the test. The hook freezes a test only on an incident branch or after a `test(...)` commit. When that test itself is wrong, the engineer edits it. |
 | `The commit has no -m message` | Engineer or agent | Add `-m "<type>(<scope>): <subject>"` to the commit. |
 | `The header does not have the form`, `The type is not one of`, `The subject`, or `The scope` | Engineer or agent | Rewrite the header as `type(scope): subject`. Use a type from the list in `docs/hooks.md`. Keep the subject lower case, short, and without a full stop. |

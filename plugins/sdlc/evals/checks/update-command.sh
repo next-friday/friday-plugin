@@ -45,7 +45,7 @@ grep -F '"ref": "v0.1.0"' "$UP_REPO/.claude/settings.json" > /dev/null || fail "
 git -C "$UP_REPO" checkout -q -- . && git -C "$UP_REPO" clean -fdq
 
 expect 1 "friday-sdlc.ts update reported success to an agent that cannot set the version" up_agent_run
-up_said "A person runs the same command"
+up_said "edit the file on the GitHub website, or run the same command in their own terminal"
 git -C "$UP_REPO" diff --quiet -- .claude/settings.json || fail "friday-sdlc.ts update changed .claude/settings.json for an agent"
 cmp -s "$UP_RULES/sdlc-agent.md" "$UP_REPO/.claude/rules/sdlc/sdlc-agent.md" || fail "friday-sdlc.ts update did not update the rules for an agent"
 

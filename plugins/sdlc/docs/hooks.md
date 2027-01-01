@@ -187,7 +187,7 @@ The hook acts only when both of these are true:
 
 For such a call, the hook asks the person until `RELEASE_APPROVAL`, or an active release grant, names the commit at `HEAD` of the session folder.
 It also asks when the working tree holds uncommitted changes, or when the session folder is not a git repository.
-The `Fix:` line names `npx github:next-friday/friday-plugin grant release <sha>`.
+The `Fix:` line names `npx github:next-friday/friday-plugin grant release <sha>`. In a cloud session, it names the `RELEASE_APPROVAL` variable of the cloud environment.
 The hook blocks a call whose input is not JSON.
 
 A tool whose name starts with `list`, `get`, `describe`, `read`, `search`, `show`, `fetch`, or `view` passes the hook, unless a later word of its name is a release word, such as `get_and_deploy`.
@@ -218,7 +218,7 @@ A command that reads, edits, stages, or lists the workflow file passes the hook.
 A command that only says `prod` or `production`, such as `docker build -t app:prod .`, passes the hook.
 The production environment and its required reviewers stop an undeclared deploy.
 The hook asks the person before the declared deploy until `RELEASE_APPROVAL`, or an active release grant, names the commit being released.
-The `Fix:` line names `npx github:next-friday/friday-plugin grant release <sha>`.
+The `Fix:` line names `npx github:next-friday/friday-plugin grant release <sha>`. In a cloud session, it names the `RELEASE_APPROVAL` variable of the cloud environment.
 The hook also asks when the working tree holds uncommitted changes, when the command runs other steps with the deploy, or when it cannot read `sdlc.yml`.
 
 ### The push hook

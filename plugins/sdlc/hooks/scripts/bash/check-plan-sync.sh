@@ -27,7 +27,7 @@ ask() {
 SELF="Run the replacement yourself. No person has to approve it. When no replacement fits, stop and name the command that you need, and the engineer runs it in their own terminal."
 
 scan=$(shell_strip_messages "$cmd")
-shell_self_auth "$scan" && block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "Stop now and ask the person to run the accept or grant command in their own terminal. To read the grants, run \`grant status\` as the whole command." "Stop now. Show this message to the engineer."
+shell_self_auth "$scan" && block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "$(shell_self_auth_fix)" "Stop now. Show this message to the engineer."
 if printf '%s\n' "$scan" | grep -Eq '(^|[ ;&|(/])git( +(-[Cc] +[^ ]+|-[^ ]+))* +--(git-dir|work-tree)([= ]|$)'; then
   block "The command sets --git-dir or --work-tree. That moves git outside the repository that the plan check reads." "Run \`git -C <folder> <command>\`, without --git-dir or --work-tree." "$SELF"
 fi
@@ -539,9 +539,9 @@ for i in "${!commits[@]}"; do
       list) block ".claude/protected-paths is the list of protected paths, and this commit changes it." "Unstage it with \`git restore --staged .claude/protected-paths\`. Ask the code owner to change it." "Stop now. Show this message to the engineer." ;;
       ticket)
         if [ "$protected_ticket_state" = format ]; then
-          block "$file matches the line \`$protected_glob ticket\` in .claude/protected-paths, and CHANGE_TICKET does not match the pattern \`$protected_ticket_re\`." "Unstage $file. The engineer runs \`npx github:next-friday/friday-plugin grant ticket <id>\` in their own terminal with the ticket from the change manager in \`roles:\` of \`sdlc.yml\`." "Stop now. Show this message to the engineer."
+          block "$file matches the line \`$protected_glob ticket\` in .claude/protected-paths, and CHANGE_TICKET does not match the pattern \`$protected_ticket_re\`." "Unstage $file. $(protected_ticket_fix)" "Stop now. Show this message to the engineer."
         fi
-        block "$file matches the line \`$protected_glob ticket\` in .claude/protected-paths, and CHANGE_TICKET is not set." "Unstage $file. The engineer runs \`npx github:next-friday/friday-plugin grant ticket <id>\` in their own terminal with the ticket from the change manager in \`roles:\` of \`sdlc.yml\`." "Stop now. Show this message to the engineer."
+        block "$file matches the line \`$protected_glob ticket\` in .claude/protected-paths, and CHANGE_TICKET is not set." "Unstage $file. $(protected_ticket_fix)" "Stop now. Show this message to the engineer."
         ;;
       *) block "$file matches the line \`$protected_glob\` in .claude/protected-paths." "Unstage $file and restore it with \`git restore --staged $file\` and \`git restore $file\`. Change the source it is generated from, or ask the code owner." "Stop now. Show this message to the engineer." ;;
     esac
@@ -578,7 +578,7 @@ EOF
         ;;
       CLAUDE.md|AGENTS.md|.claude/CLAUDE.md)
         cps_old=$(check_command "$top")
-        [ -z "$cps_old" ] || { [ "$(check_command "$top" index)" = "$cps_old" ] && [ "$(check_command "$top" tree)" = "$cps_old" ]; } || block "The commit changes or removes the Check command in $file." "Unstage $file. The person who owns the repository changes the Check line and commits it in their own terminal."
+        [ -z "$cps_old" ] || { [ "$(check_command "$top" index)" = "$cps_old" ] && [ "$(check_command "$top" tree)" = "$cps_old" ]; } || block "The commit changes or removes the Check command in $file." "Unstage $file. The person who owns the repository changes the Check line. They commit it in their own terminal, or edit the file on the GitHub website."
         ;;
       sdlc.yml)
         if git -C "$top" cat-file -e HEAD:sdlc.yml 2> /dev/null; then

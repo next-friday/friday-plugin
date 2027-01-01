@@ -93,6 +93,10 @@ git -C "$PRD/decl" add -A && git -C "$PRD/decl" commit -q -m init
 HEAD_DECL=$(git -C "$PRD/decl" rev-parse HEAD)
 expect_ask "The prod command that sdlc.yml declares ran with no approval" run_bash_hook block-production.sh './scripts/ship-it.sh --live' "$PRD/decl"
 grep -F "npx github:next-friday/friday-plugin grant release" "$TMP/out" > /dev/null || fail "The production ask does not lead with the grant command"
+! grep -F 'cloud environment' "$TMP/out" > /dev/null || fail "The production ask named the cloud environment on a local machine"
+expect_ask "The declared prod command passed in a cloud session" run_env_hook block-production.sh CLAUDE_CODE_REMOTE=true './scripts/ship-it.sh --live' "$PRD/decl"
+grep -F 'sets RELEASE_APPROVAL=<sha> in the environment variables of the cloud environment' "$TMP/out" > /dev/null || fail "The production ask names no cloud route in a cloud session"
+! grep -F 'own terminal' "$TMP/out" > /dev/null || fail "The production ask sent a person in a cloud session to a terminal"
 expect_ask "The declared prod command passed in a chain" run_bash_hook block-production.sh 'npm test && ./scripts/ship-it.sh --live' "$PRD/decl"
 expect 0 "The dev command that sdlc.yml declares was blocked" run_bash_hook block-production.sh './scripts/push-dev.sh' "$PRD/decl"
 expect 0 "A read of the declared prod command was blocked" run_bash_hook block-production.sh 'cat ./scripts/ship-it.sh --live' "$PRD/decl"
@@ -226,6 +230,8 @@ printf 'approved_runbooks: [rollback-deploy, mcp__deploy-prod__rollback]\n' > "$
 MCP_SHA=$(printf '%s' "$HEAD_APP" | cut -c1-12)
 expect_ask "A prod MCP release ran with no approval" run_mcp_hook SDLC_X=1 mcp__deploy-prod__release '{"version":"1.2.3"}' "$PRD/app"
 grep -F "asks before the MCP tool call: mcp__deploy-prod__release" "$TMP/out" > /dev/null || fail "MCP block message missing"
+expect_ask "A prod MCP release ran with no approval in a cloud session" run_mcp_hook CLAUDE_CODE_REMOTE=true mcp__deploy-prod__release '{"version":"1.2.3"}' "$PRD/app"
+grep -F 'environment variables of the cloud environment' "$TMP/out" > /dev/null || fail "The MCP ask names no cloud route in a cloud session"
 expect_ask "An MCP deploy that names production in its input ran with no approval" run_mcp_hook SDLC_X=1 mcp__deployer__deploy '{"environment":"production"}' "$PRD/app"
 expect_ask "A prod MCP release ran on an approval for another commit" run_mcp_hook RELEASE_APPROVAL=deadbeefdeadbeef mcp__deploy-prod__release '{}' "$PRD/app"
 expect_ask "A prod MCP release ran outside a git repo" run_mcp_hook RELEASE_APPROVAL=$MCP_SHA mcp__deploy-prod__release '{}' /

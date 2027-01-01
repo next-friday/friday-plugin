@@ -406,6 +406,14 @@ EOF
   return 1
 }
 
+shell_self_auth_fix() {
+  if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
+    printf '%s' "Stop now. This cloud session has no terminal for the person. Ask the person to set CHANGE_TICKET=<id> or RELEASE_APPROVAL=<sha> in the environment variables of the cloud environment, and to start a new session."
+  else
+    printf '%s' "Stop now and ask the person to run the accept or grant command in their own terminal. To read the grants, run \`grant status\` as the whole command."
+  fi
+}
+
 shell_ask() {
   [ -n "${shell_ask_reason:-}" ] || shell_ask_reason=$1
 }

@@ -16,3 +16,11 @@ release_approval() {
   fi
   printf '%s' "$ra"
 }
+
+release_approval_fix() {
+  if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
+    printf '%s' "The release manager sets RELEASE_APPROVAL=<sha> in the environment variables of the cloud environment, for the commit that ships. A browser or a phone is enough. Then a new session on the same repository $1. One approval covers one commit."
+  else
+    printf '%s' "The release manager runs \`npx github:next-friday/friday-plugin grant release <sha>\` in their own terminal for the commit that ships, then you $2. One grant covers one commit."
+  fi
+}

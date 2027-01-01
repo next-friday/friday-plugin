@@ -7,7 +7,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 2.4.1.
+This release is version 2.4.2.
 The license is MIT.
 
 ## Requirements
@@ -64,7 +64,8 @@ Each person adds the plugin to their claude.ai account one time:
 1. Open [claude.ai/customize/plugins](https://claude.ai/customize/plugins).
 2. Select **Add**, then **Add marketplace**, and enter `next-friday/friday-plugin`.
 3. Select `sdlc`, then **Add**.
-4. Start a new cloud session, and run `/sdlc:help`.
+4. Start a new cloud session at [claude.ai/code](https://claude.ai/code) or in the Code tab of the Claude mobile app. [Select the repository](https://code.claude.com/docs/en/web-quickstart#start-a-task) below the input box before you send the first message.
+5. Run `/sdlc:help`.
 
 On a Team or Enterprise plan, an Owner decides whether members can add a marketplace. The Owner can also add the plugin for every member.
 
@@ -81,7 +82,8 @@ The cloud changes these parts of the plugin:
 | `gh pr`, `gh issue`, and GraphQL | [The cloud blocks them](https://code.claude.com/docs/en/cloud-environments#github-proxy), also with your own token. The agent uses the REST API and the built-in GitHub tools, as [references/cloud.md](../references/cloud.md) says. |
 | The watch of the pull request checks | The agent waits for the checks in the same turn, because the machine pauses when it is idle. |
 | Review threads | The agent resolves a thread with a built-in GitHub tool. When the session has no such tool, it gives you the link of the thread. |
-| `grant ticket` and `grant release` | You have no terminal there. Add `CHANGE_TICKET` or `RELEASE_APPROVAL` to the environment variables of the cloud environment, and start a new session. |
+| `grant ticket` and `grant release` | You have no terminal there. Add `CHANGE_TICKET` or `RELEASE_APPROVAL` to the [environment variables](https://code.claude.com/docs/en/cloud-environments#set-environment-variables) of the cloud environment, and start a new session. Remove the variable after the work. |
+| A file that only a person changes, such as `.claude/settings.json` or the `- Check:` line | Edit the file on the GitHub website, on the branch of the pull request. |
 | [The band](hooks.md#the-band) | It does not show in every session. Run `/sdlc:help`. |
 | A session with more than one repository, and a thread in a Claude project | The hooks and the permission rules in `.claude/settings.json` of the repository do not apply. The hooks of the plugin still run. |
 
@@ -171,7 +173,9 @@ The gates are:
 
 A plugin update on a computer does not change the files that `/sdlc:install` wrote in a repository.
 The `update` command moves those files to the latest release.
-Run it in your own terminal, because an agent cannot change `.claude/settings.json`.
+An agent cannot change `.claude/settings.json`, so a person does that part.
+
+### With a computer
 
 1. Commit or undo your changes in the repository.
 2. At the root of the repository, run the command:
@@ -185,6 +189,14 @@ Run it in your own terminal, because an agent cannot change `.claude/settings.js
 5. Push the branch and open a pull request for the code owner. An agent can do this step.
 6. After the merge, run `claude plugin update sdlc@friday-plugins` on each computer that has the plugin. Then restart Claude Code.
 
+### Without a computer
+
+1. In a cloud session on the repository, ask the agent to update the plugin. It runs the same command, pushes a branch, and opens a pull request.
+2. The command prints the old and the new `ref`. Open `.claude/settings.json` on that branch on the GitHub website, change the `ref`, and commit it to the same branch.
+3. The code owner merges the pull request. The plugin of a cloud session follows the latest release, so nothing else needs an update.
+
+### What the command changes
+
 The command changes only these files:
 
 - `.claude/rules/sdlc/`: every core rule of the plugin, and each optional rule that the repository already has.
@@ -194,7 +206,7 @@ The command changes only these files:
 The result differs in these cases:
 
 - When one of these files has uncommitted changes, the command keeps that file and prints its name. The `ref` stays at the old release. Commit or undo the changes, then run the command again.
-- When an agent runs the command, the `ref` stays at the old release. Run the same command in your own terminal to change it.
+- When an agent runs the command, the `ref` stays at the old release. Run the same command in your own terminal to change it, or edit the file on the GitHub website.
 - When you committed a change to a plugin rule, the command replaces that change. Write the rules of your repository in another file under `.claude/rules/`.
 
 ## Duties and blocked actions
@@ -212,6 +224,7 @@ A line that ends in `ticket`, such as `migrations/* ticket`, passes when `CHANGE
 The default id is two or more letters, optional letters and digits, an optional dash, and digits, as in `CHG-1042`.
 A last word on the line, such as `migrations/* ticket CHG-[0-9]{4}`, replaces the default with a pattern that the id must match in full.
 The engineer runs `npx github:next-friday/friday-plugin grant ticket <id>` in their own terminal, or exports `CHANGE_TICKET` in the shell that starts the editor.
+For a cloud session, the engineer sets `CHANGE_TICKET` in the cloud environment.
 The hook checks the format and does not check that the ticket exists.
 `/sdlc:install` asks whether the organization has a change system, such as Jira or ServiceNow, that issues ticket ids.
 When it does, `/sdlc:install` prints a `ticket` line for each migration or infra folder.
@@ -222,6 +235,7 @@ When it does not, `/sdlc:install` prints no line for those folders, and pull req
 The release manager, or the incident commander during an incident, runs `npx github:next-friday/friday-plugin grant release <commit being released>` in their own terminal.
 The grant is short-lived, and Claude Code needs no restart.
 Exporting `RELEASE_APPROVAL=<commit>` in the shell that starts Claude Code also works.
+For a cloud session, the same person sets `RELEASE_APPROVAL=<commit>` in the cloud environment and starts a new session.
 One approval covers one commit.
 The incident channel and the monitoring tool belong to the organization.
 [organization.md](organization.md#incident-channel-outside-the-plugin) lists them, their owners, and the evidence that each one holds.

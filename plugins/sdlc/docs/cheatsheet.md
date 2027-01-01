@@ -58,6 +58,7 @@ A team can write grants with the TypeScript CLI (`bin/friday-sdlc.ts`) or with t
 - `sdlc-grant.sh` runs on macOS, Linux, and WSL.
 
 Both write the grant to `.git/sdlc-grant.json`, so a new grant needs no editor restart.
+A cloud session cannot read that file. There, the person sets `CHANGE_TICKET` or `RELEASE_APPROVAL` in the cloud environment, as [install.md](install.md#use-the-plugin-in-a-cloud-session) says.
 A grant expires after a short time. A ticket grant covers one branch, and a release grant covers one commit.
 
 ## Top 8 hook blocks and fixes
@@ -70,7 +71,7 @@ Each hook block prints `Problem:`, `Fix:`, and `Retry:`. Never disable hooks or 
 | `Files under intent/<slug>/ live on the branch` or `HEAD is detached` | Your git branch name does not match `<slug>`. | Run `git switch <slug>`, or `git switch -c <slug>` if the branch does not exist. |
 | `plan.md is not committed` or `is not accepted` | The previous artifact is not in local `HEAD` yet. | For an intent or spec, the product owner merges its pull request, and the agent runs `git fetch origin`. For a plan, the engineer approves it in plan mode, and the agent commits `plan.md`. |
 | `These paths are not under Files that change` | The agent tried to commit a non-test file not listed in `plan.md`. | Confirm in chat that the file belongs in scope, then ask the agent to add the path under `## Files that change` in `plan.md` and stage `plan.md` in the same commit. A path that fixes a bug in the same screen or flow needs no agreement. |
-| `changes or removes the Check command` | A commit edits the `- Check:` line that gates each push. | Unstage the file. The repository owner changes the line and commits it in their own terminal. |
+| `changes or removes the Check command` | A commit edits the `- Check:` line that gates each push. | Unstage the file. The repository owner changes the line and commits it in their own terminal, or edits the file on the GitHub website. |
 | `bands.yaml is not committed` | A runbook runs before `bands.yaml` is in `HEAD`. | The service owner commits `bands.yaml` with `chore(bands): add bands`. |
 | `is the failing test that a test(...) commit added` or `fixes the incident` | The agent tried to modify a test frozen during a fix. | Fix the product code. When the test itself is wrong, the engineer edits it. On an `incidents/<slug>.md` branch, escalate to the incident commander. |
 | `The commit has no -m message`, `The header does not have the form`, or `The subject` | The commit hook requires inline `-m "type(scope): subject"` with a lowercase subject of 50 characters or fewer, no trailing period, and no `!`. | Commit with `-m "<type>(<scope>): <short lowercase subject>"`. Allowed types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, `wip`. |

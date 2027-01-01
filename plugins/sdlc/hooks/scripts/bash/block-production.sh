@@ -9,10 +9,10 @@ shell_prime_cache
 text=$(shell_strip_messages "$cmd")
 safe_cmd=$(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')
 if shell_self_auth "$text"; then
-  { echo "The sdlc plugin hook blocked this command: $safe_cmd"; echo "Problem: The command invokes a human-only approval or grant command (accept or grant)."; echo "Fix: Ask the person to run the accept or grant command in their own terminal. To read the grants, run \`grant status\` as the whole command."; echo "Retry: Stop now. Show this message to the release manager or the engineer."; } >&2
+  { echo "The sdlc plugin hook blocked this command: $safe_cmd"; echo "Problem: The command invokes a human-only approval or grant command (accept or grant)."; echo "Fix: $(shell_self_auth_fix)"; echo "Retry: Stop now. Show this message to the release manager or the engineer."; } >&2
   exit 2
 fi
-grant_fix="The release manager runs \`npx github:next-friday/friday-plugin grant release <sha>\` in their own terminal for the commit that ships, then you run the deploy again. One grant covers one commit."
+grant_fix=$(release_approval_fix "runs the deploy" "run the deploy again")
 ask() {
   shell_ask "$(printf 'The sdlc plugin hook asks before this production deploy: %s\nProblem: %s\nFix: %s' "$safe_cmd" "$1" "${2:-$grant_fix}")"
   exit 0
