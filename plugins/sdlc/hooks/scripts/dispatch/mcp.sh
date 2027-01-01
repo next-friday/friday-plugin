@@ -56,7 +56,7 @@ fi
 
 head=$(git -C "$cwd" rev-parse HEAD 2> /dev/null | tr 'A-F' 'a-f')
 approval=$(release_approval "$cwd")
-fix="The release manager runs \`npx github:next-friday/friday-plugin grant release <sha>\` in their own terminal for the commit that ships, then you call the tool again. One grant covers one commit."
+fix=$(release_approval_fix "calls the tool" "call the tool again")
 if [ -z "$approval" ]; then
   problem="The MCP tool $tool releases to production, and RELEASE_APPROVAL is not set in the editor's environment."
 elif [ -z "$head" ]; then

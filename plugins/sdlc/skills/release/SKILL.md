@@ -52,7 +52,8 @@ Show the diff, the check, and the rollback command in the chat.
    The hooks read a heredoc body as commands.
    Show the verified commit SHA in the chat.
    Ask the release manager for go, with the one command they run in their own terminal: `npx github:next-friday/friday-plugin grant release <sha>`.
-   After the go, run the production deploy yourself. Before you run it, run `npx github:next-friday/friday-plugin grant status` yourself. Run the action only when the release grant names that exact SHA, or `RELEASE_APPROVAL` in your environment equals it. Otherwise say that the grant is missing, and wait.
+   When `CLAUDE_CODE_REMOTE` is `true`, give the steps under Grants in `${CLAUDE_PLUGIN_ROOT}/references/cloud.md` in place of that command.
+   After the go, run the production deploy yourself. Before you run it, run `npx github:next-friday/friday-plugin grant status` yourself. In a cloud session, read `RELEASE_APPROVAL` in place of that command. Run the action only when the release grant names that exact SHA, or `RELEASE_APPROVAL` in your environment equals it. Otherwise say that the grant is missing, and wait.
    Leave `RELEASE_APPROVAL` for the release manager to set, and never set it yourself.
    The production hook asks the person before the prod command or workflow that `sdlc.yml` declares, until a release grant or `RELEASE_APPROVAL` names that commit.
    Any other deploy command passes the hook, even when it says `prod`.

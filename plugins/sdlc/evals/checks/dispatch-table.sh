@@ -17,6 +17,11 @@ dt_bash() { jq -nc --arg c "$1" --arg d "$2" '{tool_name:"Bash",tool_input:{comm
 dt_write() { jq -nc --arg f "$1" --arg c "$2" --arg d "$3" '{tool_name:"Write",tool_input:{file_path:$f,content:$c},cwd:$d}' | sh "$HOOKS/dispatch/write.sh"; }
 
 expect 2 "The hook let the agent run the grant command" dt_bash 'npx github:next-friday/friday-plugin grant release abc123' "$DT/r"
+grep -F 'own terminal' "$TMP/err" > /dev/null || fail "The grant block names no terminal on a local machine"
+dt_cloud() { (export CLAUDE_CODE_REMOTE=true; dt_bash "$@"); }
+expect 2 "The hook let the agent run the grant command in a cloud session" dt_cloud 'npx github:next-friday/friday-plugin grant release abc123' "$DT/r"
+grep -F 'environment variables of the cloud environment' "$TMP/err" > /dev/null || fail "The grant block names no cloud route in a cloud session"
+! grep -F 'own terminal' "$TMP/err" > /dev/null || fail "The grant block sent a person in a cloud session to a terminal"
 for dt_cmd in 'npx github:next-friday/friday-plugin grant status' 'npx -y github:next-friday/friday-plugin grant status --dir .' 'node bin/friday-sdlc.ts grant status' 'npx github:next-friday/friday-plugin grant status 2>&1' 'npx github:next-friday/friday-plugin#v1.2.2 grant status'; do
   expect 0 "The hook blocked the grant status command that /sdlc:release and /sdlc:authorize run: $dt_cmd" dt_bash "$dt_cmd" "$DT/r"
 done

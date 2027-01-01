@@ -355,7 +355,7 @@ function cmdUpdate(argv: string[]): number {
     return 1;
   }
   if (pinWaits) {
-    process.stdout.write(`Not finished. An agent does not edit ${SETTINGS_FILE}. A person runs the same command in their own terminal, and it changes "ref" from ${pin} to ${tag}.\n`);
+    process.stdout.write(`Not finished. An agent does not edit ${SETTINGS_FILE}. Commit and push the other files, and open the pull request. A person changes "ref" from ${pin} to ${tag} on that branch: they edit the file on the GitHub website, or run the same command in their own terminal.\n`);
     return 1;
   }
   if (changed.length === 0) {

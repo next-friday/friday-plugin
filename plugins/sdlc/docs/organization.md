@@ -91,7 +91,7 @@ A go in the channel does not pass the production hook.
 | Claude Tag joins the incident channel under its own identity. The channel history gives the agent its context. | Incident commander | The chat workspace | `@claude` in the channel gets a first response, and any member can add evidence there. |
 | A monitoring MCP tool reads the metric and confirms the baseline in the thread. | Platform engineer | MCP server settings | `/sdlc:authorize` confirms the metric without asking a person to read it. |
 | The team names who can say go. The incident commander or the release manager says go. A go from another person does not count. | Incident commander and release manager | The incident runbook | The lessons file names the person who said go and the time of the go. |
-| The `RELEASE_APPROVAL` routine stays with the person who authorizes. That person exports the commit in a shell or runs the action in their own terminal. | Release manager | The team's release runbook | The production hook passes only when the approval names the commit being released. |
+| The `RELEASE_APPROVAL` routine stays with the person who authorizes. That person exports the commit in a shell, sets it in the cloud environment, or runs the action in their own terminal. | Release manager | The team's release runbook | The production hook passes only when the approval names the commit being released. |
 | The channel holds the request, the diagnosis, the go, and the fix. The lessons file is version controlled. | Incident commander | The incident channel and `incidents/<slug>.md` | The thread has all four items, and the git history has the `docs(incident): add lessons` commit. |
 
 The playbook names `lessons/` for the post-incident record.

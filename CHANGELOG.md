@@ -10,6 +10,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.4.2] - 2027-01-01
+
+### Fixed
+
+- A hook that waits for a release approval or a ticket names a step that works in the session. In a cloud session, it names the environment variables of the cloud environment, which a person can set from a phone. Before, it sent the person to a terminal that a cloud session does not have.
+- The block on a change of the Check command, and the `update` command, also name the GitHub website. Before, they named only a terminal.
+- `/sdlc:release` and `/sdlc:authorize` give the cloud steps in a cloud session.
+- `docs/install.md` and `references/cloud.md` say how to update a repository without a computer, and `docs/install.md` names the step that selects the repository of a cloud session.
+
 ## [2.4.1] - 2027-01-01
 
 ### Fixed

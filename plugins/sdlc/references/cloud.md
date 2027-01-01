@@ -45,6 +45,31 @@ The turn stays open while the checks run, so the agent does not write the waitin
 
 ## Grants
 
-A cloud session has no terminal for the person, so nobody can run `friday-sdlc grant` there.
-The person adds `CHANGE_TICKET=<id>` or `RELEASE_APPROVAL=<commit>` to the environment variables of the cloud environment and starts a new session.
+A cloud session has no terminal for the person, and a grant from a computer stays on that computer.
+So nobody can run `friday-sdlc grant` for this session.
+The person sets the approval in the cloud environment, from a browser or a phone:
+
+1. The agent commits and pushes its work, because a new session starts from the pushed branch.
+2. The agent gives the person the one line to add: `CHANGE_TICKET=<id>` or `RELEASE_APPROVAL=<commit>`, with the full commit SHA.
+3. The person opens the environment settings at [claude.ai/code](https://claude.ai/code), and adds the line under **Environment variables**.
+4. The person starts a new session on the same repository and branch. An open session can keep the old values.
+5. The person removes the line after the work, because the value stays for each later session of that environment.
+
+Every person who uses the environment can read the value.
 The agent never sets these variables itself.
+
+## Files that a person changes
+
+The hooks stop an agent that changes the `- Check:` line, `.claude/protected-paths`, or `.claude/settings.json`.
+The person edits the file on the GitHub website, on the branch of the pull request, and commits it there.
+The agent gives the link `https://github.com/<owner>/<repo>/edit/<branch>/<path>` and the exact line.
+After that commit, the agent runs `git pull --ff-only`.
+
+## Move to a new plugin release
+
+The plugin of a cloud session comes from the claude.ai account and follows the latest release. The repository files still need the update:
+
+1. The agent runs `npx github:next-friday/friday-plugin update` on a new branch, and commits and pushes the files that it changes.
+   When the command fails with a 403 for `next-friday/friday-plugin`, the agent attaches that repository with the tool `add_repo`, then runs it again.
+2. The agent opens the pull request.
+3. The command prints the old and the new `ref`. The person changes that value in `.claude/settings.json`, as the section above says.

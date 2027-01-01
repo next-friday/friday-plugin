@@ -116,3 +116,11 @@ EOF
   protected_ticket_state=
   return 1
 }
+
+protected_ticket_fix() {
+  if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
+    printf '%s' "Commit and push the other work first. The engineer then sets CHANGE_TICKET=<id> in the environment variables of the cloud environment, with the ticket from the change manager in \`roles:\` of \`sdlc.yml\`. A browser or a phone is enough. A new session on this branch makes the change, and the engineer removes the variable after it."
+  else
+    printf '%s' "The engineer runs \`npx github:next-friday/friday-plugin grant ticket <id>\` in their own terminal with the ticket from the change manager in \`roles:\` of \`sdlc.yml\`."
+  fi
+}

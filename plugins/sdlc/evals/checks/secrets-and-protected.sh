@@ -114,6 +114,13 @@ tk2_edit() {
 }
 expect 2 "A ticket outside the line's own pattern passed" tk2_edit CHG-12 migrations/001.sql
 grep -F 'CHG-[0-9]{4}' "$TMP/err" > /dev/null || fail "Custom ticket pattern missing from the message"
+grep -F 'grant ticket <id>' "$TMP/err" > /dev/null || fail "The ticket block names no grant command on a local machine"
+tk2_cloud() { (export CLAUDE_CODE_REMOTE=true; tk2_edit "$@"); }
+for ticket in '' CHG-12; do
+  expect 2 "A cloud session edited a ticket path with the ticket '$ticket'" tk2_cloud "$ticket" migrations/001.sql
+  grep -F 'sets CHANGE_TICKET=<id> in the environment variables of the cloud environment' "$TMP/err" > /dev/null || fail "The ticket block names no cloud route in a cloud session"
+  ! grep -F 'own terminal' "$TMP/err" > /dev/null || fail "The ticket block sent a person in a cloud session to a terminal"
+done
 expect 2 "A ticket that the default pattern accepts passed a custom pattern" tk2_edit INC-1234 migrations/001.sql
 expect 0 "A ticket that matches the custom pattern was blocked" tk2_edit CHG-1234 migrations/001.sql
 expect 0 "A ticket that matches the second line's pattern was blocked" tk2_edit INC-9 db/x.sql
