@@ -93,11 +93,12 @@ Skills applied: none.
    Write each answer in the file, commit it, and push it.
    Then ask the product owner to check that the spec solves the problem in the intent.
    Done when each named owner has an answer in the file. When an answer is missing, stop and name that owner.
-5. Stop.
+5. Wait for the decision while the pull request is open, and start no next command.
    The product owner accepts `spec.md` by merging the pull request, or rejects it by closing the pull request without a merge.
    The branch rule of the default branch decides who approves before the merge.
    The product owner decides, and consults the `tech_lead` in `roles:` of `sdlc.yml` on a finding that the organization classes as higher risk, as `${CLAUDE_PLUGIN_ROOT}/references/roles.md` says.
    You never approve, merge, or close the pull request.
+   Read `${CLAUDE_PLUGIN_ROOT}/references/pull-request-checks.md` and follow it. Its last step watches the pull request, so never ask anyone to report the merge. When `${CLAUDE_PLUGIN_ROOT}` is not set, watch the checks until they pass, and read the state of the pull request when the person writes again.
    Check the decision yourself with `gh pr view <pr> --json state,mergedAt`.
    For a `MERGED` pull request, run `git fetch origin`, `git switch <slug>`, and `git merge origin/<default-branch>`, and name `/sdlc:plan` as the next command.
    For a `CLOSED` pull request, name no next command.

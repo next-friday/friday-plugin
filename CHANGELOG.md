@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- The agent watches a pull request that waits for a merge, and goes on by itself when the person merges or closes it. Before, the watch ended with the checks, so the person had to come back and report the merge. `process/watch-merge.sh` reads the state every 60 seconds in the background. A cloud session does not use it, because its machine pauses.
+- The agent watches a pull request that waits for a merge, and goes on by itself when the person merges or closes it. Before, the watch ended with the checks, so the person had to come back and report the merge. `/sdlc:intent` and `/sdlc:spec` said `Stop` at that point, and they now start the watch. `process/watch-merge.sh` reads the state every 60 seconds in the background. A cloud session does not use it, because its machine pauses.
 
 ### Fixed
 
