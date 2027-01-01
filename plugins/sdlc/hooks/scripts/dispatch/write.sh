@@ -74,7 +74,11 @@ if [ "${SDLC_HOOK_SCOPE:-repo}" = repo ]; then
 fi
 
 sh "$dw_dir/write/check-protected.sh" < /dev/null || exit $?
-sh "$dw_dir/write/check-test-edit.sh" < /dev/null || exit $?
+dw_ask=$(sh "$dw_dir/write/check-test-edit.sh" < /dev/null) || exit $?
+if [ -n "$dw_ask" ]; then
+  printf '%s\n' "$dw_ask"
+  exec > /dev/null
+fi
 sh "$dw_dir/write/check-plan-first.sh" < /dev/null || exit $?
 
 case "$lbase" in

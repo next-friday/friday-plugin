@@ -170,7 +170,7 @@ git -C "$Q" add -A && git -C "$Q" commit -q -m "feat(p): two"
 expect 0 "A listed test froze after a feature commit" hd_write "$Q/tests/a.test.ts" three "$Q"
 echo three > "$Q/tests/a.test.ts"
 git -C "$Q" add -A && git -C "$Q" commit -q -m "test(p): failing case"
-expect 2 "A listed test did not freeze after its test commit" hd_write "$Q/tests/a.test.ts" four "$Q"
+expect_ask "A listed test did not freeze after its test commit" hd_write "$Q/tests/a.test.ts" four "$Q"
 
 S1=$(hd_repo obf true)
 git -C "$S1" commit -q --allow-empty -m "chore(p): w"

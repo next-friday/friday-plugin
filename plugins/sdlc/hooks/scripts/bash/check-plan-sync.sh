@@ -140,7 +140,7 @@ for sub in reset branch checkout switch fetch; do
           word_sha=$(git -C "$d" rev-parse -q --verify "$word^{commit}" 2> /dev/null) || continue
           known_commit "$d" "$word_sha" || block "git reset $word moves the branch to commits that were never on it, and the plan check did not read them." "To merge the base branch, run \`git merge origin/<base>\`. To copy the changes of another commit, run \`git cherry-pick -n <commit>\`, then \`git commit -m <message>\`." "$SELF"
           dropped=$(dropped_tests "$d" "$word_sha")
-          [ -z "$dropped" ] || block "git reset $word removes the test commit of this fix from the branch, and the next commit can then change that test: $dropped" "Keep the test commit. Put the next change in a new commit on top of it. When the test itself is wrong, stop and ask the engineer." "Make the new commit yourself. No person has to approve it."
+          [ -z "$dropped" ] || block "git reset $word removes the test commit of this fix from the branch, and the next commit can then change that test: $dropped" "Keep the test commit. Put the next change in a new commit on top of it. When the test itself is wrong, correct it in that new commit, and the hook asks the engineer." "Make the new commit yourself. No person has to approve it."
           break
         done
         set +f
@@ -626,6 +626,7 @@ EOF
   plan_rel="$change/plan.md"
   outside=
   tests=
+  gone=
   [ -n "${plan_file:-}" ] && [ "$plan_file" != "${accepted:-}" ] && rm -f "$plan_file"
   plan_file=
   if ! accepted_plan; then
@@ -655,14 +656,18 @@ EOF
   code_paths "$in_head" > "$work"
   test_paths "$work" > "$head_tests"
   git -C "$top" -c core.quotePath=false log --format= -m --no-renames --name-only -E --grep='^test(\(|:)' "$accepted_commit..HEAD" > "$work" 2> /dev/null || cp "$head_tests" "$work"
+  shell_invocations '(mv|rm)' "$scan"
   while IFS= read -r file; do
-    [ -n "$file" ] && ! test_change_allowed "$file" && tests="${tests}${tests:+, }$file"
+    [ -n "$file" ] && ! test_change_allowed "$file" || continue
+    tests="${tests}${tests:+, }$file"
+    [ "${#inv_args[@]}" -eq 0 ] && [ -e "$top/$file" ] && git -C "$top" ls-files --cached --error-unmatch -- "$file" > /dev/null 2>&1 || gone="${gone}${gone:+, }$file"
   done << EOF
 $(path_filter 1 "$work" < "$head_tests")
 EOF
   [ -z "$plan_file" ] || outside=$(code_paths "$paths" | path_filter 0 "$head_tests" | plan_unlisted "$plan_file" | join_paths)
-  [ -z "$tests" ] || block "These paths are failing tests that a test(...) commit added for this fix: $tests." "Unstage them with \`git restore --staged <path>\` and restore them with \`git restore <path>\`. Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Stop now. Show this message to the engineer."
+  [ -z "$gone" ] || block "The commit can delete or rename failing tests that a test(...) commit added for this fix: $gone." "Restore them with \`git restore --staged <path>\` and \`git restore <path>\`. Fix the code, not the test. When the command also runs git rm or git mv on another path, run that command first, then commit on its own." "Stop when the test itself has to go. Show this message to the engineer."
   [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit. For any other path, ask the engineer first, and add it only after the engineer agrees in the chat."
+  [ -z "$tests" ] || ask "These paths are failing tests that a test(...) commit added for this fix: $tests." "Allow it only when the test itself is wrong. Otherwise deny it. The agent then restores the test and fixes the code."
   ! untested_fix || ask "This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug." "Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>."
 done
 exit 0

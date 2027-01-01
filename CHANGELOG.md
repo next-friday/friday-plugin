@@ -10,6 +10,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.5.0] - 2027-01-01
+
+### Added
+
+- The test hook and the commit hook ask the person before a change to the failing test that a `test(...)` commit added for a fix. The person allows it only when the test itself is wrong. Before, both hooks blocked the change and told the agent to ask the engineer, but no answer of the engineer cleared the block.
+
+### Changed
+
+- The commit hook names a commit that deletes or renames that test in its own block. An incident branch still blocks every change to a committed test.
+
 ## [2.4.3] - 2027-01-01
 
 ### Fixed

@@ -11,7 +11,7 @@ When the implementation departs from the plan, update `plan.md` in the same comm
 Add a path to Files that change only after the engineer asks for it or agrees in the chat.
 A bug that the pull request causes or exposes, or that is on the same screen or in the same flow, needs no such agreement. Fix it in this pull request, even when the base branch already has it, and update `plan.md` and `spec.md` in the same pull request.
 A markdown document that the diff makes outdated needs no line under Files that change.
-When the change fixes a bug, commit the failing test with the header `test(<scope>): <subject>`. That commit freezes the test. Fix product code until the test passes.
+When the change fixes a bug, commit the failing test with the header `test(<scope>): <subject>`. That commit freezes the test. Fix product code until the test passes. When the test itself is wrong, name the wrong line and the reason in the chat, then correct it in a new commit. The hook asks the engineer before the edit and before the commit.
 This command keeps the pull request green.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.

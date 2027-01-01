@@ -157,9 +157,10 @@ The block message names `git rm` for that file, to run after a repository admin 
 
 ### The test hook
 
-The test hook blocks an edit to a committed test while a fix is in progress:
+The test hook guards a committed test while a fix is in progress:
 
-- On a branch with an `intent/<slug>/` folder, the hook blocks an edit to a committed test that a `test(...)` commit changes after the last commit of `plan.md`.
+- On a branch with an `intent/<slug>/` folder, the hook asks the person before an edit to a committed test that a `test(...)` commit changes after the last commit of `plan.md`.
+  The person allows it only when the test itself is wrong. Claude Code forwards a permission prompt to a session under [Remote Control](https://code.claude.com/docs/en/remote-control), and keeps it open until the person answers.
   A bug fix commits the failing test with that header, so the test freezes during the fix.
 - On an incident-fix branch with `incidents/<slug>.md`, the hook blocks every edit to a committed test.
 - During a rebase, the hook reads the branch that git rebases, so the test stays frozen.
@@ -251,7 +252,8 @@ It blocks a commit for its files in these cases:
   The commit passes when the staged `plan.md` lists that path. A new test file follows the same rule, so it needs no new acceptance.
   A markdown document (`*.md`) needs no listing, because the playbook plans code.
   A `.png`, `.jpg`, `.webm`, `.mp4`, or `.txt` file under `intent/<slug>/evidence/` needs no listing, because the verifier saves its evidence there.
-- The commit takes a change to a committed test that the test hook would block.
+- The commit deletes or renames a failing test that a `test(...)` commit added for the fix.
+- On an incident-fix branch, the commit takes a change to a committed test.
 - The commit deletes a file under the change folder, such as `plan.md`.
 - The commit is the first one of a `spec.md`, and `intent.md` is not on the default branch.
 - The commit is the first one of a `plan.md`, and `spec.md` is not on the default branch. The block covers a file that a shell command wrote.
@@ -294,6 +296,8 @@ The commit hook asks the person before these actions:
 
 - The first `fix(...)` commit with code on a branch that changes no test. The person allows it only when no test can reproduce the problem.
 - The first commit of a small bug fix plan that has no `spec.md`.
+- A commit that changes a failing test that a `test(...)` commit added for the fix. The person allows it only when the test itself is wrong.
+  The test stays frozen after that commit, so the hook asks again before the next change.
 
 The commit hook blocks the commands below, because they can bring in commits that the plan check did not read.
 Each block names the command that the agent runs in its place, so the agent continues without a person.

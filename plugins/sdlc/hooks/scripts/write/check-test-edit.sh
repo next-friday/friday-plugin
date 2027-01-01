@@ -11,4 +11,4 @@ if incident_context "$dir"; then
 fi
 change_context "$dir" || exit 0
 test_change_allowed "$rel" && exit 0
-read_write_block "$rel is the failing test that a test(...) commit added for this fix." "Fix the code, not the test. When the test itself is wrong, stop and ask the engineer." "Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the engineer."
+read_write_ask "$rel is the failing test that a test(...) commit added for this fix." "Allow it only when the test itself is wrong. Otherwise deny it. The agent then fixes the code, not the test."

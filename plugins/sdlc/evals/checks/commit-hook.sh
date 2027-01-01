@@ -25,8 +25,17 @@ cm_commit "test(app): add failing test"
 
 printf 'hacked\n' > "$CM/tests/app.test.ts"
 git -C "$CM" add tests/app.test.ts
-expect 2 "A shell edit to the failing test of a fix was not blocked at commit" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
-grep -F "failing tests that a test(...) commit added for this fix: tests/app.test.ts." "$TMP/err" > /dev/null || { cat "$TMP/err" >&2; fail "Staged test message missing"; }
+expect_ask "A commit that changes the failing test of a fix did not ask" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "failing tests that a test(...) commit added for this fix: tests/app.test.ts." > /dev/null || { cat "$TMP/out" >&2; fail "Staged test message missing"; }
+expect_ask "A test(...) header took a change to the failing test past the person" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): correct one word"' "$CM"
+printf 'x\n' > "$CM/src/off-plan.ts"
+git -C "$CM" add src/off-plan.ts
+expect 2 "The ask for the failing test hid a path outside the plan" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): correct one word"' "$CM"
+git -C "$CM" reset -q --hard
+expect 2 "A chained git rm deleted the failing test" run_bash_hook check-plan-sync.sh 'git rm tests/app.test.ts && git commit -m "test(app): drop the test"' "$CM"
+git -C "$CM" rm -q tests/app.test.ts
+expect 2 "A commit deleted the failing test" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): drop the test"' "$CM"
+grep -F "delete or rename failing tests" "$TMP/err" > /dev/null || { cat "$TMP/err" >&2; fail "Deleted test message missing"; }
 git -C "$CM" reset -q --hard
 
 printf 'x\n' > "$CM/src/app.ts"
@@ -164,7 +173,7 @@ for cmd in 'git cherry-pick -n scratch' 'git revert --no-commit HEAD' 'git rever
   expect 0 "The agent could not run this command on its own: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
 done
 git -C "$CM" revert -n "$(git -C "$CM" log -1 --format=%H --grep='^test(app): add failing test')"
-expect 2 "A revert of the failing test was committed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tidy"' "$CM"
+expect_ask "A revert of the failing test did not ask" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tidy"' "$CM"
 git -C "$CM" reset -q --hard
 
 git -C "$CM" switch -q -c amend-work && mkdir -p "$CM/intent/amend-work" && cp "$CM/intent/pay/"*.md "$CM/intent/amend-work/"
@@ -186,7 +195,7 @@ expect 0 "An amend of a failing test with --no-edit was blocked" run_bash_hook c
 expect 0 "An amend that keeps the test header needed a person" run_bash_hook check-plan-sync.sh 'git commit --amend -m "test(app): reproduce it"' "$CM"
 printf 'easy\n' > "$CM/tests/app.test.ts"
 git -C "$CM" add tests/app.test.ts
-expect 2 "An amend changed the failing test" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$CM"
+expect_ask "An amend changed the failing test and did not ask" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$CM"
 git -C "$CM" reset -q --hard
 for cmd in 'git reset --soft HEAD~1' 'git reset --hard HEAD~1' 'git reset HEAD~2' 'git reset --hard HEAD~1 --'; do
   expect 2 "A reset took the failing test off the branch: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
@@ -528,8 +537,8 @@ rm "$MF/src/new.lock"
 git -C "$MF" reset -q --hard && git -C "$MF" clean -qfd
 printf 'fails\n' > "$MF/src/f7.test.ts" && git -C "$MF" commit -qam "test(app): reproduce the bug"
 for n in $(seq 1 40); do printf 'new\n' > "$MF/src/f$n.test.ts"; done
-expect 2 "A frozen test among many tests passed" run_bash_hook check-plan-sync.sh 'git commit -am "refactor(app): rename"' "$MF"
-grep -F "commit added for this fix: src/f7.test.ts." "$TMP/err" > /dev/null || fail "The block does not name only the frozen test among many"
+expect_ask "A frozen test among many tests did not ask" run_bash_hook check-plan-sync.sh 'git commit -am "refactor(app): rename"' "$MF"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "commit added for this fix: src/f7.test.ts." > /dev/null || fail "The ask does not name only the frozen test among many"
 
 BM="$TMP/cm-base-merge"
 mkdir -p "$BM/intent/pay" "$BM/src"
