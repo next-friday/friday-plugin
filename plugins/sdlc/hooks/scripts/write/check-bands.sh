@@ -164,14 +164,16 @@ if grep -Eq '^key=metric$' "$flat"; then
     }
     head_rbs=$(git -C "$top" show HEAD:bands.yaml 2> /dev/null | extract_rb_list)
     new_rbs=$(extract_rb_list < "$text_file")
+    rb_added=
     while IFS= read -r rb_cand; do
       [ -n "$rb_cand" ] || continue
       if ! printf '%s\n' "$head_rbs" | grep -Fxq -- "$rb_cand"; then
-        read_write_block "bands.yaml adds '$rb_cand' to approved_runbooks in committed bands.yaml. An agent cannot self-approve runbooks." "Ask the service_owner in \`roles:\` of \`sdlc.yml\` to add '$rb_cand' to approved_runbooks in bands.yaml and commit it." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
+        rb_added="${rb_added}${rb_added:+, }$rb_cand"
       fi
     done << EOF
 $new_rbs
 EOF
+    [ -z "$rb_added" ] || read_write_ask "bands.yaml adds runbooks to approved_runbooks, and an agent then runs them with no question: $rb_added." "Allow it only when the service_owner in \`roles:\` of \`sdlc.yml\` approves each of them. Otherwise deny it."
   fi
   cp "$text_file" "$fixed_file"
 else

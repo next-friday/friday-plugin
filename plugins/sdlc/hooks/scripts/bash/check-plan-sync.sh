@@ -21,13 +21,14 @@ block() {
   exit 2
 }
 ask() {
-  shell_ask "$(printf "The sdlc plugin hook asks before this command: %s\nProblem: %s\nFix: %s" "$(printf "%s" "$cmd" | sed -E "s#://[^/@ ]+@#://***@#g")" "$1" "$2")"
+  ask_items="${ask_items:-}$(printf '\nProblem: %s\nFix: %s' "$1" "$2")"
+  shell_ask_reason="The sdlc plugin hook asks before this command: $(printf "%s" "$cmd" | sed -E "s#://[^/@ ]+@#://***@#g")$ask_items"
 }
 
 SELF="Run the replacement yourself. No person has to approve it. When no replacement fits, stop and name the command that you need, and the engineer runs it in their own terminal."
 
 scan=$(shell_strip_messages "$cmd")
-shell_self_auth "$scan" && block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "$(shell_self_auth_fix)" "Stop now. Show this message to the engineer."
+shell_self_auth "$scan" && block "The command invokes a human-only approval or grant command (accept or grant). A person runs that command outside Claude Code." "$(shell_self_auth_fix)" "Do the Fix yourself. When the person wants to skip later questions, that person runs the grant command."
 if printf '%s\n' "$scan" | grep -Eq '(^|[ ;&|(/])git( +(-[Cc] +[^ ]+|-[^ ]+))* +--(git-dir|work-tree)([= ]|$)'; then
   block "The command sets --git-dir or --work-tree. That moves git outside the repository that the plan check reads." "Run \`git -C <folder> <command>\`, without --git-dir or --work-tree." "$SELF"
 fi
@@ -479,6 +480,16 @@ code_paths() {
   done < "$1"
 }
 
+KEEP_TEST="Restore them with \`git restore --staged <path>\` and \`git restore <path>\`. Fix the code, not the test. When the command also runs git rm or git mv on another path, run that command first, then commit on its own."
+
+gone_paths() {
+  shell_invocations '(mv|rm)' "$scan"
+  while IFS= read -r gp_file; do
+    [ -n "$gp_file" ] || continue
+    [ "${#inv_args[@]}" -eq 0 ] && [ -e "$top/$gp_file" ] && git -C "$top" ls-files --cached --error-unmatch -- "$gp_file" > /dev/null 2>&1 || printf '%s\n' "$gp_file"
+  done | join_paths
+}
+
 join_paths() {
   awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $0 }'
 }
@@ -532,22 +543,21 @@ for i in "${!commits[@]}"; do
     block "The changes this commit takes hold a credential: ${found//line/added line}." "Remove the value from the file and stage it again. Read it from an environment variable or a secret store instead." "Make the fix, then commit again one time. Never paste the value in the chat."
   fi
 
+  by_ticket=
+  by_hand=
   while IFS='	' read -r lower file; do
     [ -n "$file" ] || continue
     protected_match "$top" "$file" "$lower" || continue
     case "$protected_kind" in
-      list) block ".claude/protected-paths is the list of protected paths, and this commit changes it." "Unstage it with \`git restore --staged .claude/protected-paths\`. Ask the code owner to change it." "Stop now. Show this message to the engineer." ;;
-      ticket)
-        if [ "$protected_ticket_state" = format ]; then
-          block "$file matches the line \`$protected_glob ticket\` in .claude/protected-paths, and CHANGE_TICKET does not match the pattern \`$protected_ticket_re\`." "Unstage $file. $(protected_ticket_fix)" "Stop now. Show this message to the engineer."
-        fi
-        block "$file matches the line \`$protected_glob ticket\` in .claude/protected-paths, and CHANGE_TICKET is not set." "Unstage $file. $(protected_ticket_fix)" "Stop now. Show this message to the engineer."
-        ;;
-      *) block "$file matches the line \`$protected_glob\` in .claude/protected-paths." "Unstage $file and restore it with \`git restore --staged $file\` and \`git restore $file\`. Change the source it is generated from, or ask the code owner." "Stop now. Show this message to the engineer." ;;
+      list) block ".claude/protected-paths is the list of protected paths, and this commit changes it." "Unstage it with \`git restore --staged .claude/protected-paths\`. Ask the code owner to change it.$(web_edit_step "$top/$file")" "Stop now. Show this message to the engineer." ;;
+      ticket) by_ticket="${by_ticket}${by_ticket:+; }$(protected_problem "$file")" ;;
+      *) by_hand="${by_hand}${by_hand:+; }$(protected_problem "$file")" ;;
     esac
   done << EOF
 $(lower_pairs "$paths")
 EOF
+  [ -z "$by_hand" ] || ask "$by_hand." "$(protected_path_fix)"
+  [ -z "$by_ticket" ] || ask "$by_ticket." "$(protected_ticket_fix)"
 
   if ! git -C "$dir" symbolic-ref -q HEAD > /dev/null && { [ -d "$top/intent" ] || [ -d "$top/incidents" ]; }; then
     block "The commit runs on a detached HEAD in a repository with intent/ or incidents/ folders, so the hook cannot find the plan." "Run \`git switch <slug>\`, then commit. When a rebase is in progress, run \`git add <paths>\`, then \`git rebase --continue\`." "$SELF"
@@ -568,17 +578,15 @@ EOF
         if git -C "$top" cat-file -e HEAD:bands.yaml 2> /dev/null; then
           cps_head_rbs=$(git -C "$top" show HEAD:bands.yaml 2> /dev/null | awk -f "$cps_lib/approved-runbooks.awk")
           cps_new_rbs=$(git -C "$top" show :bands.yaml 2> /dev/null | awk -f "$cps_lib/approved-runbooks.awk"; awk -f "$cps_lib/approved-runbooks.awk" "$top/bands.yaml" 2> /dev/null)
-          while IFS= read -r cps_rb; do
-            [ -n "$cps_rb" ] || continue
-            printf '%s\n' "$cps_head_rbs" | grep -Fxq -- "$cps_rb" || block "The commit adds '$cps_rb' to approved_runbooks in committed bands.yaml. An agent cannot self-approve runbooks." "Unstage bands.yaml and ask the service_owner in \`roles:\` of \`sdlc.yml\` to commit the runbook approval outside this session." "Stop now. Show this message to the service_owner in \`roles:\` of \`sdlc.yml\`."
-          done << EOF
-$cps_new_rbs
-EOF
+          cps_added=$(printf '%s\n' "$cps_new_rbs" | grep . | grep -Fxv -e "$cps_head_rbs" | sort -u | join_paths)
+          [ -z "$cps_added" ] || ask "The commit adds runbooks to approved_runbooks in bands.yaml, and an agent then runs them with no question: $cps_added." "Allow it only when the service_owner in \`roles:\` of \`sdlc.yml\` approves each of them. Otherwise deny it."
         fi
         ;;
       CLAUDE.md|AGENTS.md|.claude/CLAUDE.md)
         cps_old=$(check_command "$top")
-        [ -z "$cps_old" ] || { [ "$(check_command "$top" index)" = "$cps_old" ] && [ "$(check_command "$top" tree)" = "$cps_old" ]; } || block "The commit changes or removes the Check command in $file." "Unstage $file. The person who owns the repository changes the Check line. They commit it in their own terminal, or edit the file on the GitHub website."
+        cps_idx=$(check_command "$top" index)
+        cps_tree=$(check_command "$top" tree)
+        [ -z "$cps_old" ] || { [ "$cps_idx" = "$cps_old" ] && [ "$cps_tree" = "$cps_old" ]; } || ask "The commit changes or removes the Check command in $file. Committed: \`$cps_old\`. Staged: \`${cps_idx:-none}\`. In the file: \`${cps_tree:-none}\`." "Allow it only when the person who owns the repository wants the new command. Every push waits for that command. Otherwise deny it."
         ;;
       sdlc.yml)
         if git -C "$top" cat-file -e HEAD:sdlc.yml 2> /dev/null; then
@@ -587,7 +595,7 @@ EOF
           cps_tree_prod=$(cat "$top/sdlc.yml" 2> /dev/null | sdlc_extract "$top" | tr 'A-Z' 'a-z')
           while IFS= read -r cps_pt; do
             [ -n "$cps_pt" ] || continue
-            { printf '%s\n' "$cps_idx_prod" | grep -Fxq -- "$cps_pt" && printf '%s\n' "$cps_tree_prod" | grep -Fxq -- "$cps_pt"; } || block "The commit removes declared production target '$cps_pt' from committed sdlc.yml." "Unstage sdlc.yml and ask the code owner or release manager to change deploy.prod." "Stop now. Show this message to the release manager."
+            { printf '%s\n' "$cps_idx_prod" | grep -Fxq -- "$cps_pt" && printf '%s\n' "$cps_tree_prod" | grep -Fxq -- "$cps_pt"; } || ask "The commit removes the declared production target '$cps_pt' from sdlc.yml, and the production hook then asks nothing before it." "Allow it only when the release manager agrees. Otherwise deny it."
           done << EOF
 $cps_head_prod
 EOF
@@ -597,8 +605,11 @@ EOF
   done < "$paths"
   if incident_context "$dir"; then
     amend_check "${commits[$i]}"
-    tests=$(test_paths "$in_head" | join_paths)
-    [ -z "$tests" ] || block "These paths are committed tests, and the branch $branch fixes the incident in incidents/$branch.md: $tests." "Restore them with \`git restore --staged <path>\` and \`git restore <path>\`. Fix the code, not the test." "Stop now. Show this message to the incident commander."
+    test_paths "$in_head" > "$work"
+    tests=$(join_paths < "$work")
+    gone=$(gone_paths < "$work")
+    [ -z "$gone" ] || block "The commit can delete or rename committed tests, and the branch $branch fixes the incident in incidents/$branch.md: $gone." "$KEEP_TEST" "Stop when the test itself has to go. Show this message to the incident commander."
+    [ -z "$tests" ] || ask "These paths are committed tests, and the branch $branch fixes the incident in incidents/$branch.md: $tests." "Allow it only when the test itself is wrong and the incident commander agrees. Otherwise deny it. The agent then restores the test and fixes the code."
     continue
   fi
   if ! change_context "$dir"; then
@@ -626,7 +637,6 @@ EOF
   plan_rel="$change/plan.md"
   outside=
   tests=
-  gone=
   [ -n "${plan_file:-}" ] && [ "$plan_file" != "${accepted:-}" ] && rm -f "$plan_file"
   plan_file=
   if ! accepted_plan; then
@@ -656,16 +666,13 @@ EOF
   code_paths "$in_head" > "$work"
   test_paths "$work" > "$head_tests"
   git -C "$top" -c core.quotePath=false log --format= -m --no-renames --name-only -E --grep='^test(\(|:)' "$accepted_commit..HEAD" > "$work" 2> /dev/null || cp "$head_tests" "$work"
-  shell_invocations '(mv|rm)' "$scan"
-  while IFS= read -r file; do
-    [ -n "$file" ] && ! test_change_allowed "$file" || continue
-    tests="${tests}${tests:+, }$file"
-    [ "${#inv_args[@]}" -eq 0 ] && [ -e "$top/$file" ] && git -C "$top" ls-files --cached --error-unmatch -- "$file" > /dev/null 2>&1 || gone="${gone}${gone:+, }$file"
-  done << EOF
-$(path_filter 1 "$work" < "$head_tests")
-EOF
+  frozen=$(path_filter 1 "$work" < "$head_tests" | while IFS= read -r file; do
+    [ -n "$file" ] && ! test_change_allowed "$file" && printf '%s\n' "$file"
+  done)
+  tests=$(printf '%s' "$frozen" | join_paths)
+  gone=$(printf '%s\n' "$frozen" | gone_paths)
   [ -z "$plan_file" ] || outside=$(code_paths "$paths" | path_filter 0 "$head_tests" | plan_unlisted "$plan_file" | join_paths)
-  [ -z "$gone" ] || block "The commit can delete or rename failing tests that a test(...) commit added for this fix: $gone." "Restore them with \`git restore --staged <path>\` and \`git restore <path>\`. Fix the code, not the test. When the command also runs git rm or git mv on another path, run that command first, then commit on its own." "Stop when the test itself has to go. Show this message to the engineer."
+  [ -z "$gone" ] || block "The commit can delete or rename failing tests that a test(...) commit added for this fix: $gone." "$KEEP_TEST" "Stop when the test itself has to go. Show this message to the engineer."
   [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit. For any other path, ask the engineer first, and add it only after the engineer agrees in the chat."
   [ -z "$tests" ] || ask "These paths are failing tests that a test(...) commit added for this fix: $tests." "Allow it only when the test itself is wrong. Otherwise deny it. The agent then restores the test and fixes the code."
   ! untested_fix || ask "This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug." "Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>."

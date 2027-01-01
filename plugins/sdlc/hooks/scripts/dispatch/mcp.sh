@@ -51,12 +51,12 @@ if [ "$md_kind" = runbook ]; then
   if [ -n "$tool" ] && [ -n "$top" ] && git -C "$top" show HEAD:bands.yaml 2> /dev/null | awk -f "$md_dir/lib/approved-runbooks.awk" | grep -Fxq -- "$tool"; then
     exit 0
   fi
-  md_ask "The tool runs a production rollback or runbook, and committed HEAD:bands.yaml does not list ${tool:-it} under approved_runbooks." "Ask the service_owner in \`roles:\` of \`sdlc.yml\` to add ${tool:-the tool name} under approved_runbooks in bands.yaml and commit it, or ask the incident commander or the release manager to run the rollback in their own terminal."
+  md_ask "The tool runs a production rollback or runbook, and committed HEAD:bands.yaml does not list ${tool:-it} under approved_runbooks." "Allow it only when the incident commander or the release manager approves this rollback. Otherwise deny it. A line for ${tool:-the tool name} under approved_runbooks in committed bands.yaml skips this question."
 fi
 
 head=$(git -C "$cwd" rev-parse HEAD 2> /dev/null | tr 'A-F' 'a-f')
 approval=$(release_approval "$cwd")
-fix=$(release_approval_fix "calls the tool" "call the tool again")
+fix=$(release_approval_fix "${head:+commit $head}")
 if [ -z "$approval" ]; then
   problem="The MCP tool $tool releases to production, and RELEASE_APPROVAL is not set in the editor's environment."
 elif [ -z "$head" ]; then
@@ -64,7 +64,7 @@ elif [ -z "$head" ]; then
   fix="Start the session in the repo of the release, then call the tool again."
 elif [ -n "$(git -C "$cwd" status --porcelain 2> /dev/null)" ]; then
   problem="The working tree has changes that commit $head does not hold, so the release can ship content the release manager did not approve."
-  fix="Commit or stash the changes, then ask the release manager or the incident commander to approve the commit that ships."
+  fix="Deny it, so the agent commits or stashes the changes first. $fix"
 else
   case "$approval" in
     *[!0-9a-f]*) ;;

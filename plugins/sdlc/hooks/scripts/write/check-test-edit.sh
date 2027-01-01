@@ -7,7 +7,7 @@ rel=$(repo_relative "$path") || exit 0
 is_test_path "$rel" || exit 0
 git -C "$top" cat-file -e "HEAD:$rel" 2> /dev/null || exit 0
 if incident_context "$dir"; then
-  read_write_block "$rel is a committed test, and the branch $branch fixes the incident in incidents/$branch.md." "Fix the code, not the test. When the test itself is wrong, stop and ask the incident commander." "Do not edit this test. Fix the code yourself. When the test itself is wrong, stop and ask the incident commander."
+  read_write_ask "$rel is a committed test, and the branch $branch fixes the incident in incidents/$branch.md." "Allow it only when the test itself is wrong and the incident commander agrees. Otherwise deny it. The agent then fixes the code, not the test."
 fi
 change_context "$dir" || exit 0
 test_change_allowed "$rel" && exit 0

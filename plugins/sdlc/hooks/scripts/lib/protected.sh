@@ -117,10 +117,18 @@ EOF
   return 1
 }
 
+protected_problem() {
+  case "$protected_kind:$protected_ticket_state" in
+    ticket:format) printf '%s matches the line `%s ticket` in .claude/protected-paths, and CHANGE_TICKET does not match the pattern `%s`' "$1" "$protected_glob" "$protected_ticket_re" ;;
+    ticket:*) printf '%s matches the line `%s ticket` in .claude/protected-paths, and CHANGE_TICKET is not set' "$1" "$protected_glob" ;;
+    *) printf '%s matches the line `%s` in .claude/protected-paths' "$1" "$protected_glob" ;;
+  esac
+}
+
 protected_ticket_fix() {
-  if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
-    printf '%s' "Commit and push the other work first. The engineer then sets CHANGE_TICKET=<id> in the environment variables of the cloud environment, with the ticket from the change manager in \`roles:\` of \`sdlc.yml\`. A browser or a phone is enough. A new session on this branch makes the change, and the engineer removes the variable after it."
-  else
-    printf '%s' "The engineer runs \`npx github:next-friday/friday-plugin grant ticket <id>\` in their own terminal with the ticket from the change manager in \`roles:\` of \`sdlc.yml\`."
-  fi
+  printf '%s' "Allow it only when the change manager in \`roles:\` of \`sdlc.yml\` issued a ticket for this change. Otherwise deny it. A ticket id in CHANGE_TICKET, or from \`npx github:next-friday/friday-plugin grant ticket <id>\`, skips this question."
+}
+
+protected_path_fix() {
+  printf '%s' "Allow it only when the code owner agrees to change this path by hand. Otherwise deny it. The agent then changes the source that the path is generated from."
 }

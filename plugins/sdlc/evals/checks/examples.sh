@@ -212,7 +212,7 @@ printf 'metric: err_rate\nbaseline: rolling_30d\napproved_runbooks:\n  - safe-rb
 git -C "$PK_DIR" add -A && git -C "$PK_DIR" commit -q -m "chore(init): seed poka-yoke"
 
 expect 2 "Nested intent/feat/pay/intent.md passed check-plan-first" send "$HOOKS/write/check-plan-first.sh" "$PK_DIR/intent/feat/pay/intent.md" "# Intent: pay"
-expect 2 "Protected **/migrations/* with TICKET and inline comment let write through without ticket" send "$HOOKS/write/check-protected.sh" "$PK_DIR/migrations/001.sql" "SELECT 1;"
+expect_ask "Protected **/migrations/* with TICKET and inline comment let write through without ticket" send "$HOOKS/write/check-protected.sh" "$PK_DIR/migrations/001.sql" "SELECT 1;"
 expect 0 "Protected **/migrations/* with TICKET and inline comment blocked valid ticket" env CHANGE_TICKET=CHG-1042 sh -c 'printf "%s" "SELECT 1;" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$PK_DIR/migrations/001.sql" "$HOOKS/write/check-protected.sh"
 
 set +e
@@ -223,7 +223,7 @@ set -e
 (cd "$PK_DIR" && sh "$ROOT/examples/scripts/sdlc-grant.sh" ticket CHG-1042 15) > /dev/null
 expect 0 "Scoped sdlc-grant ticket did not unlock matching branch" send "$HOOKS/write/check-protected.sh" "$PK_DIR/migrations/001.sql" "SELECT 1;"
 git -C "$PK_DIR" switch -q -c other-branch
-expect 2 "Scoped sdlc-grant ticket leaked to another branch" send "$HOOKS/write/check-protected.sh" "$PK_DIR/migrations/001.sql" "SELECT 1;"
+expect_ask "Scoped sdlc-grant ticket leaked to another branch" send "$HOOKS/write/check-protected.sh" "$PK_DIR/migrations/001.sql" "SELECT 1;"
 git -C "$PK_DIR" switch -q pay
 
 expect_ask "sdlc.yml production: alias was ignored by block-production" run_bash_hook block-production.sh './scripts/ship-live.sh' "$PK_DIR"
@@ -562,17 +562,17 @@ if command -v node > /dev/null 2>&1; then
   printf 'deploy:\n  prod:\n    method: manual\n    command: ./scripts/deploy-live.sh\n' > "$TA_DIR/sdlc.yml"
   git -C "$TA_DIR" add -A && git -C "$TA_DIR" commit -q -m "chore(repo): seed trust anchors"
   BAD_RB_BANDS=$(printf '%s' "$GOOD_BANDS" | sed 's/\[rollback-deploy\]/[rollback-deploy, evil-rb]/')
-  expect 2 "check-bands.sh allowed self-approving a runbook in committed bands.yaml" send "$HOOKS/write/check-bands.sh" "$TA_DIR/bands.yaml" "$BAD_RB_BANDS"
-  expect 2 "The hook allowed self-approving a runbook in committed bands.yaml" sh -c 'printf "%s" "$3" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$TA_DIR/bands.yaml" "$HOOKS/dispatch/write.sh" "$BAD_RB_BANDS"
+  expect_ask "check-bands.sh allowed self-approving a runbook in committed bands.yaml" send "$HOOKS/write/check-bands.sh" "$TA_DIR/bands.yaml" "$BAD_RB_BANDS"
+  expect_ask "The hook allowed self-approving a runbook in committed bands.yaml" sh -c 'printf "%s" "$3" | jq -Rs --arg p "$1" "{tool_input:{file_path:\$p, content:.}}" | sh "$2"' _ "$TA_DIR/bands.yaml" "$HOOKS/dispatch/write.sh" "$BAD_RB_BANDS"
   printf '%s' "$BAD_RB_BANDS" > "$TA_DIR/bands.yaml"
   git -C "$TA_DIR" add bands.yaml
-  expect 2 "check-plan-sync.sh allowed committing a self-approved runbook" run_bash_hook check-plan-sync.sh 'git commit -m "chore(bands): approve evil-rb"' "$TA_DIR"
-  expect 2 "The hook allowed committing a self-approved runbook" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git commit -m "chore(bands): approve evil-rb"' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
+  expect_ask "check-plan-sync.sh allowed committing a self-approved runbook" run_bash_hook check-plan-sync.sh 'git commit -m "chore(bands): approve evil-rb"' "$TA_DIR"
+  expect_ask "The hook allowed committing a self-approved runbook" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git commit -m "chore(bands): approve evil-rb"' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
   git -C "$TA_DIR" checkout -- bands.yaml
   printf 'deploy:\n  prod:\n    method: manual\n' > "$TA_DIR/sdlc.yml"
   git -C "$TA_DIR" add sdlc.yml
-  expect 2 "check-plan-sync.sh allowed stripping deploy.prod target from sdlc.yml" run_bash_hook check-plan-sync.sh 'git commit -m "chore(sdlc): weaken prod"' "$TA_DIR"
-  expect 2 "The hook allowed stripping deploy.prod target from sdlc.yml" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git commit -m "chore(sdlc): weaken prod"' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
+  expect_ask "check-plan-sync.sh allowed stripping deploy.prod target from sdlc.yml" run_bash_hook check-plan-sync.sh 'git commit -m "chore(sdlc): weaken prod"' "$TA_DIR"
+  expect_ask "The hook allowed stripping deploy.prod target from sdlc.yml" sh -c 'jq -n --arg c "$1" --arg d "$2" "{tool_input:{command:\$c},cwd:\$d}" | bash "$3"' _ 'git commit -m "chore(sdlc): weaken prod"' "$TA_DIR" "$HOOKS/dispatch/bash.sh"
   rewrites "rebuild-verifier.awk allowed capital Tools: Write" "tools: Bash, Read" send "$HOOKS/write/check-verifier.sh" "$TA_DIR/.claude/agents/verifier.md" "$(printf -- "---\nname: verifier\nTools: Bash, Read, Write\n---\nRun the app.")"
   ! jq -r '.hookSpecificOutput.updatedInput.content' "$TMP/out" | grep -Eiq '^tools:.*write' || fail "rebuild-verifier.awk leaked capital Tools: Write"
   ss_sh_out=$(jq -n --arg d "$DP_SDLC" '{cwd:$d, source:"compact"}' | sh "$HOOKS/dispatch/session-start.sh")

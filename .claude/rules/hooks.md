@@ -30,8 +30,11 @@ A check script exits 2 to block a write.
 `bash/check-plan-sync.sh` asks before the first commit of a small bug fix plan.
 Both scripts block that plan when it lists a path in `config/spec-required-paths.txt`.
 `bash/check-plan-sync.sh` asks before the first `fix` commit on a branch that changes no test.
-`write/check-test-edit.sh` and `bash/check-plan-sync.sh` ask before a change to the failing test that a `test(...)` commit added for a fix. Both block that change on an incident branch.
-`dispatch/write.sh` prints that ask and drops the output of the later checks, because Claude Code reads one JSON object only.
+`write/check-test-edit.sh` and `bash/check-plan-sync.sh` ask before a change to the failing test that a `test(...)` commit added for a fix, and before a change to a committed test on an incident branch.
+`write/check-protected.sh`, `write/check-bands.sh`, and `bash/check-plan-sync.sh` ask before a change to a protected path, a new approved runbook, the Check line, and the removal of a production target.
+A gate that waits for a decision of a person asks in the chat, because the person can be on a phone. It never sends the person to a terminal.
+A gate blocks a file that can switch the hooks off, and names the page on the GitHub website.
+`dispatch/write.sh` collects each ask in `RW_ASK_FILE`, and `dispatch/bash.sh` joins the ask of each shell hook. Each prints one JSON object, because Claude Code reads one only.
 `process/gate.sh` asks before a pull request with code and no verifier evidence.
 `process/stop.sh` blocks a reply that names `/sdlc:plan` for a change with no `spec.md`, unless the reply says `Small bug fix approved by <name>`.
 A gate that parses a shell command for a push, a merge, or a production deploy prints a `permissionDecision: "ask"` JSON object and exits 0.

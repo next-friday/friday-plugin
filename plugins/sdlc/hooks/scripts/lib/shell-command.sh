@@ -407,11 +407,7 @@ EOF
 }
 
 shell_self_auth_fix() {
-  if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
-    printf '%s' "Stop now. This cloud session has no terminal for the person. Ask the person to set CHANGE_TICKET=<id> or RELEASE_APPROVAL=<sha> in the environment variables of the cloud environment, and to start a new session."
-  else
-    printf '%s' "Stop now and ask the person to run the accept or grant command in their own terminal. To read the grants, run \`grant status\` as the whole command."
-  fi
+  printf '%s' "Do not run it. Run the edit, the commit, or the deploy itself as a command on its own. The hook then asks the person in the chat, and that answer is the approval. To read the grants, run \`grant status\` as the whole command."
 }
 
 shell_ask() {

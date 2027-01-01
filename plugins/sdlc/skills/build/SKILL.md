@@ -42,8 +42,7 @@ A call with an API key that costs money is a payment, also inside a test suite, 
 - After each paid run, check the amount used, and stop at the limit. Write the total under Proof in the pull request body.
 
 When a hook says that jq is not installed, stop and tell the engineer to install jq.
-When a hook says that a protected path needs a change ticket, ask the engineer for the ticket.
-The engineer exports `CHANGE_TICKET`, and this command never sets it.
+Before you change a protected path, name the path and the reason in the chat, with the ticket id when its line ends in `ticket`. The hook then asks the engineer. This command never sets `CHANGE_TICKET`.
 Run git by its real subcommand name, because the hooks expand a git alias to the command it runs.
 
 Write every artifact in English.

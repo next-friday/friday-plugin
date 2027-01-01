@@ -14,11 +14,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- The test hook and the commit hook ask the person before a change to the failing test that a `test(...)` commit added for a fix. The person allows it only when the test itself is wrong. Before, both hooks blocked the change and told the agent to ask the engineer, but no answer of the engineer cleared the block.
+- The hooks ask the person in the chat, in place of a block, so the person needs no terminal on a computer. They ask before a change to:
+  - the failing test that a `test(...)` commit added for a fix, and a committed test on an incident branch
+  - a path that `.claude/protected-paths` lists, also a `ticket` path with no `CHANGE_TICKET`
+  - the `- Check:` line, a new runbook in `approved_runbooks`, and the removal of a production target from `sdlc.yml`
+- One prompt lists every reason when a change needs more than one answer.
+- The block on a file that can switch the hooks off, such as `.claude/settings.json`, gives the link to edit that file on the GitHub website.
 
 ### Changed
 
-- The commit hook names a commit that deletes or renames that test in its own block. An incident branch still blocks every change to a committed test.
+- `/sdlc:release` and `/sdlc:authorize` ask for the go in the chat, and the prompt of the production hook is the approval. Before, they told the person to run `grant release` in a terminal. A grant, `CHANGE_TICKET`, and `RELEASE_APPROVAL` still work, and they skip the question.
+- The commit hook names a commit that deletes or renames a frozen test in its own block.
 
 ## [2.4.3] - 2027-01-01
 

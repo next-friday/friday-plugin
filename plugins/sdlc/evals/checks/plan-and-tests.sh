@@ -78,6 +78,15 @@ printf 'old\n' > "$PT/tests/fixtures/CLAUDE.md"
 pt_commit "test(app): add a guide fixture"
 expect_ask "The ask for a guide fixture was lost" send_write "$PT/tests/fixtures/CLAUDE.md" '# Guide'
 jq -es 'length == 1' "$TMP/out" > /dev/null || fail "The write hook printed more than one JSON object, so Claude Code drops the ask"
+mkdir -p "$PT/.claude" && printf 'tests/*\n' > "$PT/.claude/protected-paths"
+expect_ask "A frozen test on a protected path did not ask" send_write "$PT/tests/listed.test.ts" 'new'
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -c "^Problem: " | grep -qx 2 || fail "The ask hides one of its two reasons"
+printf '*.md\nbands.yaml\n' > "$PT/.claude/protected-paths"
+for pt_file in CLAUDE.md REVIEW.md; do
+  expect_ask "A protected $pt_file with its own check did not ask" send_write "$PT/$pt_file" '# x'
+  [ "$(grep -c '' "$TMP/out")" -eq 1 ] || fail "The write dispatcher printed more than one JSON object for $pt_file"
+done
+rm -r "$PT/.claude"
 expect 2 "The ask for a frozen test hid the secrets block" send_write "$PT/tests/listed.test.ts" "key = $AWS_KEY"
 
 ln -s tests "$PT/tlink"
@@ -107,7 +116,7 @@ git -C "$PT" switch -q -c inc-1
 mkdir -p "$PT/incidents"
 printf '# Lessons\n' > "$PT/incidents/inc-1.md"
 pt_commit "lessons"
-expect 2 "An incident fix edited a committed test" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/app.test.ts" 'new'
+expect_ask "An incident fix edited a committed test" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/app.test.ts" 'new'
 mkdir -p "$PT/intent/inc-1"
 printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- tests/app.test.ts|' > "$PT/intent/inc-1/plan.md"
 pt_commit "inc-1 plan"

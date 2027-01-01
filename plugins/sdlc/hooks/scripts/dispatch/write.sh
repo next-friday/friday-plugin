@@ -1,11 +1,12 @@
 #!/bin/sh
-unset RW_DISPATCH RW_INPUT_FILE
+unset RW_DISPATCH RW_INPUT_FILE RW_ASK_FILE
 dw_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)' > /dev/null 2>&1 || exit 0
 . "$dw_dir/lib/read-write.sh"
 
 dw_in=$(mktemp)
-trap 'rm -f "$dw_in"' EXIT
+dw_asks=$(mktemp)
+trap 'rm -f "$dw_in" "$dw_asks"' EXIT
 cat > "$dw_in"
 
 if [ ! -s "$dw_in" ]; then
@@ -54,6 +55,7 @@ export RW_GIVEN_PATH="$given_path"
 export RW_CANON_PATH="$path"
 export RW_LBASE="$lbase"
 export RW_LHOME="$lhome"
+export RW_ASK_FILE="$dw_asks"
 
 sh "$dw_dir/write/check-secrets.sh" < /dev/null || exit $?
 
@@ -74,11 +76,9 @@ if [ "${SDLC_HOOK_SCOPE:-repo}" = repo ]; then
 fi
 
 sh "$dw_dir/write/check-protected.sh" < /dev/null || exit $?
-dw_ask=$(sh "$dw_dir/write/check-test-edit.sh" < /dev/null) || exit $?
-if [ -n "$dw_ask" ]; then
-  printf '%s\n' "$dw_ask"
-  exec > /dev/null
-fi
+sh "$dw_dir/write/check-test-edit.sh" < /dev/null || exit $?
+exec 3>&1
+[ ! -s "$dw_asks" ] || exec > /dev/null
 sh "$dw_dir/write/check-plan-first.sh" < /dev/null || exit $?
 
 case "$lbase" in
@@ -97,4 +97,5 @@ case "$lpath" in
   */incidents/*.md) sh "$dw_dir/write/check-incident.sh" < /dev/null || exit $? ;;
 esac
 
+[ ! -s "$dw_asks" ] || read_write_ask_print "$(cat "$dw_asks")" >&3
 exit 0

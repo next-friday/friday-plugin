@@ -36,11 +36,11 @@ Two built-in subagents are under `plugins/sdlc/agents/`.
 `verifier` has no edit tools, and it only reports and saves evidence.
 `security-reviewer` is read-only.
 Each command drafts one artifact or runs one step, then stops for a human decision.
-Pre-tool hooks block a write or a commit that breaks the stage gates, the commit conventions, the protected paths, the secrets rules, or the rule against skipped tests.
+Pre-tool hooks block a write or a commit that breaks the stage gates, the commit conventions, the secrets rules, or the rule against skipped tests.
 They block a push without a passing Check command, a pull request body that skips the template, and a push that skips a test.
 They ask the person before a push to the default branch and before a force, mirror, all, or delete push.
 They ask before a command that can cost money, and block a check that already passed on the same code.
-They also ask before a merge, an approval, a declared production deploy with no approval, a first fix with no test, a change to the failing test of a fix, a small bug fix plan with no spec, and a code pull request with no verifier evidence.
+They also ask before a merge, an approval, a declared production deploy with no approval, a first fix with no test, a change to a frozen test, a protected path, the Check line, or the list of approved runbooks, a small bug fix plan with no spec, and a code pull request with no verifier evidence.
 Read `plugins/sdlc/docs/hooks.md` before you state what a hook blocks or asks.
 A `Stop` hook blocks one time when a turn ends with planned files uncommitted, or with a background command that the reply does not name.
 A `SessionStart` hook removes the local branch and the worktree of a merged pull request.

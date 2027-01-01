@@ -43,24 +43,17 @@ The script reads the checks of `HEAD` and prints one line for each check.
 
 The turn stays open while the checks run, so the agent does not write the waiting line of `pull-request-checks.md`.
 
-## Grants
+## Approvals
 
-A cloud session has no terminal for the person, and a grant from a computer stays on that computer.
-So nobody can run `friday-sdlc grant` for this session.
-The person sets the approval in the cloud environment, from a browser or a phone:
-
-1. The agent commits and pushes its work, because a new session starts from the pushed branch.
-2. The agent gives the person the one line to add, alone in a code block: `CHANGE_TICKET=<id>` or `RELEASE_APPROVAL=<commit>`, with the full commit SHA.
-3. The person opens the environment settings at [claude.ai/code](https://claude.ai/code), and adds the line under **Environment variables**.
-4. The person starts a new session on the same repository and branch. An open session can keep the old values.
-5. The person removes the line after the work, because the value stays for each later session of that environment.
-
-Every person who uses the environment can read the value.
+The hook asks the person in the chat before a change to a `ticket` path and before a production deploy, and that answer is the approval.
+A cloud session has no terminal for the person, and a grant from a computer stays on that computer, so the agent never asks for `friday-sdlc grant`.
+When the command stops and no prompt appears, or a team wants no question, the person sets `CHANGE_TICKET=<id>` or `RELEASE_APPROVAL=<commit>` under **Environment variables** in the environment settings at [claude.ai/code](https://claude.ai/code), and starts a new session.
+Every person who uses the environment can read that value, and it stays for each later session until a person removes it.
 The agent never sets these variables itself.
 
 ## Files that a person changes
 
-The hooks stop an agent that changes the `- Check:` line, `.claude/protected-paths`, or `.claude/settings.json`.
+The hooks stop an agent that changes `.claude/protected-paths`, `.claude/settings.json`, or a hook file, because these files can switch the hooks off.
 The person edits the file on the GitHub website, on the branch of the pull request, and commits it there.
 The agent gives the link `https://github.com/<owner>/<repo>/edit/<branch>/<path>` and the exact line, alone in a code block.
 After that commit, the agent runs `git pull --ff-only`.

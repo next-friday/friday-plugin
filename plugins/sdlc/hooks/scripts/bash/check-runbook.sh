@@ -119,9 +119,9 @@ while IFS= read -r rb_dir; do
   for rb_name in "${runbook_names[@]}"; do
     printf '%s\n' "$rb_list" | grep -Fxq -- "$rb_name" && continue
     if [ -f "$rb_top/bands.yaml" ] && extract_approved < "$rb_top/bands.yaml" | grep -Fxq -- "$rb_name"; then
-      block "$rb_name is listed in uncommitted bands.yaml, and the hook reads committed HEAD:bands.yaml." "Ask the service_owner in \`roles:\` of \`sdlc.yml\` to commit bands.yaml with \`chore(bands): approve $rb_name\` first."
+      block "$rb_name is listed in uncommitted bands.yaml, and the hook reads committed HEAD:bands.yaml." "Commit bands.yaml with \`chore(bands): approve $rb_name\` first. The commit hook asks the person, and the service_owner in \`roles:\` of \`sdlc.yml\` decides."
     fi
-    block "$rb_name is named as a runbook, and bands.yaml does not list it under approved_runbooks." "Ask the service_owner in \`roles:\` of \`sdlc.yml\` to add $rb_name under approved_runbooks in bands.yaml. Run a listed runbook, or ask the service_owner in \`roles:\` of \`sdlc.yml\` for a vetted command."
+    block "$rb_name is named as a runbook, and bands.yaml does not list it under approved_runbooks." "Run a listed runbook. When the service_owner in \`roles:\` of \`sdlc.yml\` wants $rb_name, add it under approved_runbooks in bands.yaml, and the hook asks the person before that edit and its commit."
   done
 done << EOF
 $(shell_dirs "$scan" "$cwd")

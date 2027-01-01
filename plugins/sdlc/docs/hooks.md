@@ -99,7 +99,8 @@ It blocks a `bands.yaml` in each of these cases:
 - The `window` or `sigma` value is invalid.
 - The `2sigma` `tools` value holds a `Write`, `Edit`, `MultiEdit`, or `NotebookEdit` entry other than `Write(intent/*)` and `Edit(intent/*)`.
 - The `2sigma` `tools` value holds a bare `Bash` or `Bash(*)` entry.
-- The write adds a runbook to `approved_runbooks` that committed `HEAD:bands.yaml` does not list, so an agent cannot approve its own runbook.
+
+It asks the person before a write that adds a runbook to `approved_runbooks` that committed `HEAD:bands.yaml` does not list, so an agent cannot approve its own runbook.
 
 `examples/scripts/maintain-detect.sh` accepts a narrower allow-list, so it refuses some `tools` entries that this hook accepts, such as `Bash(npm test *)`.
 
@@ -114,7 +115,7 @@ The commit hook runs the same scan on the lines each commit adds.
 
 ### The protected-path hook
 
-The protected-path hook blocks a write to a path that `.claude/protected-paths` lists.
+The protected-path hook asks the person before a write to a path that `.claude/protected-paths` lists.
 The commit hook applies the same list to each path a commit takes.
 
 The hook blocks these paths with no line in that file:
@@ -123,14 +124,17 @@ The hook blocks these paths with no line in that file:
 - `.claude/settings.json`, `.claude/settings.local.json`, `.claude/protected-paths`, and `.claude/hooks/*`.
 - `.githooks/*`, `.husky/*`, and `hooks/hooks.json`.
 
+These files can switch the hooks off, so no prompt opens them.
+The block gives the link of the file on the GitHub website when `origin` is a GitHub repository and `HEAD` holds the file. A person can use that link from a phone.
+
 The hook reads the lines of `.claude/protected-paths` as follows:
 
-- A line that ends in `ticket` allows the write when `CHANGE_TICKET` holds a ticket id.
+- A line that ends in `ticket` allows the write with no question when `CHANGE_TICKET`, or an active ticket grant, holds a ticket id. Without one, the hook asks the person.
   The default id is two or more letters, optional letters and digits, an optional dash, and digits, as in `CHG-1042` or `INC0012345`.
   A last word on the line, such as `migrations/* ticket CHG-[0-9]{4}`, replaces the default with an extended regular expression that the id must match in full.
   The hook checks the format and does not check that the ticket exists.
 - When two ticket lines match one path, the id must match the pattern of each line.
-- When a plain line and a ticket line match one path, the plain line blocks the write, and no ticket opens it.
+- When a plain line and a ticket line match one path, the hook asks also with a ticket.
 - A glob cannot hold a space. Write `?` for a space in a path.
 - The hook reads `src/gen/`, `/src/gen/*`, and `./src/gen/*` as `src/gen/*`.
 - The hook does not expand `~` in a path. Claude Code sends absolute paths.
@@ -162,7 +166,7 @@ The test hook guards a committed test while a fix is in progress:
 - On a branch with an `intent/<slug>/` folder, the hook asks the person before an edit to a committed test that a `test(...)` commit changes after the last commit of `plan.md`.
   The person allows it only when the test itself is wrong. Claude Code forwards a permission prompt to a session under [Remote Control](https://code.claude.com/docs/en/remote-control), and keeps it open until the person answers.
   A bug fix commits the failing test with that header, so the test freezes during the fix.
-- On an incident-fix branch with `incidents/<slug>.md`, the hook blocks every edit to a committed test.
+- On an incident-fix branch with `incidents/<slug>.md`, the hook asks the person before every edit to a committed test. The incident commander decides.
 - During a rebase, the hook reads the branch that git rebases, so the test stays frozen.
 - On any other detached `HEAD`, the edit passes, and the commit hook blocks the commit.
 
@@ -188,7 +192,7 @@ The hook acts only when both of these are true:
 
 For such a call, the hook asks the person until `RELEASE_APPROVAL`, or an active release grant, names the commit at `HEAD` of the session folder.
 It also asks when the working tree holds uncommitted changes, or when the session folder is not a git repository.
-The `Fix:` line names `npx github:next-friday/friday-plugin grant release <sha>`. In a cloud session, it names the `RELEASE_APPROVAL` variable of the cloud environment.
+The release manager answers that prompt in the chat. The `Fix:` line names the commit, and the grant that skips the question.
 The hook blocks a call whose input is not JSON.
 
 A tool whose name starts with `list`, `get`, `describe`, `read`, `search`, `show`, `fetch`, or `view` passes the hook, unless a later word of its name is a release word, such as `get_and_deploy`.
@@ -219,7 +223,7 @@ A command that reads, edits, stages, or lists the workflow file passes the hook.
 A command that only says `prod` or `production`, such as `docker build -t app:prod .`, passes the hook.
 The production environment and its required reviewers stop an undeclared deploy.
 The hook asks the person before the declared deploy until `RELEASE_APPROVAL`, or an active release grant, names the commit being released.
-The `Fix:` line names `npx github:next-friday/friday-plugin grant release <sha>`. In a cloud session, it names the `RELEASE_APPROVAL` variable of the cloud environment.
+The release manager answers that prompt in the chat. The `Fix:` line names the commit, and the grant that skips the question.
 The hook also asks when the working tree holds uncommitted changes, when the command runs other steps with the deploy, or when it cannot read `sdlc.yml`.
 
 ### The push hook
@@ -242,10 +246,7 @@ The accepted plan is `plan.md` as of the last commit that changed it. The engine
 
 It blocks a commit for its files in these cases:
 
-- The commit changes or removes a filled `- Check:` line in `CLAUDE.md` or `AGENTS.md`. The person who owns the repository makes that commit.
-- The commit adds a runbook to `approved_runbooks` in a committed `bands.yaml`. The service owner makes that commit.
-- The commit removes a production `command` or `workflow` that the committed `sdlc.yml` declares.
-- The commit takes a credential or a protected path.
+- The commit takes a credential, or `.claude/protected-paths`.
 - The branch has no `intent/<slug>/` folder and no `incidents/<slug>.md`, and the commit takes a path that the plan-first hook would block. A commit that changes or deletes a retired status workflow passes.
 - The branch has an `intent/<slug>/` folder and no accepted `plan.md`, and the commit takes a file that is not a markdown document. A `bands.yaml` with a `chore(bands)` header passes.
 - The branch has an accepted `plan.md`, and the commit takes a path outside Files that change.
@@ -253,7 +254,7 @@ It blocks a commit for its files in these cases:
   A markdown document (`*.md`) needs no listing, because the playbook plans code.
   A `.png`, `.jpg`, `.webm`, `.mp4`, or `.txt` file under `intent/<slug>/evidence/` needs no listing, because the verifier saves its evidence there.
 - The commit deletes or renames a failing test that a `test(...)` commit added for the fix.
-- On an incident-fix branch, the commit takes a change to a committed test.
+- On an incident-fix branch, the commit deletes or renames a committed test.
 - The commit deletes a file under the change folder, such as `plan.md`.
 - The commit is the first one of a `spec.md`, and `intent.md` is not on the default branch.
 - The commit is the first one of a `plan.md`, and `spec.md` is not on the default branch. The block covers a file that a shell command wrote.
@@ -298,6 +299,13 @@ The commit hook asks the person before these actions:
 - The first commit of a small bug fix plan that has no `spec.md`.
 - A commit that changes a failing test that a `test(...)` commit added for the fix. The person allows it only when the test itself is wrong.
   The test stays frozen after that commit, so the hook asks again before the next change.
+- On an incident-fix branch, a commit that changes a committed test. The incident commander decides.
+- A commit that changes or removes a filled `- Check:` line in `CLAUDE.md` or `AGENTS.md`. The prompt shows the old and the new command, and the person who owns the repository decides.
+- A commit that adds a runbook to `approved_runbooks` in a committed `bands.yaml`. The service owner decides.
+- A commit that removes a production `command` or `workflow` that the committed `sdlc.yml` declares. The release manager decides.
+- A commit that takes a path that `.claude/protected-paths` lists, with no ticket id for a `ticket` line.
+
+When a commit needs more than one answer, one prompt lists every reason.
 
 The commit hook blocks the commands below, because they can bring in commits that the plan check did not read.
 Each block names the command that the agent runs in its place, so the agent continues without a person.
