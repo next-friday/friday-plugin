@@ -10,6 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.4.1] - 2027-01-01
+
+### Fixed
+
+- `references/cloud.md` gives the watch command with the full path of the plugin. Before, the command used `CLAUDE_PLUGIN_ROOT`, which has no value in a Bash call, so a copied command failed.
+- `references/cloud.md` says that the GitHub calls need the repository attached to the cloud session, and names the tool that attaches it. Before, the agent met a 403 with no next step.
+- `references/cloud.md` gives the correct reason to write the owner and the repository in each call.
+
 ## [2.4.0] - 2026-12-31
 
 ### Added
