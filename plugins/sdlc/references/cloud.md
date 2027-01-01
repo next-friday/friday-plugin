@@ -8,7 +8,7 @@ When a command file or a reference names one of them, the agent uses the row bel
 The session has built-in GitHub tools. When they are not in the tool list, the agent finds them with `ToolSearch` and the word `github`.
 The agent never asks the person to sign in, to add a token, or to run the `gh` command for it.
 
-`<owner>/<repo>` comes from the last two parts of `git remote get-url origin`. The agent writes both names in each call, because `gh` cannot read the proxy URL.
+`<owner>/<repo>` comes from the last two parts of `git remote get-url origin`. The agent writes both names in each call, so that the call does not depend on the form of the `origin` URL.
 
 | The step names | The agent uses |
 | --- | --- |
@@ -19,7 +19,7 @@ The agent never asks the person to sign in, to add a token, or to run the `gh` c
 | `gh pr view <pr>` | `gh api repos/<owner>/<repo>/pulls/<pr>`. `.merged` and `.merged_at` replace the state `MERGED`, `.merge_commit_sha` replaces `mergeCommit`, `.base.ref` replaces `baseRefName`, and `.head.sha` replaces `headRefOid`. `.mergeable` is `false` for a conflict, and `null` while GitHub still computes it. |
 | `gh pr view <pr> --comments` | `gh api --paginate repos/<owner>/<repo>/issues/<pr>/comments` and `gh api --paginate repos/<owner>/<repo>/pulls/<pr>/reviews` |
 | `gh pr diff <pr>` | `gh api -H 'Accept: application/vnd.github.diff' repos/<owner>/<repo>/pulls/<pr>` |
-| `gh pr checks <pr>`, with or without `--watch` | `bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/watch-checks.sh"`, as the next section says. |
+| `gh pr checks <pr>`, with or without `--watch` | `bash "<plugin-root>/hooks/scripts/process/watch-checks.sh"`, as the next section says. |
 | `gh pr comment <pr>` | `gh api repos/<owner>/<repo>/issues/<pr>/comments -F body=@<path>` |
 | `gh pr create` | The built-in tool that creates a pull request, with the text of the body file as `body`. A draft sets `draft` to `true`. The hook checks this tool like `gh pr create`, so the agent never creates a pull request with `gh api`. |
 | `gh pr edit` and `gh pr ready` | The built-in tool that updates a pull request. A ready pull request sets `draft` to `false`. |
@@ -29,12 +29,12 @@ The agent never asks the person to sign in, to add a token, or to run the `gh` c
 | The `reviewThreads` query | The built-in tool that reads the review comments of a pull request. It gives the thread ID, the resolved state, and each comment. |
 | The `resolveReviewThread` mutation | The built-in tool that resolves a review thread. When the session has no such tool, the agent replies on the thread and names the open thread in the chat, with its link. |
 
-`gh run list`, `gh run view <run-id> --log-failed`, `gh run rerun`, and every REST call of `gh api` work. The agent adds `-R <owner>/<repo>` to each `gh run` command.
+`gh run list`, `gh run view <run-id> --log-failed`, `gh run rerun`, and every REST call of `gh api` work. The agent adds `-R <owner>/<repo>` to each `gh run` command. These calls need the repository attached to the session. When one answers 403 with `GitHub access to this repository is not enabled for this session`, the agent attaches the repository with the tool `add_repo` and `access` set to `push`, then runs the call again.
 
 ## Watch the checks
 
 The machine of a cloud session pauses after a few minutes with no activity, and a background command pauses with it.
-The agent runs `bash "${CLAUDE_PLUGIN_ROOT}/hooks/scripts/process/watch-checks.sh"` in the foreground, with a Bash timeout of 600000. It never uses `run_in_background` for it.
+The agent runs `bash "<plugin-root>/hooks/scripts/process/watch-checks.sh"` in the foreground, with a Bash timeout of 600000. It never uses `run_in_background` for it. `<plugin-root>` is the full path of the folder that holds `references/`. The agent writes the path out, because `CLAUDE_PLUGIN_ROOT` has no value in a Bash call.
 The script reads the checks of `HEAD` and prints one line for each check.
 
 - Exit code 0: every check passed.
