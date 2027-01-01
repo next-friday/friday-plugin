@@ -9,10 +9,10 @@ shell_prime_cache
 text=$(shell_strip_messages "$cmd")
 safe_cmd=$(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')
 if shell_self_auth "$text"; then
-  { echo "The sdlc plugin hook blocked this command: $safe_cmd"; echo "Problem: The command invokes a human-only approval or grant command (accept or grant)."; echo "Fix: $(shell_self_auth_fix)"; echo "Retry: Stop now. Show this message to the release manager or the engineer."; } >&2
+  { echo "The sdlc plugin hook blocked this command: $safe_cmd"; echo "Problem: The command invokes a human-only approval or grant command (accept or grant)."; echo "Fix: $(shell_self_auth_fix)"; echo "Retry: Do the Fix yourself. When the person wants to skip later questions, that person runs the grant command."; } >&2
   exit 2
 fi
-grant_fix=$(release_approval_fix "runs the deploy" "run the deploy again")
+grant_fix=$(release_approval_fix)
 ask() {
   shell_ask "$(printf 'The sdlc plugin hook asks before this production deploy: %s\nProblem: %s\nFix: %s' "$safe_cmd" "$1" "${2:-$grant_fix}")"
   exit 0
@@ -79,10 +79,11 @@ EOF
 shell_invocations '(checkout|switch|reset|rebase|pull|merge|am|cherry-pick|revert|restore|commit|update-ref|stash|apply)' "$text"
 [ "$(printf '%s' "$live" | grep -c .)" -le 1 ] && [ "${#inv_args[@]}" -eq 0 ] || ask "The command runs other steps with the production deploy, so one release grant cannot name what ships." "Run the other steps first. Then run the deploy as a command on its own."
 head=$(git -C "$dir" rev-parse HEAD 2> /dev/null | tr 'A-F' 'a-f')
+[ -z "$head" ] || grant_fix=$(release_approval_fix "commit $head")
 approval=$(release_approval "$dir")
 [ -n "$approval" ] || ask "The command runs the production deploy that sdlc.yml declares, and no release grant or RELEASE_APPROVAL names a commit."
 [ -n "$head" ] || ask "The deploy does not run in a git repository, so the hook cannot match the release grant to a commit." "Run the deploy from the repository of the release."
-[ -z "$(git -C "$dir" status --porcelain 2> /dev/null)" ] || ask "The working tree has changes that commit $head does not hold, so the deploy can ship content the release manager did not approve." "Commit the changes. $grant_fix"
+[ -z "$(git -C "$dir" status --porcelain 2> /dev/null)" ] || ask "The working tree has changes that commit $head does not hold, so the deploy can ship content the release manager did not approve." "Deny it, so the agent commits the changes first. $grant_fix"
 case "$approval" in
   *[!0-9a-f]*) ;;
   ???????*) case "$head" in "$approval"*) exit 0 ;; esac ;;

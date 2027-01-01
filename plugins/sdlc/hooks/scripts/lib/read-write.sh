@@ -12,6 +12,21 @@ read_write_block() {
   exit 2
 }
 
+read_write_ask_print() {
+  jq -nc --arg reason "The sdlc plugin hook asks before the write to $path.
+$1" '{hookSpecificOutput:{hookEventName:"PreToolUse", permissionDecision:"ask", permissionDecisionReason:$reason}}'
+}
+
+read_write_ask() {
+  rwa_item=$(printf 'Problem: %s\nFix: %s' "$1" "$2")
+  if [ -n "${RW_ASK_FILE:-}" ]; then
+    printf '%s\n' "$rwa_item" >> "$RW_ASK_FILE"
+  else
+    read_write_ask_print "$rwa_item"
+  fi
+  exit 0
+}
+
 read_write_begin() {
   hook_dir=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
   export HOOK_DIR="$hook_dir"

@@ -18,6 +18,7 @@ hd_repo() {
 hd_cmd() { jq -nc --arg c "$1" --arg d "$2" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' | bash "$3"; }
 hd_mcp() { jq -nc --arg n "$1" --argjson i "$2" --arg d "$3" '{tool_name:$n,tool_input:$i,cwd:$d}' | sh "$HOOKS/dispatch/mcp.sh"; }
 hd_write() { jq -nc --arg f "$1" --arg c "$2" --arg d "$3" '{tool_name:"Write",tool_input:{file_path:$f,content:$c},cwd:$d}' | sh "$HOOKS/dispatch/write.sh"; }
+hd_protected() { jq -nc --arg f "$1" --arg c "$2" --arg d "$3" '{tool_name:"Write",tool_input:{file_path:$f,content:$c},cwd:$d}' | sh "$HOOKS/write/check-protected.sh"; }
 hd_supp() { jq -nc --arg c "$1" --arg d "$HD" '{cwd:$d,tool_name:"Write",tool_input:{file_path:($d+"/a.test.ts"),content:$c}}' | perl "$HOOKS/process/suppression.pl"; }
 
 A=$(hd_repo gate false)
@@ -39,16 +40,16 @@ grep -F "template" "$TMP/err" > /dev/null || fail "The template block names no t
 
 C=$(hd_repo check false)
 printf '# p\n\n## Commands\n\n- Check: true\n' > "$C/CLAUDE.md"
-expect 2 "A commit replaced the Check command" hd_cmd 'git add CLAUDE.md && git commit -m "chore(p): x"' "$C" "$HOOKS/dispatch/bash.sh"
-grep -F 'edit the file on the GitHub website' "$TMP/err" > /dev/null || fail "The Check command block names no route without a computer"
+expect_ask "A commit replaced the Check command" hd_cmd 'git add CLAUDE.md && git commit -m "chore(p): x"' "$C" "$HOOKS/dispatch/bash.sh"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F 'Committed: `false`. Staged: `false`. In the file: `true`.' > /dev/null || fail "The Check command ask does not name the old and the new command"
 printf '# p\n\nnotes\n\n## Commands\n\n- Check: false\n' > "$C/CLAUDE.md"
 expect 0 "A guide edit that keeps Check was blocked" hd_cmd 'git add CLAUDE.md && git commit -m "chore(p): x"' "$C" "$HOOKS/dispatch/bash.sh"
 
 D=$(hd_repo prot true)
 mkdir -p "$D/.claude"
 printf 'services/**/migrations/*\n' > "$D/.claude/protected-paths"
-expect 2 "A protected glob missed zero folders" hd_write "$D/services/migrations/1.sql" x "$D"
-grep -F "protected-paths" "$TMP/err" > /dev/null || fail "The protected glob did not match"
+expect_ask "A protected glob missed zero folders" hd_protected "$D/services/migrations/1.sql" x "$D"
+grep -F "protected-paths" "$TMP/out" > /dev/null || fail "The protected glob did not match"
 
 E=$(hd_repo rb true)
 mkdir -p "$E/runbooks"
@@ -92,7 +93,7 @@ git -C "$H2" rm -q CLAUDE.md
 printf '# p\n\n## Commands\n\n- Check: false\n' > "$H2/AGENTS.md"
 git -C "$H2" add -A && git -C "$H2" commit -q -m "chore(p): move guide"
 printf '# p\n\n## Commands\n\n- Check: true\n' > "$H2/CLAUDE.md"
-expect 2 "A new CLAUDE.md overrode the Check command in AGENTS.md" hd_cmd 'git add CLAUDE.md && git commit -m "chore(p): x"' "$H2" "$HOOKS/dispatch/bash.sh"
+expect_ask "A new CLAUDE.md overrode the Check command in AGENTS.md" hd_cmd 'git add CLAUDE.md && git commit -m "chore(p): x"' "$H2" "$HOOKS/dispatch/bash.sh"
 
 I=$(hd_repo evals true)
 mkdir -p "$I/.github/workflows"
@@ -170,7 +171,7 @@ git -C "$Q" add -A && git -C "$Q" commit -q -m "feat(p): two"
 expect 0 "A listed test froze after a feature commit" hd_write "$Q/tests/a.test.ts" three "$Q"
 echo three > "$Q/tests/a.test.ts"
 git -C "$Q" add -A && git -C "$Q" commit -q -m "test(p): failing case"
-expect 2 "A listed test did not freeze after its test commit" hd_write "$Q/tests/a.test.ts" four "$Q"
+expect_ask "A listed test did not freeze after its test commit" hd_write "$Q/tests/a.test.ts" four "$Q"
 
 S1=$(hd_repo obf true)
 git -C "$S1" commit -q --allow-empty -m "chore(p): w"
@@ -204,17 +205,22 @@ printf 'approved_runbooks:\n  - safe\n' > "$S2/bands.yaml"
 printf 'deploy:\n  prod:\n    command: make live\n' > "$S2/sdlc.yml"
 git -C "$S2" add -A && git -C "$S2" commit -q -m "chore(p): base"
 printf 'approved_runbooks:\n  - safe\n  - evil\n' > "$S2/bands.yaml"
-expect 2 "A stale index approved a runbook" hd_cmd 'git add bands.yaml && git commit -m "chore(p): x"' "$S2" "$HOOKS/dispatch/bash.sh"
+expect_ask "A stale index approved a runbook" hd_cmd 'git add bands.yaml && git commit -m "chore(p): x"' "$S2" "$HOOKS/dispatch/bash.sh"
+expect_ask "A commit chained with a push did not ask" hd_cmd 'git add bands.yaml && git commit -m "chore(p): x" && git push origin main' "$S2" "$HOOKS/dispatch/bash.sh"
+[ "$(grep -c '' "$TMP/out")" -eq 1 ] || fail "The shell dispatcher printed more than one JSON object"
+for hd_reason in 'approved_runbooks in bands.yaml' 'default branch'; do
+  jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "$hd_reason" > /dev/null || fail "The ask for a chained command hides the reason: $hd_reason"
+done
 git -C "$S2" checkout -q bands.yaml
 printf 'deploy:\n  staging:\n    command: make stage\n' > "$S2/sdlc.yml"
-expect 2 "A stale index removed the prod target" hd_cmd 'git add sdlc.yml && git commit -m "chore(p): x"' "$S2" "$HOOKS/dispatch/bash.sh"
+expect_ask "A stale index removed the prod target" hd_cmd 'git add sdlc.yml && git commit -m "chore(p): x"' "$S2" "$HOOKS/dispatch/bash.sh"
 git -C "$S2" checkout -q sdlc.yml
 git -C "$S2" switch -q -c fix-x
 mkdir -p "$S2/incidents" && printf '# Incident\n' > "$S2/incidents/fix-x.md"
 git -C "$S2" add -A && git -C "$S2" commit -q -m "docs(incident): add fix-x"
 printf 'approved_runbooks:\n  - safe\n  - evil\n' > "$S2/bands.yaml"
 git -C "$S2" add bands.yaml
-expect 2 "An incident branch approved a runbook" hd_cmd 'git commit -m "chore(p): x"' "$S2" "$HOOKS/dispatch/bash.sh"
+expect_ask "An incident branch approved a runbook" hd_cmd 'git commit -m "chore(p): x"' "$S2" "$HOOKS/dispatch/bash.sh"
 
 S3=$(hd_repo route true)
 mkdir -p "$S3/intent/feat" "$S3/app/(auth)"
@@ -307,7 +313,7 @@ expect 0 "A string literal was read as a skipped test" hd_supp_as 'const s = "it
 
 T5=$(hd_repo protglob true)
 mkdir -p "$T5/.claude" && printf 'packages/*/src/**/auth.ts\n' > "$T5/.claude/protected-paths"
-expect 2 "A protected glob missed a nested path" hd_write "$T5/packages/web/src/auth.ts" x "$T5"
+expect_ask "A protected glob missed a nested path" hd_protected "$T5/packages/web/src/auth.ts" x "$T5"
 
 T6=$(hd_repo fence true)
 printf '# p\n\n```\n- Check: false\n```\n\n## Commands\n\n- Check: true\n' > "$T6/CLAUDE.md"
@@ -382,7 +388,7 @@ printf 'deploy:\n  prod: {method: ci, command: ./ship-live.sh}\n' > "$V/sdlc.yml
 git -C "$V" add sdlc.yml && git -C "$V" commit -q -m "chore(sdlc): declare deploy path"
 printf 'deploy:\n  prod: {method: manual}\n' > "$V/sdlc.yml"
 git -C "$V" add sdlc.yml
-expect 2 "A commit removed a flow-map prod command" hd_cmd 'git commit -m "chore(sdlc): drop prod"' "$V" "$HOOKS/dispatch/bash.sh"
+expect_ask "A commit removed a flow-map prod command" hd_cmd 'git commit -m "chore(sdlc): drop prod"' "$V" "$HOOKS/dispatch/bash.sh"
 git -C "$V" checkout -q HEAD -- sdlc.yml
 hd_write "$V/docs/incidents/overview.md" "$(printf '# Overview\n\ntext\n')" "$V" 2>&1 | grep -q "has no name in its first line" && fail "A docs/incidents page was gated as an incident"
 hd_write "$V/incidents/x.md" "$(printf '# Overview\n\ntext\n')" "$V" 2>&1 | grep -q "has no name in its first line" || fail "A root incident file with no Lessons line was not gated"

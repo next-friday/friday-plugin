@@ -25,8 +25,17 @@ cm_commit "test(app): add failing test"
 
 printf 'hacked\n' > "$CM/tests/app.test.ts"
 git -C "$CM" add tests/app.test.ts
-expect 2 "A shell edit to the failing test of a fix was not blocked at commit" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
-grep -F "failing tests that a test(...) commit added for this fix: tests/app.test.ts." "$TMP/err" > /dev/null || { cat "$TMP/err" >&2; fail "Staged test message missing"; }
+expect_ask "A commit that changes the failing test of a fix did not ask" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "failing tests that a test(...) commit added for this fix: tests/app.test.ts." > /dev/null || { cat "$TMP/out" >&2; fail "Staged test message missing"; }
+expect_ask "A test(...) header took a change to the failing test past the person" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): correct one word"' "$CM"
+printf 'x\n' > "$CM/src/off-plan.ts"
+git -C "$CM" add src/off-plan.ts
+expect 2 "The ask for the failing test hid a path outside the plan" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): correct one word"' "$CM"
+git -C "$CM" reset -q --hard
+expect 2 "A chained git rm deleted the failing test" run_bash_hook check-plan-sync.sh 'git rm tests/app.test.ts && git commit -m "test(app): drop the test"' "$CM"
+git -C "$CM" rm -q tests/app.test.ts
+expect 2 "A commit deleted the failing test" run_bash_hook check-plan-sync.sh 'git commit -m "test(app): drop the test"' "$CM"
+grep -F "delete or rename failing tests" "$TMP/err" > /dev/null || { cat "$TMP/err" >&2; fail "Deleted test message missing"; }
 git -C "$CM" reset -q --hard
 
 printf 'x\n' > "$CM/src/app.ts"
@@ -164,7 +173,7 @@ for cmd in 'git cherry-pick -n scratch' 'git revert --no-commit HEAD' 'git rever
   expect 0 "The agent could not run this command on its own: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
 done
 git -C "$CM" revert -n "$(git -C "$CM" log -1 --format=%H --grep='^test(app): add failing test')"
-expect 2 "A revert of the failing test was committed" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tidy"' "$CM"
+expect_ask "A revert of the failing test did not ask" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tidy"' "$CM"
 git -C "$CM" reset -q --hard
 
 git -C "$CM" switch -q -c amend-work && mkdir -p "$CM/intent/amend-work" && cp "$CM/intent/pay/"*.md "$CM/intent/amend-work/"
@@ -186,7 +195,7 @@ expect 0 "An amend of a failing test with --no-edit was blocked" run_bash_hook c
 expect 0 "An amend that keeps the test header needed a person" run_bash_hook check-plan-sync.sh 'git commit --amend -m "test(app): reproduce it"' "$CM"
 printf 'easy\n' > "$CM/tests/app.test.ts"
 git -C "$CM" add tests/app.test.ts
-expect 2 "An amend changed the failing test" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$CM"
+expect_ask "An amend changed the failing test and did not ask" run_bash_hook check-plan-sync.sh 'git commit --amend --no-edit' "$CM"
 git -C "$CM" reset -q --hard
 for cmd in 'git reset --soft HEAD~1' 'git reset --hard HEAD~1' 'git reset HEAD~2' 'git reset --hard HEAD~1 --'; do
   expect 2 "A reset took the failing test off the branch: $cmd" run_bash_hook check-plan-sync.sh "$cmd" "$CM"
@@ -208,7 +217,10 @@ printf '# Lessons\n' > "$CM/incidents/inc-1.md"
 cm_commit "lessons"
 printf 'hacked\n' > "$CM/tests/app.test.ts"
 git -C "$CM" add tests/app.test.ts
-expect 2 "An incident fix committed a test change" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
+expect_ask "An incident fix committed a test change" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
+git -C "$CM" reset -q --hard
+git -C "$CM" rm -q tests/app.test.ts
+expect 2 "An incident fix deleted a committed test" run_bash_hook check-plan-sync.sh 'git commit -m "feat(app): tweak"' "$CM"
 git -C "$CM" reset -q --hard
 git -C "$CM" switch -q pay
 
@@ -301,11 +313,14 @@ git init -q "$PR"
 printf 'migrations/* ticket\nsrc/gen/\n' > "$PR/.claude/protected-paths"
 printf 'x\n' > "$PR/src/gen/a.ts"
 printf 'x\n' > "$PR/migrations/001.sql"
-expect 2 "A commit of a protected path written through the shell passed" run_bash_hook check-plan-sync.sh 'git add src/gen/a.ts && git commit -m "feat(app): gen"' "$PR"
-expect 2 "A commit of a ticket path without CHANGE_TICKET passed" run_bash_hook check-plan-sync.sh 'git add migrations/001.sql && git commit -m "feat(app): m"' "$PR"
+expect_ask "A commit of a protected path written through the shell passed" run_bash_hook check-plan-sync.sh 'git add src/gen/a.ts && git commit -m "feat(app): gen"' "$PR"
+expect_ask "A commit of a ticket path without CHANGE_TICKET passed" run_bash_hook check-plan-sync.sh 'git add migrations/001.sql && git commit -m "feat(app): m"' "$PR"
 expect 0 "A commit of a ticket path with CHANGE_TICKET was blocked" run_env_hook check-plan-sync.sh CHANGE_TICKET=CHG-1 'git add migrations/001.sql && git commit -m "feat(app): m"' "$PR"
-expect 2 "A commit of a ticket path with a malformed CHANGE_TICKET passed" run_env_hook check-plan-sync.sh CHANGE_TICKET=none 'git add migrations/001.sql && git commit -m "feat(app): m"' "$PR"
-grep -F "does not match the pattern" "$TMP/err" > /dev/null || fail "Commit ticket format message missing"
+expect_ask "A commit of a ticket path with a malformed CHANGE_TICKET passed" run_env_hook check-plan-sync.sh CHANGE_TICKET=none 'git add migrations/001.sql && git commit -m "feat(app): m"' "$PR"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "does not match the pattern" > /dev/null || fail "Commit ticket format message missing"
+expect_ask "A commit of two protected paths did not ask" run_bash_hook check-plan-sync.sh 'git add src/gen/a.ts migrations/001.sql && git commit -m "feat(app): both"' "$PR"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "src/gen/a.ts matches" > /dev/null || fail "The ask hides the protected path behind the ticket path"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "migrations/001.sql matches" > /dev/null || fail "The ask hides the ticket path behind the protected path"
 expect 2 "A commit of the protected list passed" run_bash_hook check-plan-sync.sh 'git add .claude/protected-paths && git commit -m "feat(app): list"' "$PR"
 
 NP="$TMP/cm-np"
@@ -486,7 +501,7 @@ MF="$TMP/cm-many"
 mkdir -p "$MF/intent/pay" "$MF/src" "$MF/.claude" "$TMP/count-bin"
 git init -q -b pay "$MF"
 printf 'migrations/* ticket\nsrc/gen/\n**/*.lock\n' > "$MF/.claude/protected-paths"
-printf '# Plan: pay\n\n## Files that change\n\n' > "$MF/intent/pay/plan.md"
+printf '# Plan: pay\n\n## Files that change\n\n- src/new.lock\n' > "$MF/intent/pay/plan.md"
 for n in $(seq 1 40); do
   for name in "src/f$n.ts" "src/f$n.test.ts"; do
     printf 'old\n' > "$MF/$name"
@@ -517,19 +532,20 @@ git -C "$MF" add -A
 expect 2 "An unlisted file among many listed files passed" run_bash_hook check-plan-sync.sh 'git commit -m "refactor(app): rename"' "$MF"
 grep -F "intent/pay/plan.md: src/b-off.ts, src/z-off.ts." "$TMP/err" > /dev/null || fail "The block does not name each unlisted file among many"
 rm "$MF/src/b-off.ts" "$MF/src/z-off.ts"
+git -C "$MF" add -A
 printf 'key = "%s"\n' "$AWS_KEY" > "$MF/src/new40.ts"
 expect 2 "A key in the last of many new files passed" run_bash_hook check-plan-sync.sh 'git add -A && git commit -m "refactor(app): rename"' "$MF"
 printf 'key = "%s"\n' "$AWS_KEY" | tee "$MF/src/f40.ts" > "$MF/src/new40.ts.bak" && rm "$MF/src/new40.ts.bak" && printf 'new\n' > "$MF/src/new40.ts"
 expect 2 "A key in the last of many changed files passed" run_bash_hook check-plan-sync.sh 'git add -A && git commit -m "refactor(app): rename"' "$MF"
 printf 'new\n' > "$MF/src/f40.ts" && printf 'x\n' > "$MF/src/new.lock"
-expect 2 "A protected path among many files passed" run_bash_hook check-plan-sync.sh 'git add -A && git commit -m "refactor(app): rename"' "$MF"
-grep -F 'src/new.lock matches the line `**/*.lock`' "$TMP/err" > /dev/null || fail "The block does not name the protected path among many"
+expect_ask "A protected path among many files passed" run_bash_hook check-plan-sync.sh 'git add -A && git commit -m "refactor(app): rename"' "$MF"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F 'src/new.lock matches the line `**/*.lock`' > /dev/null || fail "The block does not name the protected path among many"
 rm "$MF/src/new.lock"
 git -C "$MF" reset -q --hard && git -C "$MF" clean -qfd
 printf 'fails\n' > "$MF/src/f7.test.ts" && git -C "$MF" commit -qam "test(app): reproduce the bug"
 for n in $(seq 1 40); do printf 'new\n' > "$MF/src/f$n.test.ts"; done
-expect 2 "A frozen test among many tests passed" run_bash_hook check-plan-sync.sh 'git commit -am "refactor(app): rename"' "$MF"
-grep -F "commit added for this fix: src/f7.test.ts." "$TMP/err" > /dev/null || fail "The block does not name only the frozen test among many"
+expect_ask "A frozen test among many tests did not ask" run_bash_hook check-plan-sync.sh 'git commit -am "refactor(app): rename"' "$MF"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "commit added for this fix: src/f7.test.ts." > /dev/null || fail "The ask does not name only the frozen test among many"
 
 BM="$TMP/cm-base-merge"
 mkdir -p "$BM/intent/pay" "$BM/src"

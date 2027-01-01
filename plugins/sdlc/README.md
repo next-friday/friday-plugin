@@ -3,7 +3,7 @@
 The sdlc plugin is an agent plugin for Claude Code.
 It follows [The AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook), the [official PDF](https://assets.claude.com/5f640b0ae71b855ddd9989d43952da707f62866f.pdf), and the [Claude Academy course](https://academy.claude.com/courses/ai-native-sdlc-playbook) from Claude by Anthropic.
 Next Friday publishes the plugin.
-This release is version 2.4.3.
+This release is version 2.5.0.
 The license is MIT.
 
 Install in one step on Claude Code 2.1.328 or later:
@@ -56,7 +56,7 @@ A feature moves through six commands:
 3. `/sdlc:plan` records the paths and the proof command. The command interviews the engineer until an engineer without the chat can implement the change from the plan alone. The engineer accepts it.
 4. `/sdlc:build` changes those paths and each document that the diff makes outdated or incomplete, then runs the proof. A verifier subagent in a fresh context reviews the diff and those documents, runs the app, and saves its evidence under `intent/<slug>/evidence/`. The command then opens the pull request, and it fixes failed checks and real review findings until the pull request is green. When the implementation departs from the plan, the command updates `plan.md` in the same commit. The verifier does not replace `/sdlc:review`.
 5. `/sdlc:review` writes findings on the pull request in a fresh context, and runs the built-in read-only `security-reviewer` subagent when the diff touches auth, privacy, billing, data, migrations, secrets, or `## Always check` paths. The code owner approves the pull request.
-6. `/sdlc:release` reads the merged pull request, its findings, and its checks. It deploys to development with `deploy.dev` in `sdlc.yml`, or with the `Deploy dev:` command in `CLAUDE.md` or `AGENTS.md`. It shows the `Rollback:` command, and it rehearses that command in staging when staging exists and the command changed. The command then stops before production. The release manager authorizes production with a short-lived release grant for the commit being released, or by setting `RELEASE_APPROVAL` to that commit.
+6. `/sdlc:release` reads the merged pull request, its findings, and its checks. It deploys to development with `deploy.dev` in `sdlc.yml`, or with the `Deploy dev:` command in `CLAUDE.md` or `AGENTS.md`. It shows the `Rollback:` command, and it rehearses that command in staging when staging exists and the command changed. The command then stops before production. The release manager authorizes production in the chat, when the hook asks before the deploy and names the commit. A short-lived release grant, or `RELEASE_APPROVAL`, for that commit skips the question.
 
 ### Loop commands
 

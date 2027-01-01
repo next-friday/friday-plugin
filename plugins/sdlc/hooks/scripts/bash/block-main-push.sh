@@ -9,7 +9,7 @@ hard_block() {
     echo "The sdlc plugin hook blocked this command: $(printf "%s" "$cmd" | sed -E "s#://[^/@ ]+@#://***@#g")"
     echo "Problem: $1"
     echo "Fix: $2"
-    echo "Retry: Stop now. Show this message to the person."
+    echo "Retry: Do the Fix yourself. When the person wants to skip later questions, that person runs the grant command."
   } >&2
   exit 2
 }

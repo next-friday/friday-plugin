@@ -85,22 +85,22 @@ git -C "$PROT" init -q
 printf '%s\n' '# Generated code' 'src/gen/*' 'migrations/* ticket' > "$PROT/.claude/protected-paths"
 git -C "$PROT" add -A && git -C "$PROT" commit -q -m init
 
-expect 2 "An edit to a generated path was not blocked" send "$HOOKS/write/check-protected.sh" "$PROT/src/gen/api.ts" 'x'
-grep -F 'matches the line `src/gen/*`' "$TMP/err" > /dev/null || fail "Protected path message does not name the line"
-expect 2 "A migration edit without a ticket was not blocked" send "$HOOKS/write/check-protected.sh" "$PROT/migrations/001.sql" 'x'
-grep -F "CHANGE_TICKET is not set" "$TMP/err" > /dev/null || fail "Ticket message missing"
+expect_ask "An edit to a generated path did not ask" send "$HOOKS/write/check-protected.sh" "$PROT/src/gen/api.ts" 'x'
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F 'matches the line `src/gen/*`' > /dev/null || fail "Protected path message does not name the line"
+expect_ask "A migration edit without a ticket did not ask" send "$HOOKS/write/check-protected.sh" "$PROT/migrations/001.sql" 'x'
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "CHANGE_TICKET is not set" > /dev/null || fail "Ticket message missing"
 set +e
 printf '%s' 'x' | jq -Rs --arg p "$PROT/migrations/001.sql" '{tool_input:{file_path:$p, content:.}}' | CHANGE_TICKET=CHG-1 sh "$HOOKS/write/check-protected.sh" > /dev/null 2>"$TMP/err"
 code=$?
 set -e
 [ "$code" -eq 0 ] || fail "A migration edit with a ticket was blocked"
-expect 2 "A blank CHANGE_TICKET passed the ticket rule" sh -c "jq -n --arg p '$PROT/migrations/001.sql' '{tool_input:{file_path:\$p, content:\"x\"}}' | CHANGE_TICKET=' ' sh '$HOOKS/write/check-protected.sh'"
+expect_ask "A blank CHANGE_TICKET passed the ticket rule" sh -c "jq -n --arg p '$PROT/migrations/001.sql' '{tool_input:{file_path:\$p, content:\"x\"}}' | CHANGE_TICKET=' ' sh '$HOOKS/write/check-protected.sh'"
 tk_edit() {
   jq -n --arg p "$PROT/migrations/001.sql" '{tool_input:{file_path:$p, content:"x"}}' | CHANGE_TICKET="$1" sh "$HOOKS/write/check-protected.sh"
 }
 for ticket in none x 1 yes 'CHG-1; rm -rf' 'CHG 1' 'TBD' 'todo'; do
-  expect 2 "A CHANGE_TICKET of '$ticket' passed the ticket rule" tk_edit "$ticket"
-  grep -F "does not match the pattern" "$TMP/err" > /dev/null || fail "Ticket format message missing for '$ticket'"
+  expect_ask "A CHANGE_TICKET of '$ticket' passed the ticket rule" tk_edit "$ticket"
+  jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "does not match the pattern" > /dev/null || fail "Ticket format message missing for '$ticket'"
 done
 for ticket in CHG-1042 INC0012345 JIRA-77 '  CHG-7  '; do
   expect 0 "A CHANGE_TICKET of '$ticket' was blocked" tk_edit "$ticket"
@@ -112,46 +112,45 @@ printf '%s\n' 'migrations/* ticket CHG-[0-9]{4}' 'db/* ticket INC-[0-9]+' > "$PR
 tk2_edit() {
   jq -n --arg p "$PROT2/$2" '{tool_input:{file_path:$p, content:"x"}}' | CHANGE_TICKET="$1" sh "$HOOKS/write/check-protected.sh"
 }
-expect 2 "A ticket outside the line's own pattern passed" tk2_edit CHG-12 migrations/001.sql
-grep -F 'CHG-[0-9]{4}' "$TMP/err" > /dev/null || fail "Custom ticket pattern missing from the message"
-grep -F 'grant ticket <id>' "$TMP/err" > /dev/null || fail "The ticket block names no grant command on a local machine"
+expect_ask "A ticket outside the line's own pattern passed" tk2_edit CHG-12 migrations/001.sql
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F 'CHG-[0-9]{4}' > /dev/null || fail "Custom ticket pattern missing from the message"
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F 'grant ticket <id>' > /dev/null || fail "The ticket ask names no grant command"
 tk2_cloud() { (export CLAUDE_CODE_REMOTE=true; tk2_edit "$@"); }
 for ticket in '' CHG-12; do
-  expect 2 "A cloud session edited a ticket path with the ticket '$ticket'" tk2_cloud "$ticket" migrations/001.sql
-  grep -F 'sets CHANGE_TICKET=<id> in the environment variables of the cloud environment' "$TMP/err" > /dev/null || fail "The ticket block names no cloud route in a cloud session"
-  ! grep -F 'own terminal' "$TMP/err" > /dev/null || fail "The ticket block sent a person in a cloud session to a terminal"
+  expect_ask "A cloud session edited a ticket path with the ticket '$ticket'" tk2_cloud "$ticket" migrations/001.sql
+  ! grep -F 'own terminal' "$TMP/out" > /dev/null || fail "The ticket ask sent the person to a terminal"
 done
-expect 2 "A ticket that the default pattern accepts passed a custom pattern" tk2_edit INC-1234 migrations/001.sql
+expect_ask "A ticket that the default pattern accepts passed a custom pattern" tk2_edit INC-1234 migrations/001.sql
 expect 0 "A ticket that matches the custom pattern was blocked" tk2_edit CHG-1234 migrations/001.sql
 expect 0 "A ticket that matches the second line's pattern was blocked" tk2_edit INC-9 db/x.sql
 expect 2 "An edit to the protected list was not blocked" send "$HOOKS/write/check-protected.sh" "$PROT/.claude/protected-paths" 'x'
 expect 0 "An edit outside the protected list was blocked" send "$HOOKS/write/check-protected.sh" "$PROT/src/app.ts" 'x'
 expect 2 "An edit to .claude/settings.json was not blocked" send "$HOOKS/write/check-protected.sh" "$PROT/.claude/settings.json" 'x'
 
-expect 2 "A .. path got an edit to a generated path through" send "$HOOKS/write/check-protected.sh" "$PROT/nope/../src/gen/api.ts" 'x'
+expect_ask "A .. path got an edit to a generated path through" send "$HOOKS/write/check-protected.sh" "$PROT/nope/../src/gen/api.ts" 'x'
 ln -s .claude/protected-paths "$PROT/pp"
 expect 2 "A symlink got an edit to the protected list through" send "$HOOKS/write/check-protected.sh" "$PROT/pp" 'x'
 rm "$PROT/pp"
 if [ "$(git -C "$PROT" config --bool core.ignorecase)" = true ]; then
-  expect 2 "Upper case got an edit to a generated path through" send "$HOOKS/write/check-protected.sh" "$PROT/SRC/GEN/api.ts" 'x'
+  expect_ask "Upper case got an edit to a generated path through" send "$HOOKS/write/check-protected.sh" "$PROT/SRC/GEN/api.ts" 'x'
 fi
-expect 2 "A notebook edit got into a generated path" notebook_edit check-protected.sh "$PROT/src/gen/a.ipynb" 'x = 1'
+expect_ask "A notebook edit got into a generated path" notebook_edit check-protected.sh "$PROT/src/gen/a.ipynb" 'x = 1'
 
 printf 'src/gen/*' > "$PROT/.claude/protected-paths"
-expect 2 "A last protected line without a newline was skipped" send "$HOOKS/write/check-protected.sh" "$PROT/src/gen/api.ts" 'x'
+expect_ask "A last protected line without a newline was skipped" send "$HOOKS/write/check-protected.sh" "$PROT/src/gen/api.ts" 'x'
 printf 'src/gen/*\r\n' > "$PROT/.claude/protected-paths"
-expect 2 "A CRLF protected list was skipped" send "$HOOKS/write/check-protected.sh" "$PROT/src/gen/api.ts" 'x'
+expect_ask "A CRLF protected list was skipped" send "$HOOKS/write/check-protected.sh" "$PROT/src/gen/api.ts" 'x'
 for list in 'migrations/* ticket\nmigrations/*' 'src/gen/' '/src/gen/*' './src/gen/*'; do
   printf "$list\n" > "$PROT/.claude/protected-paths"
   target=$PROT/src/gen/api.ts
   case "$list" in migrations*) target=$PROT/migrations/001.sql ;; esac
-  set +e
-  printf '%s' 'x' | jq -Rs --arg p "$target" '{tool_input:{file_path:$p, content:.}}' | CHANGE_TICKET=CHG-1 sh "$HOOKS/write/check-protected.sh" > /dev/null 2>"$TMP/err"
-  code=$?
-  set -e
-  [ "$code" -eq 2 ] || fail "This protected list let the write through: $list"
+  expect_ask "This protected list let the write through: $list" env CHANGE_TICKET=CHG-1 sh -c 'jq -n --arg p "$1" "{tool_input:{file_path:\$p, content:\"x\"}}" | sh "$2"' _ "$target" "$HOOKS/write/check-protected.sh"
 done
 git -C "$PROT" checkout -q -- .claude/protected-paths
+git -C "$PROT" remote add origin git@github.com:acme/app.git
+expect 2 "An edit to the protected list passed in a GitHub repository" send "$HOOKS/write/check-protected.sh" "$PROT/.claude/protected-paths" 'x'
+grep -F "https://github.com/acme/app/edit/$(git -C "$PROT" symbolic-ref --short HEAD)/.claude/protected-paths" "$TMP/err" > /dev/null || fail "The block names no page to edit the file from a phone"
+git -C "$PROT" remote remove origin
 expect 2 "An edit to .git/config passed" send "$HOOKS/write/check-protected.sh" "$PROT/.git/config" '[remote "r2"]'
 expect 2 "A protected settings write passed" send "$HOOKS/write/check-protected.sh" "$PROT/.claude/settings.json" '{}'
 expect 2 "A write to .claude/hooks/ passed" send "$HOOKS/write/check-protected.sh" "$PROT/.claude/hooks/custom.sh" '#!/bin/sh'

@@ -25,22 +25,19 @@ expect 0 "Code was blocked after the plan was committed" send "$HOOKS/write/chec
 expect 0 "An edit to a committed test outside a fix was blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/app.test.ts" 'new'
 printf 'failing\n' > "$PT/tests/listed.test.ts"
 pt_commit "test(app): add failing test"
-expect 2 "An edit to the failing test of a fix was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/listed.test.ts" 'new'
-grep -F "tests/listed.test.ts is the failing test" "$TMP/err" > /dev/null || fail "Test edit message missing"
+expect_ask "An edit to the failing test of a fix did not ask" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/listed.test.ts" 'new'
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -F "tests/listed.test.ts is the failing test" > /dev/null || fail "Test edit message missing"
 expect 0 "A new test file was blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/new.test.ts" 'new'
 expect 0 "An edit to product code was blocked by the test hook" send "$HOOKS/write/check-test-edit.sh" "$PT/src/app.ts" 'new'
 printf 'new\n' > "$PT/tests/listed.test.ts"
 pt_commit "test(app): edit listed test"
-expect 2 "A test committed after the acceptance was not frozen" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/listed.test.ts" 'again'
+expect_ask "A test committed after the acceptance was not frozen" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/listed.test.ts" 'again'
 
-set +e
-printf '%s' 'new' | jq -Rs '{tool_input:{file_path:"tests/listed.test.ts", content:.}}' | (cd / && CLAUDE_PROJECT_DIR=$PT sh "$HOOKS/write/check-test-edit.sh") > /dev/null 2>"$TMP/err"
-code=$?
-set -e
-[ "$code" -eq 2 ] || fail "A relative test path without cwd resolved outside the project"
+relative_write() { jq -n '{tool_input:{file_path:"tests/listed.test.ts", content:"new"}}' | (cd / && CLAUDE_PROJECT_DIR=$PT sh "$HOOKS/write/check-test-edit.sh"); }
+expect_ask "A relative test path without cwd resolved outside the project" relative_write
 
 if [ "$(git -C "$PT" config --bool core.ignorecase)" = true ]; then
-  expect 2 "Upper case got an edit to a committed test through" send "$HOOKS/write/check-test-edit.sh" "$PT/TESTS/LISTED.TEST.TS" 'new'
+  expect_ask "Upper case got an edit to a committed test through" send "$HOOKS/write/check-test-edit.sh" "$PT/TESTS/LISTED.TEST.TS" 'new'
 fi
 
 mkdir -p "$PT/cypress/e2e" "$PT/api/spec" "$PT/web/specs" "$PT/Tests"
@@ -53,14 +50,14 @@ printf 'old\n' > "$PT/app_tests.py"
 printf 'old\n' > "$PT/web/specs/pay.ts"
 printf 'v1\n' > "$PT/Tests/UnitHelper.cs"
 pt_commit "test(app): add more failing tests"
-expect 2 "An edit to a committed Cypress test was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/cypress/e2e/login.cy.ts" 'new'
-expect 2 "An edit to a committed conftest.py was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/conftest.py" 'new'
+expect_ask "An edit to a committed Cypress test did not ask" send "$HOOKS/write/check-test-edit.sh" "$PT/cypress/e2e/login.cy.ts" 'new'
+expect_ask "An edit to a committed conftest.py did not ask" send "$HOOKS/write/check-test-edit.sh" "$PT/conftest.py" 'new'
 expect 0 "An OpenAPI file under api/spec/ was treated as a test" send "$HOOKS/write/check-test-edit.sh" "$PT/api/spec/openapi.yaml" 'openapi: 3.1.0'
 expect 0 "An OpenAPI spec file was treated as a test" send "$HOOKS/write/check-test-edit.sh" "$PT/api/openapi.spec.yaml" 'x'
-expect 2 "An edit to a committed tests.py was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/tests.py" 'new'
-expect 2 "An edit to a committed *_tests file was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/app_tests.py" 'new'
-expect 2 "An edit to a committed file under specs/ was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/web/specs/pay.ts" 'new'
-expect 2 "A committed test under Tests/ was edited" send "$HOOKS/write/check-test-edit.sh" "$PT/Tests/UnitHelper.cs" 'x'
+expect_ask "An edit to a committed tests.py did not ask" send "$HOOKS/write/check-test-edit.sh" "$PT/tests.py" 'new'
+expect_ask "An edit to a committed *_tests file did not ask" send "$HOOKS/write/check-test-edit.sh" "$PT/app_tests.py" 'new'
+expect_ask "An edit to a committed file under specs/ did not ask" send "$HOOKS/write/check-test-edit.sh" "$PT/web/specs/pay.ts" 'new'
+expect_ask "A committed test under Tests/ was edited" send "$HOOKS/write/check-test-edit.sh" "$PT/Tests/UnitHelper.cs" 'x'
 
 for name in OrderIT.java PayTest.cs PayTests.kt PayTest.cpp; do
   printf 'old\n' > "$PT/src/$name"
@@ -69,15 +66,32 @@ printf 'old\n' > "$PT/src/Audit.java"
 pt_commit "test(app): add named failing tests"
 send_write() { printf '%s' "$2" | jq -Rs --arg p "$1" '{tool_input:{file_path:$p, content:.}}' | sh "$HOOKS/dispatch/write.sh"; }
 for name in OrderIT.java PayTest.cs PayTests.kt PayTest.cpp; do
-  expect 2 "An edit to a committed $name was not blocked" send "$HOOKS/write/check-test-edit.sh" "$PT/src/$name" 'new'
-  expect 2 "The hook let an edit to a committed $name through" send_write "$PT/src/$name" 'new'
+  expect_ask "An edit to a committed $name did not ask" send "$HOOKS/write/check-test-edit.sh" "$PT/src/$name" 'new'
+  expect_ask "The hook let an edit to a committed $name through" send_write "$PT/src/$name" 'new'
 done
 expect 0 "Audit.java was treated as a test" send "$HOOKS/write/check-test-edit.sh" "$PT/src/Audit.java" 'new'
-expect 2 "The hook let an edit to a committed conftest.py through" send_write "$PT/conftest.py" 'new'
+expect_ask "The hook let an edit to a committed conftest.py through" send_write "$PT/conftest.py" 'new'
 expect 0 "The hook treated an OpenAPI spec file as a test" send_write "$PT/api/openapi.spec.yaml" 'x'
 
+mkdir -p "$PT/tests/fixtures"
+printf 'old\n' > "$PT/tests/fixtures/CLAUDE.md"
+pt_commit "test(app): add a guide fixture"
+expect_ask "The ask for a guide fixture was lost" send_write "$PT/tests/fixtures/CLAUDE.md" '# Guide'
+jq -es 'length == 1' "$TMP/out" > /dev/null || fail "The write hook printed more than one JSON object, so Claude Code drops the ask"
+mkdir -p "$PT/.claude" && printf 'tests/*\n' > "$PT/.claude/protected-paths"
+expect_ask "A frozen test on a protected path did not ask" send_write "$PT/tests/listed.test.ts" 'new'
+jq -r '.hookSpecificOutput.permissionDecisionReason' "$TMP/out" | grep -c "^Problem: " | grep -qx 2 || fail "The ask hides one of its two reasons"
+printf '*.md\nbands.yaml\n' > "$PT/.claude/protected-paths"
+for pt_file in CLAUDE.md REVIEW.md; do
+  expect_ask "A protected $pt_file with its own check did not ask" send_write "$PT/$pt_file" '# x'
+  [ "$(grep -c '' "$TMP/out")" -eq 1 ] || fail "The write dispatcher printed more than one JSON object for $pt_file"
+  jq -e '.hookSpecificOutput.updatedInput.content | length > 10' "$TMP/out" > /dev/null || fail "The ask for a protected $pt_file dropped the repaired content"
+done
+rm -r "$PT/.claude"
+expect 2 "The ask for a frozen test hid the secrets block" send_write "$PT/tests/listed.test.ts" "key = $AWS_KEY"
+
 ln -s tests "$PT/tlink"
-expect 2 "A directory symlink got an edit to a committed test through" send "$HOOKS/write/check-test-edit.sh" "$PT/tlink/listed.test.ts" 'new'
+expect_ask "A directory symlink got an edit to a committed test through" send "$HOOKS/write/check-test-edit.sh" "$PT/tlink/listed.test.ts" 'new'
 rm "$PT/tlink"
 
 git -C "$PT" checkout -q --detach
@@ -103,7 +117,7 @@ git -C "$PT" switch -q -c inc-1
 mkdir -p "$PT/incidents"
 printf '# Lessons\n' > "$PT/incidents/inc-1.md"
 pt_commit "lessons"
-expect 2 "An incident fix edited a committed test" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/app.test.ts" 'new'
+expect_ask "An incident fix edited a committed test" send "$HOOKS/write/check-test-edit.sh" "$PT/tests/app.test.ts" 'new'
 mkdir -p "$PT/intent/inc-1"
 printf '%s' "$GOOD_PLAN" | perl -pe 's|- portal/src/ClaimStatus.tsx|- tests/app.test.ts|' > "$PT/intent/inc-1/plan.md"
 pt_commit "inc-1 plan"

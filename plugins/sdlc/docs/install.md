@@ -7,7 +7,7 @@ The plugin does not finish the setup of your organization.
 Before you rely on the hooks, read [organization.md](organization.md). That page lists what your organization must finish and who owns each item.
 
 Next Friday publishes the plugin.
-This release is version 2.4.3.
+This release is version 2.5.0.
 The license is MIT.
 
 ## Requirements
@@ -82,8 +82,8 @@ The cloud changes these parts of the plugin:
 | `gh pr`, `gh issue`, and GraphQL | [The cloud blocks them](https://code.claude.com/docs/en/cloud-environments#github-proxy), also with your own token. The agent uses the REST API and the built-in GitHub tools, as [references/cloud.md](../references/cloud.md) says. |
 | The watch of the pull request checks | The agent waits for the checks in the same turn, because the machine pauses when it is idle. |
 | Review threads | The agent resolves a thread with a built-in GitHub tool. When the session has no such tool, it gives you the link of the thread. |
-| `grant ticket` and `grant release` | You have no terminal there. Add `CHANGE_TICKET` or `RELEASE_APPROVAL` to the [environment variables](https://code.claude.com/docs/en/cloud-environments#set-environment-variables) of the cloud environment, and start a new session. Remove the variable after the work. |
-| A file that only a person changes, such as `.claude/settings.json` or the `- Check:` line | Edit the file on the GitHub website, on the branch of the pull request. |
+| `grant ticket` and `grant release` | You do not need them. The hook asks you in the chat. To skip the question, add `CHANGE_TICKET` or `RELEASE_APPROVAL` to the [environment variables](https://code.claude.com/docs/en/cloud-environments#set-environment-variables) of the cloud environment, and start a new session. Remove the variable after the work. |
+| A file that only a person changes, such as `.claude/settings.json` or `.claude/protected-paths` | Edit the file on the GitHub website, on the branch of the pull request. |
 | [The band](hooks.md#the-band) | It does not show in every session. Run `/sdlc:help`. |
 | A session with more than one repository, and a thread in a Claude project | The hooks and the permission rules in `.claude/settings.json` of the repository do not apply. The hooks of the plugin still run. |
 
@@ -220,11 +220,11 @@ The `Retry:` line says who acts next. When it gives the step to the agent, the a
 
 The code owner lists protected paths in `.claude/protected-paths` in the target repository.
 Each line is one glob, such as `src/gen/*`.
-A line that ends in `ticket`, such as `migrations/* ticket`, passes when `CHANGE_TICKET` holds a ticket id.
+The hook asks the person in the chat before an edit or a commit of such a path.
+A line that ends in `ticket`, such as `migrations/* ticket`, passes with no question when `CHANGE_TICKET` holds a ticket id. Without one, the hook asks, and the person allows it only when the change manager issued a ticket.
 The default id is two or more letters, optional letters and digits, an optional dash, and digits, as in `CHG-1042`.
 A last word on the line, such as `migrations/* ticket CHG-[0-9]{4}`, replaces the default with a pattern that the id must match in full.
-The engineer runs `npx github:next-friday/friday-plugin grant ticket <id>` in their own terminal, or exports `CHANGE_TICKET` in the shell that starts the editor.
-For a cloud session, the engineer sets `CHANGE_TICKET` in the cloud environment.
+To skip the question for a longer piece of work, the engineer runs `npx github:next-friday/friday-plugin grant ticket <id>`, or sets `CHANGE_TICKET` in the shell that starts the editor or in the cloud environment.
 The hook checks the format and does not check that the ticket exists.
 `/sdlc:install` asks whether the organization has a change system, such as Jira or ServiceNow, that issues ticket ids.
 When it does, `/sdlc:install` prints a `ticket` line for each migration or infra folder.
@@ -232,10 +232,10 @@ When it does not, `/sdlc:install` prints no line for those folders, and pull req
 
 ## Authorize a production deploy
 
-The release manager, or the incident commander during an incident, runs `npx github:next-friday/friday-plugin grant release <commit being released>` in their own terminal.
-The grant is short-lived, and Claude Code needs no restart.
-Exporting `RELEASE_APPROVAL=<commit>` in the shell that starts Claude Code also works.
-For a cloud session, the same person sets `RELEASE_APPROVAL=<commit>` in the cloud environment and starts a new session.
+The hook asks in the chat before the deploy, and it names the commit.
+The release manager, or the incident commander during an incident, answers that prompt.
+To skip the question, that person runs `npx github:next-friday/friday-plugin grant release <commit being released>`, or sets `RELEASE_APPROVAL=<commit>` in the shell that starts Claude Code or in the cloud environment.
+A grant is short-lived, and Claude Code needs no restart.
 One approval covers one commit.
 The incident channel and the monitoring tool belong to the organization.
 [organization.md](organization.md#incident-channel-outside-the-plugin) lists them, their owners, and the evidence that each one holds.

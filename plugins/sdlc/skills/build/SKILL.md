@@ -11,7 +11,7 @@ When the implementation departs from the plan, update `plan.md` in the same comm
 Add a path to Files that change only after the engineer asks for it or agrees in the chat.
 A bug that the pull request causes or exposes, or that is on the same screen or in the same flow, needs no such agreement. Fix it in this pull request, even when the base branch already has it, and update `plan.md` and `spec.md` in the same pull request.
 A markdown document that the diff makes outdated needs no line under Files that change.
-When the change fixes a bug, commit the failing test with the header `test(<scope>): <subject>`. That commit freezes the test. Fix product code until the test passes.
+When the change fixes a bug, commit the failing test with the header `test(<scope>): <subject>`. That commit freezes the test. Fix product code until the test passes. When the test itself is wrong, name the wrong line and the reason in the chat, then correct it in a new commit. The hook asks the engineer before the edit and before the commit.
 This command keeps the pull request green.
 Before you ask a person, read `${CLAUDE_PLUGIN_ROOT}/references/ask.md` and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, ask one question at a time, wait for the answer, finish every check you can first, and never work around a gate.
@@ -42,8 +42,7 @@ A call with an API key that costs money is a payment, also inside a test suite, 
 - After each paid run, check the amount used, and stop at the limit. Write the total under Proof in the pull request body.
 
 When a hook says that jq is not installed, stop and tell the engineer to install jq.
-When a hook says that a protected path needs a change ticket, ask the engineer for the ticket.
-The engineer exports `CHANGE_TICKET`, and this command never sets it.
+Before you change a protected path, name the path and the reason in the chat, with the ticket id when its line ends in `ticket`. The hook then asks the engineer. This command never sets `CHANGE_TICKET`.
 Run git by its real subcommand name, because the hooks expand a git alias to the command it runs.
 
 Write every artifact in English.

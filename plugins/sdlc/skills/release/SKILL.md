@@ -51,15 +51,14 @@ Show the diff, the check, and the rollback command in the chat.
    Write the comment to a new file outside the repository with the Write tool, then run `gh pr comment <number> --body-file <path>`.
    The hooks read a heredoc body as commands.
    Show the verified commit SHA in the chat.
-   Ask the release manager for go, with the one command they run in their own terminal, alone in a code block: `npx github:next-friday/friday-plugin grant release <sha>`.
-   When `CLAUDE_CODE_REMOTE` is `true`, give the steps under Grants in `${CLAUDE_PLUGIN_ROOT}/references/cloud.md` in place of that command.
-   After the go, run the production deploy yourself. Before you run it, run `npx github:next-friday/friday-plugin grant status` yourself. In a cloud session, read `RELEASE_APPROVAL` in place of that command. Run the action only when the release grant names that exact SHA, or `RELEASE_APPROVAL` in your environment equals it. Otherwise say that the grant is missing, and wait.
+   Ask the release manager for go for that SHA, in the chat. Ask for no command and no terminal, because the person can be on a phone.
+   After the go, check that `HEAD` is still that SHA and that the tree is clean, then run the production deploy yourself, as a command on its own. The hook asks the person, and that answer is the approval. When the person denies it, stop and wait.
    Leave `RELEASE_APPROVAL` for the release manager to set, and never set it yourself.
    The production hook asks the person before the prod command or workflow that `sdlc.yml` declares, until a release grant or `RELEASE_APPROVAL` names that commit.
    Any other deploy command passes the hook, even when it says `prod`.
    The MCP production hook asks the same way before a release tool whose name or input says `prod` or `production`.
    The release manager confirms the target of each deploy before the command runs.
-   Done when the production deploy has run after the go, or you wait for the grant with the verified merged commit SHA in the chat and on the pull request.
+   Done when the production deploy has run after the go, or you wait for the go with the verified merged commit SHA in the chat and on the pull request.
 
 - **Role:** release manager.
 - **Artifact:** the pull request's findings and checks, the diff, the check, the development deploy output, and the production gate.

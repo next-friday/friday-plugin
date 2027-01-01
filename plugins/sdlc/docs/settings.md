@@ -67,8 +67,8 @@ The plugin has two subagents in `plugins/sdlc/agents/`: `verifier` and `security
 | Variable | Who sets it | What it does | Default |
 | --- | --- | --- | --- |
 | `SDLC_HOOK_SCOPE` | Engineer | `all` runs the workflow hooks in every repository. See [hooks.md](hooks.md#where-the-hooks-run). | The hooks run only in a repository that uses the workflow |
-| `CHANGE_TICKET` | Engineer | It holds the ticket id that lets a write to a `ticket` path pass. See [install.md](install.md). | Not set |
-| `RELEASE_APPROVAL` | Release manager | It holds the commit that the release manager authorizes for production. See [install.md](install.md). | Not set |
+| `CHANGE_TICKET` | Engineer | It holds the ticket id that lets a write to a `ticket` path pass with no question. See [install.md](install.md). | Not set |
+| `RELEASE_APPROVAL` | Release manager | It holds the commit that the release manager authorizes for production, so the hook asks no question. See [install.md](install.md). | Not set |
 | `SDLC_APPROVER` | The person who accepts a plan | It holds the name that the `accept plan` command of the `friday-sdlc` CLI writes in `plan.md`. | `git config user.name` |
 
 The agent never sets `CHANGE_TICKET` or `RELEASE_APPROVAL`.

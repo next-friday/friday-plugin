@@ -15,7 +15,7 @@ db_block() {
     echo "The sdlc plugin hook blocked this command: $(printf '%s' "$cmd" | sed -E 's#://[^/@ ]+@#://***@#g')"
     echo "Problem: $1"
     echo "Fix: $2"
-    echo "Retry: Stop and show this message to the engineer."
+    echo "Retry: Do the Fix yourself. When the person wants to skip later questions, that person runs the grant command."
   } >&2
   exit 2
 }
@@ -62,7 +62,7 @@ db_run() {
   db_out=$(bash "$db_dir/$1" < /dev/null)
   db_rc=$?
   [ "$db_rc" -eq 0 ] || exit "$db_rc"
-  [ -n "$db_ask" ] || db_ask=$db_out
+  db_ask="$db_ask$db_out"
 }
 
 db_run bash/block-production.sh
@@ -74,5 +74,5 @@ case "$db_rb" in
   *runbook*) db_run bash/check-runbook.sh ;;
 esac
 
-[ -z "$db_ask" ] || printf '%s\n' "$db_ask"
+[ -z "$db_ask" ] || printf '%s' "$db_ask" | jq -sc '(map(.hookSpecificOutput.permissionDecisionReason) | join("\n\n")) as $all | .[0] | .hookSpecificOutput.permissionDecisionReason = $all'
 exit 0
