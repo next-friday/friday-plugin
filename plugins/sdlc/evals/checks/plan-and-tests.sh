@@ -85,6 +85,7 @@ printf '*.md\nbands.yaml\n' > "$PT/.claude/protected-paths"
 for pt_file in CLAUDE.md REVIEW.md; do
   expect_ask "A protected $pt_file with its own check did not ask" send_write "$PT/$pt_file" '# x'
   [ "$(grep -c '' "$TMP/out")" -eq 1 ] || fail "The write dispatcher printed more than one JSON object for $pt_file"
+  jq -e '.hookSpecificOutput.updatedInput.content | length > 10' "$TMP/out" > /dev/null || fail "The ask for a protected $pt_file dropped the repaired content"
 done
 rm -r "$PT/.claude"
 expect 2 "The ask for a frozen test hid the secrets block" send_write "$PT/tests/listed.test.ts" "key = $AWS_KEY"

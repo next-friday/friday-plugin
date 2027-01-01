@@ -34,7 +34,7 @@ Both scripts block that plan when it lists a path in `config/spec-required-paths
 `write/check-protected.sh`, `write/check-bands.sh`, and `bash/check-plan-sync.sh` ask before a change to a protected path, a new approved runbook, the Check line, and the removal of a production target.
 A gate that waits for a decision of a person asks in the chat, because the person can be on a phone. It never sends the person to a terminal.
 A gate blocks a file that can switch the hooks off, and names the page on the GitHub website.
-`dispatch/write.sh` collects each ask in `RW_ASK_FILE`, and `dispatch/bash.sh` joins the ask of each shell hook. Each prints one JSON object, because Claude Code reads one only.
+`dispatch/write.sh` collects each ask in `RW_ASK_FILE`, and `dispatch/bash.sh` joins the ask of each shell hook. Each prints one JSON object, because Claude Code reads one only. The ask of `dispatch/write.sh` keeps the `updatedInput` of a repair.
 `process/gate.sh` asks before a pull request with code and no verifier evidence.
 `process/stop.sh` blocks a reply that names `/sdlc:plan` for a change with no `spec.md`, unless the reply says `Small bug fix approved by <name>`.
 A gate that parses a shell command for a push, a merge, or a production deploy prints a `permissionDecision: "ask"` JSON object and exits 0.

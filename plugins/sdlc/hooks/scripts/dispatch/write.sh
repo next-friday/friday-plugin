@@ -6,7 +6,8 @@ command -v perl > /dev/null 2>&1 && perl -e 'exit("a" =~ s/a/b/r eq "b" ? 0 : 1)
 
 dw_in=$(mktemp)
 dw_asks=$(mktemp)
-trap 'rm -f "$dw_in" "$dw_asks"' EXIT
+dw_out=$(mktemp)
+trap 'rm -f "$dw_in" "$dw_asks" "$dw_out"' EXIT
 cat > "$dw_in"
 
 if [ ! -s "$dw_in" ]; then
@@ -77,8 +78,7 @@ fi
 
 sh "$dw_dir/write/check-protected.sh" < /dev/null || exit $?
 sh "$dw_dir/write/check-test-edit.sh" < /dev/null || exit $?
-exec 3>&1
-[ ! -s "$dw_asks" ] || exec > /dev/null
+exec 3>&1 > "$dw_out"
 sh "$dw_dir/write/check-plan-first.sh" < /dev/null || exit $?
 
 case "$lbase" in
@@ -97,5 +97,9 @@ case "$lpath" in
   */incidents/*.md) sh "$dw_dir/write/check-incident.sh" < /dev/null || exit $? ;;
 esac
 
-[ ! -s "$dw_asks" ] || read_write_ask_print "$(cat "$dw_asks")" >&3
+if [ -s "$dw_asks" ]; then
+  { cat "$dw_out"; read_write_ask_print "$(cat "$dw_asks")"; } | jq -cs 'reduce .[] as $part ({}; . * $part)' >&3
+else
+  cat "$dw_out" >&3
+fi
 exit 0
