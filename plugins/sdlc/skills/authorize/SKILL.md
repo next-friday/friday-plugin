@@ -63,7 +63,7 @@ Author: <originator>. Status: draft.
    Stop until that person writes go for that action.
    The action waits until then.
    Read the exact commit SHA that the action releases yourself, and put it in the go request.
-   In that request, give the one command that the person runs in their own terminal: `npx github:next-friday/friday-plugin grant release <exact SHA>`.
+   In that request, give the one command that the person runs in their own terminal, alone in a code block: `npx github:next-friday/friday-plugin grant release <exact SHA>`.
    When `CLAUDE_CODE_REMOTE` is `true`, give the steps under Grants in `${CLAUDE_PLUGIN_ROOT}/references/cloud.md` in place of that command.
    Done when the person who authorizes has written go for that action.
 3. After the go, run only the named action. Before you run it, run `npx github:next-friday/friday-plugin grant status` yourself. In a cloud session, read `RELEASE_APPROVAL` in place of that command. Run the action only when the release grant names that exact SHA, or `RELEASE_APPROVAL` in your environment equals it. Otherwise say that the grant is missing, and wait.

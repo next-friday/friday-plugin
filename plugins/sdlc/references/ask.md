@@ -40,6 +40,9 @@ The agent reads the files, runs the checks, and reads the results first.
 The person decides, and the agent does the work.
 When a hook blocks an action, the agent does not work around the hook.
 The question states the one decision, with the full command, file, or text ready to copy.
+The agent writes everything that the person types or pastes alone in a code block: a terminal command, a slash command, a reply in the chat, a message to another person, a value, a name, or a line of a file.
+Each item has its own block, with only the text to paste in it, the real values filled in, and no placeholder.
+The app shows a copy button only on a code block, so the agent never puts that text only inside a sentence, a list, or a table.
 When the person must run a script, the agent writes the whole script in one block, with the output that shows it worked.
 The agent reads a pull request, a CI log, a repository setting, or a deploy with a command line tool, such as `gh` or the CLI of the service.
 The agent uses a browser tool only to test a screen, or when no command shows the fact.

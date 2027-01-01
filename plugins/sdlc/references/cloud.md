@@ -50,7 +50,7 @@ So nobody can run `friday-sdlc grant` for this session.
 The person sets the approval in the cloud environment, from a browser or a phone:
 
 1. The agent commits and pushes its work, because a new session starts from the pushed branch.
-2. The agent gives the person the one line to add: `CHANGE_TICKET=<id>` or `RELEASE_APPROVAL=<commit>`, with the full commit SHA.
+2. The agent gives the person the one line to add, alone in a code block: `CHANGE_TICKET=<id>` or `RELEASE_APPROVAL=<commit>`, with the full commit SHA.
 3. The person opens the environment settings at [claude.ai/code](https://claude.ai/code), and adds the line under **Environment variables**.
 4. The person starts a new session on the same repository and branch. An open session can keep the old values.
 5. The person removes the line after the work, because the value stays for each later session of that environment.
@@ -62,7 +62,7 @@ The agent never sets these variables itself.
 
 The hooks stop an agent that changes the `- Check:` line, `.claude/protected-paths`, or `.claude/settings.json`.
 The person edits the file on the GitHub website, on the branch of the pull request, and commits it there.
-The agent gives the link `https://github.com/<owner>/<repo>/edit/<branch>/<path>` and the exact line.
+The agent gives the link `https://github.com/<owner>/<repo>/edit/<branch>/<path>` and the exact line, alone in a code block.
 After that commit, the agent runs `git pull --ff-only`.
 
 ## Move to a new plugin release

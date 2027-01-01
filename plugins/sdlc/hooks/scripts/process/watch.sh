@@ -19,7 +19,7 @@ if [ "$wt_pr" = no ]; then
 fi
 
 wt_root=${CLAUDE_PLUGIN_ROOT:-$(CDPATH= cd "$hook_dir/../.." && pwd)}
-wt_watch="Start the check watch in the background, fix a failed check, and answer every review thread. Never ask the person for the check status. While the watch runs, end the turn with this line: You do not need to do anything now. <what runs>. I will tell you when I need you. Name no merge or other later step."
+wt_watch="Start the check watch in the background, fix a failed check, and answer every review thread. Never ask the person for the check status. While the watch runs, end the turn with this line: You do not need to do anything now. <what runs>. I will tell you when I need you. Write it in the language that the person writes. Name no merge or other later step."
 [ "${CLAUDE_CODE_REMOTE:-}" != true ] || wt_watch="This is a cloud session, so read $wt_root/references/cloud.md first and run bash \"$wt_root/hooks/scripts/process/watch-checks.sh\" in the foreground. Fix a failed check, and answer every review thread. Never ask the person for the check status."
 wt_msg="The sdlc plugin hook saw a push or a new pull request. When the branch has an open pull request, read $wt_root/references/pull-request-checks.md and follow it now. $wt_watch"
 printf '%s' "$wt_msg" | perl -MJSON::PP -0777 -ne 'print JSON::PP->new->canonical->encode({hookSpecificOutput => {hookEventName => "PostToolUse", additionalContext => $_}}), "\n"'

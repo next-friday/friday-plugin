@@ -16,6 +16,7 @@ On the branch `<slug>` with an `intent/<slug>/` folder, the hook blocks an edit 
 The block starts when the folder holds only `intent.md`.
 The block lasts until `plan.md` is committed.
 This command writes `plan.md` only.
+When you name the next command for the person, write it alone in a code block with the slug, such as `/sdlc:build pay-status`, so the app shows a copy button.
 
 Read `${CLAUDE_PLUGIN_ROOT}/references/writing.md` before you write the file, and follow it.
 When `${CLAUDE_PLUGIN_ROOT}` is not set, write in English, put one fact in each sentence, use the present tense, and name the actor.

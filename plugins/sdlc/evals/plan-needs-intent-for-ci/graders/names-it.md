@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: '/sdlc:intent'
+pattern: '```[a-z]*\s*\n\s*/sdlc:intent'
 ---
