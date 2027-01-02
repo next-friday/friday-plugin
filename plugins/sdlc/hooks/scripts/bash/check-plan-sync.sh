@@ -669,12 +669,15 @@ EOF
   frozen=$(path_filter 1 "$work" < "$head_tests" | while IFS= read -r file; do
     [ -n "$file" ] && ! test_change_allowed "$file" && printf '%s\n' "$file"
   done)
-  tests=$(printf '%s' "$frozen" | join_paths)
+  tests=$(printf '%s\n' "$frozen" | while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    git -C "$top" cat-file blob ":$file" > "$work" 2> /dev/null && new_tests_only "$file" "$work" "$top/$file" || printf '%s\n' "$file"
+  done | join_paths)
   gone=$(printf '%s\n' "$frozen" | gone_paths)
   [ -z "$plan_file" ] || outside=$(code_paths "$paths" | path_filter 0 "$head_tests" | plan_unlisted "$plan_file" | join_paths)
   [ -z "$gone" ] || block "The commit can delete or rename failing tests that a test(...) commit added for this fix: $gone." "$KEEP_TEST" "Stop when the test itself has to go. Show this message to the engineer."
   [ -z "$outside" ] || block "These paths are not under Files that change in $plan_rel: $outside." "Unstage the path. When the path fixes a bug that this change causes or exposes, or a bug on the same screen or in the same flow, add the path under Files that change in $plan_rel and stage $plan_rel in the same commit. For any other path, ask the engineer first, and add it only after the engineer agrees in the chat."
-  [ -z "$tests" ] || ask "These paths are failing tests that a test(...) commit added for this fix: $tests." "Allow it only when the test itself is wrong. Otherwise deny it. The agent then restores the test and fixes the code."
+  [ -z "$tests" ] || ask "These paths are failing tests that a test(...) commit added for this fix: $tests." "Allow it only when the test itself is wrong. Otherwise deny it. The agent then restores the test and fixes the code. $NEW_TEST_PASSES"
   ! untested_fix || ask "This is the first fix commit on the branch, and the branch changes no test, so no test reproduces the bug." "Allow it only when no test can reproduce the problem, such as a CI, config, or dependency fix. Otherwise deny it. The agent then commits the failing test first with the header test(<scope>): <subject>."
 done
 exit 0

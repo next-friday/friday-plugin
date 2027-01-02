@@ -11,4 +11,11 @@ if incident_context "$dir"; then
 fi
 change_context "$dir" || exit 0
 test_change_allowed "$rel" && exit 0
-read_write_ask "$rel is the failing test that a test(...) commit added for this fix." "Allow it only when the test itself is wrong. Otherwise deny it. The agent then fixes the code, not the test."
+after=$(mktemp)
+trap 'rm -f "$after"' EXIT
+if [ -n "$content_key" ]; then
+  printf '%s' "$input" | jq -r --arg k "$content_key" '.tool_input[$k]' > "$after"
+else
+  read_write_apply_edits "$after"
+fi && new_tests_only "$rel" "$after" && exit 0
+read_write_ask "$rel is the failing test that a test(...) commit added for this fix." "Allow it only when the test itself is wrong. Otherwise deny it. The agent then fixes the code, not the test. $NEW_TEST_PASSES"

@@ -99,6 +99,18 @@ test_change_allowed() {
   ! git -C "$top" log --format=%s "$tca_commit..HEAD" -- "$1" 2> /dev/null | grep -qE '^test(\(|:)'
 }
 
+new_tests_only() {
+  nto_path=$1
+  shift
+  nto_old=$(mktemp)
+  git -C "$top" cat-file blob "HEAD:$nto_path" > "$nto_old" 2> /dev/null && perl "$hook_dir/lib/new-tests-only.pl" "$nto_path" "$nto_old" "$@" 2> /dev/null
+  nto_rc=$?
+  rm -f "$nto_old"
+  return "$nto_rc"
+}
+
+NEW_TEST_PASSES="A change that only adds whole new tests to the file needs no question."
+
 is_test_path() {
   (set -f; test_name_match "$1" "$(printf '%s' "$1" | tr 'A-Z' 'a-z')" "$(cat "$(hook_config_path test-patterns.txt)")")
 }
