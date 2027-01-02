@@ -297,7 +297,6 @@ sed -i 's/a/b/' docs/runbooks/restore.md
 sed -i -e 's/a/e/' -e 's/c/d/g' docs/runbooks/restore.md
 cd docs/runbooks && pnpm exec prettier --write ./restore.md
 perl -pi -e 's/a/b/' docs/runbooks/restore.md
-python3 scripts/update.py docs/runbooks/restore.md
 cp docs/runbooks/restore.md docs/runbooks/copy.md
 sort notes.txt > docs/runbooks/restore.md
 cat > docs/runbooks/restore.md <<'DOC'\n# Restore\nDOC
@@ -307,6 +306,12 @@ python3 - <<PY\nopen("docs/runbooks/restore.md", "w").write("x")\nPY
 (cd docs/runbooks && pnpm exec prettier --write ./restore.md)
 x=$(pnpm exec prettier --write docs/runbooks/restore.md)
 sed -i 's/(a)/b/' docs/runbooks/restore.md
+sed -i '' 's/a/b/' docs/runbooks/restore.md
+perl -i -pe 's/(a)/b/g' docs/runbooks/restore.md
+mv docs/runbooks/restore.md docs/runbooks/copy.md
+pnpm exec prettier --write README.md docs/runbooks/restore.md docs/runbooks/copy.md
+for f in a b; do prettier --write docs/runbooks/restore.md; done
+gh pr comment 1 --body-file - <<'MSG'\nSee docs/runbooks/restore.md\nMSG
 EOF
 while IFS= read -r rb_line; do
   rb_text=$(printf '%b' "$rb_line")
@@ -352,6 +357,21 @@ restore() { docs/runbooks/restore.md; }; restore
 case a in a) docs/runbooks/restore.md;; esac
 if false; then :; elif docs/runbooks/restore.md; then :; fi
 coproc docs/runbooks/restore.md
+python3 scripts/update.py docs/runbooks/restore.md
+find . -exec docs/runbooks/restore.md {} +
+pnpm exec docs/runbooks/restore.md
+pnpm exec --fix docs/runbooks/restore.md
+npx docs/runbooks/restore.md --fix
+env docs/runbooks/restore.md --write
+lint --fix --config docs/runbooks/restore.md
+make -f docs/runbooks/restore.md
+awk -f docs/runbooks/restore.md notes.txt
+just --justfile docs/runbooks/restore.md
+sed -i -f docs/runbooks/restore.md notes.txt
+sed -i e docs/runbooks/restore.md
+perl -pi -e 'do shift' docs/runbooks/restore.md
+make -f - <<'MK'\ninclude docs/runbooks/restore.md\nMK
+cat <<'MK' | make -f -\ninclude docs/runbooks/restore.md\nMK
 EOF
 expect 2 "check-runbook allowed executing unlisted runbook" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
 printf 'metric: err_rate\nbaseline: rolling_30d\napproved_runbooks:\n  - safe-rb\n  - unlisted\n' > "$PK_DIR/bands.yaml"
