@@ -55,7 +55,7 @@ part() {
   parts="$parts $!:$1"
 }
 
-for name in artifacts repairs secrets-and-protected plan-and-tests commit-hook commit-message push-hook production-hook no-jq structure examples update-command eval-template live-evals process-gates leftovers hardening dispatch-table; do
+for name in artifacts repairs secrets-and-protected plan-and-tests frozen-tests commit-hook commit-message push-hook production-hook no-jq structure examples update-command eval-template live-evals process-gates leftovers hardening dispatch-table; do
   part "$name" ". \"\$EVALS/checks/$name.sh\""
 done
 part generated '. "$EVALS/checks/generated.sh"; check_generated_references'
