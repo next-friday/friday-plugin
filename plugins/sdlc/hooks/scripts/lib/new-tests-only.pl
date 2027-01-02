@@ -9,7 +9,7 @@ my %starts = (
 );
 my $language = $path =~ /\.[cm]?[jt]sx?$/i ? 'js' : $path =~ /\.py$/i ? 'py' : $path =~ /\.go$/i ? 'go' : exit 1;
 my $start = $starts{$language};
-my $reaches_old_tests = qr{\b(?:it|test|describe)(?:\.\w+)*\.(?:only|skip|fixme|skipIf)\b|\b(?:vi|jest)\.\w*[mM]ock\(|\b(?:process\.exit|os\.Exit|os\._exit|sys\.exit)\(};
+my $reaches_old_tests = qr{\b(?:it|test|describe)(?:\.\w+)*\.(?:only|skip|fixme|skipIf)\b|\.\w*[mM]ock\(|\b(?:process\.exit|os\.Exit|os\._exit|sys\.exit)\(};
 my $opens = qr{(?:[\[(\{,:`]|=>)$};
 
 sub lines_of {
@@ -38,7 +38,7 @@ sub only_new_tests {
     }
     my $closes = $open && $text =~ /^[\])}`][^;]*;?$/;
     my $begins = (!$open || $language eq 'py') && $text =~ /^$start[^;]*;?$/;
-    return 0 unless $closes || $begins;
+    return 0 unless ($closes || $begins) && $text =~ /$opens|[)};'"]$/;
     return 0 if grep { $taken{$_}++ } names_in($line);
     $open = $text =~ $opens;
   }

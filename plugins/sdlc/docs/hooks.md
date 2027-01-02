@@ -168,7 +168,7 @@ The test hook guards a committed test while a fix is in progress:
   A bug fix commits the failing test with that header, so the test freezes during the fix.
   The hook does not ask when the change only adds whole new tests to that file, so a second bug can take its failing test in the same file.
   The hook compares the file with the version in `HEAD`, and each added block starts with a new test, a new `describe` block, or an `import` with a name.
-  The hook still asks when the change edits or removes a committed line, or adds a line inside a committed test, a helper or a hook outside a new test, a module mock, or a focused or skipped test.
+  The hook still asks when the change edits or removes a committed line, or adds any other line, such as a `return` in a committed test, a helper or a hook outside a new test, a module mock, a comment above a test, or a focused or skipped test.
   The hook reads new tests in JavaScript, TypeScript, Python, and Go. In another language, it asks before every change to that file.
 - On an incident-fix branch with `incidents/<slug>.md`, the hook asks the person before every edit to a committed test. The incident commander decides.
 - During a rebase, the hook reads the branch that git rebases, so the test stays frozen.
