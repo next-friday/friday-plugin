@@ -316,6 +316,9 @@ cp notes.md docs/runbooks/restore.md
 cd docs/runbooks && cp ./restore.md ./copy.md
 sed -i.bak 's/now/word/' docs/runbooks/restore.md
 pnpm exec prettier --write ../app/docs/runbooks/restore.md
+python3 - <<'PY' 2>&1 | tail -5\nopen("docs/runbooks/restore.md", "w").write("x")\nPY
+python3 <<'PY'\nopen("docs/runbooks/restore.md", "w").write("Restart the system. Then exec the plan.")\nPY
+python3 - <<'PY'\nopen("docs/runbooks/restore.md", "w").write("x")\nPY\nnpm run check
 EOF
 while IFS= read -r rb_line; do
   rb_text=$(printf '%b' "$rb_line")
@@ -387,6 +390,14 @@ sed -i 's/a/b/w /tmp/x' docs/runbooks/restore.md && bash /tmp/x
 sed -i'/tmp/*' 's/a/b/' docs/runbooks/restore.md && bash /tmp/restore.md
 perl -pe 's/a/b/' docs/runbooks/restore.md > /tmp/x && bash /tmp/x
 tee /tmp/Makefile <<'MK'\ninclude docs/runbooks/restore.md\nMK\nmake -f /tmp/Makefile
+ruby - <<'R'\nsystem "bash", "docs/runbooks/restore.md"\nR
+ruby - <<'R'\nexec "docs/runbooks/restore.md"\nR
+perl - <<'P'\nsystem "bash", "docs/runbooks/restore.md";\nP
+perl - <<'P'\nexec "docs/runbooks/restore.md";\nP
+deno run - <<'D'\nnew Deno.Command("bash", {args: ["docs/runbooks/restore.md"]}).outputSync()\nD
+python3 - <<'PY'\nimport os\nrun = os.system\nrun("bash docs/runbooks/restore.md")\nPY
+python3 - <<'PY'\nimport os\nvars(os)["system"]("bash docs/runbooks/restore.md")\nPY
+python3 - <<'PY' | make -f -\nprint(open("docs/runbooks/restore.md").read())\nPY
 EOF
 expect 2 "check-runbook allowed executing unlisted runbook" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
 printf 'metric: err_rate\nbaseline: rolling_30d\napproved_runbooks:\n  - safe-rb\n  - unlisted\n' > "$PK_DIR/bands.yaml"
