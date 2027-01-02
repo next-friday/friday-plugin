@@ -22,6 +22,7 @@ The shell hooks are the production gate, the push and merge gate, the plan sync 
 `process/verify.sh` records a passing Check command in `.git/sdlc-verified`, and keeps the pass when only `intent/` or `incidents/` changed after it.
 `lib/release-approval.sh` reads `RELEASE_APPROVAL` or the release grant for both production gates.
 `lib/approved-runbooks.awk` reads `approved_runbooks` for both runbook gates.
+`lib/runbook-documents.pl` removes the `.md` documents that a listed edit command changes, before the runbook check reads the runbook names.
 `dispatch/mcp.sh` is the MCP production gate.
 `lib/shell-command.sh` reads the command for every shell hook, so each hook finds `git` calls the same way.
 `lib/plan-context.sh` reads the accepted plan from the last commit that changed `plan.md`.

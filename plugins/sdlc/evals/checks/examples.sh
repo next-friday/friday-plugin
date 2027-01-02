@@ -283,6 +283,127 @@ sed -n '1,'$p runbooks/unlisted.sh
 sed -n '1p' $X runbooks/unlisted.sh
 sed -n '/x/p' runbooks/unlisted.sh | sh runbooks/unlisted.sh
 EOF
+RB_BARE="$TMP/runbook-no-bands"
+git init -q "$RB_BARE"
+while IFS= read -r rb_line; do
+  rb_text=$(printf '%b' "$rb_line")
+  expect 0 "The hook blocked an edit of a runbook document: $rb_line" rb_sed "$rb_text"
+  expect 0 "The hook blocked an edit of a runbook document with no bands.yaml: $rb_line" run_bash_hook check-runbook.sh "$rb_text" "$RB_BARE"
+done << 'EOF'
+pnpm exec prettier --write docs/runbooks/restore.md
+npx markdownlint-cli2 --fix "docs/runbooks/restore.md" 2>&1 | tail -5
+pnpm exec prettier --write docs/runbooks/restore.md && bash scripts/check.sh
+sed -i 's/a/b/' docs/runbooks/restore.md
+sed -i -e 's/a/e/' -e 's/c/d/g' docs/runbooks/restore.md
+cd docs/runbooks && pnpm exec prettier --write ./restore.md
+perl -pi -e 's/a/b/' docs/runbooks/restore.md
+cp docs/runbooks/restore.md docs/runbooks/copy.md
+sort notes.txt > docs/runbooks/restore.md
+cat > docs/runbooks/restore.md <<'DOC'\n# Restore\nDOC
+tee docs/runbooks/restore.md <<'DOC'\nDon't skip a step. Run bash scripts/restore.sh.\nDOC
+python3 - <<'PY'\nopen("docs/runbooks/restore.md", "w").write("Run pnpm exec prisma on the system.")\nPY
+python3 - <<PY\nopen("docs/runbooks/restore.md", "w").write("x")\nPY
+(cd docs/runbooks && pnpm exec prettier --write ./restore.md)
+x=$(pnpm exec prettier --write docs/runbooks/restore.md)
+sed -i 's/(a)/b/' docs/runbooks/restore.md
+sed -i '' 's/a/b/' docs/runbooks/restore.md
+perl -i -pe 's/(a)/b/g' docs/runbooks/restore.md
+mv docs/runbooks/restore.md docs/runbooks/copy.md
+pnpm exec prettier --write README.md docs/runbooks/restore.md docs/runbooks/copy.md
+for f in a b; do prettier --write docs/runbooks/restore.md; done
+gh pr comment 1 --body-file - <<'MSG'\nSee docs/runbooks/restore.md\nMSG
+cp notes.md docs/runbooks/restore.md
+cd docs/runbooks && cp ./restore.md ./copy.md
+sed -i.bak 's/now/word/' docs/runbooks/restore.md
+pnpm exec prettier --write ../app/docs/runbooks/restore.md
+python3 - <<'PY' 2>&1 | tail -5\nopen("docs/runbooks/restore.md", "w").write("x")\nPY
+python3 <<'PY'\nopen("docs/runbooks/restore.md", "w").write("Restart the system. Then exec the plan.")\nPY
+python3 - <<'PY'\nopen("docs/runbooks/restore.md", "w").write("x")\nPY\nnpm run check
+python3 - <<'PY'\nfor p in ["docs/runbooks/restore.md", "docs/a.md"]:\n    s = open(p).read()\n    open(p, "w").write(s.replace("a", "exec b"))\nPY
+python3 - <<'PY'\nfrom pathlib import Path\np = Path("docs/runbooks/restore.md")\np.write_text(p.read_text().replace("the system", "b"))\nPY
+EOF
+while IFS= read -r rb_line; do
+  rb_text=$(printf '%b' "$rb_line")
+  expect 2 "The hook passed a command that can run a runbook: $rb_line" rb_sed "$rb_text"
+  expect 2 "The hook passed a command that can run a runbook with no bands.yaml: $rb_line" run_bash_hook check-runbook.sh "$rb_text" "$RB_BARE"
+done << 'EOF'
+bash docs/runbooks/restore.md
+sh "docs/runbooks/restore.md"
+/bin/zsh -x docs/runbooks/restore.md
+source docs/runbooks/restore.md
+. docs/runbooks/restore.md
+./docs/runbooks/restore.md
+docs/runbooks/restore.md --now
+env MODE=1 docs/runbooks/restore.md
+sudo bash docs/runbooks/restore.md
+bash < docs/runbooks/restore.md
+python3 docs/runbooks/restore.md
+bash -c "docs/runbooks/restore.md"
+agent -p "Run docs/runbooks/restore.md now"
+awk '/^run/' docs/runbooks/restore.md | bash
+bash -c "$(awk '/^run/' docs/runbooks/restore.md)"
+pnpm exec prettier --write docs/runbooks/restore.md && bash docs/runbooks/restore.md
+pnpm exec prettier --write docs/runbooks/restore.md\nbash docs/runbooks/restore.md
+bash <<'RUN'\ndocs/runbooks/restore.md\nRUN
+python3 - <<'PY'\nimport subprocess\nsubprocess.run(["bash","docs/runbooks/restore.md"])\nPY
+python3 - <<'PY'\nimport os\nos.system("bash docs/runbooks/restore.md")\nPY
+cd docs/runbooks && ./restore.md
+cd docs/runbooks && bash ./restore.md
+sed -i 's/.*/&/e' docs/runbooks/restore.md
+sed '1e' docs/runbooks/restore.md
+sed -i 's/a/b/' docs/runbooks/restore.sh
+pnpm exec prettier --write docs/runbooks/restore.sh
+cp docs/runbooks/restore.md docs/runbooks/restore.sh
+pnpm exec prettier --write docs/runbooks/restore.md && make runbook:restore
+echo $(docs/runbooks/restore.md)
+x=$(./docs/runbooks/restore.md)
+(docs/runbooks/restore.md)
+( docs/runbooks/restore.md )
+(MODE=1 docs/runbooks/restore.md)
+echo $(env MODE=1 docs/runbooks/restore.md)
+cat <(docs/runbooks/restore.md)
+restore() { docs/runbooks/restore.md; }; restore
+case a in a) docs/runbooks/restore.md;; esac
+if false; then :; elif docs/runbooks/restore.md; then :; fi
+coproc docs/runbooks/restore.md
+python3 scripts/update.py docs/runbooks/restore.md
+find . -exec docs/runbooks/restore.md {} +
+pnpm exec docs/runbooks/restore.md
+pnpm exec --fix docs/runbooks/restore.md
+npx docs/runbooks/restore.md --fix
+env docs/runbooks/restore.md --write
+lint --fix --config docs/runbooks/restore.md
+make -f docs/runbooks/restore.md
+awk -f docs/runbooks/restore.md notes.txt
+just --justfile docs/runbooks/restore.md
+sed -i -f docs/runbooks/restore.md notes.txt
+sed -i e docs/runbooks/restore.md
+perl -pi -e 'do shift' docs/runbooks/restore.md
+make -f - <<'MK'\ninclude docs/runbooks/restore.md\nMK
+cat <<'MK' | make -f -\ninclude docs/runbooks/restore.md\nMK
+cp docs/runbooks/restore.md /tmp/x && bash /tmp/x
+mv docs/runbooks/restore.md /tmp/x && bash /tmp/x
+cp docs/runbooks/restore.md ./x.md && bash ./x.md
+cp docs/runbooks/restore.md docs/runbooks/../../x.md && bash x.md
+cp -t /tmp docs/runbooks/restore.md && bash /tmp/restore.md
+sed -i 'w /tmp/x' docs/runbooks/restore.md && bash /tmp/x
+sed -i 'w/tmp/x' docs/runbooks/restore.md && bash /tmp/x
+sed -i 's/a/b/w /tmp/x' docs/runbooks/restore.md && bash /tmp/x
+sed -i'/tmp/*' 's/a/b/' docs/runbooks/restore.md && bash /tmp/restore.md
+perl -pe 's/a/b/' docs/runbooks/restore.md > /tmp/x && bash /tmp/x
+tee /tmp/Makefile <<'MK'\ninclude docs/runbooks/restore.md\nMK\nmake -f /tmp/Makefile
+ruby - <<'R'\nsystem "bash", "docs/runbooks/restore.md"\nR
+ruby - <<'R'\nexec "docs/runbooks/restore.md"\nR
+perl - <<'P'\nsystem "bash", "docs/runbooks/restore.md";\nP
+perl - <<'P'\nexec "docs/runbooks/restore.md";\nP
+deno run - <<'D'\nnew Deno.Command("bash", {args: ["docs/runbooks/restore.md"]}).outputSync()\nD
+python3 - <<'PY'\nimport os\nrun = os.system\nrun("bash docs/runbooks/restore.md")\nPY
+python3 - <<'PY'\nimport os\nvars(os)["system"]("bash docs/runbooks/restore.md")\nPY
+python3 - <<'PY' | make -f -\nprint(open("docs/runbooks/restore.md").read())\nPY
+python3 - <<'PY'\nimport os\nvars(os)["sys"+"tem"]("bash docs/runbooks/restore.md")\nPY
+python3 - <<'PY'\nimport os\nos.__dict__["sys"+"tem"]("bash docs/runbooks/restore.md")\nPY
+python3 - <<'PY'\nimport ctypes\nctypes.CDLL(None)["sys"+"tem"](b"bash docs/runbooks/restore.md")\nPY
+EOF
 expect 2 "check-runbook allowed executing unlisted runbook" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
 printf 'metric: err_rate\nbaseline: rolling_30d\napproved_runbooks:\n  - safe-rb\n  - unlisted\n' > "$PK_DIR/bands.yaml"
 expect 2 "check-runbook allowed uncommitted bands.yaml approval" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
