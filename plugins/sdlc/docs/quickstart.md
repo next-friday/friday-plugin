@@ -128,7 +128,7 @@ Before the build, you can clear the chat. The build then starts with a clean con
 /clear
 ```
 
-For a small bug fix, keep the chat, because the build reads the reason for the bug from it.
+For a small bug fix, keep the chat, because it is short and already holds the code that the build needs.
 
 ### Step 4: build and open a green code pull request
 

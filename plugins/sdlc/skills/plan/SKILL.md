@@ -81,6 +81,7 @@ When the intent title has a record ID, copy it into the plan title.
    The engineer's approval of the plan is the yes to that amount.
    List each test file that the change edits or adds under Files that change.
    For a small bug fix, the first step under Order of work writes the test that fails, and the next step fixes the code.
+   That first step also states the wrong behavior, the agreed behavior, and the reason that the test fails today, because a small bug fix has no `intent.md` that holds them.
    Search `CLAUDE.md`, `AGENTS.md`, each `README.md`, `docs/`, and `.claude/rules/` with `grep -rn` for each behavior, command, path, name, and setting that the change alters. A new one has no old text to find, so search for the things of the same kind that a document already lists. List each document that the change makes outdated or incomplete under Files that change. Leave out decision records, files under `intent/` or `incidents/`, `CHANGELOG.md`, and `.claude/rules/sdlc/`.
    Read the plan back, and fix each sentence that breaks a rule in `writing.md`.
    Done when Files that change, Order of work, Risks, and Proof each have an answer, and every sentence follows `writing.md`.
@@ -94,7 +95,7 @@ When the intent title has a record ID, copy it into the plan title.
    For a small bug fix, the commit hook asks the person to approve the plan with no `spec.md`. When the person denies it, name `/sdlc:intent` and stop.
    Done when the file is committed.
 7. Stop.
-   For a small bug fix, name `/sdlc:build` as the next command, and do not name `/clear`. The build reads the reason for the bug from the chat.
+   For a small bug fix, name `/sdlc:build` as the next command, and do not name `/clear`. That chat is short, and it already holds the code that the build needs.
    For every other change, name `/clear` and then `/sdlc:build` as the next commands, each alone in its own code block. Say that `/clear` is optional, and that it gives the build a clean context, because `intent.md`, `spec.md`, and `plan.md` hold what the build needs.
    This command ends before code.
    Done when you have named the next command and no product code has changed.

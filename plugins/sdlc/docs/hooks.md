@@ -265,6 +265,7 @@ It blocks a commit for its files in these cases:
 
 A small bug fix has the plan title `# Plan: <name> (small bug fix)` and no `spec.md`.
 It takes one pull request with `plan.md`, the failing test, and the fix.
+The first step of that plan states the wrong behavior, the agreed behavior, and the reason that the test fails. No hook checks that text.
 The commit hook asks the person before the first commit of that plan, so the agent cannot approve the shortcut.
 The hooks read the paths that need a `spec.md` from `hooks/config/spec-required-paths.txt`. The list covers migrations, money, permissions, personal data, and data deletion.
 The hooks check those paths again on each later change to that plan, until its own `spec.md` is on the default branch.

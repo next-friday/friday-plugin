@@ -14,15 +14,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- `/sdlc:plan` names `/clear` before `/sdlc:build`, so the build starts with a clean context. The step is optional. For a small bug fix, it names `/sdlc:build` only, because the build reads the reason for the bug from the chat.
+- `/sdlc:plan` names `/clear` before `/sdlc:build`, so the build starts with a clean context. The step is optional. For a small bug fix, it names `/sdlc:build` only, because that chat is short.
 
 ### Fixed
 
 - The session note comes back after `/clear`. Before, `dispatch/session-start.sh` ran on `startup`, `resume`, and `compact` only, so the agent lost the stage, the planned files, the push command, and the reply rule after `/clear`.
-
-### Changed
-
-- Summarize changes in this release.
+- The plan of a small bug fix states the wrong behavior, the agreed behavior, and the reason that the test fails, and `/sdlc:build` reads them there. Before, the build read the reason from the chat, so a new session or another engineer did not have it.
 
 ## [2.6.0] - 2027-01-01
 
