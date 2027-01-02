@@ -122,6 +122,14 @@ What happens next:
 Your plan-mode approval is the acceptance.
 The hooks allow code edits after the commit of `plan.md`.
 
+Before the build, you can clear the chat. The build then starts with a clean context, and it reads what it needs from `intent.md`, `spec.md`, and `plan.md`:
+
+```text
+/clear
+```
+
+For a small bug fix, keep the chat, because the build reads the reason for the bug from it.
+
 ### Step 4: build and open a green code pull request
 
 In Claude Code on branch `pay-status`, type:
