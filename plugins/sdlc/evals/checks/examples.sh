@@ -304,6 +304,9 @@ cat > docs/runbooks/restore.md <<'DOC'\n# Restore\nDOC
 tee docs/runbooks/restore.md <<'DOC'\nDon't skip a step. Run bash scripts/restore.sh.\nDOC
 python3 - <<'PY'\nopen("docs/runbooks/restore.md", "w").write("Run pnpm exec prisma on the system.")\nPY
 python3 - <<PY\nopen("docs/runbooks/restore.md", "w").write("x")\nPY
+(cd docs/runbooks && pnpm exec prettier --write ./restore.md)
+x=$(pnpm exec prettier --write docs/runbooks/restore.md)
+sed -i 's/(a)/b/' docs/runbooks/restore.md
 EOF
 while IFS= read -r rb_line; do
   rb_text=$(printf '%b' "$rb_line")
@@ -338,6 +341,17 @@ sed -i 's/a/b/' docs/runbooks/restore.sh
 pnpm exec prettier --write docs/runbooks/restore.sh
 cp docs/runbooks/restore.md docs/runbooks/restore.sh
 pnpm exec prettier --write docs/runbooks/restore.md && make runbook:restore
+echo $(docs/runbooks/restore.md)
+x=$(./docs/runbooks/restore.md)
+(docs/runbooks/restore.md)
+( docs/runbooks/restore.md )
+(MODE=1 docs/runbooks/restore.md)
+echo $(env MODE=1 docs/runbooks/restore.md)
+cat <(docs/runbooks/restore.md)
+restore() { docs/runbooks/restore.md; }; restore
+case a in a) docs/runbooks/restore.md;; esac
+if false; then :; elif docs/runbooks/restore.md; then :; fi
+coproc docs/runbooks/restore.md
 EOF
 expect 2 "check-runbook allowed executing unlisted runbook" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
 printf 'metric: err_rate\nbaseline: rolling_30d\napproved_runbooks:\n  - safe-rb\n  - unlisted\n' > "$PK_DIR/bands.yaml"
