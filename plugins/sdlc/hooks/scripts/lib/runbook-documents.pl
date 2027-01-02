@@ -8,7 +8,8 @@ my $doc = qr{(?:[^\s"'\\;&|()<>]*/)?runbooks/[\w./-]+\.md}i;
 my $shell = qr{(?<![\w.-])(?:(?:ba|da|z|k|fi)?sh|source|eval|xargs)(?![\w.-])|(?:^|[|;&\n])\s*\.\s};
 my $script = qr{(?<![\w.-])(?:python[\d.]*|node|deno|bun|perl|ruby|php)(?![\w.-])};
 my $launch = qr{\b(?:subprocess|child_process|importlib|import_module|runpy|pty|pexpect|getattr)\b|\b\w*(?:exec|spawn|popen|system|eval)\w*\s*\(|\bimport\b[^\n]*\b(?:system|exec|spawn|popen)|`}i;
-my $prefix = qr{(?:env|sudo|exec|command|nohup|time|timeout|nice|then|do|else|if|while|until|for|!|\{)(?=\s)};
+my $prefix = qr{(?:env|sudo|exec|command|nohup|time|timeout|nice|coproc|then|do|else|elif|if|while|until|for|!|\{)(?=\s)};
+my $start = qr/(?:^|[|(){])\s*/;
 
 my @bodies;
 $text =~ s{^([^\n]*?)(<<-?[ \t]*(["']?)(\w+)\3)([^\n]*)\n(.*?\n)??([ \t]*\4[ \t]*)(?=\n|\z)}{
@@ -33,8 +34,8 @@ $text =~ s{((?:$quoted|\\.|[<>]&|&>|[^;&\n"'\\])+)}{
     $bare =~ m{\A(?:$doc|\./[\w./-]+\.md)\z}i ? "\x02" : $word;
   }gesr;
   my $runs = $plain =~ $shell
-    || $plain =~ m{(?:^|\|)\s*(?:\w+=\S*\s+)*\x02}
-    || $plain =~ m{(?:^|\|)\s*${prefix}[^|]*\x02}
+    || $plain =~ m{$start(?:\w+=\S*\s+)*\x02}
+    || $plain =~ m{$start${prefix}[^|]*\x02}
     || $plain =~ m{<\s*\x02}
     || $plain =~ m{$script(?:\s+-\S*)*\s+\x02}
     || $plain =~ m{\|[^|]*$script}
