@@ -8,7 +8,7 @@ Read [README.md](../README.md) first for the commands.
 
 | Event | It matches | Script | What it runs |
 | --- | --- | --- | --- |
-| `SessionStart` | `startup`, `resume`, and `compact` | `dispatch/session-start.sh` | The session note |
+| `SessionStart` | `startup`, `resume`, `clear`, and `compact` | `dispatch/session-start.sh` | The session note |
 | `SessionStart` | `startup`, `resume`, and `clear` | `process/leftovers.sh` | The cleanup, in the background |
 | `PreToolUse` | `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` | `dispatch/write.sh` | The write hooks |
 | `PreToolUse` | `Bash` | `dispatch/bash.sh` | The command hooks |
@@ -23,7 +23,7 @@ The `modules` key of `hooks/hooks.json` registers `band/register.tsx`, which dra
 
 Each `PreToolUse` entry has a 15-second timeout and `onFailure: block`.
 The session note names each missing prerequisite.
-The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after a compaction.
+The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after `/clear` or a compaction.
 The note also holds the reply rule from `rules/asking-a-person.md` of the install skill, unless the repository holds the same file in `.claude/rules/sdlc/`. The first sentence of a reply that ends a turn of work says who acts now, and the reply reports only what changes the person's decision.
 The reply rule follows these sources:
 
