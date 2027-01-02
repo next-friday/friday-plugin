@@ -7,7 +7,7 @@ my $whole = $text;
 my $doc = qr{(?:[^\s"'\\;&|()<>]*/)?runbooks/(?!\S*\.\.)[\w./-]+\.md}i;
 my $shell = qr{(?<![\w.-])(?:(?:ba|da|z|k|fi)?sh|source|eval|xargs)(?![\w.-])|(?:^|[|;&\n])\s*\.\s};
 my $script = qr{(?<![\w.-])(?:python[\d.]*|node|deno|bun|perl|ruby|php)(?![\w.-])};
-my $launch = qr{\b(?:subprocess|child_process|importlib|import_module|runpy|pty|pexpect|getattr)\b|\b\w*(?:exec|spawn|popen|system|eval)\w*\s*\(|\bimport\b[^\n]*\b(?:system|exec|spawn|popen)|\.\w*(?:exec|spawn|popen|system)|["'](?:exec|spawn|popen|system)\w*["']|`}i;
+my $launch = qr{\b(?:subprocess|child_process|importlib|import_module|runpy|pty|pexpect|getattr|globals|vars|ctypes|plumbum|paramiko|fabric|__\w+__)\b|\b\w*(?:exec|spawn|popen|system|eval)\w*\s*\(|\bimport\b[^\n]*\b(?:system|exec|spawn|popen)|\.\w*(?:exec|spawn|popen|system)|["'](?:exec|spawn|popen|system)\w*["']|`}i;
 my $keyword = qr{\A(?:then|do|else|elif|if|while|until|!|\{|\w+=.*)\z}s;
 my $runner = qr{\A(?:npx|bunx|npm|pnpm|yarn)\z};
 my $subcommand = qr{\A(?:exec|dlx|run|x|--|-y|--yes)\z};
