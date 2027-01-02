@@ -10,6 +10,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.7.0] - 2027-01-02
+
+### Added
+
+- `/sdlc:plan` names `/clear` before `/sdlc:build`, so the build starts with a clean context. The step is optional. For a small bug fix, it names `/sdlc:build` only, because that chat is short.
+
+### Fixed
+
+- The session note comes back after `/clear`. Before, `dispatch/session-start.sh` ran on `startup`, `resume`, and `compact` only, so the agent lost the stage, the planned files, the push command, and the reply rule after `/clear`.
+- The plan of a small bug fix states the wrong behavior, the agreed behavior, and the reason that the test fails, and `/sdlc:build` reads them there. Before, the build read the reason from the chat, so a new session or another engineer did not have it.
+
 ## [2.6.0] - 2027-01-01
 
 ### Added

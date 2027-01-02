@@ -8,7 +8,7 @@ Read [README.md](../README.md) first for the commands.
 
 | Event | It matches | Script | What it runs |
 | --- | --- | --- | --- |
-| `SessionStart` | `startup`, `resume`, and `compact` | `dispatch/session-start.sh` | The session note |
+| `SessionStart` | `startup`, `resume`, `clear`, and `compact` | `dispatch/session-start.sh` | The session note |
 | `SessionStart` | `startup`, `resume`, and `clear` | `process/leftovers.sh` | The cleanup, in the background |
 | `PreToolUse` | `Write`, `Edit`, `MultiEdit`, and `NotebookEdit` | `dispatch/write.sh` | The write hooks |
 | `PreToolUse` | `Bash` | `dispatch/bash.sh` | The command hooks |
@@ -23,7 +23,7 @@ The `modules` key of `hooks/hooks.json` registers `band/register.tsx`, which dra
 
 Each `PreToolUse` entry has a 15-second timeout and `onFailure: block`.
 The session note names each missing prerequisite.
-The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after a compaction.
+The note also adds the active branch, the stage, the accepted plan files, and the active grants to the context, so they are there again after `/clear` or a compaction.
 The note also holds the reply rule from `rules/asking-a-person.md` of the install skill, unless the repository holds the same file in `.claude/rules/sdlc/`. The first sentence of a reply that ends a turn of work says who acts now, and the reply reports only what changes the person's decision.
 The reply rule follows these sources:
 
@@ -265,6 +265,7 @@ It blocks a commit for its files in these cases:
 
 A small bug fix has the plan title `# Plan: <name> (small bug fix)` and no `spec.md`.
 It takes one pull request with `plan.md`, the failing test, and the fix.
+The first step of that plan states the wrong behavior, the agreed behavior, and the reason that the test fails. No hook checks that text.
 The commit hook asks the person before the first commit of that plan, so the agent cannot approve the shortcut.
 The hooks read the paths that need a `spec.md` from `hooks/config/spec-required-paths.txt`. The list covers migrations, money, permissions, personal data, and data deletion.
 The hooks check those paths again on each later change to that plan, until its own `spec.md` is on the default branch.

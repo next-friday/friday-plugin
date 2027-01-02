@@ -62,6 +62,7 @@ jq -e '.modules == ["./band/register.tsx"]' "$ROOT/hooks/hooks.json" > /dev/null
 [ -x "$HOOKS/dispatch/session-start.sh" ] || fail "$HOOKS/dispatch/session-start.sh is missing or not executable."
 ssn=$(jq -r '.. | .command? // empty' "$ROOT/hooks/hooks.json" | grep -c 'hooks/scripts/dispatch/session-start.sh"' || true)
 [ "$ssn" -eq 1 ] || fail "hooks.json registers dispatch/session-start.sh $ssn times. SessionStart needs one Claude Code entry."
+jq -e '[.hooks.SessionStart[] | select(.hooks[].command | contains("hooks/scripts/dispatch/session-start.sh")) | .matcher | split("|") | sort] == [["clear", "compact", "resume", "startup"]]' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not run dispatch/session-start.sh on startup, resume, clear, and compact, so the session note is lost."
 mn=$(jq -r '.. | .command? // empty' "$ROOT/hooks/hooks.json" | grep -c 'hooks/scripts/dispatch/mcp.sh"' || true)
 [ "$mn" -eq 1 ] || fail "hooks.json registers dispatch/mcp.sh $mn times. The MCP production gate needs one Claude Code entry."
 jq -e '.hooks.PreToolUse[] | select(.matcher == "mcp__.*")' "$ROOT/hooks/hooks.json" > /dev/null || fail "hooks.json does not match mcp__ tools for the MCP production gate."
