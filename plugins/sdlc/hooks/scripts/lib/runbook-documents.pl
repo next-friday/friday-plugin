@@ -8,8 +8,40 @@ my $doc = qr{(?:[^\s"'\\;&|()<>]*/)?runbooks/[\w./-]+\.md}i;
 my $shell = qr{(?<![\w.-])(?:(?:ba|da|z|k|fi)?sh|source|eval|xargs)(?![\w.-])|(?:^|[|;&\n])\s*\.\s};
 my $script = qr{(?<![\w.-])(?:python[\d.]*|node|deno|bun|perl|ruby|php)(?![\w.-])};
 my $launch = qr{\b(?:subprocess|child_process|importlib|import_module|runpy|pty|pexpect|getattr)\b|\b\w*(?:exec|spawn|popen|system|eval)\w*\s*\(|\bimport\b[^\n]*\b(?:system|exec|spawn|popen)|`}i;
-my $prefix = qr{(?:env|sudo|exec|command|nohup|time|timeout|nice|coproc|then|do|else|elif|if|while|until|for|!|\{)(?=\s)};
-my $start = qr/(?:^|[|(){])\s*/;
+my $keyword = qr{\A(?:then|do|else|elif|if|while|until|!|\{|\w+=.*)\z}s;
+my $runner = qr{\A(?:npx|bunx|npm|pnpm|yarn)\z};
+my $subcommand = qr{\A(?:exec|dlx|run|x|--|-y|--yes)\z};
+my $launcher = qr{\A(?:env|sudo|exec|command|nohup|time|timeout|nice|coproc)\z};
+
+sub edits {
+  my ($command, @words) = @_;
+  shift @words while @words && $words[0] =~ $keyword;
+  my $tool = shift(@words) // return 0;
+  $tool =~ s{.*/}{};
+  return 1 if $tool =~ m{\A(?:cp|mv|tee)\z};
+  if ($tool eq 'sed') {
+    return 0 unless grep { m{\A(?:-[nErsuz]*i|--in-place)} } @words;
+    return 0 if grep { m{\A(?:-[nErsuz]*f|--file)} } @words;
+    return 0 if $command =~ m{(?<!\w)s([^\w\s\\])(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1\w*e}s;
+    return $command !~ m{[\s'"\d/\x24;\x7b\x7d!,I]\s*e(?:[\s'";\x7d]|\z)}s;
+  }
+  if ($tool eq 'perl') {
+    shift @words while @words && $words[0] =~ m{\A-(?:0\d*|p|i[.\w]*|pi[.\w]*)\z};
+    return 0 unless @words > 1 && $words[0] =~ m{\A-p?e\z};
+    return $words[1] =~ m{\As([/|#,])(?:\\.|(?!\1)[^\\\x40\x24\x60\x7b])*\1(?:\\.|(?!\1)[^\\\x40\x24\x60\x7b])*\1[gimsx]*\z}s;
+  }
+  if ($tool =~ $runner) {
+    shift @words while @words && $words[0] =~ $subcommand;
+    $tool = shift(@words) // return 0;
+  }
+  return 0 if $tool =~ m{\A-|\x02} || $tool =~ $launcher || $tool =~ $runner || $tool =~ $subcommand || $tool =~ $script;
+  my $flag = 0;
+  for my $word (@words) {
+    return 0 if $word =~ m{\x02} && !$flag;
+    $flag = $word =~ m{\A--(?:write|fix)\z} if $word =~ m{\A-};
+  }
+  return $flag;
+}
 
 my @bodies;
 $text =~ s{^([^\n]*?)(<<-?[ \t]*(["']?)(\w+)\3)([^\n]*)\n(.*?\n)??([ \t]*\4[ \t]*)(?=\n|\z)}{
@@ -17,6 +49,8 @@ $text =~ s{^([^\n]*?)(<<-?[ \t]*(["']?)(\w+)\3)([^\n]*)\n(.*?\n)??([ \t]*\4[ \t]
   my $line = "$head $rest";
   my $after = substr($whole, $+[0] > length($whole) ? length($whole) : $+[0]);
   my $safe = $line !~ $shell && ($quote ne '' || $body !~ m{\$\(|`});
+  my $reader = $rest =~ m{\|} ? qr{$script|(?:git|gh)\b} : qr{$script|(?:git|gh|cat|tee)\b};
+  $safe &&= $head =~ m{(?:\A|[;&|(])\s*$reader[^;&|]*\z};
   $safe &&= $line =~ $script ? $body !~ $launch : $after !~ m{$shell|$script|\bchmod\b};
   $body =~ s{$doc}{DOCUMENT}g if $safe;
   push @bodies, "\n$body$end";
@@ -24,25 +58,27 @@ $text =~ s{^([^\n]*?)(<<-?[ \t]*(["']?)(\w+)\3)([^\n]*)\n(.*?\n)??([ \t]*\4[ \t]
 }gmse;
 
 my $quoted = qr{"(?:\\.|[^"\\])*"|'[^']*'}s;
+my $word = qr{(?:$quoted|\\.|[^\s"'\\<>|()])+}s;
+my @docs;
 my $nested = $text =~ m{\$\(|`|<\(|[\)\}]\s*\||\b(?:done|fi|esac)\s*\|} && $text =~ m{$shell|$script};
 
 $text =~ s{((?:$quoted|\\.|[<>]&|&>|[^;&\n"'\\])+)}{
   my $step = $1;
-  my $plain = $step =~ s{((?:$quoted|\\.|[^\s"'\\<>|()])+)}{
-    my $word = $1;
-    (my $bare = $word) =~ tr/"'\\//d;
-    $bare =~ m{\A(?:$doc|\./[\w./-]+\.md)\z}i ? "\x02" : $word;
+  my $plain = $step =~ s{($word)}{
+    my $part = $1;
+    (my $bare = $part) =~ tr/"'\\//d;
+    $bare =~ m{\A(?:$doc|\./[\w./-]+\.md)\z}i ? do { push @docs, $part; "\x02$#docs\x02" } : $part;
   }gesr;
-  my $runs = $plain =~ $shell
-    || $plain =~ m{$start(?:\w+=\S*\s+)*\x02}
-    || $plain =~ m{$start${prefix}[^|]*\x02}
-    || $plain =~ m{<\s*\x02}
-    || $plain =~ m{$script(?:\s+-\S*)*\s+\x02}
-    || $plain =~ m{\|[^|]*$script}
-    || $plain =~ m{(?:$script|awk\b).*$launch}s;
-  $runs ||= $plain =~ m{\bsed\b.*(?<!\w)s([^\w\s\\])(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1\w*e}s
-    || $plain =~ m{\bsed\b.*['"\d/\x24;\x7b]\s*e[\s'"]}s;
-  $runs ? $step : $plain =~ s{\x02}{DOCUMENT}gr;
+  if ($plain !~ $shell) {
+    $plain =~ s{>\s*\x02\d+\x02}{> DOCUMENT}g;
+    $plain =~ s{((?:$quoted|\\.|[^|()"'\\])+)}{
+      my $command = $1;
+      my @words = map { s{\A(["'])(.*)\1\z}{$2}sr } $command =~ m{($word)}g;
+      edits($command, @words) ? $command =~ s{\x02\d+\x02}{DOCUMENT}gr : $command;
+    }ges;
+  }
+  $plain =~ s{\x02(\d+)\x02}{$docs[$1]}g;
+  $plain;
 }gesx unless $nested;
 
 $text =~ s{\x01(\d+)\x01([^\n]*)}{$2$bodies[$1]}g;

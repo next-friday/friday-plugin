@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
-- The runbook hook passes a command that edits or formats a `.md` document under `runbooks/`, such as `prettier --write`, `sed -i`, `cp`, a redirect, or a `python3` heredoc. Before, it blocked the edit, and the message asked for an approval to run the runbook. A command that runs the document, a `runbook:<name>` reference, and a change to a script under `runbooks/` still need the runbook in `approved_runbooks`.
+- The runbook hook passes a command that edits or formats a `.md` document under `runbooks/`, such as `prettier --write`, `sed -i`, `cp`, a redirect, or a `python3` heredoc. Before, it blocked the edit, and the message asked for an approval to run the runbook. Every other command that names the document, a `runbook:<name>` reference, and a change to a script under `runbooks/` still need the runbook in `approved_runbooks`.
 
 ## [2.7.0] - 2027-01-02
 
