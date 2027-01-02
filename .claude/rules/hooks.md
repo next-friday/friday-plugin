@@ -32,6 +32,7 @@ A check script exits 2 to block a write.
 Both scripts block that plan when it lists a path in `config/spec-required-paths.txt`.
 `bash/check-plan-sync.sh` asks before the first `fix` commit on a branch that changes no test.
 `write/check-test-edit.sh` and `bash/check-plan-sync.sh` ask before a change to the failing test that a `test(...)` commit added for a fix, and before a change to a committed test on an incident branch.
+`lib/new-tests-only.pl` tells both scripts that a change only adds whole new tests to the frozen file. They then do not ask, except on an incident branch.
 `write/check-protected.sh`, `write/check-bands.sh`, and `bash/check-plan-sync.sh` ask before a change to a protected path, a new approved runbook, the Check line, and the removal of a production target.
 A gate that waits for a decision of a person asks in the chat, because the person can be on a phone. It never sends the person to a terminal.
 A gate blocks a file that can switch the hooks off, and names the page on the GitHub website.

@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Add the `atelier` plugin, version `1.0.0`, under `plugins/atelier/` with the `/atelier:monet` skill and three eval cases.
 
+## [2.7.2] - 2027-01-02
+
+### Fixed
+
+- The test hook and the commit hook do not ask when a change only adds whole new tests to the file of a frozen test. Before, a second bug in the same flow brought the question, and its message told the engineer to deny a correct change. The hooks still ask when the change edits or removes a committed line, adds a line inside a committed test, or adds a focused test, a module mock, or a hook for the whole file. They read new tests in JavaScript, TypeScript, Python, and Go. An incident branch still asks before every change to a committed test.
+
 ## [2.7.0] - 2027-01-02
 
 ### Added
