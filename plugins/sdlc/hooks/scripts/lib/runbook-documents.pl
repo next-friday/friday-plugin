@@ -4,7 +4,7 @@ use warnings;
 local $/;
 my $text = <STDIN>;
 my $whole = $text;
-my $doc = qr{(?:[^\s"'\\;&|()<>]*/)?runbooks/[\w./-]+\.md}i;
+my $doc = qr{(?:[^\s"'\\;&|()<>]*/)?runbooks/(?!\S*\.\.)[\w./-]+\.md}i;
 my $shell = qr{(?<![\w.-])(?:(?:ba|da|z|k|fi)?sh|source|eval|xargs)(?![\w.-])|(?:^|[|;&\n])\s*\.\s};
 my $script = qr{(?<![\w.-])(?:python[\d.]*|node|deno|bun|perl|ruby|php)(?![\w.-])};
 my $launch = qr{\b(?:subprocess|child_process|importlib|import_module|runpy|pty|pexpect|getattr)\b|\b\w*(?:exec|spawn|popen|system|eval)\w*\s*\(|\bimport\b[^\n]*\b(?:system|exec|spawn|popen)|`}i;
@@ -13,21 +13,31 @@ my $runner = qr{\A(?:npx|bunx|npm|pnpm|yarn)\z};
 my $subcommand = qr{\A(?:exec|dlx|run|x|--|-y|--yes)\z};
 my $launcher = qr{\A(?:env|sudo|exec|command|nohup|time|timeout|nice|coproc)\z};
 
+my @docs;
+
 sub edits {
   my ($command, @words) = @_;
   shift @words while @words && $words[0] =~ $keyword;
   my $tool = shift(@words) // return 0;
   $tool =~ s{.*/}{};
-  return 1 if $tool =~ m{\A(?:cp|mv|tee)\z};
+  return 1 if $tool eq 'tee';
+  if ($tool =~ m{\A(?:cp|mv)\z}) {
+    return 0 if grep { m{\A(?:-\w*t|--target)} } @words;
+    my ($target) = ($words[-1] // '') =~ m{\A\x02(\d+)\x02\z} or return 0;
+    return $docs[$target] =~ $doc || !grep { m{\A\x02(\d+)} && $docs[$1] =~ $doc } @words;
+  }
   if ($tool eq 'sed') {
-    return 0 unless grep { m{\A(?:-[nErsuz]*i|--in-place)} } @words;
+    return 0 unless grep { m{\A(?:-[nErsuz]*i|--in-place=?)[.\w'\x22]*\z} } @words;
     return 0 if grep { m{\A(?:-[nErsuz]*f|--file)} } @words;
-    return 0 if $command =~ m{(?<!\w)s([^\w\s\\])(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1\w*e}s;
-    return $command !~ m{[\s'"\d/\x24;\x7b\x7d!,I]\s*e(?:[\s'";\x7d]|\z)}s;
+    return 0 if $command =~ m{(?<!\w)s([^\w\s\\])(?:\\.|(?!\1).)*\1(?:\\.|(?!\1).)*\1\w*[ew]}s;
+    return $command !~ m{[\s'"\d/\x24;\x7b\x7d!,I]\s*[ewW](?:[\s'";\x7d]|\z)|['"\d\x24;\x7b\x7d!]\s*[wW]/}s;
   }
   if ($tool eq 'perl') {
-    shift @words while @words && $words[0] =~ m{\A-(?:0\d*|p|i[.\w]*|pi[.\w]*)\z};
-    return 0 unless @words > 1 && $words[0] =~ m{\A-p?e\z};
+    my $in_place = 0;
+    while (@words && $words[0] =~ m{\A-(?:0\d*|p|p?i[.\w]*)\z}) {
+      $in_place = 1 if shift(@words) =~ m{\A-p?i};
+    }
+    return 0 unless $in_place && @words > 1 && $words[0] =~ m{\A-p?e\z};
     return $words[1] =~ m{\As([/|#,])(?:\\.|(?!\1)[^\\\x40\x24\x60\x7b])*\1(?:\\.|(?!\1)[^\\\x40\x24\x60\x7b])*\1[gimsx]*\z}s;
   }
   if ($tool =~ $runner) {
@@ -51,6 +61,7 @@ $text =~ s{^([^\n]*?)(<<-?[ \t]*(["']?)(\w+)\3)([^\n]*)\n(.*?\n)??([ \t]*\4[ \t]
   my $safe = $line !~ $shell && ($quote ne '' || $body !~ m{\$\(|`});
   my $reader = $rest =~ m{\|} ? qr{$script|(?:git|gh)\b} : qr{$script|(?:git|gh|cat|tee)\b};
   $safe &&= $head =~ m{(?:\A|[;&|(])\s*$reader[^;&|]*\z};
+  $safe &&= $line !~ m{\btee\b} || $line =~ m{\btee\b[^;&|]*\.md\b};
   $safe &&= $line =~ $script ? $body !~ $launch : $after !~ m{$shell|$script|\bchmod\b};
   $body =~ s{$doc}{DOCUMENT}g if $safe;
   push @bodies, "\n$body$end";
@@ -59,7 +70,6 @@ $text =~ s{^([^\n]*?)(<<-?[ \t]*(["']?)(\w+)\3)([^\n]*)\n(.*?\n)??([ \t]*\4[ \t]
 
 my $quoted = qr{"(?:\\.|[^"\\])*"|'[^']*'}s;
 my $word = qr{(?:$quoted|\\.|[^\s"'\\<>|()])+}s;
-my @docs;
 my $nested = $text =~ m{\$\(|`|<\(|[\)\}]\s*\||\b(?:done|fi|esac)\s*\|} && $text =~ m{$shell|$script};
 
 $text =~ s{((?:$quoted|\\.|[<>]&|&>|[^;&\n"'\\])+)}{

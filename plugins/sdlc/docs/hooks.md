@@ -211,8 +211,8 @@ Four hooks run before a shell command: the runbook hook, the production hook, th
 The runbook hook (`check-runbook.sh`) reads a command that invokes a `runbook:<name>` reference or a file under `runbooks/`.
 It blocks the command when committed `HEAD:bands.yaml` does not list that runbook under `approved_runbooks`.
 A command that only reads the file passes, such as `cat`, `grep`, `nl`, `sed -n '1,80p'`, or `sed -n '/^## Steps/,/^## /p'`.
-A command that edits or formats a `.md` document under `runbooks/` passes. The edits are `sed -i`, `perl -pi -e` with one substitution, `cp`, `mv`, `tee`, a redirect to the document, a tool with `--write` or `--fix` before the document, such as `prettier --write`, and a heredoc for `python3` or another interpreter that starts no process.
-Every other command that names the document still needs the runbook in `approved_runbooks`, such as `bash docs/runbooks/restore.md`, `make -f docs/runbooks/restore.md`, or `python3 scripts/update.py docs/runbooks/restore.md`. A step that holds a shell, such as a pipe to `bash`, needs it too.
+A command that edits or formats a `.md` document under `runbooks/` passes. The edits are `sed -i`, `perl -pi -e` with one substitution, `cp` or `mv` to a document under `runbooks/`, `tee`, a redirect to the document, a tool with `--write` or `--fix` before the document, such as `prettier --write`, and a heredoc for `python3` or another interpreter that starts no process.
+Every other command that names the document still needs the runbook in `approved_runbooks`, such as `bash docs/runbooks/restore.md`, `make -f docs/runbooks/restore.md`, `python3 scripts/update.py docs/runbooks/restore.md`, or a `cp` of the document to another folder. A step that holds a shell, such as a pipe to `bash`, needs it too.
 On a script under `runbooks/`, a `sed` with another script command or a later option, such as `w`, `e`, `-e`, or `-i`, still needs the runbook in `approved_runbooks`. A `sed` script that holds a shell variable needs it too.
 
 ### The production hook
