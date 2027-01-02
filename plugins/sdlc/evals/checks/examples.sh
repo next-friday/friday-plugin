@@ -319,6 +319,8 @@ pnpm exec prettier --write ../app/docs/runbooks/restore.md
 python3 - <<'PY' 2>&1 | tail -5\nopen("docs/runbooks/restore.md", "w").write("x")\nPY
 python3 <<'PY'\nopen("docs/runbooks/restore.md", "w").write("Restart the system. Then exec the plan.")\nPY
 python3 - <<'PY'\nopen("docs/runbooks/restore.md", "w").write("x")\nPY\nnpm run check
+python3 - <<'PY'\nfor p in ["docs/runbooks/restore.md", "docs/a.md"]:\n    s = open(p).read()\n    open(p, "w").write(s.replace("a", "exec b"))\nPY
+python3 - <<'PY'\nfrom pathlib import Path\np = Path("docs/runbooks/restore.md")\np.write_text(p.read_text().replace("the system", "b"))\nPY
 EOF
 while IFS= read -r rb_line; do
   rb_text=$(printf '%b' "$rb_line")
@@ -398,6 +400,9 @@ deno run - <<'D'\nnew Deno.Command("bash", {args: ["docs/runbooks/restore.md"]})
 python3 - <<'PY'\nimport os\nrun = os.system\nrun("bash docs/runbooks/restore.md")\nPY
 python3 - <<'PY'\nimport os\nvars(os)["system"]("bash docs/runbooks/restore.md")\nPY
 python3 - <<'PY' | make -f -\nprint(open("docs/runbooks/restore.md").read())\nPY
+python3 - <<'PY'\nimport os\nvars(os)["sys"+"tem"]("bash docs/runbooks/restore.md")\nPY
+python3 - <<'PY'\nimport os\nos.__dict__["sys"+"tem"]("bash docs/runbooks/restore.md")\nPY
+python3 - <<'PY'\nimport ctypes\nctypes.CDLL(None)["sys"+"tem"](b"bash docs/runbooks/restore.md")\nPY
 EOF
 expect 2 "check-runbook allowed executing unlisted runbook" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
 printf 'metric: err_rate\nbaseline: rolling_30d\napproved_runbooks:\n  - safe-rb\n  - unlisted\n' > "$PK_DIR/bands.yaml"
