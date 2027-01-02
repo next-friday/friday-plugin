@@ -24,6 +24,7 @@ scan=$(shell_strip_messages "$cmd" | perl -0777 -pe '
   my $print = qr{(?:$addr(?:,(?:$addr|\+\d+))?)?!?p};
   s{((?:^|[;&|\n(])[ \t]*(?:[^\s;&|()\x27"]*/)?sed[ \t]+-(?:n[Er]?|[Er]n)[ \t]+)(?:\x27$print\x27|"(?![^"]*[\\\x60\$])$print")(?=[ \t])}{${1}1p}g
 ')
+rb_documents=$(printf '%s' "$scan" | perl "$hook_dir/lib/runbook-documents.pl") && scan=$rb_documents
 scan_unq=$(printf '%s' "$scan" | tr -d "'\"\\\\")
 runbook_names=()
 

@@ -208,10 +208,12 @@ Four hooks run before a shell command: the runbook hook, the production hook, th
 
 ### The runbook hook
 
-The runbook hook (`check-runbook.sh`) reads a command that invokes a `runbook:<name>` reference or a script under `runbooks/`.
+The runbook hook (`check-runbook.sh`) reads a command that invokes a `runbook:<name>` reference or a file under `runbooks/`.
 It blocks the command when committed `HEAD:bands.yaml` does not list that runbook under `approved_runbooks`.
 A command that only reads the file passes, such as `cat`, `grep`, `nl`, `sed -n '1,80p'`, or `sed -n '/^## Steps/,/^## /p'`.
-A `sed` with another script command or a later option, such as `w`, `e`, `-e`, or `-i`, still needs the runbook in `approved_runbooks`. A `sed` script that holds a shell variable needs it too.
+A command that edits or formats a `.md` document under `runbooks/` passes, such as `prettier --write`, `sed -i`, `cp`, a redirect, or a `python3` heredoc.
+A command that runs the document still needs the runbook in `approved_runbooks`, such as `bash docs/runbooks/restore.md`. A step that holds a shell, such as a pipe to `bash`, needs it too.
+On a script under `runbooks/`, a `sed` with another script command or a later option, such as `w`, `e`, `-e`, or `-i`, still needs the runbook in `approved_runbooks`. A `sed` script that holds a shell variable needs it too.
 
 ### The production hook
 
