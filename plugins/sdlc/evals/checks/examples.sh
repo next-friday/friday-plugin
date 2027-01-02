@@ -312,6 +312,10 @@ mv docs/runbooks/restore.md docs/runbooks/copy.md
 pnpm exec prettier --write README.md docs/runbooks/restore.md docs/runbooks/copy.md
 for f in a b; do prettier --write docs/runbooks/restore.md; done
 gh pr comment 1 --body-file - <<'MSG'\nSee docs/runbooks/restore.md\nMSG
+cp notes.md docs/runbooks/restore.md
+cd docs/runbooks && cp ./restore.md ./copy.md
+sed -i.bak 's/now/word/' docs/runbooks/restore.md
+pnpm exec prettier --write ../app/docs/runbooks/restore.md
 EOF
 while IFS= read -r rb_line; do
   rb_text=$(printf '%b' "$rb_line")
@@ -372,6 +376,17 @@ sed -i e docs/runbooks/restore.md
 perl -pi -e 'do shift' docs/runbooks/restore.md
 make -f - <<'MK'\ninclude docs/runbooks/restore.md\nMK
 cat <<'MK' | make -f -\ninclude docs/runbooks/restore.md\nMK
+cp docs/runbooks/restore.md /tmp/x && bash /tmp/x
+mv docs/runbooks/restore.md /tmp/x && bash /tmp/x
+cp docs/runbooks/restore.md ./x.md && bash ./x.md
+cp docs/runbooks/restore.md docs/runbooks/../../x.md && bash x.md
+cp -t /tmp docs/runbooks/restore.md && bash /tmp/restore.md
+sed -i 'w /tmp/x' docs/runbooks/restore.md && bash /tmp/x
+sed -i 'w/tmp/x' docs/runbooks/restore.md && bash /tmp/x
+sed -i 's/a/b/w /tmp/x' docs/runbooks/restore.md && bash /tmp/x
+sed -i'/tmp/*' 's/a/b/' docs/runbooks/restore.md && bash /tmp/restore.md
+perl -pe 's/a/b/' docs/runbooks/restore.md > /tmp/x && bash /tmp/x
+tee /tmp/Makefile <<'MK'\ninclude docs/runbooks/restore.md\nMK\nmake -f /tmp/Makefile
 EOF
 expect 2 "check-runbook allowed executing unlisted runbook" run_bash_hook check-runbook.sh 'sh runbooks/unlisted.sh' "$PK_DIR"
 printf 'metric: err_rate\nbaseline: rolling_30d\napproved_runbooks:\n  - safe-rb\n  - unlisted\n' > "$PK_DIR/bands.yaml"
